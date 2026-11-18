@@ -1,0 +1,48 @@
+{
+  "contextual_review_after_reservation": {
+    "neighbor_examples_of_omitted_actions": 3,
+    "reservation_sha256": "74c271c3d0379a016b2b7638ffc18dfa12d45569da0e3ebd8d5161d0c38708ac",
+    "reserved_before_review": true,
+    "reserved_rows": 32,
+    "retained_input_configuration_details": 1,
+    "selected_centers_reviewed": 3,
+    "self_contained_setup_actions": 0,
+    "shortlisted_centers": 2,
+    "sources": 1,
+    "technical_ui_observations": 2
+  },
+  "fixed_url_frame": {
+    "both_in_center_sites": 1,
+    "center_action_plus_nearby_device_sites": 1,
+    "counts": {
+      "both_in_center": 2,
+      "center_device": 2,
+      "groups": 192,
+      "plausible_in_already_reserved_rows": 0,
+      "public_url_hit_docs": 1,
+      "public_url_hit_occurrences": 3,
+      "selected_occurrences": 97359,
+      "selected_rows": 45893,
+      "setup_in_center_and_device_nearby": 2,
+      "source_rows": 192000
+    },
+    "shards": 12,
+    "url_seed": "setup-slug-202611191904",
+    "url_sites": 1
+  },
+  "old_loss_sites_excluded": 5,
+  "precision_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "preexisting_reservation_frame": {
+    "device_in_selected_center": 0,
+    "device_in_window": 0,
+    "groups_with_selected_rows": 111,
+    "public_device_pages_on_independent_sites": 1,
+    "retained_technical_setup_details": 0,
+    "selected_documents": 2871,
+    "selected_occurrences": 6011,
+    "selected_sentences_on_those_pages": 1,
+    "shards": 9,
+    "source_rows": 11129
+  },
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
