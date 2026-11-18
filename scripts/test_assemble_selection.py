@@ -108,6 +108,106 @@ class TestAssembly(unittest.TestCase):
                 result.extend(e for _, entries, _ in handle.blocks() for e in entries)
         return result
 
+    def locality_ledger(self, excluded):
+        """Construct actual ledger files for this synthetic finite Q5 inventory."""
+        import locality_mask as lm
+        private = self.root/'locality'
+        private.mkdir()
+        inventory = manifest._inventory(self.base, self.policy, False)
+        summaries = []
+        for shard, q5 in zip(self.catalog, inventory['shards'], strict=True):
+            rows = []
+            with manifest.ShardManifest(self.base, shard, self.policy, readonly=True) as original:
+                for group, entries, _ in original.blocks():
+                    for e in entries:
+                        if e in excluded:
+                            rows.append([shard.number, group.number, e.row, e.start, e.end, e.digest.hex(),
+                                         'a'*64, 'b'*64, lm.KINDS[0]])
+            (private/f'{shard.number:03d}.json').write_bytes(manifest.canonical(rows))
+            summaries.append({'number': shard.number, 'logical_sha256': q5['logical_sha256'],
+                              'scanned_occurrences': q5['sentences'], 'matched_occurrences': len(rows),
+                              lm.KINDS[0]: len(rows), lm.KINDS[1]: 0, 'entries_sha256': lm.digest(rows)})
+        proof = {'format': lm.FORMAT, 'source': source.REVISION, 'policy': self.policy,
+                 'inventory_sha256': lm.digest(inventory), 'shards': len(summaries), 'shard_summaries': summaries,
+                 'registry_sha256': lm.REGISTRY_SHA, 'postal_zip_sha256': lm.ZIP_SHA,
+                 'surface_index_sha256': lm.INDEX_SHA, 'implementation_sha256': lm.software(),
+                 'scanned': inventory['sentences'], 'scanned_groups': inventory['assessed_groups'],
+                 'shortlist_documents': len({e.row for e in excluded}), 'shortlist_occurrences': len(excluded),
+                 'verified': {'public_shortlist_documents': len({e.row for e in excluded}),
+                              lm.KINDS[0]:len(excluded), lm.KINDS[1]:0},
+                 'matched_occurrences': len(excluded), 'includes_reserved_groups': True,
+                 'shard_receipt_root': lm.digest([s['logical_sha256'] for s in summaries]),
+                 'entries_sha256': lm.digest([s['entries_sha256'] for s in summaries])}
+        (private/'proof.json').write_bytes(manifest.canonical(proof))
+        (self.base/'refinement.json').write_bytes(manifest.canonical(
+            {'inventory_sha256': lm.digest(inventory), 'policy_sha256': self.policy}))
+        return private, inventory
+
+    def test_original_q5_ordinal_intersection_precedes_supplements_and_repetition_cap(self):
+        import copy
+        import locality_mask as lm
+        legacy = assemble.assemble(self.base, self.dest, limit=2)
+        first, second = self.selected(self.dest, legacy['policy_sha256'])
+        third = next(e for e in self.selected(self.base, self.policy) if e not in {first, second})
+        hits = {first, second, third}
+        directory, inventory = self.locality_ledger(hits)
+        boundary, _ = self.mask_api({first})
+        extra = self.approved(self.extra[:1])
+        with patch.dict('sys.modules', line_wrap_mask=boundary), patch.object(lm, 'PRECISION', self.policy):
+            for mode in ('both', 'locality'):
+                options = {'line_wrap_mask': self.root/'mask'} if mode == 'both' else {}
+                target = self.root/mode
+                result = assemble.assemble(self.base,target,limit=2,supplements=extra,locality_mask=directory,**options)
+                recipe = json.loads((target/'policy.json').read_bytes())
+                expected_overlap = int(mode == 'both')
+                self.assertEqual(result['locality_gross_excluded'], 3)
+                self.assertEqual(result['locality_boundary_overlap'], expected_overlap)
+                self.assertEqual(result['locality_excluded'], 3-expected_overlap)
+                self.assertEqual(result['q5_after_pre_cap_filters'], 5)
+                self.assertEqual((result['eligible_with_supplements'], result['copies_omitted'], result['sentences']), (6,3,3))
+                final = self.selected(target, result['policy_sha256'])
+                self.assertTrue(hits.isdisjoint(final))
+                self.assertIn(self.extra[0], final)
+                self.assertEqual(len({e.row for e in final if e.digest == first.digest}), 2)
+                final_inventory = manifest._inventory(target, result['policy_sha256'], False)
+                assemble.verify_pre_cap_binding(recipe, inventory, final_inventory=final_inventory, assembly=result)
+                wrong = copy.deepcopy(recipe)
+                wrong['pre_cap_locality_overlap_by_shard'][0] = 99
+                with self.assertRaisesRegex(ValueError, 'Impossible overlap'):
+                    assemble.verify_pre_cap_binding(wrong, inventory)
+                for k in ('locality_gross_excluded','locality_boundary_overlap','locality_excluded','q5_after_pre_cap_filters'):
+                    with self.subTest(incorrect=k), self.assertRaisesRegex(ValueError, 'assembly counts'):
+                        assemble.verify_pre_cap_binding(recipe, inventory, assembly={**result, k:result[k]+1})
+            with self.assertRaisesRegex(ValueError, 'disagrees with a pre-cap'):
+                assemble.assemble(self.base,self.root/'conflict',limit=2,locality_mask=directory,supplements=self.approved([second]))
+            path = next(p for p in directory.glob('[0-9]*.json') if json.loads(p.read_bytes()))
+            payload = json.loads(path.read_bytes())
+            payload[0][3] += 1
+            path.write_bytes(manifest.canonical(payload))
+            with self.assertRaisesRegex(ValueError, 'Invalid locality'):
+                assemble.assemble(self.base,self.root/'broken',limit=2,locality_mask=directory)
+            self.assertFalse((self.root/'broken'/'policy.json').exists())
+
+    def test_extra_on_template_page_retains_unmatched_question_but_rejects_registered_surface(self):
+        import tutoring_reuse as reuse
+        e = self.extra[0]
+        intro = '甲町に着いた。甲町から甲町へ歩いた。甲町を回った。甲町を通った。甲町を出た。'
+        page = (intro + '\n|地名||甲町|\n|ユウビンバンゴウ||000-1111|\n|住所など||見本県甲町|'
+                '\n説明を読む\n先生と話す。授業はいくらですか？')
+        self.docs[e.row] = page
+        rules = {'hostname_sha256': reuse.signature('example.org'),
+                 'intro_normalized_sha256': reuse.signature(intro.replace('甲町','{PLACE}')),
+                 'heading_sha256': reuse.signature('説明を読む'),
+                 'later_confirmed': {reuse.signature('先生と話す。'): {}}}
+        approved = '授業はいくらですか？'
+        center = manifest.Entry.from_text(e.row,page.index(approved),page.index(approved)+len(approved),page)
+        located, _ = assemble._resolve_supplements(self.approved([center]),self.base,self.policy,locality_rules=rules)
+        self.assertEqual([center], next(iter(located.values())))
+        bad = '先生と話す。'
+        disallowed = manifest.Entry.from_text(e.row,page.index(bad),page.index(bad)+len(bad),page)
+        with self.assertRaisesRegex(ValueError, 'matched a verified locality'):
+            assemble._resolve_supplements(self.approved([disallowed]),self.base,self.policy,locality_rules=rules)
+
     def test_real_source_rule_mask_and_offline_release_validation_on_an_isolated_q5_fixture(self):
         import copy
         import line_wrap_mask as masks
@@ -193,6 +293,8 @@ class TestAssembly(unittest.TestCase):
             self.assertEqual(checks, expected * 4)
         self.assertEqual((result['line_wrap_excluded'], result['q5_after_line_wrap'],
                           result['eligible_with_supplements'], result['copies_omitted'], result['sentences']), (2,6,7,4,3))
+        self.assertEqual(result['policy_sha256'], 'f75593636040f1654e4769368f583631705624312030a8cf4a523625bfc448f0')
+        self.assertEqual(assemble._fingerprint(result), '2e9d62f393076b9f3b395b6a859e8bc1df56e8116347dbfd3e2e476869d1c89d')
         selected = self.selected(destination, result['policy_sha256'])
         self.assertIn(self.extra[0], selected)
         self.assertTrue(set(old_winners).isdisjoint(selected))
