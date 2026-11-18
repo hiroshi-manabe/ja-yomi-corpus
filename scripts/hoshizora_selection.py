@@ -72,7 +72,7 @@ def resolve(work):
     capture = f"https://web.archive.org/web/{work['archive_timestamp']}id_/{origin}"
     surface = _check_html(_fetch(capture, 200_000), work)
     span = work['span']
-    return {'origin': 'hoshizora-bunko', 'work_id': work['work_id'], 'start': span['start'],
+    return {'origin': 'hoshizora-bunko', 'work_id': work['work_id'], 'source_url': origin, 'start': span['start'],
             'end': span['end'], 'digest': span['digest'], 'surface': surface}
 
 

@@ -1,4 +1,7 @@
 import gzip
+import json
+from contextlib import nullcontext
+from unittest.mock import patch
 import hashlib
 import tempfile
 import unittest
@@ -48,6 +51,93 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(coverage.site_hash('https://blog.example.co.jp/1'),
                          coverage.site_hash('https://www.example.co.jp/2'))
         self.assertIsNone(coverage.site_hash('https://['))
+
+    def test_assembled_coverage_reuses_web_cache_and_counts_only_external_centers(self):
+        import external_selection
+        import source_snapshot as source
+        import selection_manifest as manifest
+
+        table={"frequent":{k:[5,5.] for k in ('pair/日本','pair/六倍','pair/商品','pair/行政')}}
+        works=[('a','https://www.aozora.gr.jp/1','日本でも六倍です。'),
+               ('b','https://publisher.aozora.gr.jp/2','日本と六倍です。'),
+               ('c','https://slib.net/3','日本です。')]
+        resolved=[{"origin":"test","work_id":w,"source_url":url,"surface":text,"start":1,"end":1+len(text),
+                   "paragraph":"行政にある対象外の記述。"} for w,url,text in works]
+        companion={"fixture":"three selected centers"}
+        settings={"external_selection_sha256":hashlib.sha256(manifest.canonical(companion)).hexdigest()}
+        shard=source.Shard(0,0,'sample.parquet',100,2,1,8,'0'*64)
+        group=source.Group(0,0,2)
+        texts=('日本の商品です。未選定部分には六倍や行政。','日本です。')
+        urls=('https://news.aozora.gr.jp/1','https://site.example/2')
+
+        class Reader:
+            groups=[group]
+            def rows(self,number,columns):
+                return enumerate({"text":text,"url":u} for text,u in zip(texts,urls))
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(source,'shards',return_value=[shard]), \
+                patch.object(external_selection,'verify',return_value={"sentences":3,"sources":3}), \
+                patch.object(external_selection,'resolve',return_value=resolved) as resolve:
+            where=Path(tmp)/'candidate'
+            policy=manifest.initialize(where,settings)
+            (where/'external-selection.json').write_text(json.dumps(companion))
+            entries=[manifest.Entry.from_text(i,0,t.index('。')+1,t) for i,t in enumerate(texts)]
+            with manifest.ShardManifest(where,shard,policy) as handle:
+                handle.write_group(group,entries,visited_rows=2)
+            cache=Path(tmp)/'checkpoints'
+            legacy_program="268e5a46d222cb8013144ab4424d2ede9308a352d3cee0a70294d347195ea867"
+            self.assertEqual(coverage.web_cache_program(),legacy_program)
+            with patch.object(source,'open_shard',return_value=nullcontext(Reader())) as opened:
+                with patch.object(coverage,'web_cache_program',return_value=legacy_program):
+                    report=coverage.assess(where,table,1,checkpoints=cache)
+                self.assertEqual(opened.call_count,1)
+            self.assertEqual(resolve.call_count,1)
+            with patch.object(source,'open_shard',side_effect=AssertionError('replayed cached FineWeb2')):
+                self.assertEqual(coverage.assess(where,table,1,checkpoints=cache),report)
+                subreport=coverage.assess(where,table,1,numbers=[0],checkpoints=cache)
+                self.assertNotIn('assembled_coverage',subreport)
+                self.assertEqual(resolve.call_count,2)
+            full=report['assembled_coverage']
+            self.assertEqual(report['sentences_replayed'],2)
+            self.assertEqual(report['reading_and_genre_probes']['long_form/六倍']['occurrences'],0)
+            self.assertEqual(full['combined']['sentences_replayed'],5)
+            self.assertEqual(full['combined']['contributing_documents'],5)
+            self.assertEqual(full['external']['publisher_sites'],['aozora.gr.jp','slib.net'])
+            self.assertEqual(full['external']['selection_sha256'],settings['external_selection_sha256'])
+            self.assertEqual(full['external']['contributing_works'],3)
+            changes=full['external_form_and_probe_contributions']
+            self.assertEqual(changes['pair/日本']['combined'],{'occurrences':5,'documents':5,'sites_capped_at_four':3})
+            self.assertEqual(changes['pair/日本']['external']['sites_capped_at_four'],2)
+            self.assertEqual(changes['pair/六倍']['combined'],{'occurrences':2,'documents':2,'sites_capped_at_four':1})
+            self.assertEqual(full['newly_observed_reference_forms'],['pair/六倍'])
+            self.assertIn('long_form/六倍',full['newly_observed_probes'])
+            self.assertEqual(full['combined']['reference_forms_in_fewer_than_four_sites']['pair/行政']['occurrences'],0)
+            self.assertNotIn('pair/行政',changes)
+            self.assertEqual(report['reference_forms_in_fewer_than_four_sites']['pair/日本']['sites_capped_at_four'],2)
+            self.assertEqual(full['combined']['tracked_reference_forms']['pair/日本']['selection_per_10000'],6250.0)
+
+    def test_absent_companion_and_wrong_digest_or_inventory(self):
+        import external_selection
+        with tempfile.TemporaryDirectory() as tmp:
+            where=Path(tmp)
+            with patch.object(external_selection,'resolve',side_effect=AssertionError('unbound companion fetched')):
+                extra=coverage.external_counts(where,{},{"sentences":7},set())
+                from collections import Counter
+                base={"sentences_replayed":7, "contributing_documents":3, "documents_without_hostname":0}
+                empty=coverage.assembled_metrics({"frequent":{}},Counter(),Counter(),{},base,extra)
+                self.assertEqual(empty['combined']['sentences_replayed'],7)
+                self.assertEqual(empty['combined']['contributing_documents'],3)
+                self.assertEqual(empty['newly_observed_reference_forms'],[])
+                self.assertEqual(extra[3],{'selection_sha256':None,'sentences_replayed':0,
+                                          'contributing_works':0,'publisher_sites':[]})
+                with self.assertRaisesRegex(ValueError,'totals'):
+                    coverage.external_counts(where,{},{"sentences":7,"total_sentences":8},set())
+                (where/'external-selection.json').write_text('{}')
+                with self.assertRaisesRegex(ValueError,'policy'):
+                    coverage.external_counts(where,{'external_selection_sha256':'bad'},{"sentences":7},set())
+            (where/'external-selection.json').unlink()
+            with self.assertRaises(FileNotFoundError):
+                coverage.external_counts(where,{'external_selection_sha256':'bad'},{"sentences":7},set())
 
 
 if __name__ == '__main__':

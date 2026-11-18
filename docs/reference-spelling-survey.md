@@ -31,3 +31,16 @@ A source may appear under several terms in the search counts. A domain can host 
 Independent range reads verified all eight sentence digests and complete-source and publisher fingerprints. The source row groups for all eight are outside both the qualified candidate-03 and polished candidate-04 sampling frames. The eight approved occurrences therefore add new source contexts even if the same spellings occur elsewhere in those candidates. Full-collection term frequencies have a different denominator.
 
 Each of the eight exact terms also appears in the licensed 2011 core, in two to seven distinct source samples per term. Across all 1,980 core samples, **none of the eight approved sentences** matched a normalized core substring. None matched even the local window consisting of the term and up to 15 characters on each side. This checks the immediate wording for duplication while preserving the licensed text locally. [Aggregate source search and comparison](spelling-rescue.json)
+
+## Coverage of the assembled selection
+
+The coverage report preserves its existing top-level fields for the FineWeb2 Japanese selection, including FineWeb2 supplements. Its `measurement_population` identifies those selected centers. A complete run additionally returns `assembled_coverage`. A partial shard run describes only the specified web shards. The web counters and host witnesses are collected once. Existing per-shard checkpoints remain usable for the same policy, reference, probes and web-counting implementation.
+
+| Field inside `assembled_coverage` | Meaning |
+| --- | --- |
+| `external` | Canonical companion digest, number of replayed centers, number of contributing works and distinct original publisher sites. |
+| `combined` | Selection totals, BCCWJ form support, scarce forms, tracked frequencies, contrasts and reading/genre probes across both strata. |
+| `external_form_and_probe_contributions` | Every reference form and probe found in an external center, with separate FineWeb2, external, and combined occurrence, document and capped-site counts. |
+| `newly_observed_reference_forms`, `newly_observed_probes` | Items with zero selected FineWeb2 occurrences that occur in at least one verified external center. |
+
+The external replay checks the policy’s companion digest and the pinned original bytes, sentence boundaries and surrounding context. Counts use only each selected center. Works provide document support. Publisher hostnames use the same domain grouping as FineWeb2, and overlapping sites count once across both strata, up to the existing cap of four. The v3 companion replay yielded three centers from three works on two sites, `aozora.gr.jp` and `slib.net`. One selected center contained `六倍`. Whether that occurrence fills a gap in the web stratum depends on the complete FineWeb2 result. [Coverage runner](../scripts/coverage_final.py) · [Three-work companion](external-selection-v3.json)

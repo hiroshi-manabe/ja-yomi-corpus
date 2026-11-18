@@ -91,7 +91,7 @@ def _replay(data, fetch):
         original = raw.decode('shift_jis')
         for span in work['spans']:
             surface = _check_span(raw, original, span)
-            resolved.append({'origin': 'aozora', 'work_id': key, 'start': span['start'],
+            resolved.append({'origin': 'aozora', 'work_id': key, 'source_url': row['テキストファイルURL'], 'start': span['start'],
                              'end': span['end'], 'digest': span['digest'], 'surface': surface})
         found.add(key)
     if found != set(records):

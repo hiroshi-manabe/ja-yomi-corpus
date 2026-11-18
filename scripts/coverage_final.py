@@ -149,6 +149,74 @@ def read_checkpoint(path, plan, shard_digest):
         raise ValueError("Invalid coverage checkpoint") from exc
 
 
+# Legacy checkpoints used the digest of the entire report script. Preserve that
+# key only while the per-shard counting implementation and host cap still match.
+def web_cache_program():
+    import inspect
+    implementation = {"site_limit": SITE_LIMIT, "web_functions": [
+        inspect.getsource(fn) for fn in (forms, site_hash, merge_sites, block_counts)]}
+    fingerprint = hashlib.sha256(manifest.canonical(implementation)).hexdigest()
+    if fingerprint == "02c920a67b5cb762184d3b586dfecf259452ab86979c15fd91bdb8007fa1d683":
+        return "268e5a46d222cb8013144ab4424d2ede9308a352d3cee0a70294d347195ea867"
+    return fingerprint
+
+
+def external_counts(directory, settings, inventory, vocabulary):
+    digest = settings.get("external_selection_sha256")
+    records = []
+    if digest is not None:
+        import external_selection
+        path = directory / "external-selection.json"
+        evidence = json.loads(path.read_bytes())
+        if hashlib.sha256(manifest.canonical(evidence)).hexdigest() != digest:
+            raise ValueError("External coverage input differs from the assembled policy")
+        # resolve verifies reviewed works, original catalogue, whole bytes, offsets,
+        # digest and context. Only the selected center is returned for counting.
+        records = external_selection.resolve(evidence)
+
+    works = defaultdict(Counter)
+    work_sites = {}
+    publishers = set()
+    centers = set()
+    for record in records:
+        work = (record["origin"], record["work_id"])
+        occurrence = (work, record["start"], record["end"])
+        if occurrence in centers:
+            raise ValueError("A verified external center occurs twice in the coverage input")
+        centers.add(occurrence)
+        url = record["source_url"]
+        domain = site_hash(url)
+        if domain is None or work_sites.setdefault(work, domain) != domain:
+            raise ValueError("An external work lacks a consistent original publisher site")
+        publishers.add(register_audit.name_of_site(urlsplit(url).hostname))
+        local = works[work]
+        surface = record["surface"]
+        local.update(f for f in forms(surface) if f in vocabulary)
+        local.update("probe/" + name for name, pattern in FORM_PROBES.items() if pattern.search(surface))
+
+    sentences, documents = len(centers), len(works)
+    expected = (inventory.get("external_sentences", 0), inventory.get("external_sources", 0),
+                inventory.get("total_sentences", inventory["sentences"]))
+    if expected != (sentences, documents, inventory["sentences"] + sentences):
+        raise ValueError("External coverage totals differ from the assembled inventory")
+    counts, support, sites = Counter(), Counter(), {}
+    for work, local in works.items():
+        counts.update(local)
+        support.update(local.keys())
+        for key in local:
+            merge_sites(sites, key, (work_sites[work],))
+    return counts, support, sites, {
+        "selection_sha256": digest, "sentences_replayed": sentences, "contributing_works": documents,
+        "publisher_sites": sorted(publishers),
+    }
+
+
+def measure_key(key, counts, support, sites):
+    observed = sites.get(key, set())
+    return {"occurrences": counts[key], "documents": support[key],
+            "sites_capped_at_four": SITE_LIMIT if observed is None else len(observed)}
+
+
 def assess(directory, table, workers, *, numbers=None, checkpoints=None, coalesce=False):
     if workers < 1:
         raise ValueError("Workers must be positive")
@@ -159,12 +227,15 @@ def assess(directory, table, workers, *, numbers=None, checkpoints=None, coalesc
         raise ValueError("Full-collection coverage requires complete decisions in every shard")
     policy = state["policy_sha256"]
     settings = json.loads((directory / "policy.json").read_bytes())
+    if hashlib.sha256(manifest.canonical(settings)).hexdigest() != policy:
+        raise ValueError("Coverage inventory does not match the loaded selection policy")
     vocabulary = table["frequent"].keys()
+    external = external_counts(directory, settings, state, vocabulary) if numbers is None else None
     cache = None
     if checkpoints is not None:
         import inspect
         import unicodedata
-        rule = {"program":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), "policy":policy,
+        rule = {"program":web_cache_program(), "policy":policy,
                 "reference":hashlib.sha256(manifest.canonical(table)).hexdigest(), "unicode":unicodedata.unidata_version,
                 "probes":{k:[rx.pattern,rx.flags] for k,rx in FORM_PROBES.items()},
                 "upstream_functions":[inspect.getsource(f) for f in (register_audit.name_of_site,
@@ -203,10 +274,24 @@ def assess(directory, table, workers, *, numbers=None, checkpoints=None, coalesc
                 merge_sites(sites,key,observed)
     if numbers is None and sentences != state["sentences"]:
         raise ValueError("Reported coverage count differs from the selection")
-    def summary(k):
-        observed = sites.get(k,set())
-        return {"occurrences":counts[k], "documents":support[k],
-                "sites_capped_at_four":SITE_LIMIT if observed is None else len(observed)}
+    result = {"source": source.REVISION, "policy": policy, "shards": len(shards),
+              "scope": "complete_selection" if numbers is None else "specified_shards",
+              "measurement_population": "fineweb2_japanese_selected_centers",
+              "shard_numbers": [s.number for s in shards],
+              "ordered_logical_hashes_sha256": hashlib.sha256(manifest.canonical(binding)).hexdigest(),
+              "sentences_replayed": sentences, "contributing_documents": documents,
+              "documents_without_hostname": missing,
+              "reference": {k:v for k,v in table.items() if k != "frequent"},
+              **metrics(table, counts, support, sites)}
+    if external is not None:
+        result["assembled_coverage"] = assembled_metrics(table, counts, support, sites, result, external)
+    return result
+
+
+def metrics(table, counts, support, sites):
+    def summary(key):
+        return measure_key(key, counts, support, sites)
+
     by_type = defaultdict(Counter)
     gaps = {}
     for k, (doc_support, weighted) in table["frequent"].items():
@@ -242,14 +327,34 @@ def assess(directory, table, workers, *, numbers=None, checkpoints=None, coalesc
                           "columns":["form","weighted_core_per_10000","selection_per_10000"],
                           "higher_in_core":[item[1:] for item in contrasts[:12] if item[0]<0],
                           "higher_in_selection":[item[1:] for item in reversed(contrasts[-12:]) if item[0]>0]}
-    return {"source":source.REVISION, "policy":policy, "shards":len(shards),
-            "scope":"complete_selection" if numbers is None else "specified_shards",
-            "shard_numbers":[s.number for s in shards],
-            "ordered_logical_hashes_sha256":hashlib.sha256(manifest.canonical(binding)).hexdigest(),
-            "tracked_reference_forms":tracked, "sentences_replayed":sentences, "contributing_documents":documents, "documents_without_hostname":missing,
-            "reference":{k:v for k,v in table.items() if k!="frequent"}, "support_by_type":by_type,
-            "reference_forms_in_fewer_than_four_sites":gaps, "frequency_contrasts":profiles,
-            "reading_and_genre_probes":{k:summary("probe/"+k) for k in sorted(FORM_PROBES)}}
+    return {"tracked_reference_forms": tracked, "support_by_type": by_type,
+            "reference_forms_in_fewer_than_four_sites": gaps, "frequency_contrasts": profiles,
+            "reading_and_genre_probes": {k:summary("probe/"+k) for k in sorted(FORM_PROBES)}}
+
+
+def assembled_metrics(table, web_counts, web_support, web_sites, web_report, external):
+    extra_counts, extra_support, extra_sites, origin = external
+    combined_counts = web_counts + extra_counts
+    combined_support = web_support + extra_support
+    # Do not mutate the web-only witnesses. None means at least SITE_LIMIT distinct sites.
+    combined_sites = {k: (None if v is None else set(v)) for k,v in web_sites.items()}
+    for key, observed in extra_sites.items():
+        merge_sites(combined_sites, key, observed)
+    changes = {k: {
+        "fineweb2": measure_key(k, web_counts, web_support, web_sites),
+        "external": measure_key(k, extra_counts, extra_support, extra_sites),
+        "combined": measure_key(k, combined_counts, combined_support, combined_sites),
+    } for k in sorted(extra_counts)}
+    return {
+        "population": "fineweb2_and_verified_external_selected_centers",
+        "external": origin, "external_form_and_probe_contributions": changes,
+        "newly_observed_reference_forms": [k for k in changes if k in table["frequent"] and not web_counts[k]],
+        "newly_observed_probes": [k.removeprefix("probe/") for k in changes if k.startswith("probe/") and not web_counts[k]],
+        "combined": {"sentences_replayed": web_report["sentences_replayed"] + origin["sentences_replayed"],
+                     "contributing_documents": web_report["contributing_documents"] + origin["contributing_works"],
+                     "documents_without_hostname": web_report["documents_without_hostname"],
+                     **metrics(table, combined_counts, combined_support, combined_sites)},
+    }
 
 
 if __name__ == "__main__":
@@ -269,4 +374,7 @@ if __name__ == "__main__":
                     numbers=numbers, checkpoints=a.checkpoints, coalesce=a.coalesce)
     a.output.parent.mkdir(parents=True, exist_ok=True)
     manifest._publish(a.output, manifest.canonical(result) + b"\n")
-    print(json.dumps({k:result[k] for k in ("sentences_replayed","contributing_documents","support_by_type")}))
+    totals = {k:result[k] for k in ("measurement_population","sentences_replayed","contributing_documents","support_by_type")}
+    if "assembled_coverage" in result:
+        totals["assembled_sentences_replayed"] = result["assembled_coverage"]["combined"]["sentences_replayed"]
+    print(json.dumps(totals))
