@@ -1,0 +1,69 @@
+{
+  "counts": {
+    "ぃ": {
+      "eligible_before_models": 19,
+      "literal_source_documents": 29,
+      "literal_source_matches": 32,
+      "model_eligible_occurrences": 11,
+      "model_eligible_sites": 7,
+      "registered_matches_on_q4_witness_pages": 6,
+      "registered_source_documents": 25,
+      "registered_source_matches": 28,
+      "removed_by_polished_model_or_surface": 8,
+      "short_public_source_matches": 19
+    },
+    "ぅ": {
+      "eligible_before_models": 19,
+      "literal_source_documents": 44,
+      "literal_source_matches": 56,
+      "model_eligible_occurrences": 16,
+      "model_eligible_sites": 10,
+      "registered_matches_on_q4_witness_pages": 12,
+      "registered_source_documents": 39,
+      "registered_source_matches": 49,
+      "removed_by_polished_model_or_surface": 3,
+      "short_public_source_matches": 19
+    },
+    "ぉ": {
+      "eligible_before_models": 22,
+      "literal_source_documents": 42,
+      "literal_source_matches": 60,
+      "model_eligible_occurrences": 15,
+      "model_eligible_sites": 6,
+      "registered_matches_on_q4_witness_pages": 17,
+      "registered_source_documents": 38,
+      "registered_source_matches": 46,
+      "removed_by_polished_model_or_surface": 7,
+      "short_public_source_matches": 22
+    }
+  },
+  "distinct_accepted_sites": 8,
+  "earlier_approved_entries": 57,
+  "evidence_sha256": "5f3b69543d3ee71e6a6e4f34faccbf223e61b333d5d86e60d532a754f0b95165",
+  "judgments": {
+    "ぃ": {
+      "accepted": 3,
+      "fragment": 1,
+      "label": 1,
+      "uncertain": 1
+    },
+    "ぅ": {
+      "accepted": 3,
+      "generic": 1,
+      "label": 1,
+      "privacy": 3
+    },
+    "ぉ": {
+      "accepted": 2,
+      "boundary": 1,
+      "fragment": 1,
+      "privacy": 1
+    }
+  },
+  "new_source_sites": 3,
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "rows": 11104,
+  "seed": "terminal-iuo-20261119-v1",
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_character_limit": 4500
+}

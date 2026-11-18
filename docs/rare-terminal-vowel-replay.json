@@ -1,0 +1,15 @@
+{
+  "earlier_approved_entries": 57,
+  "evidence_sha256": "5f3b69543d3ee71e6a6e4f34faccbf223e61b333d5d86e60d532a754f0b95165",
+  "kanji_centers": 8,
+  "original_q5_matches": 0,
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "sites": 8,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "terminal_glyphs": {
+    "ぃ": 3,
+    "ぅ": 3,
+    "ぉ": 2
+  },
+  "verified_in_assembly": 8
+}
