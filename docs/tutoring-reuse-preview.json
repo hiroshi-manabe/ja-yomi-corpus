@@ -1,0 +1,107 @@
+{
+  "entries_sha256": "7d1e1731504331bf2a7e391bb5d7b2fa3e90df9c1bc5550e53def9dbf994dfde",
+  "format": "ja-yomi-verified-tutoring-occurrences-v1",
+  "implementation_sha256": "fd734f6c9e28162d618e1d874fb13f44062d7a2245b5ccd07b01d4b1afe59bcf",
+  "includes_reserved_groups": false,
+  "inventory_sha256": "5f37c73587219338f8599e05c6d8a5070e8582d667339cfc591a8ab0d0cd084f",
+  "matched_occurrences": 1,
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "postal_zip_sha256": "db92fcf624bb7280e6f51900aebe03adeafbd168796e59412dbc22a80abb85b9",
+  "registry_sha256": "d55dd675aa149d540bc88eb9996094fe3a7b0798c58ff40b0b444a3af6eedde9",
+  "scanned": 195369,
+  "scanned_groups": 387,
+  "shard_receipt_root": "5f37c73587219338f8599e05c6d8a5070e8582d667339cfc591a8ab0d0cd084f",
+  "shard_summaries": [
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "d14aedd3c59d325421791d033d7c9ab7042ea102f806d165c43ffb8ad41cc13d",
+      "matched_occurrences": 0,
+      "number": 0,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21726
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "0216281d129ec3b56f8c83c96afb0964d7f99219b4fcc8a7d81c7ae1dd7c2ccb",
+      "matched_occurrences": 0,
+      "number": 1,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21652
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "4a6bca187f93c3009b7dc9b9f800ad533a3304de5a5d2d7ec92d6557a5b49089",
+      "matched_occurrences": 0,
+      "number": 2,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21692
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "07e18ef88f743ac190d39feba3a5c4c37e3b0dfd33394569e449451bc6f04502",
+      "matched_occurrences": 0,
+      "number": 3,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21836
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "384cae50adc3173b345670ae1b82849d52069db27ed1c5b4bc10c6a70896d2cc",
+      "matched_occurrences": 0,
+      "number": 4,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21470
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "821abc99d0cbfef16451371a37f76b22b15d3db10768fb4fa223b5a3e8653ce5",
+      "matched_occurrences": 0,
+      "number": 5,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21665
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "ea990ed09d969be19a98c094af5a6779cdc5356278bce393268b7df1d4494031",
+      "matched_occurrences": 0,
+      "number": 6,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21896
+    },
+    {
+      "entries_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "localized_introduction": 0,
+      "logical_sha256": "d6695711622b29b967e81b6e09c1a9a0eb6ceb56358e731c103ff01b235ddb91",
+      "matched_occurrences": 0,
+      "number": 7,
+      "repeated_later_promotion": 0,
+      "scanned_occurrences": 21872
+    },
+    {
+      "entries_sha256": "eeea8420ff1b5c2925e120a112e814b55ed1d551cd1ee9e819db3ad48ec0a399",
+      "localized_introduction": 0,
+      "logical_sha256": "efa9f2e8fae34dc2e3ee56b6e23337efe432df9f8f63393b04dbc271e5a19dd5",
+      "matched_occurrences": 1,
+      "number": 8,
+      "repeated_later_promotion": 1,
+      "scanned_occurrences": 21560
+    }
+  ],
+  "shards": 9,
+  "shortlist_documents": 1,
+  "shortlist_occurrences": 1,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "surface_index_sha256": "2ffdf5e0aa2e74153bc609db7bacd68479fad507f8882552a1a5badeb487434e",
+  "verified": {
+    "localized_introduction": 0,
+    "public_shortlist_documents": 1,
+    "repeated_later_promotion": 1
+  }
+}
