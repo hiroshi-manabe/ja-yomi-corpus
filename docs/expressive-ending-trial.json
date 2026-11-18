@@ -1,0 +1,173 @@
+{
+  "columns": [
+    "occurrences",
+    "documents",
+    "coarse_sites"
+  ],
+  "forms": [
+    "small_tsu_at_end",
+    "hiragana_plus_length_mark_at_end",
+    "hiragana_plus_small_vowel_at_end"
+  ],
+  "q4": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "q5": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "review_draw_sha256": "6a777659f896232a23fca9adf60fab0867f451463334415780d186624d160078",
+  "reviewed": 61,
+  "rows": 11104,
+  "second_verdicts": {
+    "grammar": {
+      "hiragana_plus_length_mark_at_end": {
+        "u": 12
+      },
+      "hiragana_plus_small_vowel_at_end": {
+        "u": 12
+      },
+      "small_tsu_at_end": {
+        "u": 1
+      }
+    },
+    "unrestricted_only": {
+      "hiragana_plus_length_mark_at_end": {
+        "b": 3,
+        "n": 2,
+        "u": 7
+      },
+      "hiragana_plus_small_vowel_at_end": {
+        "b": 4,
+        "u": 8
+      },
+      "small_tsu_at_end": {
+        "b": 4,
+        "i": 2,
+        "m": 1,
+        "u": 5
+      }
+    }
+  },
+  "seed": 20261119947,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "stages": {
+    "all_matching": {
+      "hiragana_plus_length_mark_at_end": [
+        1141,
+        446,
+        236
+      ],
+      "hiragana_plus_small_vowel_at_end": [
+        388,
+        202,
+        95
+      ],
+      "small_tsu_at_end": [
+        206,
+        130,
+        68
+      ]
+    },
+    "all_matching_final_checks": {
+      "hiragana_plus_length_mark_at_end": [
+        1114,
+        434,
+        229
+      ],
+      "hiragana_plus_small_vowel_at_end": [
+        374,
+        194,
+        90
+      ],
+      "small_tsu_at_end": [
+        200,
+        124,
+        63
+      ]
+    },
+    "alternate_doc_cap3": {
+      "hiragana_plus_length_mark_at_end": [
+        57,
+        53,
+        35
+      ],
+      "hiragana_plus_small_vowel_at_end": [
+        25,
+        22,
+        14
+      ],
+      "small_tsu_at_end": [
+        1,
+        1,
+        1
+      ]
+    },
+    "alternate_final_checks": {
+      "hiragana_plus_length_mark_at_end": [
+        100,
+        71,
+        44
+      ],
+      "hiragana_plus_small_vowel_at_end": [
+        50,
+        39,
+        24
+      ],
+      "small_tsu_at_end": [
+        1,
+        1,
+        1
+      ]
+    },
+    "alternate_guarded": {
+      "hiragana_plus_length_mark_at_end": [
+        103,
+        73,
+        44
+      ],
+      "hiragana_plus_small_vowel_at_end": [
+        50,
+        39,
+        24
+      ],
+      "small_tsu_at_end": [
+        2,
+        2,
+        2
+      ]
+    }
+  },
+  "totals": {
+    "actual_q5_witness": 594,
+    "cleared_q4_pages": 3129,
+    "source_fragments": 147892
+  },
+  "verdicts": {
+    "grammar": {
+      "hiragana_plus_length_mark_at_end": {
+        "b": 1,
+        "u": 11
+      },
+      "hiragana_plus_small_vowel_at_end": {
+        "m": 1,
+        "n": 1,
+        "u": 10
+      },
+      "small_tsu_at_end": {
+        "u": 1
+      }
+    },
+    "unrestricted_only": {
+      "hiragana_plus_length_mark_at_end": {
+        "b": 3,
+        "n": 2,
+        "u": 7
+      },
+      "hiragana_plus_small_vowel_at_end": {
+        "b": 3,
+        "u": 9
+      },
+      "small_tsu_at_end": {
+        "b": 5,
+        "i": 2,
+        "u": 5
+      }
+    }
+  }
+}
