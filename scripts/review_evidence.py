@@ -65,6 +65,21 @@ def pack(selection, decision, reports):
     if not expected.issubset(context['panels']) or not context['audit_rule_hashes']:
         raise ValueError('Contextual review lacks its review pools or auditor identity')
     check_panels(context['panels'])
+    if 'global_retained_draw' in context:
+        draw = context['global_retained_draw']
+        counts = ('total_occurrences', 'eligible_after_prior_review', 'excluded_by_prior_review', 'drawn')
+        if (any(type(draw.get(k)) is not int or draw[k] < 0 for k in counts)
+                or draw['total_occurrences'] != inventory['sentences']
+                or draw['eligible_after_prior_review'] + draw['excluded_by_prior_review'] != draw['total_occurrences']
+                or draw['drawn'] != context['panels']['retained']['drawn']
+                or draw['drawn'] > draw['eligible_after_prior_review']):
+            raise ValueError('Fresh retained population differs from its inventory or reviewed panel')
+        if 'supplement_sha256' in settings:
+            approvals = audit.supplemental_approvals(selection, settings)
+            if context.get('prior_supplement_review') != {
+                    'supplement_sha256': settings['supplement_sha256'],
+                    'distinct_documents': len({entry['row'] for entry in approvals})}:
+                raise ValueError('Fresh review is missing the bound supplemental pages')
     if 'register_composition' in context:
         import register_composition
         register_composition.validate(context['register_composition'], context['panels'])

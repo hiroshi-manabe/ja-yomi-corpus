@@ -322,6 +322,8 @@ class ReleaseTest(unittest.TestCase):
         chosen = {'retained':[(2,0)], 'quality_excluded':[(3,0)], 'line_wrap_excluded':[(0,0)], 'locality_excluded':[],
                   'document_cap_omitted':[], 'downstream_quality_excluded':[], 'identical_surface_omitted':[]}
         meta = {'scope':'actual_complete_manifest', 'total_fineweb2_retained':1, 'policy_sha256':policy,
+                'global_retained_draw':{'total_occurrences':1, 'eligible_after_prior_review':1,
+                                        'excluded_by_prior_review':0, 'drawn':1, 'draw_seed':100},
                 'inventory_sha256':release._id(inventory), 'audit_rule_hashes':{'fixture':'b'*64},
                 'external_stratum':audit.external_population(directory,settings,inventory),
                 'global_line_wrap_draw':{'proof_sha256':release._id(boundary)},
@@ -348,6 +350,10 @@ class ReleaseTest(unittest.TestCase):
         reports = dict(zip(review_evidence.FILES,(context,coverage,literary),strict=True))
         with self.assertRaisesRegex(ValueError,'explicit decision'):
             review_evidence.pack(directory,{**decisions, 'decision':'hold'},reports)
+        bad = copy.deepcopy(reports)
+        bad['context-review.json']['global_retained_draw']['eligible_after_prior_review'] = 0
+        with self.assertRaisesRegex(ValueError,'Fresh retained population'):
+            review_evidence.pack(directory,decisions,bad)
         bad = copy.deepcopy(reports)
         bad['context-review.json']['panels']['quality_excluded']['receipts'] = [{'verdict':'privacy'}]
         with self.assertRaisesRegex(ValueError,'privacy panel'):
