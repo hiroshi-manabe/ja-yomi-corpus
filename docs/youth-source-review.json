@@ -1,0 +1,60 @@
+{
+  "seeds": [
+    20261119591,
+    20261119592
+  ],
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "sampler": {
+    "blocks_per_seed": 24,
+    "block_width": 384,
+    "blind_seed": 20261119594
+  },
+  "policy_sha256": "8b69ce6827b4f663cdba56ef51e2329d00bc1172311e90c84b3400a850687351",
+  "counts": {
+    "source": 18432,
+    "school_relationship_with_body": 316,
+    "eligible_with_both_topics": 119,
+    "diagnostic_all": 8,
+    "diagnostic_eligible": 2
+  },
+  "sample": {
+    "fiction_or_mixed_controls": 8,
+    "other_school_relationship_controls": 12,
+    "near_miss_eligible": 12,
+    "diagnostic_eligible": 2,
+    "diagnostic_already_omitted": 6
+  },
+  "blind_verdicts": {
+    "fiction_or_mixed_controls": {
+      "F": 8
+    },
+    "other_school_relationship_controls": {
+      "F": 3,
+      "G": 6,
+      "D": 2,
+      "U": 1
+    },
+    "near_miss_eligible": {
+      "G": 10,
+      "U": 2
+    },
+    "diagnostic_eligible": {
+      "U": 1,
+      "F": 1
+    },
+    "diagnostic_already_omitted": {
+      "G": 2,
+      "F": 1,
+      "U": 2,
+      "D": 1
+    }
+  },
+  "reference_event": {
+    "prior_preflight_items": 120,
+    "stage_routed_single_referred_source": true,
+    "independent_whole_source_disposition": "actual private school-age correspondence; reasonable identification unresolved",
+    "stored_referred_source_locators": false
+  },
+  "implementation_decision": "Optional conservative referral before automatic retention. A positive is neither evidence of identifiable disclosure nor whole-corpus privacy clearance.",
+  "audit_limits": "Targeted relationship-bearing source fragment; may be outside the retained coordinates. Topic controls can contain adult life accounts because the school and relationship signals may belong to different subjects or stages of life."
+}

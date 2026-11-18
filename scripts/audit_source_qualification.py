@@ -133,7 +133,7 @@ def summarize(pages, stage, samples, labels=None):
             'draw_sizes': dict(Counter(g for g, _, _ in samples)), 'verdicts': reviews}
 
 
-def private_review(pages, samples):
+def private_review(pages, samples, signals=None):
     """A transient, locally pseudonymized read. Write only aggregate verdicts."""
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         raise SystemExit('Context review requires an interactive private terminal')
@@ -164,8 +164,10 @@ def private_review(pages, samples):
             rendered.append(s)
         return re.sub(r'(〔[^〕]+〕)(?:\1)+', r'\1', ''.join(rendered))
 
-    def display(p, i, wide):
+    if signals is None:
         signals = (context.SENSITIVE, context.ILLNESS, context.TREATMENT, context.PROFILE)
+
+    def display(p, i, wide):
         hits = [j for j, o in enumerate(p) if any(rx.search(o.text) for rx in signals)]
         anchor = min(hits, key=lambda j: abs(i-j), default=0)
         radius = 3 if wide else 1
