@@ -172,6 +172,16 @@ def additional_final_reservations(settings, approvals=()):
     return rows
 
 
+def final_review_history(base, base_settings, settings, approvals):
+    from context_review_history import reserved_rows as contextual_rows
+    from supplement_review_frames import reserved_rows as discovery_rows
+    historical = prior_review_rows(base, base_settings)
+    historical.update(additional_final_reservations(settings, approvals))
+    historical.update(contextual_rows())
+    historical.update(discovery_rows())
+    return historical
+
+
 def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False,additional_exclusions=()):
     group_id,gen=frame_group(shard,settings,final=final,prospective=prospective)
     amount=PROSPECTIVE_PER_SHARD if prospective else PER_SHARD
@@ -567,8 +577,8 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
         meta['audit_rule_hashes']['audit_precision_eligibility.py']=hashlib.sha256(
             Path(__file__).with_name('audit_precision_eligibility.py').read_bytes()).hexdigest()
     if final:
-        historical=prior_review_rows(base,base_settings)
-        historical.update(additional_final_reservations(settings, approvals))
+        historical = final_review_history(base, base_settings, settings, approvals)
+        meta['prior_source_rows_sha256'] = hashlib.sha256(manifest.canonical(sorted(historical))).hexdigest()
         if approvals:
             meta['prior_supplement_review'] = {'supplement_sha256': settings['supplement_sha256'],
                                                'distinct_documents': len({item['row'] for item in approvals})}
@@ -766,7 +776,8 @@ def main():
     if args.locality_mask:
         if json.loads((args.locality_mask/'proof.json').read_bytes()) != final_settings['pre_cap_locality']:
             p.error('The locality ledger does not match the supplied final policy')
-    extra_reservations = additional_final_reservations(final_settings, supplemental_approvals(args.final, final_settings))
+    extra_reservations = (final_review_history(args.base, config, final_settings, supplemental_approvals(args.final, final_settings))
+                          if args.final else set())
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective,additional_exclusions=extra_reservations)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
                  precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python,

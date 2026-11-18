@@ -15,6 +15,13 @@ import source_snapshot as source
 
 
 class FinalAuditTest(unittest.TestCase):
+    def test_combined_review_history_covers_searches_and_approved_pages(self):
+        with (patch.object(audit, 'prior_review_rows', return_value={21, 22}),
+              patch('context_review_history.reserved_rows', return_value=frozenset({22, 23})),
+              patch('supplement_review_frames.reserved_rows', return_value=frozenset({24}))):
+            history = audit.final_review_history(None, {}, {}, [{'row': 25}, {'row': 25}])
+        self.assertEqual(history, {21, 22, 23, 24, 25})
+
     def test_final_review_reserves_entire_pages_from_the_bound_supplement(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

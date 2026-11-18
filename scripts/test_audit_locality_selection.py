@@ -126,6 +126,8 @@ class LocalityAuditTest(unittest.TestCase):
             change(tutoring_reuse, "matched_spans", side_effect=lambda rec,_:{
                 (parts[r].start,parts[r].end):"localized_introduction" for r in (1,2,3) if rec["text"]==raw[r]})
             change(audit, "prior_review_rows", return_value=set())
+            stack.enter_context(patch('context_review_history.reserved_rows', return_value=frozenset()))
+            stack.enter_context(patch('supplement_review_frames.reserved_rows', return_value=frozenset()))
             change(audit, "fresh_retained_frame", return_value=(inv, [spans[4]],
                 {"total_occurrences": 1, "eligible_after_prior_review": 1, "excluded_by_prior_review": 0,
                  "drawn": 1, "draw_seed": audit.FINAL_DRAW_SEED + 11}))

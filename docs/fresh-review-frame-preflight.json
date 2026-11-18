@@ -1,0 +1,24 @@
+{
+  "approved_web_documents": 63,
+  "approved_web_documents_outside_prior_reservation_before_fix": 18,
+  "final_rejection_frame_documents": 2100,
+  "fixed_final_rejection_groups": 175,
+  "independently_matched_ordered_upstream_occurrences": 120,
+  "minimum_eligible_documents_in_fixed_group": 1000,
+  "overlap_with_prior_review": 0,
+  "polished_inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+  "polished_policy_sha256": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "polished_population": {
+    "draw_seed": 20261119943,
+    "drawn": 120,
+    "eligible_after_prior_review": 3473767,
+    "excluded_by_prior_review": 23315,
+    "total_occurrences": 3497082
+  },
+  "prior_source_rows": 174738,
+  "prior_source_rows_before_fix": 25133,
+  "prior_source_rows_sha256": "dd65a39155e6bcfd72f89f193020ef424b696f6988a15af3ffd79ae895a25a6c",
+  "scope": "completed_upstream_polished_inventory_and_metadata_only_final_rejection_frame",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_texts_opened": 0
+}
