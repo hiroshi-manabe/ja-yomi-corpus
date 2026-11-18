@@ -32,3 +32,42 @@ python -B scripts/find_hoshizora_adult_work.py "$HOME/Library/Application Suppor
 ```
 
 The ordered baseline-checkpoint digest was `71f6467d5b8adb5f70b74c2f8e9b4159a7a480b75bd0f0acf65da5f6bc1f6f8b`. The known external adult work was also recovered as a positive control using both its archived story text and its publisher EPUB. No source pages or publisher editions were saved by this study.
+
+## Read-only check against the final assembly
+
+From the project root, run this once the final selection has an `assembly.json` completion receipt. It opens shard 133 read-only, verifies the selected group’s checksum, and prints the number of retained sentences from the story and whether the exact reviewed sentence is among them. It needs no network connection.
+
+```sh
+python -B - <<'PY'
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "scripts")
+import audit_final_selection as audit
+import selection_manifest as manifest
+import source_snapshot as source
+
+state = Path.home() / "Library/Application Support/ja-yomi-corpus"
+final = state / "release-candidate-01/candidates"
+receipt = state / "literary-frame/expanded-v2/reviewed-ordinary-fiction.json"
+entry = json.loads(receipt.read_bytes())
+settings, policy = audit.policy(final)
+completed = json.loads((final / "assembly.json").read_bytes())
+if (settings.get("method") != "limit_identical_surfaces"
+        or completed.get("policy_sha256") != policy or completed.get("complete_shards") != 175):
+    raise ValueError("Expected the completed final occurrence-capped assembly")
+row = entry["row"]
+shard = source.shards()[133]
+if not shard.first_row <= row < shard.first_row + shard.rows:
+    raise ValueError("Private receipt does not belong to shard 133")
+with manifest.ShardManifest(final, shard, policy, readonly=True) as handle:
+    group, = handle.db.execute(
+        "SELECT group_id FROM groups WHERE first_row <= ? AND first_row + rows > ?", (row, row)
+    ).fetchone()
+    _, selected = audit.block(handle, group)
+found = [e for e in selected if e.row == row]
+target = manifest.Entry(row, entry["start"], entry["end"], bytes.fromhex(entry["digest"]))
+print(json.dumps({"selected_from_story": len(found), "reviewed_sentence_selected": target in found}))
+PY
+```
