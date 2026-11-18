@@ -59,13 +59,17 @@ def load_supplements(paths):
     return merged
 
 
-def _resolve_supplements(path, base, policy):
+def _resolve_supplements(path, base, policy, *, model_directory=None):
     """Replay approved additions and ensure every source row in each extra group is accounted for."""
     if path is None:
         return {}, {}
     from passage_methods import source_fragments
     from privacy_context import withheld_fragment_indices
     base_settings = json.loads((base / 'policy.json').read_bytes())
+    precision = None
+    if base_settings.get("method") == "precision_refinement":
+        import precision_policy
+        precision = precision_policy.load(base_settings,model_directory=model_directory)
     qualified = 'source_qualification_sha256' in base_settings
     if qualified:
         import source_qualification
@@ -147,6 +151,8 @@ def _resolve_supplements(path, base, policy):
                         reasons = surface_polish.reasons(text, parts, withheld)
                         withheld = set(withheld) | {i for i, hits in reasons.items()
                                                    if hits & surface_polish.SELECTED_REASONS}
+                    if precision is not None and precision.choose(record,by_row[row]) != by_row[row]:
+                        raise ValueError('A supplemental occurrence failed a final precision check')
                     available = {(p.start,p.end) for i,p in enumerate(parts) if i not in withheld}
                     for e in by_row[row]:
                         if (e.start,e.end) not in available:
@@ -240,7 +246,7 @@ def _allowed(db, entries):
     return [e for e in entries if e.digest not in allowed or _coordinate(e) in allowed[e.digest]]
 
 
-def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=None):
+def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=None, model_directory=None):
     if limit < 1:
         raise ValueError('Retain at least one occurrence of each eligible surface')
     if base.resolve() == destination.resolve() or (destination / 'freeze.json').exists():
@@ -248,7 +254,7 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
     settings = json.loads((base / 'policy.json').read_bytes())
     policy = hashlib.sha256(manifest.canonical(settings)).hexdigest()
     inventory = manifest._inventory(base, policy, False)
-    additions, evidence = _resolve_supplements(supplements, base, policy)
+    additions, evidence = _resolve_supplements(supplements, base, policy, model_directory=model_directory)
     supplement_groups = defaultdict(list)
     for shard, group in sorted(additions):
         supplement_groups[str(shard)].append(group)
@@ -302,8 +308,10 @@ def main():
     parser.add_argument('--seed', type=int, default=SEED)
     parser.add_argument('--supplements', type=Path, action='append', help='Verified supplement set; repeat to combine sets')
     parser.add_argument("--external-selection", type=Path, help="Approved independently published literary selection")
+    parser.add_argument("--model-directory", type=Path, help="Local precision-model assets when required by the policy")
     args = parser.parse_args()
-    print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements, external=args.external_selection)))
+    print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements, external=args.external_selection,
+                              model_directory=args.model_directory)))
 
 
 if __name__ == '__main__':

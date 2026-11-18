@@ -73,3 +73,20 @@ The next candidate replays the same base frame and capped input from `5d67c86`. 
 The two additional boundary checks mask fragments that split a quotation from its reporting clause or fuse two utterances at an informal ending. The surrounding passage is assessed again with defective fragments hidden. Each resulting occurrence still has the original Unicode offsets and sentence fingerprint. A source referral leaves no selected occurrence for that page.
 
 Reproduce this stage in a separate candidate directory with the preceding qualified-stage command, adding `--final-checks`. Its policy fingerprint is `0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d`. The complete frame, final selection and quality-review evidence have different fingerprints.
+
+## Compare quality and source diversity before the last pass
+
+A separate prospective review of the polished rule found 75 clearly usable centers in 90 retained occurrences. Four occurrences came from three public spam pages. Some errors also involved mistranslation, typing and broken sentence boundaries. Two occurrences prompted unresolved privacy referrals. The 40 randomly sampled quality omissions included 22 usable sentences. These draws used new source rows in all 175 shards. [Prospective quality and scope](final-selection-audit.md)
+
+The next pass adds two youth-correspondence checks and one check for a signed or profiled account of consequential physical impairment, which can make an otherwise ordinary passage point to a sensitive disclosure. In the independent trials the original youth check added zero exclusions among 15,849 already-qualified pages. After correcting a false match on a conversational verb ending, the injury check added zero among 12,511 already-qualified pages, while still detecting the known signed personal account. Neither sample estimates privacy recall. [Youth comparison](correspondence-review.md) · [Linked medical history](linked-health-review.md)
+
+For spam, a cheap repetition check decides which pages need the local Japanese language model. The model compares a sentence with its real predecessor and a different passage on the same page. Under the selected setting, 91 of 383 prospective sources required inference and 38 of those were declined. In the 87 previously judged occurrences on sources remaining after the two precautionary referrals, clear defects moved from 12/87 to 6/69 and obvious spam from four to zero. The improvement estimate is uncertain, and these judgments come from one bounded panel. Withholding all high-repetition pages or sampling just some of them lost additional usable medical, technical and informal material without removing any further clear defect in that panel. [Language-model comparison](general-fluency-study.md) · [Verified model execution](projected-lm-trial.md)
+
+Six confirmed poor-quality public pages, one isolated grammatical error and repeated sales copy on supplier-directory pages are covered by separate evidence. Each of four source-reviewed additions that the language model would decline is accepted at its exact original sentence offsets. They cover a clinical definition, an aggregate survey, a literary synopsis and a historical public figure. All individual privacy and known-source checks also apply to these occurrences. [Commercial text audit](commercial-context-sample.md)
+
+This precision policy has fingerprint `b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6`. It follows completed shards of the polished source, verifies their receipts and produces a subset at original coordinates. Each source group is committed atomically. The language model requires Python 3.11.13 with ONNX 1.17.0, ONNX Runtime 1.23.2, NumPy 1.26.4 and Tokenizers 0.21.4. The source reader uses PyArrow 18.1.0 and Requests 2.34.2. The model directory holds the pinned Japanese GPT-2 x-small export and tokenizer.
+
+```sh
+python -B scripts/collect_precision.py "$POLISHED_DIR" "$PRECISION_DIR" \
+  --model-directory "$FLUENCY_MODEL_DIR" --follow --workers 3
+```

@@ -82,10 +82,10 @@ Recovery verifies the index hash, every object's byte count and SHA-256, the com
 
 ## Freeze web and literary selections together
 
-Run assembly after the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The external selection contains three sentences from three authors. It includes a 1921 short story, a 1946 essay with the multiplier 六倍, and a 2019 adult romance released by its author under CC0. Their manifest identifies the three editions, source bytes and sentence offsets. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [Contemporary literary source](contemporary-literary-selection.md)
+Run assembly after the precision pass over the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The external selection contains three sentences from three authors. It includes a 1921 short story, a 1946 essay with the multiplier 六倍, and a 2019 adult romance released by its author under CC0. Their manifest identifies the three editions, source bytes and sentence offsets. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [Contemporary literary source](contemporary-literary-selection.md)
 
 ```sh
-python3 scripts/assemble_selection.py "$POLISHED_DIR" "$FINAL_DIR" --max-identical 3 \
+python3 scripts/assemble_selection.py "$PRECISION_DIR" "$FINAL_DIR" --max-identical 3 --model-directory "$FLUENCY_MODEL_DIR" \
   --supplements docs/genre-supplements.json \
   --supplements docs/qualified-topic-supplements.json \
   --supplements docs/spelling-supplements.json \

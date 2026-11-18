@@ -1,0 +1,20 @@
+{
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "page_sha256": {
+    "3033a0266922c82b57c0007e5a7e7363f2149b3384c58f7895ea2f97bbc7e121": "Dating service promoted through interchangeable product slots.",
+    "493949847d72b1a759e941f6eb589b8accf5ffa15cace18adefa852b013d01cb": "Repeatedly malformed grammar across a general treatment explainer.",
+    "799d581aa62c4b718a0c7280a1f49ba83bf2620492b13fa685842202d86e5a87": "Multiple severely unnatural literal translations in a supplier report.",
+    "864e5df61b39637a9d25206fa6369d06d8085ab5f32760f82adb24ffe668d40a": "Unrelated commercial and geographic slots in incoherent parking copy.",
+    "c4c92d3aff162a2102b03d1e0f66548e5d9fd7083d127d2110ee52695c28b9ca": "Skin-care keywords repeatedly inserted into incompatible clauses.",
+    "e7fa4254c95078f19c2657cac337a2cce475a4fe322fd85048bb56d7103e5a33": "Book titles, store names and unrelated product phrases substituted into repeated copy."
+  },
+  "specific_occurrences": [
+    {
+      "page_sha256": "930608e2f6179a05b4210baa1675bbc3269c4354b97de797c0488a7e1f74daaa",
+      "start": 566,
+      "end": 599,
+      "digest": "2ec0eb2ea0803bcd86c749877942fec3",
+      "reason": "An isolated malformed verb ending in an otherwise genuine stock-photo article."
+    }
+  ]
+}

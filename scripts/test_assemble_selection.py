@@ -124,6 +124,11 @@ class TestAssembly(unittest.TestCase):
         with patch.object(source_qualification, 'qualifies_source', return_value=True):
             located, _ = assemble._resolve_supplements(path, self.base, self.policy)
             self.assertEqual([e], next(iter(located.values())))
+            (self.base/'policy.json').write_text(json.dumps({**settings,'method':'precision_refinement'}))
+            with patch('precision_policy.load',return_value=SimpleNamespace(choose=lambda record,entries:[])):
+                with self.assertRaisesRegex(ValueError, 'precision check'):
+                    assemble._resolve_supplements(path, self.base, self.policy)
+            (self.base/'policy.json').write_text(json.dumps(settings))
             item['source_site_sha256'] = 'a' * 64
             path.write_text(json.dumps(evidence))
             with self.assertRaisesRegex(ValueError, 'whole-source review'):

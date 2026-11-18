@@ -1,0 +1,33 @@
+{
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "entries": [
+    {
+      "whole_source_sha256": "25eca4b57774b6eeaddfcdc58e9b28438ed20256a5da00723a3072274d4feea3",
+      "start": 373,
+      "end": 450,
+      "digest": "ec464b851a9472f64fec4c5180a950fb",
+      "purpose": "Aggregate divorce-survey finding with a well-formed sentence."
+    },
+    {
+      "whole_source_sha256": "463fac1f62b86ab258ab070fca91e63244a7991b719c2ac77514406ae918ec4f",
+      "start": 45,
+      "end": 90,
+      "digest": "3ce0658da843317aed3470df4a338197",
+      "purpose": "Published fiction synopsis with a first-person narrator at a comic-book fair."
+    },
+    {
+      "whole_source_sha256": "98025b0a895aaa149c482481c10284be111562fa788b4771d39f73285f7af0b1",
+      "start": 506,
+      "end": 578,
+      "digest": "89ee70c9360c587e1fffb98c8fad8d1f",
+      "purpose": "A coherent country profile naming a former Pakistani president."
+    },
+    {
+      "whole_source_sha256": "b70321ab6314eae1e97d404da1d2f214855171ad0eaaec994c99d79e9f24b222",
+      "start": 792,
+      "end": 824,
+      "digest": "3ed7567e9eae8ec37c59810693a84190",
+      "purpose": "A clinical definition in general reproductive-health education."
+    }
+  ]
+}
