@@ -1,0 +1,157 @@
+{
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "ancestor_source_qualification_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+  "final_personal_source_sha256": "2649d9e28a446eb9192e13df1bfa48c37f7fb987906838405f21b777f100ae24",
+  "candidate_02_sha256": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+  "candidate_03_sha256": "830cdfedeb009c8e473b2d0bb845609847f4edf08a3e443fcb8a8eab72fc2404",
+  "known_source_disposition": {
+    "known_sources": 2,
+    "whole_source_review_hold": 2,
+    "sources_narrow_base": 2,
+    "sources_post_document_cap": 2,
+    "sources_post_qualification_and_campaign": 2,
+    "hypothetical_selected_spans": 4,
+    "source_span_actually_matches_center": 0,
+    "in_production_frame": 0,
+    "frame_excluded_sources": 2,
+    "actual_selected_sources": 0,
+    "actual_selected_spans": 0
+  },
+  "final_controls_on_development_draw": {
+    "fiction_or_mixed_controls": {
+      "kept": {
+        "F": 8
+      }
+    },
+    "other_school_relationship_controls": {
+      "kept": {
+        "F": 3,
+        "G": 6,
+        "U": 1
+      },
+      "flagged": {
+        "D": 2
+      }
+    },
+    "near_miss_eligible": {
+      "kept": {
+        "G": 10,
+        "U": 2
+      }
+    },
+    "diagnostic_eligible": {
+      "kept": {
+        "U": 1,
+        "F": 1
+      }
+    },
+    "diagnostic_already_omitted": {
+      "kept": {
+        "G": 2,
+        "F": 1,
+        "U": 1,
+        "D": 1
+      },
+      "flagged": {
+        "U": 1
+      }
+    }
+  },
+  "independent_checks": [
+    {
+      "counts": {
+        "source_frame": 1536,
+        "source_gate_qualified": 723,
+        "overlay_eligible_sources": 0,
+        "before_spans": 5539,
+        "overlay_eligible_spans": 0
+      },
+      "known_blind_labels": {
+        "source_uniform_remaining": {
+          "kept": {
+            "G": 14,
+            "F": 1
+          }
+        }
+      },
+      "seeds": [
+        20261119545,
+        20261119546,
+        20261119547
+      ]
+    },
+    {
+      "counts": {
+        "source_frame": 1536,
+        "source_gate_qualified": 708,
+        "overlay_eligible_sources": 0,
+        "before_spans": 5323,
+        "overlay_eligible_spans": 0
+      },
+      "known_blind_labels": {
+        "qualified_uniform": {
+          "kept": {
+            "G": 42,
+            "F": 6
+          }
+        },
+        "qualified_sensitive_topic": {
+          "kept": {
+            "G": 14,
+            "F": 2
+          }
+        }
+      },
+      "seeds": [
+        20261119575,
+        20261119576,
+        20261119577
+      ]
+    }
+  ],
+  "final_date_parser_verification": {
+    "blind_changed": 0,
+    "known_sources": 2,
+    "known_final_flagged": 2,
+    "changed_any": 3,
+    "expanded": 0,
+    "narrowed": 3,
+    "ancestor_eligible": 1,
+    "frame_counts": {
+      "20261119545": {
+        "sources": 512
+      },
+      "20261119546": {
+        "sources": 512
+      },
+      "20261119547": {
+        "sources": 512
+      },
+      "20261119575": {
+        "sources": 512
+      },
+      "20261119576": {
+        "sources": 512
+      },
+      "20261119577": {
+        "sources": 512
+      },
+      "20261119591": {
+        "sources": 9216,
+        "different": 1
+      },
+      "20261119592": {
+        "sources": 9216,
+        "different": 2
+      }
+    }
+  },
+  "verdicts": {
+    "G": "General or ordinary",
+    "F": "Public role or fiction",
+    "D": "Clear private, in or near the target",
+    "L": "Clear private elsewhere on source",
+    "U": "Unresolved identifiability or attribution"
+  },
+  "limitations": "Two known cases were used in developing the qualifier. The disjoint comparison frames contained no incremental holds. A selected span and a sensitive passage elsewhere on its source are distinct."
+}
