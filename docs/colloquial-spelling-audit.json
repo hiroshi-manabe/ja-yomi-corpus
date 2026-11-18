@@ -1,0 +1,602 @@
+{
+  "additional": {
+    "columns": [
+      "occurrences",
+      "distinct_documents",
+      "coarse_sites"
+    ],
+    "context_draw": {
+      "exclamation_end": 2,
+      "hiragana_plus_length_mark_at_end": 0,
+      "hiragana_plus_length_mark_before_pause": 2,
+      "hiragana_plus_small_vowel_at_end": 0,
+      "hiragana_plus_small_vowel_before_pause": 2,
+      "parenthesized_laughter": 2,
+      "question_end": 2,
+      "question_exclamation_before_close_quote": 2,
+      "small_tsu_at_end": 0,
+      "small_tsu_before_pause": 0,
+      "source_hiragana_plus_length_mark_at_end": 2,
+      "source_hiragana_plus_small_vowel_at_end": 2,
+      "source_small_tsu_at_end": 2,
+      "terminal_laughter_w": 2
+    },
+    "frame": "additional",
+    "frame_sha256": "5c85ea4240e36e13cbcd48357b2b6224115b1c7d4463e572213ab9b53d91b8c0",
+    "q4": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "q5": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+    "quote_census_documents": 12,
+    "seed": 20261119921,
+    "shards": 9,
+    "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "stages": {
+      "q4": {
+        "all": [
+          2403,
+          1144,
+          861
+        ],
+        "contains_kanji_laugh": [
+          53,
+          48,
+          40
+        ],
+        "contains_quote_pair": [
+          241,
+          195,
+          167
+        ],
+        "contains_small_tsu": [
+          943,
+          672,
+          500
+        ],
+        "exclamation_end": [
+          91,
+          77,
+          59
+        ],
+        "hiragana_plus_length_mark_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_length_mark_before_pause": [
+          2,
+          2,
+          2
+        ],
+        "hiragana_plus_small_vowel_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_small_vowel_before_pause": [
+          5,
+          5,
+          5
+        ],
+        "japanese_period_end": [
+          1990,
+          998,
+          771
+        ],
+        "parenthesized_laughter": [
+          45,
+          40,
+          34
+        ],
+        "punctuation_only": [
+          0,
+          0,
+          0
+        ],
+        "question_end": [
+          121,
+          100,
+          69
+        ],
+        "question_exclamation_before_close_quote": [
+          12,
+          12,
+          11
+        ],
+        "small_tsu_at_end": [
+          0,
+          0,
+          0
+        ],
+        "small_tsu_before_pause": [
+          1,
+          1,
+          1
+        ],
+        "terminal_laughter_w": [
+          27,
+          22,
+          16
+        ]
+      },
+      "q5": {
+        "all": [
+          2157,
+          1024,
+          762
+        ],
+        "contains_kanji_laugh": [
+          53,
+          48,
+          40
+        ],
+        "contains_quote_pair": [
+          207,
+          166,
+          141
+        ],
+        "contains_small_tsu": [
+          857,
+          608,
+          446
+        ],
+        "exclamation_end": [
+          85,
+          73,
+          55
+        ],
+        "hiragana_plus_length_mark_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_length_mark_before_pause": [
+          2,
+          2,
+          2
+        ],
+        "hiragana_plus_small_vowel_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_small_vowel_before_pause": [
+          5,
+          5,
+          5
+        ],
+        "japanese_period_end": [
+          1761,
+          882,
+          674
+        ],
+        "parenthesized_laughter": [
+          45,
+          40,
+          34
+        ],
+        "punctuation_only": [
+          0,
+          0,
+          0
+        ],
+        "question_end": [
+          114,
+          94,
+          64
+        ],
+        "question_exclamation_before_close_quote": [
+          12,
+          12,
+          11
+        ],
+        "small_tsu_at_end": [
+          0,
+          0,
+          0
+        ],
+        "small_tsu_before_pause": [
+          0,
+          0,
+          0
+        ],
+        "terminal_laughter_w": [
+          27,
+          22,
+          16
+        ]
+      },
+      "source_on_q4_contributing_pages": {
+        "all": [
+          58553,
+          1144,
+          861
+        ],
+        "contains_kanji_laugh": [
+          465,
+          212,
+          160
+        ],
+        "contains_quote_pair": [
+          4168,
+          761,
+          592
+        ],
+        "contains_small_tsu": [
+          13903,
+          1104,
+          825
+        ],
+        "exclamation_end": [
+          4052,
+          605,
+          448
+        ],
+        "hiragana_plus_length_mark_at_end": [
+          420,
+          145,
+          97
+        ],
+        "hiragana_plus_length_mark_before_pause": [
+          488,
+          169,
+          113
+        ],
+        "hiragana_plus_small_vowel_at_end": [
+          118,
+          71,
+          40
+        ],
+        "hiragana_plus_small_vowel_before_pause": [
+          208,
+          106,
+          66
+        ],
+        "japanese_period_end": [
+          32780,
+          1134,
+          854
+        ],
+        "parenthesized_laughter": [
+          241,
+          113,
+          87
+        ],
+        "punctuation_only": [
+          71,
+          46,
+          31
+        ],
+        "question_end": [
+          2053,
+          544,
+          401
+        ],
+        "question_exclamation_before_close_quote": [
+          439,
+          207,
+          170
+        ],
+        "small_tsu_at_end": [
+          66,
+          38,
+          24
+        ],
+        "small_tsu_before_pause": [
+          84,
+          48,
+          32
+        ],
+        "terminal_laughter_w": [
+          204,
+          48,
+          34
+        ]
+      }
+    },
+    "totals": {
+      "assessed_rows": 4192,
+      "groups": 62,
+      "q4_saved_occurrences": 2454,
+      "q5_saved_occurrences": 2204
+    }
+  },
+  "primary": {
+    "columns": [
+      "occurrences",
+      "distinct_documents",
+      "coarse_sites"
+    ],
+    "context_draw": {
+      "exclamation_end": 2,
+      "hiragana_plus_length_mark_at_end": 0,
+      "hiragana_plus_length_mark_before_pause": 2,
+      "hiragana_plus_small_vowel_at_end": 0,
+      "hiragana_plus_small_vowel_before_pause": 2,
+      "parenthesized_laughter": 2,
+      "question_end": 2,
+      "question_exclamation_before_close_quote": 2,
+      "small_tsu_at_end": 0,
+      "small_tsu_before_pause": 0,
+      "source_hiragana_plus_length_mark_at_end": 2,
+      "source_hiragana_plus_small_vowel_at_end": 2,
+      "source_small_tsu_at_end": 2,
+      "terminal_laughter_w": 2
+    },
+    "frame": "primary",
+    "frame_sha256": "70e6309128e5b1b0e03ee3d83b62a03bb094bd565ae6da6dd7e88b8b6f364d13",
+    "q4": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "q5": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+    "quote_census_documents": 18,
+    "seed": 20261119921,
+    "shards": 9,
+    "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "stages": {
+      "q4": {
+        "all": [
+          4128,
+          1985,
+          1268
+        ],
+        "contains_kanji_laugh": [
+          93,
+          77,
+          48
+        ],
+        "contains_quote_pair": [
+          411,
+          328,
+          267
+        ],
+        "contains_small_tsu": [
+          1737,
+          1229,
+          761
+        ],
+        "exclamation_end": [
+          149,
+          131,
+          81
+        ],
+        "hiragana_plus_length_mark_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_length_mark_before_pause": [
+          4,
+          4,
+          4
+        ],
+        "hiragana_plus_small_vowel_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_small_vowel_before_pause": [
+          9,
+          9,
+          9
+        ],
+        "japanese_period_end": [
+          3463,
+          1717,
+          1148
+        ],
+        "parenthesized_laughter": [
+          71,
+          58,
+          35
+        ],
+        "punctuation_only": [
+          0,
+          0,
+          0
+        ],
+        "question_end": [
+          224,
+          180,
+          106
+        ],
+        "question_exclamation_before_close_quote": [
+          23,
+          19,
+          17
+        ],
+        "small_tsu_at_end": [
+          0,
+          0,
+          0
+        ],
+        "small_tsu_before_pause": [
+          0,
+          0,
+          0
+        ],
+        "terminal_laughter_w": [
+          56,
+          45,
+          27
+        ]
+      },
+      "q5": {
+        "all": [
+          3660,
+          1758,
+          1100
+        ],
+        "contains_kanji_laugh": [
+          89,
+          74,
+          45
+        ],
+        "contains_quote_pair": [
+          355,
+          285,
+          230
+        ],
+        "contains_small_tsu": [
+          1548,
+          1098,
+          661
+        ],
+        "exclamation_end": [
+          141,
+          123,
+          74
+        ],
+        "hiragana_plus_length_mark_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_length_mark_before_pause": [
+          4,
+          4,
+          4
+        ],
+        "hiragana_plus_small_vowel_at_end": [
+          0,
+          0,
+          0
+        ],
+        "hiragana_plus_small_vowel_before_pause": [
+          9,
+          9,
+          9
+        ],
+        "japanese_period_end": [
+          3028,
+          1505,
+          988
+        ],
+        "parenthesized_laughter": [
+          68,
+          56,
+          33
+        ],
+        "punctuation_only": [
+          0,
+          0,
+          0
+        ],
+        "question_end": [
+          211,
+          169,
+          99
+        ],
+        "question_exclamation_before_close_quote": [
+          22,
+          18,
+          16
+        ],
+        "small_tsu_at_end": [
+          0,
+          0,
+          0
+        ],
+        "small_tsu_before_pause": [
+          0,
+          0,
+          0
+        ],
+        "terminal_laughter_w": [
+          53,
+          43,
+          26
+        ]
+      },
+      "source_on_q4_contributing_pages": {
+        "all": [
+          89339,
+          1985,
+          1268
+        ],
+        "contains_kanji_laugh": [
+          1081,
+          386,
+          210
+        ],
+        "contains_quote_pair": [
+          6528,
+          1281,
+          870
+        ],
+        "contains_small_tsu": [
+          24146,
+          1924,
+          1217
+        ],
+        "exclamation_end": [
+          6506,
+          1077,
+          658
+        ],
+        "hiragana_plus_length_mark_at_end": [
+          721,
+          301,
+          155
+        ],
+        "hiragana_plus_length_mark_before_pause": [
+          837,
+          340,
+          174
+        ],
+        "hiragana_plus_small_vowel_at_end": [
+          270,
+          131,
+          64
+        ],
+        "hiragana_plus_small_vowel_before_pause": [
+          423,
+          193,
+          93
+        ],
+        "japanese_period_end": [
+          52289,
+          1976,
+          1262
+        ],
+        "parenthesized_laughter": [
+          620,
+          209,
+          108
+        ],
+        "punctuation_only": [
+          75,
+          58,
+          40
+        ],
+        "question_end": [
+          3283,
+          909,
+          564
+        ],
+        "question_exclamation_before_close_quote": [
+          734,
+          319,
+          215
+        ],
+        "small_tsu_at_end": [
+          140,
+          92,
+          52
+        ],
+        "small_tsu_before_pause": [
+          178,
+          115,
+          66
+        ],
+        "terminal_laughter_w": [
+          367,
+          110,
+          62
+        ]
+      }
+    },
+    "totals": {
+      "assessed_rows": 6912,
+      "groups": 27,
+      "q4_saved_occurrences": 4210,
+      "q5_saved_occurrences": 3740
+    }
+  }
+}
