@@ -83,14 +83,14 @@ Recovery verifies the index hash, every object's byte count and SHA-256, the com
 
 ## Freeze web and literary selections together
 
-Run assembly after the precision pass over the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The external selection contains three sentences from three authors. It includes a 1921 short story, a 1946 essay with the multiplier 六倍, and a 2019 adult romance released by its author under CC0. Their manifest identifies the three editions, source bytes and sentence offsets. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [Contemporary literary source](contemporary-literary-selection.md)
+Run assembly after the precision pass over the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The external selection contains four sentences from four authors on two sites. Its sources are a 1921 short story, a 1946 essay with the multiplier 六倍, a 2019 adult romance released under CC0, and a 2013 novel released under CC BY 4.0. The manifest carries the editions, offsets and publisher credits, including the attribution and change notice for the 2013 work. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [2019 literary source](contemporary-literary-selection.md) · [2013 literary source](independent-fiction-selection.md)
 
 ```sh
-python3 scripts/assemble_selection.py "$PRECISION_DIR" "$FINAL_DIR" --max-identical 3 --model-directory "$FLUENCY_MODEL_DIR" \
+python3 scripts/assemble_selection.py "$PRECISION_DIR" "$FINAL_DIR" --max-identical 3 --line-wrap-mask "$MASK_DIR" --model-directory "$FLUENCY_MODEL_DIR" \
   --supplements docs/genre-supplements.json \
   --supplements docs/qualified-topic-supplements.json \
   --supplements docs/spelling-supplements.json \
-  --external-selection docs/external-selection-v3.json
+  --external-selection docs/external-selection-v4.json
 ```
 
-Use the project's Python 3.11.13 environment with PyArrow and Requests for source replay. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive and the contemporary work’s archived publication against their source and rights receipts. The policy includes a content digest for the entire external selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the external count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.
+Use the project's Python 3.11.13 environment with PyArrow and Requests for source replay. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive and both contemporary works’ archived publications against their source and rights receipts. The policy includes a content digest for the entire external selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the external count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.

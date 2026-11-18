@@ -29,7 +29,7 @@ python -B scripts/chapter_frame.py "$PRECISION_DIR/policy.json" "$PRIVATE_CHAPTE
   --selection "$FINAL_DIR" --workers 3 --output "$REPORTS/final-chapter-counts.json"
 ```
 
-For the final comparison, the program verifies each complete selection shard, then rereads only URL groups with a baseline match. A page with multiple selected sentences counts once under documents and contributes all its occurrences under sentences. Both reports carry the source and frame fingerprints. The reconciled report also binds the ordered selection shard hashes. Counts apply to the original production frame. The approved web additions outside that frame and the three externally published works have separate provenance. [Counting and replay](../scripts/chapter_frame.py)
+For the final comparison, the program verifies each complete selection shard, then rereads only URL groups with a baseline match. A page with multiple selected sentences counts once under documents and contributes all its occurrences under sentences. Both reports carry the source and frame fingerprints. The reconciled report also binds the ordered selection shard hashes. Counts apply to the original production frame. The approved web additions outside that frame and the four externally published works have separate provenance. [Counting and replay](../scripts/chapter_frame.py)
 
 ### What the upstream URL filter can explain
 

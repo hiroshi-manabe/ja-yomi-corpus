@@ -49,7 +49,7 @@ import selection_manifest as manifest
 import source_snapshot as source
 
 state = Path.home() / "Library/Application Support/ja-yomi-corpus"
-final = state / "release-candidate-01/candidates"
+final = state / "release-candidate-02/candidates"
 receipt = state / "literary-frame/expanded-v2/reviewed-ordinary-fiction.json"
 entry = json.loads(receipt.read_bytes())
 settings, policy = audit.policy(final)
