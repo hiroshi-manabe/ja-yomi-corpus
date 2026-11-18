@@ -1,0 +1,31 @@
+{
+  "scope": "All three occurrences in the approved external companion, before assembly",
+  "selection_sha256": "75908386ad6440988442ed64aad55087db914960b25ef1a8159a8f128e471a43",
+  "reviewer": "One assistant reviewer",
+  "method": "Read each complete center with original text on both sides after checking the source bytes, offsets and paragraph digest. The three centers were shown without titles or source labels. Their literary purposes were known from the earlier project work.",
+  "presentation_order": {
+    "seed": 20261119951,
+    "ordered_surface_digests_sha256": "180392a605b8037979efab28240967a5b21c0316465efa568cf51de0367e3254"
+  },
+  "totals": {"sentences": 3, "works": 3, "authors": 3, "publisher_sites": 2, "usable": 3},
+  "reviews": [
+    {
+      "origin": "hoshizora-bunko",
+      "work_id": "90053",
+      "verdict": "usable",
+      "finding": "Third-person narration forms a complete sentence between two speakers’ turns. The action identifies the two characters and does not contain a dialogue fragment. The publisher EPUB reproduces the sentence in the archived story."
+    },
+    {
+      "origin": "aozora",
+      "work_id": "003254",
+      "verdict": "usable",
+      "finding": "A complete statement opens a paragraph in a public essay about the cost of living. Its parallel figures for water and gas include the exact integer multipliers 十二倍 and 六倍."
+    },
+    {
+      "origin": "aozora",
+      "work_id": "000090",
+      "verdict": "usable",
+      "finding": "A complete sentence of historical fictional narration describes a character’s perception. The spelling 暖い is present in the original. The selected span has intact punctuation and contains no editorial ruby markup."
+    }
+  ]
+}
