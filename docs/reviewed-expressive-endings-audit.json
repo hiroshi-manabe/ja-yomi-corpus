@@ -1,0 +1,53 @@
+{
+  "before_addition": {
+    "hiragana_plus_length_mark_at_end": {
+      "q4_1_q5_1_existing_1": 4,
+      "q4_2_q5_2_existing_2": 3,
+      "q4_3_q5_3_existing_3": 5
+    },
+    "hiragana_plus_small_vowel_at_end": {
+      "q4_1_q5_1_existing_1": 2,
+      "q4_2_q5_2_existing_2": 3,
+      "q4_3_q5_3_existing_3": 2
+    }
+  },
+  "evidence_sha256": "bd4b86c78384a9923ec6515c563376f6a6af92bc8734bfa4a48aab059a4aaeaa",
+  "max_source_characters": 4500,
+  "precision": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "review": {
+    "hiragana_plus_length_mark_at_end": {
+      "accepted": 12,
+      "boundary": 1,
+      "campaign": 2,
+      "malformed": 1,
+      "privacy": 9
+    },
+    "hiragana_plus_small_vowel_at_end": {
+      "accepted": 7,
+      "boundary": 3,
+      "campaign": 1,
+      "privacy": 2
+    }
+  },
+  "sampling_seed": 20261119948,
+  "short_sources_with_new_sites": {
+    "hiragana_plus_length_mark_at_end": 28,
+    "hiragana_plus_small_vowel_at_end": 10
+  },
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "target_sites_per_form": 12,
+  "trial": {
+    "hiragana_plus_length_mark_at_end": {
+      "existing_site_or_span": 23,
+      "no_kanji": 3,
+      "source_over_length": 1,
+      "trial": 57
+    },
+    "hiragana_plus_small_vowel_at_end": {
+      "existing_site_or_span": 8,
+      "no_kanji": 1,
+      "source_over_length": 2,
+      "trial": 25
+    }
+  }
+}

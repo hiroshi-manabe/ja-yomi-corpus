@@ -97,7 +97,7 @@ class FixedFluency:
         return self.rejected
 
 
-def measure(state, *, semantic_model=None, precision_model=None):
+def measure(state, *, semantic_model=None, precision_model=None, on_capped=None):
     semantic_model = semantic_model or state/'models/ruri-v3-30m'
     precision_model = precision_model or state/'models/rinna-gpt2-xsmall-int8'
     q4 = state/'candidate-04-polished/candidates'
@@ -195,7 +195,10 @@ def measure(state, *, semantic_model=None, precision_model=None):
                             if i in eligible: stages.append('alternate_guarded')
                             if e in post_q4 and passes_final:
                                 stages.append('alternate_final_checks')
-                                if (e.start,e.end) in capped: stages.append('alternate_doc_cap3')
+                                if (e.start,e.end) in capped:
+                                    stages.append('alternate_doc_cap3')
+                                    if on_capped:
+                                        on_capped(arm,e,rec,len(byrow[row]),kept[row])
                             for stage in stages: support[stage][arm].append((row,site))
                             if (cohort!='primary' or n>=4) and passes_final:
                                 group = 'grammar' if 'alternate_final_checks' in stages else 'unrestricted_only'
