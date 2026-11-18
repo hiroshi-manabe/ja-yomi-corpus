@@ -1,0 +1,74 @@
+{
+  "original": {
+    "surface_set_sha256": "e9f449571c254fd4568b6877f8f8406ad522cd1fdfe10af5c2cdaf46387b1d7b",
+    "policy_sha256": "5396b9fa015d67278fdb3a1d993cf3b62e0f52ebca5a66b3da2d206eeee1356c",
+    "assessed_rows": 175000,
+    "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "seed": 2026111946,
+    "per_band": 0,
+    "occurrences": 4005443,
+    "distinct_surfaces": 3823514,
+    "bands": {
+      "1": {
+        "occurrences": 3772599,
+        "distinct_surfaces": 3772599
+      },
+      "2-4": {
+        "occurrences": 101217,
+        "distinct_surfaces": 43969
+      },
+      "5-19": {
+        "occurrences": 47969,
+        "distinct_surfaces": 5961
+      },
+      "20+": {
+        "occurrences": 83658,
+        "distinct_surfaces": 985
+      }
+    },
+    "repeated_in_multiple_documents": 41265,
+    "repeated_in_one_document_only": 9650,
+    "omitted_at_each_cap": {
+      "1": 181929,
+      "3": 113743,
+      "8": 83992
+    },
+    "max_occurrences": 4600
+  },
+  "cap_three": {
+    "surface_set_sha256": "e9f449571c254fd4568b6877f8f8406ad522cd1fdfe10af5c2cdaf46387b1d7b",
+    "policy_sha256": "30eb885e6f3b969c5f0fcd53269277edc6d5acfd3181d6eb17d5f6bd1c9c4bfd",
+    "assessed_rows": 175000,
+    "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "seed": 2026111946,
+    "per_band": 0,
+    "occurrences": 3891700,
+    "distinct_surfaces": 3823514,
+    "bands": {
+      "1": {
+        "occurrences": 3772599,
+        "distinct_surfaces": 3772599
+      },
+      "2-4": {
+        "occurrences": 119101,
+        "distinct_surfaces": 50915
+      },
+      "5-19": {
+        "occurrences": 0,
+        "distinct_surfaces": 0
+      },
+      "20+": {
+        "occurrences": 0,
+        "distinct_surfaces": 0
+      }
+    },
+    "repeated_in_multiple_documents": 41265,
+    "repeated_in_one_document_only": 9650,
+    "omitted_at_each_cap": {
+      "1": 68186,
+      "3": 0,
+      "8": 0
+    },
+    "max_occurrences": 3
+  }
+}
