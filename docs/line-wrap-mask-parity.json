@@ -1,0 +1,13 @@
+{
+  "frame_sha256": "0d75cf6d321b79eb2c904cfc17bd45a846eb81e9c9f3f4f5bdc343d73539d23b",
+  "groups": 6,
+  "groups_with_match": 1,
+  "groups_without_match": 5,
+  "matching_occurrences": 1,
+  "max_groups": 24,
+  "ordinal_mismatches": 0,
+  "policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "profile_sha256": "2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89",
+  "saved_occurrences": 2905,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
