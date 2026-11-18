@@ -24,4 +24,4 @@ uv run --python 3.11.13 --with pyarrow==18.1.0 --with requests==2.34.2 \
   python -B scripts/search_fiction_chapters.py
 ```
 
-The full production-frame study compares the URL baseline with actual retained sentence occurrences. A completed precision-shard check found five retained occurrences on two recognized fiction-platform pages. [Production frame and verified first-shard reconciliation](literary-production-frame.md)
+The full production-frame study compares the URL baseline with actual retained sentence occurrences. With the two additional, independently verified publisher patterns, a completed precision-shard check found 18 retained occurrences on seven recognized fiction-platform pages. [Production frame and verified first-shard reconciliation](literary-production-frame.md)

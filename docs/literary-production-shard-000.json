@@ -3,19 +3,23 @@
   "groups": 44,
   "matching_documents": {
     "estar": 1,
-    "hameln": 3
+    "hameln": 3,
+    "hoshizora-work": 2,
+    "kakuyomu-episode": 7
   },
-  "matching_groups": 4,
-  "ordered_baseline_sha256": "5d7dcfdb644dce5ada7a2f3763876f4c88d54966c6ed440f1e27ab8fec51fdd8",
+  "matching_groups": 9,
+  "ordered_baseline_sha256": "0ae75f7806f9abb8811cb3a18dabfe4b27a5e59251b553df95b029f2c39fdda3",
   "ordered_shard_logical_sha256": "2566810a8b1748b6d4883be285651eeba9115fb762a388f3c2a7aa1501eceb08",
-  "plan_sha256": "707678b87e100799d55fd9e8092133427714a02eeaf6b84f4519c5b36f416bf4",
+  "plan_sha256": "57520944113954fb6d6a2fae364740e7078a3fcf52f301f07be43bedcfcaef7b",
   "retained_documents": {
     "estar": 1,
-    "hameln": 1
+    "hameln": 1,
+    "kakuyomu-episode": 5
   },
   "retained_sentences": {
     "estar": 3,
-    "hameln": 2
+    "hameln": 2,
+    "kakuyomu-episode": 13
   },
   "scope": "Within the original 6,349 production groups; independently added outside-frame groups and external works are separate.",
   "selection_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
