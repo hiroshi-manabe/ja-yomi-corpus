@@ -102,8 +102,14 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             release.restore(receipt['key'], restored, wrangler='fake')
 
-    def test_external_companion_round_trip_and_binding(self):
-        package = release._read(external_selection.DEFAULT)
+    def test_aozora_companion_round_trip_and_binding(self):
+        self.check_companion(external_selection.DEFAULT, 1)
+
+    def test_combined_companion_round_trip_and_binding(self):
+        self.check_companion(external_selection.DEFAULT.with_name('external-selection-v2.json'), 2)
+
+    def check_companion(self, manifest_file, expected):
+        package = release._read(manifest_file)
         directory = self.root / 'external'
         recipe = {'frame_recipe': self.frame, 'requires_quality_review': True,
                   'external_selection_sha256': release._id(package)}
@@ -113,9 +119,9 @@ class ReleaseTest(unittest.TestCase):
         shutil.rmtree(directory)
         dest = self.root / 'recovered'
         result = release.restore(receipt['key'], dest, wrangler='fake')
-        self.assertEqual(result['external_sources'], 1)
-        self.assertEqual(result['external_sentences'], 1)
-        self.assertEqual(result['total_sentences'], 3)
+        self.assertEqual(result['external_sources'], expected)
+        self.assertEqual(result['external_sentences'], expected)
+        self.assertEqual(result['total_sentences'], 2 + expected)
         self.assertEqual(release._read(dest / 'external-selection.json'), package)
         self.assertEqual(manifest.verify(dest, policy), frozen)
         self.calls.clear()

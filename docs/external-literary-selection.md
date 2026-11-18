@@ -1,6 +1,6 @@
 # A public-domain literary supplement from Aozora Bunko
 
-One sentence from 芥川龍之介’s 1921 short story 『好色』 was selected from Aozora Bunko after the FineWeb2 chapter search found no verified adult-fiction passage. In part three, 「雨夜」, the courtier 平中 notices the scent of the court lady 侍従’s hair and skin. The selected sentence is intact, nonexplicit third-person narration. It comes from the encounter itself, with the historical spelling and punctuation of the edition preserved. It contributes one work, one author and one example of adult desire in literary fiction. Coverage of contemporary adult fiction remains unmeasured. [Read the story](https://www.aozora.gr.jp/cards/000879/files/90_14976.html) · [FineWeb2 chapter search](literary-chapter-search.md)
+One sentence from 芥川龍之介’s 1921 short story 『好色』 was selected from Aozora Bunko after the FineWeb2 chapter search found no verified adult-fiction passage. In part three, 「雨夜」, the courtier 平中 notices the scent of the court lady 侍従’s hair and skin. The selected sentence is intact, nonexplicit third-person narration. It comes from the encounter itself, with the historical spelling and punctuation of the edition preserved. It contributes one work, one author and one example of adult desire in literary fiction. A later supplement adds one contemporary author and work. [Contemporary source review](contemporary-literary-selection.md) [Read the story](https://www.aozora.gr.jp/cards/000879/files/90_14976.html) · [FineWeb2 chapter search](literary-chapter-search.md)
 
 ## Genre and whole-work review
 

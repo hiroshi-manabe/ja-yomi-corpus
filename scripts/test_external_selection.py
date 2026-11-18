@@ -1,3 +1,4 @@
+import base64
 import copy
 import csv
 import hashlib
@@ -8,6 +9,7 @@ import zipfile
 from unittest.mock import patch
 
 import external_selection as external
+import hoshizora_selection as slib
 
 
 def packed(name, data):
@@ -73,6 +75,59 @@ class ExternalSelectionTest(unittest.TestCase):
             replay({**row, '作品著作権フラグ': 'あり'}, source_zip)
         with self.assertRaisesRegex(ValueError, 'missing'):
             replay({**row, '作品ID': '000001'}, source_zip)
+
+
+class CombinedSelectionTest(unittest.TestCase):
+    def setUp(self):
+        self.package = json.loads(external.DEFAULT.with_name('external-selection-v2.json').read_bytes())
+
+    def test_combined_retains_original_manifest_and_rejects_unreviewed_changes(self):
+        self.assertEqual(self.package['aozora'], json.loads(external.DEFAULT.read_bytes()))
+        self.assertEqual(external.verify(self.package), {'sources': 2, 'sentences': 2})
+        with patch.object(external, '_replay', return_value=[{'origin': 'aozora'}]), \
+                patch.object(slib, 'resolve', return_value={'origin': 'hoshizora-bunko'}):
+            self.assertEqual([r['origin'] for r in external.resolve(self.package)], ['aozora', 'hoshizora-bunko'])
+        self.package['hoshizora']['span']['chapter'] = 2
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            external.verify(self.package)
+        self.package['aozora'] = {}
+        with self.assertRaises(ValueError):
+            external.verify(self.package)
+
+    def test_original_record_applies_cc0_to_work_and_uses_complete_original_chapter_line(self):
+        surface = 'これは原本にある一文です。'
+        paragraph = '庭を眺めた。<br>' + surface
+        work = copy.deepcopy(self.package['hoshizora'])
+        link = 'href="https://creativecommons.org/publicdomain/zero/1.0/deed.ja" rel="license"'
+        page = ('<h1>初恋ごっこ</h1><a href="/a/21058/" rel="author"><img alt="熊三蔵"></a>'
+                '<li>恋愛</li><li>成人向け</li><p>小学5年から51歳。和美も同じ51歳。</p>'
+                '<section id="chapter1" data-text><p>' + paragraph + '</p></section>'
+                '<div class="outline-license"><strong>Public Domain</strong>自由に複製、改変・翻案、配布'
+                f'<a {link}></a></div>')
+
+        def pin(content):
+            raw = content.encode()
+            work.update(original_bytes=len(raw), html_sha256=slib._sha(raw),
+                        cdx_sha1_base32=base64.b32encode(hashlib.sha1(raw).digest()).decode())
+            begin = content.index(surface)
+            offset = len(content[:begin].encode())
+            work['span'].update(start=begin, end=begin + len(surface), byte_start=offset,
+                                byte_end=offset + len(surface.encode()),
+                                digest=hashlib.blake2b(surface.encode(), digest_size=16).hexdigest(),
+                                paragraph_sha256=slib._sha(paragraph.encode()))
+            return raw
+
+        self.assertEqual(slib._check_html(pin(page), work), surface)
+        work['span']['byte_start'] -= 1
+        with self.assertRaises(ValueError):
+            slib._check_html(page.encode(), work)
+        wrong_scope = page.replace(link, '') + f'<footer><a {link}></a></footer>'
+        with self.assertRaisesRegex(ValueError, 'work-specific'):
+            slib._check_html(pin(wrong_scope), work)
+        with self.assertRaisesRegex(ValueError, 'character evidence'):
+            slib._check_html(pin(page.replace('和美も同じ51歳', '年齢不明')), work)
+        with self.assertRaisesRegex(ValueError, 'outside the reviewed chapter'):
+            slib._check_html(pin(page.replace('id="chapter1"', 'id="chapter2"')), work)
 
 
 if __name__ == '__main__':

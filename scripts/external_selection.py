@@ -10,6 +10,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+import hoshizora_selection
 from selection_manifest import canonical
 
 
@@ -95,8 +96,7 @@ def _replay(data, fetch):
     return resolved
 
 
-def verify(data, *, replay=False):
-    """Check registered reviews offline. With replay, verify the catalogue and the complete original source."""
+def _verify_aozora(data, *, replay=False):
     if (not isinstance(data, dict) or set(data) != {'format', 'mirror', 'revision', 'catalog', 'catalog_sha256', 'works'}
             or data['format'] != FORMAT or data['mirror'] != MIRROR or data['revision'] != REVISION
             or data['catalog'] != CATALOG or data['catalog_sha256'] != CATALOG_HASH
@@ -115,9 +115,28 @@ def verify(data, *, replay=False):
     return {'sources': len(ids), 'sentences': count}
 
 
+def _combined(data):
+    return isinstance(data, dict) and data.get('format') == 'ja-yomi-external-selection-v2'
+
+
+def verify(data, *, replay=False):
+    """Check registered reviews offline. Replay also checks each complete original source."""
+    if not _combined(data):
+        return _verify_aozora(data, replay=replay)
+    if (set(data) != {'format', 'aozora', 'hoshizora'}
+            or _sha(canonical(data['hoshizora'])) != hoshizora_selection.REVIEW_SHA256):
+        raise ValueError('Unreviewed external companion or Hoshizora selection')
+    counts = _verify_aozora(data['aozora'], replay=replay)
+    if replay:
+        hoshizora_selection.resolve(data['hoshizora'])
+    return {'sources': counts['sources'] + 1, 'sentences': counts['sentences'] + 1}
+
+
 def resolve(data):
-    """Recover accepted surfaces for annotation, verifying both source files first."""
+    """Recover accepted surfaces for annotation after verifying their full source and context."""
     verify(data)
+    if _combined(data):
+        return [*_replay(data['aozora'], _download), hoshizora_selection.resolve(data['hoshizora'])]
     return _replay(data, _download)
 
 
@@ -126,8 +145,14 @@ def main():
     parser.add_argument('manifest', type=Path, nargs='?', default=DEFAULT)
     parser.add_argument('--replay', action='store_true', help='Fetch and verify pinned public source and catalogue')
     parser.add_argument('--show', action='store_true', help='Replay and display accepted sentences for annotation')
+    parser.add_argument('--check-publisher', action='store_true', help='Also compare the dated Hoshizora EPUB edition')
     args = parser.parse_args()
     data = json.loads(args.manifest.read_bytes())
+    if args.check_publisher:
+        verify(data)
+        if not _combined(data):
+            parser.error('--check-publisher needs the combined external manifest')
+        hoshizora_selection.check_publisher(data['hoshizora'])
     if args.show:
         for row in resolve(data):
             print(json.dumps(row, ensure_ascii=False))
