@@ -110,6 +110,7 @@ def reviewed_substitute_rows():
 
 
 def prior_review_rows(base, settings):
+    from precision_preflight import selected_groups, document_frame
     bounded=bounded_tuning_rows()
     historical=bounded|register_prior_exclusions()|reviewed_substitute_rows()
     _,digest=policy(base)
@@ -118,12 +119,15 @@ def prior_review_rows(base, settings):
         prospect,prospect_rng=frame_group(shard,settings,prospective=True)
         reg,_=register_group(shard)
         with manifest.ShardManifest(base,shard,digest,readonly=True) as source_manifest:
-            groups={reg,pre,prospect}
+            production = selected_groups(shard, settings)
+            groups={reg,pre,prospect,*production}
             if shard.number in {0,2}:
                 groups.add(min(manifest.expected_frame(settings,shard)))
             for n in groups:
                 first,count=source_manifest.db.execute('SELECT first_row,rows FROM groups WHERE group_id=?',(n,)).fetchone()
                 group=source.Group(n,first,count)
+                if n in production:
+                    historical.update(document_frame(shard.number, group))
                 used=register_overlap(shard,group)
                 historical.update(used)
                 historical.update(precision_smoke_rows(shard,group,settings,bounded))

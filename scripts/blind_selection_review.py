@@ -8,19 +8,19 @@ CODES = {
 }
 
 
-def ordered_positions(chosen):
+def ordered_positions(chosen, seed=SEED):
     positions = [(pool, rank, position) for pool, rows in sorted(chosen.items())
                  for rank, position in enumerate(rows)]
-    random.Random(SEED).shuffle(positions)
+    random.Random(seed).shuffle(positions)
     return positions
 
 
-def rate(state, show, *, read=input, write=print, page_size=8):
+def rate(state, show, *, read=input, write=print, page_size=8, seed=SEED):
     """Return the original panel order with every verdict, or None if the review is cancelled."""
     meta, chosen, contexts = state
     if page_size < 1:
         raise ValueError("A page must show at least one sentence")
-    order = ordered_positions(chosen)
+    order = ordered_positions(chosen, seed)
     hidden_groups = (meta, {"review": [position for _, _, position in order]}, contexts)
     labels = {pool: [None] * len(rows) for pool, rows in chosen.items()}
     write("Enter one verdict per sentence. " + "  ".join(f"{code}={meaning}" for code, meaning in CODES.items()))
