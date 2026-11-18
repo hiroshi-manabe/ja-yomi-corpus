@@ -1,0 +1,85 @@
+{
+  "seed": 20261119635,
+  "shards": 20,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "policy_sha256": "e7c82907bf3115cc655f44bfc209fbe76b5e893921e3a1b78e7a71d8665a0053",
+  "upstream_policy_sha256": {
+    "source_qualification": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "youth_source_review": "8b69ce6827b4f663cdba56ef51e2329d00bc1172311e90c84b3400a850687351",
+    "personal_source_review": "2649d9e28a446eb9192e13df1bfa48c37f7fb987906838405f21b777f100ae24"
+  },
+  "counts": {
+    "added_guarded_spans_at_cap3": 0,
+    "added_sources_with_guarded_spans": 0,
+    "additional_referrals/profiled_self_affiliation": 0,
+    "additional_referrals/youth_first_person_health": 0,
+    "additional_referrals/youth_personal_correspondence": 0,
+    "additional_whole_source_holds": 0,
+    "all_referrals/profiled_self_affiliation": 0,
+    "all_referrals/youth_first_person_health": 3,
+    "all_referrals/youth_personal_correspondence": 1,
+    "any_referral": 4,
+    "documents": 20000,
+    "possible/affiliation_near_miss": 3,
+    "possible/civic_commentary": 577,
+    "possible/education": 288,
+    "possible/fiction_or_arts": 280,
+    "possible/public_or_health_questions": 132,
+    "possible/technical_questions": 105,
+    "possible/youth_question_near_miss": 23,
+    "qualified/affiliation_near_miss": 1,
+    "qualified/civic_commentary": 323,
+    "qualified/education": 92,
+    "qualified/fiction_or_arts": 130,
+    "qualified/public_or_health_questions": 28,
+    "qualified/technical_questions": 53,
+    "qualified/youth_question_near_miss": 7,
+    "upstream_whole_source_qualified": 15849
+  },
+  "draw": {
+    "affiliation_near_miss": 1,
+    "civic_commentary": 6,
+    "education": 6,
+    "fiction_or_arts": 6,
+    "public_or_health_questions": 6,
+    "technical_questions": 6,
+    "trigger_old_youth_first_person_health": 3,
+    "trigger_old_youth_personal_correspondence": 1,
+    "youth_question_near_miss": 6
+  },
+  "blind_verdicts": {
+    "affiliation_near_miss": {
+      "G": 1
+    },
+    "civic_commentary": {
+      "G": 5,
+      "F": 1
+    },
+    "education": {
+      "G": 5,
+      "F": 1
+    },
+    "fiction_or_arts": {
+      "G": 2,
+      "F": 4
+    },
+    "public_or_health_questions": {
+      "G": 6
+    },
+    "technical_questions": {
+      "D": 1,
+      "G": 5
+    },
+    "trigger_old_youth_first_person_health": {
+      "U": 2,
+      "G": 1
+    },
+    "trigger_old_youth_personal_correspondence": {
+      "U": 1
+    },
+    "youth_question_near_miss": {
+      "G": 5,
+      "U": 1
+    }
+  }
+}
