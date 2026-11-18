@@ -1,6 +1,6 @@
 # Aggressive noise filtering before BCCWJ balancing
 
-Use the stricter profile as the working default for choosing web sentences. Apply it after the original within-page cleaning and before estimating lexical frequencies or thinning. The experiment uses the same pinned 384-document FineWeb2 Japanese pilot. The original texts stay intact while eligibility is assessed.
+This pilot tests one approach to the [sentence selection goal](sentence-selection-goal.md). Apply it after the original within-page cleaning and before estimating lexical frequencies or thinning. The experiment uses the same pinned 384-document FineWeb2 Japanese pilot. The original texts stay intact while eligibility is assessed.
 
 ## Eligibility rules
 
