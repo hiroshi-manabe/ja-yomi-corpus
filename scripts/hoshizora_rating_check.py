@@ -19,9 +19,7 @@ def plain(markup):
     )
 
 
-def match_work(raw, source):
-    page = raw.decode("utf-8-sig", errors="strict")
-    title = re.search(r"<h1\b[^>]*>(.*?)</h1>", page, re.I | re.S)
+def outline_tags(page):
     outline = re.search(
         r'<div\b[^>]*class=["\']workinfo-outline["\'][^>]*>.*?<ul>(.*?)</ul>', page, re.S | re.I
     )
@@ -31,6 +29,15 @@ def match_work(raw, source):
             page,
             re.I | re.S,
         )
+    if not outline:
+        return []
+    return [plain(s) for s in re.findall(r"<li\b[^>]*>(.*?)</li>", outline[1], re.I | re.S)]
+
+
+def match_work(raw, source):
+    page = raw.decode("utf-8-sig", errors="strict")
+    title = re.search(r"<h1\b[^>]*>(.*?)</h1>", page, re.I | re.S)
+    words = outline_tags(page)
     chapters = re.findall(
         r'<section\b(?=[^>]*(?:\bdata-text\b|\bid=["\']chapter[0-9]+["\']))[^>]*>(.*?)</section>',
         page,
@@ -52,9 +59,8 @@ def match_work(raw, source):
     sections = [
         re.sub(r"<h[1-6]\b[^>]*>.*?</h[1-6]>", "", chapter, flags=re.I | re.S) for chapter in chapters
     ]
-    if not outline or not sections:
+    if not words or not sections:
         return {"no_work_structure"}
-    words = [plain(s) for s in re.findall(r"<li\b[^>]*>(.*?)</li>", outline[1], re.I | re.S)]
     valid_ratings = {"全年齢対象", "児童向け", "少年向け", "青年向け", "成人向け"}
     ratings = set(words) & valid_ratings
     archive = plain(html.escape(source))

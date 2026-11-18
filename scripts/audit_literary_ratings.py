@@ -122,6 +122,37 @@ def earlier_reviewed_rows():
     return {row for name in names for row in rows(chapters.load_json(docs / f"{name}.json"))}
 
 
+def shard_review_exclusions(config, shard, groups, source, bounded, historical):
+    excluded = set(historical)
+    pre, pre_rng = audit.frame_group(shard, config)
+    prospective, prospect_rng = audit.frame_group(shard, config, prospective=True)
+    register, _ = audit.register_group(shard)
+    for n in {pre, prospective, register, min(groups)}:
+        geo = source.groups[n]
+        population = range(geo.first_row, geo.first_row + geo.rows)
+        used = audit.register_overlap(shard, geo)
+        excluded.update(used)
+        excluded.update(audit.precision_smoke_rows(shard, geo, config, bounded))
+        if n == pre:
+            excluded.update(pre_rng.sample(population, min(len(population), audit.PER_SHARD)))
+        if n == prospective:
+            available = [r for r in population if r not in bounded and r not in used]
+            excluded.update(
+                prospect_rng.sample(available, min(len(available), audit.PROSPECTIVE_PER_SHARD))
+            )
+    return excluded
+
+
+def privacy_clear(record, config, overlay):
+    text = record["text"]
+    return (
+        audit.allowed_source(text, config)
+        and not overlay.privacy_hold(text)
+        and not privacy_screen.private_spans(text)
+        and not audit.evidence(record)[1]
+    )
+
+
 def study(state, publisher_check=False):
     config = chapters.load_json(state / "candidate-05-precision/candidates/policy.json")
     directory = state / "literary-frame/expanded-v2/cache" / PLAN
@@ -155,23 +186,7 @@ def study(state, publisher_check=False):
         if publisher_check and not prior["raw_documents"].get("hoshizora-work"):
             return tally, prior, item["sha256"], live_results
         with chapters.source.open_shard(shard, read_ahead=0) as source:
-            excluded = set(historical)
-            pre, pre_rng = audit.frame_group(shard, config)
-            prospective, prospect_rng = audit.frame_group(shard, config, prospective=True)
-            register, _ = audit.register_group(shard)
-            for n in {pre, prospective, register, min(groups)}:
-                geo = source.groups[n]
-                population = range(geo.first_row, geo.first_row + geo.rows)
-                used = audit.register_overlap(shard, geo)
-                excluded.update(used)
-                excluded.update(audit.precision_smoke_rows(shard, geo, config, bounded))
-                if n == pre:
-                    excluded.update(pre_rng.sample(population, min(len(population), audit.PER_SHARD)))
-                if n == prospective:
-                    available = [r for r in population if r not in bounded and r not in used]
-                    excluded.update(
-                        prospect_rng.sample(available, min(len(available), audit.PROSPECTIVE_PER_SHARD))
-                    )
+            excluded = shard_review_exclusions(config, shard, groups, source, bounded, historical)
             for number in prior["hit_groups"]:
                 targets = {}
                 for row, record in source.rows(number, columns=("url",)):
@@ -208,12 +223,7 @@ def study(state, publisher_check=False):
                     observed.add(row)
                     text = record["text"]
                     findings = signals(text, kind)
-                    if (
-                        not audit.allowed_source(text, config)
-                        or overlay.privacy_hold(text)
-                        or privacy_screen.private_spans(text)
-                        or audit.evidence(record)[1]
-                    ):
+                    if not privacy_clear(record, config, overlay):
                         tally[kind]["withheld_for_privacy"] += 1
                         if "plausible_work_adult_label" in findings:
                             tally[kind]["privacy_holds_with_plausible_work_label"] += 1
