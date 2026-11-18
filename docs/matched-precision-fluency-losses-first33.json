@@ -1,0 +1,146 @@
+{
+  "after_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "before_policy": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "group_seed": 20261119730,
+  "groups": 33,
+  "held_pages_excluded_from_all_arms": 0,
+  "matched_study_sha256": "292160b6d857566f46a2b833cb0c4371dd098cd768cdd7097692dba69443084e",
+  "polished_public_occurrences": 19108,
+  "precision_public_occurrences": 16958,
+  "production_decisions_replayed": {
+    "all_polished_occurrences_on_those_pages": 127,
+    "documents": 51
+  },
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_rows": 33000,
+  "support": {
+    "any_of_three": {
+      "counterfactual_precision": {
+        "coarse_sites": 201,
+        "documents": 231,
+        "occurrences": 277
+      },
+      "lost": {
+        "coarse_sites": 49,
+        "documents": 51,
+        "occurrences": 67
+      },
+      "polished": {
+        "coarse_sites": 201,
+        "documents": 231,
+        "occurrences": 277
+      },
+      "precision": {
+        "coarse_sites": 157,
+        "documents": 180,
+        "occurrences": 210
+      },
+      "restored_without_fluency": {
+        "coarse_sites": 49,
+        "documents": 51,
+        "occurrences": 67
+      },
+      "still_lost_without_fluency": {
+        "coarse_sites": 0,
+        "documents": 0,
+        "occurrences": 0
+      }
+    },
+    "fiction": {
+      "counterfactual_precision": {
+        "coarse_sites": 40,
+        "documents": 49,
+        "occurrences": 53
+      },
+      "lost": {
+        "coarse_sites": 10,
+        "documents": 10,
+        "occurrences": 12
+      },
+      "polished": {
+        "coarse_sites": 40,
+        "documents": 49,
+        "occurrences": 53
+      },
+      "precision": {
+        "coarse_sites": 31,
+        "documents": 39,
+        "occurrences": 41
+      },
+      "restored_without_fluency": {
+        "coarse_sites": 10,
+        "documents": 10,
+        "occurrences": 12
+      },
+      "still_lost_without_fluency": {
+        "coarse_sites": 0,
+        "documents": 0,
+        "occurrences": 0
+      }
+    },
+    "public_affairs": {
+      "counterfactual_precision": {
+        "coarse_sites": 99,
+        "documents": 107,
+        "occurrences": 135
+      },
+      "lost": {
+        "coarse_sites": 24,
+        "documents": 24,
+        "occurrences": 32
+      },
+      "polished": {
+        "coarse_sites": 99,
+        "documents": 107,
+        "occurrences": 135
+      },
+      "precision": {
+        "coarse_sites": 78,
+        "documents": 83,
+        "occurrences": 103
+      },
+      "restored_without_fluency": {
+        "coarse_sites": 24,
+        "documents": 24,
+        "occurrences": 32
+      },
+      "still_lost_without_fluency": {
+        "coarse_sites": 0,
+        "documents": 0,
+        "occurrences": 0
+      }
+    },
+    "technical": {
+      "counterfactual_precision": {
+        "coarse_sites": 72,
+        "documents": 78,
+        "occurrences": 91
+      },
+      "lost": {
+        "coarse_sites": 18,
+        "documents": 19,
+        "occurrences": 25
+      },
+      "polished": {
+        "coarse_sites": 72,
+        "documents": 78,
+        "occurrences": 91
+      },
+      "precision": {
+        "coarse_sites": 56,
+        "documents": 59,
+        "occurrences": 66
+      },
+      "restored_without_fluency": {
+        "coarse_sites": 18,
+        "documents": 19,
+        "occurrences": 25
+      },
+      "still_lost_without_fluency": {
+        "coarse_sites": 0,
+        "documents": 0,
+        "occurrences": 0
+      }
+    }
+  }
+}
