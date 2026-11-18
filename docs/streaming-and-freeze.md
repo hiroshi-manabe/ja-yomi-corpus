@@ -61,3 +61,21 @@ python3 -B scripts/archive_candidate.py "$CANDIDATE_DIR" --limit 1
 The first completed shard also uploads the selection policy. The archive rebuilds each SQLite shard from validated sentence coordinates and digests, checks the logical hash and frame membership, uploads to the private `ja-yomi-corpus` bucket, then downloads the object and verifies its byte checksum. It writes receipts under `$CANDIDATE_DIR/r2-archive/<policy-sha256>/`. Each shard receipt identifies the source policy, logical shard digest, R2 key, byte count and object SHA-256. Repeat the command to resume after interruption or as more shards finish. The candidate and its selection checkpoints stay on disk.
 
 To restore, download the policy and shard objects named in the receipts into one directory using their original filenames. Check their SHA-256 values against the receipts. If the local receipts are unavailable, the R2 object keys under `candidates/<policy-sha256>/` carry the object SHA-256 and the shard paths also include the logical digest. Run `scripts/selection_manifest.py status` on the restored candidate directory. An archive can contain a partial selection while the remaining shards are still being processed. [Archive command](../scripts/archive_candidate.py)
+
+### Final private R2 release and recovery
+
+Publish the frozen, accepted selection from its project checkout. Supply the complete local directories for each ancestor named by `base_policy`. A selection produced directly from the source needs no `--base`.
+
+```sh
+python3 scripts/archive_release.py publish "$FINAL" --base "$REFINED" --base "$BASE"
+```
+
+The publisher checks the local freeze, review, source catalog, ancestor inventories, assembly totals and each refinement receipt before uploading. It reuses verified snapshots of the final selection, checks their remote bytes and logical contents, and writes the release index last. A retry uses the same content-addressed keys. Local disk space for verification includes one compact shard at a time. The JSON receipt is saved as `$FINAL/r2-archive/<final-policy>/release.receipt.json`. Keep its full `key` independently of the selection directory.
+
+To recover into a new directory using that exact key:
+
+```sh
+python3 scripts/archive_release.py restore "$RELEASE_KEY" "$DESTINATION"
+```
+
+Recovery verifies the index hash, every object's byte count and SHA-256, the complete shard inventory and the review. The destination appears after verification. It contains the final sentence coordinates, content fingerprints, policy, review and assembly or supplementation evidence. Ancestor settings, aggregate inventories and per-shard provenance are under `bases/<ancestor-policy>/`. Intermediate sentence coordinates and source documents are omitted. To additionally check the restored offsets against the pinned FineWeb2 revision, run `scripts/selection_manifest.py verify` with `--replay` as described above. Both archive commands accept `--wrangler /path/to/wrangler`.
