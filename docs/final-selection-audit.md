@@ -34,3 +34,16 @@ One assistant scored the original centers and their adjacent context. Natural in
 The source, immutable base and qualified-stage rules were replayed independently. The complete qualified-stage identity begins `830cdfedeb009` and includes both the whole-source check and the six-reference semantic filter. The panel memberships matched a comparison omitting only the semantic filter on this frame. [Preflight scope, verdicts and privacy-safe receipts](preflight-qualified-quality.json)
 
 For a candidate declaring `final_checks`, the isolated replay enables that exact flag and checks the archived campaign files, surface reasons, and rule hashes through the original recipe. The review screen also withholds the source-wide youth and personal-information referrals before drawing rejected occurrences. The finished audit compares the two actual saved memberships around the occurrence cap.
+
+## Prospective review of the polished candidate
+
+One reviewer inspected 90 retained centers and 40 public quality exclusions with original neighboring fragments. The new frame covered 1,400 documents across all 175 shards. The archived polished policy withheld 297 entire sources, left 798 provisionally selected spans, omitted 987 otherwise eligible spans at the per-document cap and excluded 39,115 public fragments on quality grounds.
+
+| Review pool | Inspected | Documents | Clearly usable | Other verdicts |
+| --- | ---: | ---: | ---: | --- |
+| Provisionally retained | 90 | 82 | 75 | 5 malformed, 4 spam, 2 boundary, 2 privacy referrals, 1 conversion artifact, 1 uncertain |
+| Quality excluded | 40 | 39 | 22 | 8 headings or list entries, 7 interface, 2 boundary, 1 spam |
+
+The four spam occurrences came from three pages. One combined skin-care terms into contradictory or incomplete claims. The others repeatedly inserted a product or service into promotional slots. The boundary defects came from a question within a longer quoted construction and a speaker label attached to an interview turn. Intact informal exchanges, technical writing and genuine commercial passages survived. The usable exclusions included specialist reporting, informal commentary and a sentence embedded in a shop menu. Two selected sources warranted privacy review when read beyond the center. Reasonable personal identifiability remained unresolved for both. The labels and locators of individual retained occurrences are suppressed in the published review.
+
+The prospective group used frame seed 20261119631, with draw seed 20261119632 for exclusions and 20261119643 for retained occurrences. The source hashes and counts bind the result to the polished policy at `0d611c12eb4a`. Its counts precede cross-document limits on identical spans and any supplements. The 90 retained judgments cover a clustered frame rather than a uniform draw from the complete assembled corpus. [Prospective scope, counts and privacy-safe receipts](prospective-polished-quality.json)
