@@ -36,3 +36,5 @@ python -B scripts/audit_literary_ratings.py "$HOME/Library/Application Support/j
 ```
 
 FineWeb2 revision `af9c13333eb981300149d5ca60a8e9d659b276b9`, chapter plan `57520944113954fb6d6a2fae364740e7078a3fcf52f301f07be43bedcfcaef7b`, ordered baseline checkpoint digest `50717670ba264f0425a28bada5a868a1d3da676db3805c6d6671f93bc2d4c364`. The Hoshizora control uses archived HTML SHA-256 `27bf18ef6c3b7001310f8561b8a856a11735533502e8a5c3c6f5e5ab95a4b322`. Its own information box identifies the work as a short romance for adults. We verified the original bytes and flattened the four metadata items to test recovery of the rating.
+
+The follow-up covers the remaining 155 shards and reports the result of reading the complete work behind its one verified adult rating. [Remaining Hoshizora work pages](hoshizora-work-search.md)
