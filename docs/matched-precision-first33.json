@@ -1,0 +1,1158 @@
+{
+  "after_and_each_control": {
+    "documents": 8050,
+    "sentences": 16958
+  },
+  "after_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "before": {
+    "documents": 9068,
+    "sentences": 19108
+  },
+  "before_policy": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "control_draws": 16,
+  "held_pages_excluded_from_all_arms": 0,
+  "marker_columns": [
+    "sentences_containing_marker",
+    "coarse_sites"
+  ],
+  "markers": {
+    "katakana/サイズ": {
+      "after": [
+        63,
+        49
+      ],
+      "before": [
+        70,
+        55
+      ],
+      "control_max": [
+        66,
+        53
+      ],
+      "control_median": [
+        61.0,
+        48.0
+      ],
+      "control_min": [
+        57,
+        45
+      ]
+    },
+    "katakana/サイト": {
+      "after": [
+        85,
+        68
+      ],
+      "before": [
+        123,
+        98
+      ],
+      "control_max": [
+        116,
+        93
+      ],
+      "control_median": [
+        106.0,
+        84.5
+      ],
+      "control_min": [
+        94,
+        77
+      ]
+    },
+    "katakana/サービス": {
+      "after": [
+        93,
+        75
+      ],
+      "before": [
+        125,
+        107
+      ],
+      "control_max": [
+        118,
+        101
+      ],
+      "control_median": [
+        112.0,
+        97.0
+      ],
+      "control_min": [
+        102,
+        89
+      ]
+    },
+    "katakana/ブログ": {
+      "after": [
+        82,
+        59
+      ],
+      "before": [
+        93,
+        68
+      ],
+      "control_max": [
+        87,
+        64
+      ],
+      "control_median": [
+        83.0,
+        61.0
+      ],
+      "control_min": [
+        79,
+        58
+      ]
+    },
+    "katakana/メートル": {
+      "after": [
+        10,
+        10
+      ],
+      "before": [
+        10,
+        10
+      ],
+      "control_max": [
+        10,
+        10
+      ],
+      "control_median": [
+        10.0,
+        10.0
+      ],
+      "control_min": [
+        8,
+        8
+      ]
+    },
+    "pair/二十": {
+      "after": [
+        7,
+        7
+      ],
+      "before": [
+        8,
+        8
+      ],
+      "control_max": [
+        8,
+        8
+      ],
+      "control_median": [
+        7.0,
+        7.0
+      ],
+      "control_min": [
+        4,
+        4
+      ]
+    },
+    "pair/商品": {
+      "after": [
+        135,
+        106
+      ],
+      "before": [
+        163,
+        128
+      ],
+      "control_max": [
+        149,
+        119
+      ],
+      "control_median": [
+        145.0,
+        114.0
+      ],
+      "control_min": [
+        135,
+        106
+      ]
+    },
+    "pair/客様": {
+      "after": [
+        101,
+        88
+      ],
+      "before": [
+        128,
+        113
+      ],
+      "control_max": [
+        118,
+        104
+      ],
+      "control_median": [
+        112.0,
+        100.0
+      ],
+      "control_min": [
+        106,
+        94
+      ]
+    },
+    "pair/平成": {
+      "after": [
+        24,
+        24
+      ],
+      "before": [
+        29,
+        29
+      ],
+      "control_max": [
+        29,
+        29
+      ],
+      "control_median": [
+        26.0,
+        26.0
+      ],
+      "control_min": [
+        23,
+        23
+      ]
+    },
+    "pair/整備": {
+      "after": [
+        18,
+        17
+      ],
+      "before": [
+        22,
+        20
+      ],
+      "control_max": [
+        22,
+        20
+      ],
+      "control_median": [
+        20.0,
+        18.0
+      ],
+      "control_min": [
+        17,
+        15
+      ]
+    },
+    "pair/日本": {
+      "after": [
+        303,
+        227
+      ],
+      "before": [
+        366,
+        277
+      ],
+      "control_max": [
+        331,
+        259
+      ],
+      "control_median": [
+        321.0,
+        245.0
+      ],
+      "control_min": [
+        315,
+        239
+      ]
+    },
+    "pair/東京": {
+      "after": [
+        61,
+        51
+      ],
+      "before": [
+        74,
+        61
+      ],
+      "control_max": [
+        69,
+        58
+      ],
+      "control_median": [
+        64.0,
+        53.0
+      ],
+      "control_min": [
+        58,
+        49
+      ]
+    },
+    "pair/紹介": {
+      "after": [
+        138,
+        119
+      ],
+      "before": [
+        163,
+        139
+      ],
+      "control_max": [
+        153,
+        133
+      ],
+      "control_median": [
+        144.5,
+        123.5
+      ],
+      "control_min": [
+        138,
+        117
+      ]
+    },
+    "pair/記事": {
+      "after": [
+        87,
+        64
+      ],
+      "before": [
+        94,
+        69
+      ],
+      "control_max": [
+        89,
+        66
+      ],
+      "control_median": [
+        83.0,
+        61.5
+      ],
+      "control_min": [
+        79,
+        56
+      ]
+    },
+    "pair/購入": {
+      "after": [
+        170,
+        111
+      ],
+      "before": [
+        193,
+        131
+      ],
+      "control_max": [
+        179,
+        122
+      ],
+      "control_median": [
+        172.5,
+        117.5
+      ],
+      "control_min": [
+        167,
+        112
+      ]
+    },
+    "probe/adult_games": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/assault_katakana": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/colloquial_jan": {
+      "after": [
+        49,
+        34
+      ],
+      "before": [
+        53,
+        36
+      ],
+      "control_max": [
+        52,
+        35
+      ],
+      "control_median": [
+        47.0,
+        32.0
+      ],
+      "control_min": [
+        44,
+        30
+      ]
+    },
+    "probe/computer_api": {
+      "after": [
+        1,
+        1
+      ],
+      "before": [
+        3,
+        2
+      ],
+      "control_max": [
+        3,
+        2
+      ],
+      "control_median": [
+        3.0,
+        2.0
+      ],
+      "control_min": [
+        1,
+        1
+      ]
+    },
+    "probe/download": {
+      "after": [
+        19,
+        15
+      ],
+      "before": [
+        21,
+        17
+      ],
+      "control_max": [
+        21,
+        17
+      ],
+      "control_median": [
+        19.0,
+        15.0
+      ],
+      "control_min": [
+        15,
+        12
+      ]
+    },
+    "probe/erotic_literature": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/internet_w": {
+      "after": [
+        44,
+        23
+      ],
+      "before": [
+        46,
+        24
+      ],
+      "control_max": [
+        46,
+        24
+      ],
+      "control_median": [
+        43.0,
+        22.5
+      ],
+      "control_min": [
+        37,
+        19
+      ]
+    },
+    "probe/kana_laugh": {
+      "after": [
+        313,
+        188
+      ],
+      "before": [
+        322,
+        194
+      ],
+      "control_max": [
+        300,
+        183
+      ],
+      "control_median": [
+        290.0,
+        173.5
+      ],
+      "control_min": [
+        282,
+        166
+      ]
+    },
+    "probe/kana_sex": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/ムシャラフ": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/一九六一": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/交渉再開": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/六倍": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/山地災害": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/河川情報": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/牛海綿状脳症": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/警戒避難": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/long_form/野中広務": {
+      "after": [
+        0,
+        0
+      ],
+      "before": [
+        0,
+        0
+      ],
+      "control_max": [
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/married_woman": {
+      "after": [
+        4,
+        4
+      ],
+      "before": [
+        5,
+        5
+      ],
+      "control_max": [
+        5,
+        5
+      ],
+      "control_median": [
+        4.0,
+        4.0
+      ],
+      "control_min": [
+        3,
+        3
+      ]
+    },
+    "probe/mature_woman": {
+      "after": [
+        1,
+        1
+      ],
+      "before": [
+        4,
+        3
+      ],
+      "control_max": [
+        4,
+        3
+      ],
+      "control_median": [
+        4.0,
+        3.0
+      ],
+      "control_min": [
+        2,
+        2
+      ]
+    },
+    "probe/nominal_iteration": {
+      "after": [
+        534,
+        422
+      ],
+      "before": [
+        624,
+        496
+      ],
+      "control_max": [
+        565,
+        451
+      ],
+      "control_median": [
+        549.5,
+        436.5
+      ],
+      "control_min": [
+        538,
+        428
+      ]
+    },
+    "probe/one_person": {
+      "after": [
+        22,
+        21
+      ],
+      "before": [
+        23,
+        22
+      ],
+      "control_max": [
+        22,
+        21
+      ],
+      "control_median": [
+        21.0,
+        20.0
+      ],
+      "control_min": [
+        17,
+        17
+      ]
+    },
+    "probe/place_name_lexeme_or_boundary": {
+      "after": [
+        1,
+        1
+      ],
+      "before": [
+        1,
+        1
+      ],
+      "control_max": [
+        1,
+        1
+      ],
+      "control_median": [
+        1.0,
+        1.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/sex_education": {
+      "after": [
+        2,
+        2
+      ],
+      "before": [
+        2,
+        2
+      ],
+      "control_max": [
+        2,
+        2
+      ],
+      "control_median": [
+        2.0,
+        2.0
+      ],
+      "control_min": [
+        0,
+        0
+      ]
+    },
+    "probe/topic_cue/adult": {
+      "after": [
+        3,
+        3
+      ],
+      "before": [
+        3,
+        3
+      ],
+      "control_max": [
+        3,
+        3
+      ],
+      "control_median": [
+        3.0,
+        3.0
+      ],
+      "control_min": [
+        1,
+        1
+      ]
+    },
+    "probe/topic_cue/commercial": {
+      "after": [
+        447,
+        308
+      ],
+      "before": [
+        536,
+        372
+      ],
+      "control_max": [
+        485,
+        339
+      ],
+      "control_median": [
+        473.5,
+        331.5
+      ],
+      "control_min": [
+        465,
+        324
+      ]
+    },
+    "probe/topic_cue/dialogue": {
+      "after": [
+        2177,
+        1308
+      ],
+      "before": [
+        2430,
+        1465
+      ],
+      "control_max": [
+        2190,
+        1324
+      ],
+      "control_median": [
+        2153.5,
+        1308.0
+      ],
+      "control_min": [
+        2129,
+        1291
+      ]
+    },
+    "probe/topic_cue/fiction": {
+      "after": [
+        41,
+        31
+      ],
+      "before": [
+        53,
+        40
+      ],
+      "control_max": [
+        51,
+        39
+      ],
+      "control_median": [
+        47.5,
+        36.0
+      ],
+      "control_min": [
+        45,
+        34
+      ]
+    },
+    "probe/topic_cue/informal": {
+      "after": [
+        564,
+        308
+      ],
+      "before": [
+        587,
+        322
+      ],
+      "control_max": [
+        537,
+        296
+      ],
+      "control_median": [
+        527.0,
+        288.5
+      ],
+      "control_min": [
+        513,
+        280
+      ]
+    },
+    "probe/topic_cue/news": {
+      "after": [
+        24,
+        17
+      ],
+      "before": [
+        30,
+        23
+      ],
+      "control_max": [
+        30,
+        23
+      ],
+      "control_median": [
+        25.5,
+        20.0
+      ],
+      "control_min": [
+        21,
+        17
+      ]
+    },
+    "probe/topic_cue/public_affairs": {
+      "after": [
+        103,
+        78
+      ],
+      "before": [
+        135,
+        99
+      ],
+      "control_max": [
+        124,
+        92
+      ],
+      "control_median": [
+        119.0,
+        88.5
+      ],
+      "control_min": [
+        110,
+        83
+      ]
+    },
+    "probe/topic_cue/qa": {
+      "after": [
+        10,
+        10
+      ],
+      "before": [
+        12,
+        12
+      ],
+      "control_max": [
+        12,
+        12
+      ],
+      "control_median": [
+        11.0,
+        11.0
+      ],
+      "control_min": [
+        9,
+        9
+      ]
+    },
+    "probe/topic_cue/technical": {
+      "after": [
+        66,
+        56
+      ],
+      "before": [
+        91,
+        72
+      ],
+      "control_max": [
+        85,
+        67
+      ],
+      "control_median": [
+        81.0,
+        64.0
+      ],
+      "control_min": [
+        76,
+        60
+      ]
+    },
+    "probe/unpunctuated_laugh": {
+      "after": [
+        263,
+        159
+      ],
+      "before": [
+        269,
+        162
+      ],
+      "control_max": [
+        251,
+        152
+      ],
+      "control_median": [
+        241.5,
+        146.0
+      ],
+      "control_min": [
+        231,
+        137
+      ]
+    },
+    "probe/七五三": {
+      "after": [
+        3,
+        3
+      ],
+      "before": [
+        3,
+        3
+      ],
+      "control_max": [
+        3,
+        3
+      ],
+      "control_median": [
+        3.0,
+        3.0
+      ],
+      "control_min": [
+        2,
+        2
+      ]
+    }
+  },
+  "seed": 20261119730,
+  "shards": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32
+  ],
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_rows": 33000
+}

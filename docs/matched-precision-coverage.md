@@ -23,3 +23,28 @@ We checked all four removed technical matches and both removed news matches in t
 Three technical sentences were intact. They discussed how installed software affects desktop icons, how much programming knowledge a website plugin requires, and how to configure Japanese input and wireless access on a small computer. A fourth made a useful comparison between storage-card formatting and operating-system installation times, although its opening parenthesis referred to a download in the preceding sentence. Both news matches were coherent commentary, one about how reporting on monetary policy affects markets and one about a political official's limited visibility in the media. Neither passage was straight event reporting. All six losses therefore included useful content. The full-corpus audit should check the surviving support for such writing across sources even when the filter improves overall spam rates.
 
 A follow-up checked 28,844 retained occurrences from other sites and read 26 in context. It found genuine writing about plugins, Japanese input and monetary-policy reporting. The specific Raspberry Pi installation context remains unverified in that early frame. [Reviewed substitutes and bounded search results](technical-news-survivors.md)
+
+## Comparison on 33,000 source pages
+
+The first 33 complete production shards made it possible to repeat the same comparison on one predetermined group per shard. The polished selection supplied 19,108 occurrences from 9,068 pages. The precision selection and each of the 16 random controls kept 16,958 occurrences from 8,050 pages. The shards entered in processing order. These results describe the 33 sampled groups. [Counts for every cue and both policies](matched-precision-first33.json)
+
+| Cue in selected text | Polished occurrences | Precision occurrences | Range in 16 random controls | Precision sites | Site range in controls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dialogue | 2,430 | 2,177 | 2,129–2,190 | 1,308 | 1,291–1,324 |
+| Informal writing | 587 | 564 | 513–537 | 308 | 280–296 |
+| Technical writing | 91 | 66 | 76–85 | 56 | 60–67 |
+| Public affairs | 135 | 103 | 110–124 | 78 | 83–92 |
+| Fiction-related vocabulary | 53 | 41 | 45–51 | 31 | 34–39 |
+| Commercial vocabulary | 536 | 447 | 465–485 | 308 | 324–339 |
+| 東京 | 74 | 61 | 58–69 | 51 | 49–58 |
+
+For example, the technical cue includes インストール and 手順, and the fiction cue includes 小説 and 登場人物. A tutorial can contain useful instructions using everyday vocabulary. A book review can mention fictional characters. The table measures what happened to those expressions. The earlier contextual review of six technical and news losses found useful prose, and a separate check found selected story text at two fiction publishers. [Technical and news examples](technical-news-survivors.md) · [Story passages verified in context or on publisher pages](literary-publisher-body-coverage.md)
+
+Two spellings, standalone `API` and 熟女, each occurred on just one retained site in the 33 groups. We checked the larger, already verified inventory of **all 267,747 selected sentences in the first twelve shards**. It contains 39 API occurrences on 35 pages and 34 熟女 occurrences on 29 pages. Each reaches at least four sites, where that census stops counting. The same census found only one page containing エロゲー or 成人向けゲーム and one containing 官能小説 or 官能文学. The reviewed additions supply a cultural essay on games, a game review and two separately reviewed works of adult fiction. Their roles as criticism and narrative are recorded separately. [Full twelve-shard replay command](expressive-ending-reference.md) · [Reviewed web passages](genre-supplements.json) · [External literary passages](external-context-review.json)
+
+To reproduce the smaller, equal-volume comparison, run the study at revision `5e923f0` using the production directories. Omitting the shard argument applies the original procedure to all 175 shards once the precision pass is complete.
+
+```bash
+"$py" -B "$matched/scripts/compare_precision_coverage.py" "$polished" "$precise" \
+  --shards {0..32} --output "$work/matched-first-33.json"
+```
