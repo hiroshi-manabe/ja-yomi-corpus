@@ -1,0 +1,219 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "random_frame_seed": 20261119531,
+  "random_rows": 384,
+  "random_characters": 691649,
+  "grid": {
+    "width5_passages2": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 11
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 14
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 8
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 76
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width5_passages3": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 10
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 8
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 7
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 31
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width5_passages4": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 5
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 4
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 2
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 12
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width6_passages2": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 8
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 8
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 2
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 26
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width6_passages3": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 7
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 3
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 2
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 7
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width6_passages4": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 4
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 2
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 2
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 6
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width7_passages2": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 6
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 4
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 1
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 11
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width7_passages3": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 5
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 1
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 0
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 4
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    },
+    "width7_passages4": {
+      "verified_spam": {
+        "documents": 16,
+        "shortlisted": 3
+      },
+      "coherent_same_topic": {
+        "documents": 24,
+        "shortlisted": 0
+      },
+      "comparison_previous_usable": {
+        "documents": 24,
+        "shortlisted": 0
+      },
+      "random_source": {
+        "documents": 384,
+        "shortlisted": 4
+      },
+      "surviving_verified_pairs": [
+        52180453,
+        167492779
+      ]
+    }
+  },
+  "fixed_width6_passages3": {
+    "known_pair_evidence": {
+      "52180453": 15,
+      "167492779": 13
+    },
+    "random_ruri_at_or_above": {
+      "0.86": 0,
+      "0.88": 0,
+      "0.9": 0
+    },
+    "shortlisted_random_documents": 7,
+    "distinct_encoded_windows_including_seeds": 229
+  }
+}
