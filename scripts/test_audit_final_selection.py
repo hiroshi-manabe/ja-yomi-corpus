@@ -56,6 +56,17 @@ class FinalAuditTest(unittest.TestCase):
         self.assertEqual(len(historical),24)
         self.assertFalse(drawn & historical)
 
+    def test_released_smoke_documents_are_held_out_of_global_and_rejected_audits(self):
+        recipe={'frame_recipe':{'seed':2026111917,'stride':64}}
+        shard=source.shards()[0]
+        n=min(manifest.expected_frame(recipe,shard))
+        group=source.Group(n,1000,1000)
+        skip=set(range(1000,1020))
+        rows=audit.precision_smoke_rows(shard,group,recipe,skip)
+        self.assertEqual(len(rows),32)
+        self.assertFalse(rows & skip)
+        self.assertFalse(audit.precision_smoke_rows(shard,source.Group(n+1,0,100),recipe,skip))
+
     def test_external_stratum_has_a_separate_checked_content_digest_and_count(self):
         with tempfile.TemporaryDirectory() as temp:
             directory=Path(temp)

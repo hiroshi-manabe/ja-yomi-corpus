@@ -89,6 +89,14 @@ def bounded_tuning_rows():
     return set().union(*comparison_frames(),*(audit_frame(*f) for f in frames))
 
 
+def precision_smoke_rows(shard,group,settings,ignored):
+    if shard.number not in {0,2} or group.number!=min(manifest.expected_frame(settings,shard)):
+        return set()
+    population=[r for r in range(group.first_row,group.first_row+group.rows) if r not in ignored]
+    rng=random.Random(f'precision-smoke:20261119719:{source.REVISION}:{shard.number}')
+    return set(rng.sample(population,min(len(population),32)))
+
+
 def prior_review_rows(base, settings):
     bounded=bounded_tuning_rows()
     historical=bounded|register_prior_exclusions()
@@ -98,11 +106,15 @@ def prior_review_rows(base, settings):
         prospect,prospect_rng=frame_group(shard,settings,prospective=True)
         reg,_=register_group(shard)
         with manifest.ShardManifest(base,shard,digest,readonly=True) as source_manifest:
-            for n in {reg,pre,prospect}:
+            groups={reg,pre,prospect}
+            if shard.number in {0,2}:
+                groups.add(min(manifest.expected_frame(settings,shard)))
+            for n in groups:
                 first,count=source_manifest.db.execute('SELECT first_row,rows FROM groups WHERE group_id=?',(n,)).fetchone()
                 group=source.Group(n,first,count)
                 used=register_overlap(shard,group)
                 historical.update(used)
+                historical.update(precision_smoke_rows(shard,group,settings,bounded))
                 if n==pre:
                     historical.update(pre_rng.sample(range(first,first+count),min(PER_SHARD,count)))
                 if n==prospect:
@@ -117,6 +129,8 @@ def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
     with source.open_shard(shard,read_ahead=0) as reader:
         group=reader.groups[group_id]
         excluded=forbidden|register_overlap(shard,group) if prospective else forbidden
+        if final:
+            excluded=excluded|precision_smoke_rows(shard,group,settings,forbidden)
         available=[r for r in range(group.first_row,group.first_row+group.rows) if r not in excluded]
         rows=set(gen.sample(available,min(amount,len(available))))
         records={r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}
