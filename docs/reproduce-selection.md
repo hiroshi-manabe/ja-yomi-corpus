@@ -26,7 +26,8 @@ release="$work/code/f74a103"
 review="$work/code/b55dd40"
 chapters="$work/code/c775fe3"
 matched="$work/code/5e923f0"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3; do
+publisher="$work/code/54420ff"
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -113,7 +114,10 @@ chapter_cache="$work/chapter-cache"
   --workers 3 --output "$work/production-frame.json"
 "$py" -B "$chapters/scripts/chapter_frame.py" "$precise/policy.json" "$chapter_cache" \
   --selection "$final" --workers 3 --output "$work/final-chapter-counts.json"
+"$py" -B "$publisher/scripts/publisher_witness_retention.py" "$final" > "$work/final-story-passages.json"
 ```
+
+The final story-passage check uses only the local inventory. It counts how many of eight Éverystar passages found in the current reader's story body and one independently reviewed Kakuyomu passage survived assembly. Record the counts for each publisher alongside the final inventory fingerprint. This small set can establish the presence of particular passages. Estimating the proportion of fiction requires broader sampling. [How story passages were identified](literary-publisher-body-coverage.md)
 
 After assembly and coverage checks, use the same source and mask arguments for the blind review and for replaying its saved verdicts. The two invocations below open the final review and verify the recorded ratings respectively. A canceled review can be repeated before writing the report.
 
