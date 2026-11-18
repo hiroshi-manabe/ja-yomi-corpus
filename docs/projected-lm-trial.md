@@ -1,0 +1,7 @@
+# Projecting only the vocabulary scores used by the quality check
+
+The quality rule compares the first eight tokens of a sentence after its actual preceding sentence with those tokens after an unrelated passage from the same source. The full token sequences and their original batches of three enter every transformer layer. Dynamic quantization depends on those batches, so simply truncating the inputs changed some decisions.
+
+The pinned ONNX model has a final floating-point matrix multiplication that maps each hidden token state independently to scores over its vocabulary. The optimized evaluator selects only the hidden rows whose next-token score enters the comparison. It uses the same model weights and the original log-loss calculation. The original model file is verified before the output projection is changed in memory. The page text and predictions are transient.
+
+An independent comparison took eight previously selected source groups across eight completed shards, then drew eight pages from the lexical shortlist per group. Across 64 pages, every requested token loss, median comparison and decision matched the full model exactly in the tested environment. Elapsed inference time was 24.72 seconds for the projected head and 44.27 seconds for the reference. This excludes source retrieval and the cheap prefilter. It does not establish transport or end-to-end throughput on other machines. [Results](projected-lm-trial.json) · [Reproducible comparison](../scripts/benchmark_projected_lm.py)
