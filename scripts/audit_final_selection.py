@@ -97,9 +97,21 @@ def precision_smoke_rows(shard,group,settings,ignored):
     return set(rng.sample(population,min(len(population),32)))
 
 
+@cache
+def reviewed_substitute_rows():
+    evidence = Path(__file__).resolve().parents[1] / 'docs' / 'technical-news-survivors.json'
+    data = json.loads(evidence.read_bytes())
+    rows = data['inspected_source_rows']
+    if (data['revision'] != source.REVISION or rows != sorted(set(rows))
+            or hashlib.sha256(manifest.canonical(rows)).hexdigest()
+            != '996ac349b760a945c5318c860eef2f29db1ee476522667f6ae9bfcc2cbb6428a'):
+        raise ValueError('Retained substitute review exclusions differ from the inspected pages')
+    return frozenset(rows)
+
+
 def prior_review_rows(base, settings):
     bounded=bounded_tuning_rows()
-    historical=bounded|register_prior_exclusions()
+    historical=bounded|register_prior_exclusions()|reviewed_substitute_rows()
     _,digest=policy(base)
     for shard in source.shards():
         pre,pre_rng=frame_group(shard,settings)
@@ -130,7 +142,7 @@ def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
         group=reader.groups[group_id]
         excluded=forbidden|register_overlap(shard,group) if prospective else forbidden
         if final:
-            excluded=excluded|precision_smoke_rows(shard,group,settings,forbidden)
+            excluded=excluded|precision_smoke_rows(shard,group,settings,forbidden)|reviewed_substitute_rows()
         available=[r for r in range(group.first_row,group.first_row+group.rows) if r not in excluded]
         rows=set(gen.sample(available,min(amount,len(available))))
         records={r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}

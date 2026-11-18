@@ -1,0 +1,97 @@
+{
+  "counts": {
+    "groups": 56,
+    "retained_documents": 13662,
+    "retained_sentences": 28844,
+    "source_rows": 56000
+  },
+  "inspected_occurrences": 26,
+  "inspected_source_rows": [
+    129656,
+    277428,
+    377387,
+    498977,
+    545920,
+    609766,
+    846361,
+    1055027,
+    1175023,
+    2937219,
+    3092625,
+    3092640,
+    3216068,
+    3344784,
+    3679834,
+    3736257,
+    3828205,
+    3870487,
+    4040180,
+    4040195,
+    4040667,
+    5670204,
+    6332268,
+    6606729,
+    6617120
+  ],
+  "markers": {
+    "computer_setup": {
+      "documents": 20,
+      "sentences": 21,
+      "sites": 19
+    },
+    "desktop_software": {
+      "documents": 43,
+      "sentences": 49,
+      "sites": 39
+    },
+    "japanese_input": {
+      "documents": 2,
+      "sentences": 3,
+      "sites": 2
+    },
+    "monetary_policy": {
+      "documents": 17,
+      "sentences": 24,
+      "sites": 13
+    },
+    "monetary_reporting": {
+      "documents": 8,
+      "sentences": 10,
+      "sites": 7
+    },
+    "political_analysis": {
+      "documents": 32,
+      "sentences": 40,
+      "sites": 31
+    },
+    "politics_and_media": {
+      "documents": 11,
+      "sentences": 13,
+      "sites": 11
+    },
+    "small_board_setup": {
+      "documents": 0,
+      "sentences": 0,
+      "sites": 0
+    },
+    "web_extension": {
+      "documents": 4,
+      "sentences": 6,
+      "sites": 4
+    },
+    "website_plugin": {
+      "documents": 9,
+      "sentences": 12,
+      "sites": 9
+    }
+  },
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "seed": "early-production-substitutes-20261119731",
+  "shards": [
+    0,
+    1,
+    2
+  ],
+  "site_exclusions": 5
+}

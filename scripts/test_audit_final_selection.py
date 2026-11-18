@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from contextlib import nullcontext
 
 import audit_final_selection as audit
 import selection_manifest as manifest
@@ -66,6 +67,23 @@ class FinalAuditTest(unittest.TestCase):
         self.assertEqual(len(rows),32)
         self.assertFalse(rows & skip)
         self.assertFalse(audit.precision_smoke_rows(shard,source.Group(n+1,0,100),recipe,skip))
+
+    def test_reviewed_substitutes_are_excluded_from_both_final_pools(self):
+        self.assertEqual(len(audit.reviewed_substitute_rows()), 25)
+        shard = source.Shard(1,101,'fixture',100,3,1,8,'0'*64)
+        group = source.Group(0,101,3)
+        reader = SimpleNamespace(groups=[group],rows=lambda *args: [(r, {}) for r in (101,102,103)])
+        with (patch.object(audit,'reviewed_substitute_rows',return_value={102}),
+              patch.object(audit,'policy',return_value=({},'fixture')),
+              patch.object(audit,'bounded_tuning_rows',return_value=set()),
+              patch.object(audit,'register_prior_exclusions',return_value=set()),
+              patch.object(source,'shards',return_value=[]),
+              patch.object(audit,'frame_group',return_value=(0,random.Random(7))),
+              patch.object(source,'open_shard',return_value=nullcontext(reader))):
+            # The global sample rejects any document in this set before opening its original text.
+            self.assertEqual(audit.prior_review_rows(None,{}), {102})
+            self.assertEqual(set(audit.read_audit_shard(shard,{},set(),final=True)[2]), {101,103})
+            self.assertEqual(set(audit.read_audit_shard(shard,{},set())[2]), {101,102,103})
 
     def test_external_stratum_has_a_separate_checked_content_digest_and_count(self):
         with tempfile.TemporaryDirectory() as temp:
