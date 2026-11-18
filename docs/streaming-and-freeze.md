@@ -4,9 +4,9 @@ The Japanese FineWeb2 training split at revision `af9c13333eb981300149d5ca60a8e9
 
 ## Select a frame
 
-Before reading the articles, the default frame divides each shard into strata of 64 consecutive row groups and chooses one group uniformly per stratum (including the last, possibly shorter stratum). Seed `2026111917` gives 6,349 groups across all 175 shards. Documents in the same group are sampled together. Last, incomplete strata have different selection probabilities. Use group-aware weights for a representative population estimate. A row outside this frame is accounted for as **outside the frame**. Each row in a sampled group is **assessed** for sentence eligibility. These counts appear separately in every completed inventory.
+Before reading the articles, the default frame divides each shard into strata of 64 consecutive row groups and chooses one group uniformly per stratum (including the last, possibly shorter stratum). Seed `2026111917` gives 6,349 groups across all 175 shards. Documents in the same group are sampled together. Last, incomplete strata have different selection probabilities. Use group-aware weights for a representative population estimate. A row outside this frame is accounted for as **outside the frame**. Each row in a sampled group is **assessed** for sentence eligibility. The checked guarded and polished inventories both account for 6,347,929 assessed source documents and record outside-frame groups separately. [Verified counts](guarded-polished-frame.json)
 
-The example below builds a candidate using the hybrid passage rule. The method is a research choice and can be changed in a new candidate directory. A separate versioned directory is appropriate whenever the policy, privacy rules, seed, model or filter changes. The selection operates independently of any geographic evidence collection.
+The example below is an early hybrid-passage experiment. For the guarded, polished and precision stages used by the production candidate, use the [pinned reproduction commands](reproduce-selection.md). The experiment builds its own candidate using the hybrid passage rule. The method is a research choice and can be changed in a new candidate directory. A separate versioned directory is appropriate whenever the policy, privacy rules, seed, model or filter changes. The selection operates independently of any geographic evidence collection.
 
 ```sh
 uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
@@ -39,7 +39,7 @@ Source text stays in memory during processing. The reader checks exact HTTP rang
 
 ## Review, freeze and replay
 
-Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. For an assembled candidate, copy both `policy_sha256` and `inventory_sha256` from the final audit report. Include `retained_review`, `rejected_review` and `coverage_review` with the findings. Embedding the reviewed reports also preserves their panel verdicts, register counts and scope after loss of the working directory. See the [portable review evidence recipe](portable-review-evidence.md). Set `decision` to `accept` only after the findings support using the candidate. Keep examples of excluded private disclosures out of the review file.
+Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. For an assembled candidate, copy both `policy_sha256` and `inventory_sha256` from the final audit report. Include `retained_review`, `rejected_review` and `coverage_review` with the findings. Embedding the reviewed reports also preserves their panel verdicts, register counts and scope after loss of the working directory. See the [portable review evidence recipe](portable-review-evidence.md). Set `decision` to `accept` only after the findings support using the candidate. The frozen decision can carry an aggregate account of site concentration and literary coverage together with the reports’ provenance digests. Exclude private source details from these findings.
 
 ```sh
 python3 -B scripts/selection_manifest.py freeze "$CANDIDATE_DIR" "$POLICY_DIGEST" --review "$QA_JSON"
@@ -48,7 +48,7 @@ uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
   scripts/selection_manifest.py verify "$CANDIDATE_DIR" "$POLICY_DIGEST" --replay
 ```
 
-Freeze validates the policy, all 175 shard inventories, row continuity, frame membership, span ordering and checksums. A logical SHA-256 per shard covers the policy, source identity, group boundaries, assessment status and selections. A frozen inventory also binds the accepted review by SHA-256. Each sentence ID carries the source revision, global document row, zero-based Unicode code-point start, exclusive end and a 16-byte BLAKE2b digest of the exact UTF-8 substring. Replay recovers each selection from its pinned source and verifies its digest. The manifest contains no sentence text, URL or surrounding passage. A technical check independently confirmed the selected source text and document IDs in the first, middle and last shard through the Dataset Viewer. [Manifest operations](../scripts/selection_manifest.py)
+Freeze validates the policy, all 175 shard inventories, row continuity, frame membership, span ordering and checksums. A logical SHA-256 per shard covers the policy, source identity, group boundaries, assessment status and selections. A frozen inventory also binds the accepted review by SHA-256. Each FineWeb2 sentence ID carries the source revision, global document row, zero-based Unicode code-point start, exclusive end and a 16-byte BLAKE2b digest of the exact UTF-8 substring. Replay recovers each selection from its pinned source and verifies its digest. The FineWeb2 coordinate manifest stores no sentence text, URL or surrounding passage. The external companion carries separately approved attribution and source links. A technical check independently confirmed the selected source text and document IDs in the first, middle and last shard through the Dataset Viewer. [Manifest operations](../scripts/selection_manifest.py)
 
 ## Archive completed candidate shards to private R2
 
@@ -64,34 +64,37 @@ To restore, download the policy and shard objects named in the receipts into one
 
 ### Final private R2 release and recovery
 
-Publish the frozen, accepted selection from its project checkout. For the current assembly, supply the precision candidate (05), the polished candidate (04) and the guarded candidate (02). Each variable below points to that stage's `candidates` directory. For other releases, follow the chain of `base_policy` fields to its source.
+Publish the frozen, accepted selection from its project checkout. For the current assembly, supply the precision candidate (05), the polished candidate (04) and the guarded candidate (02). Use the Python interpreter, archived release code (`f190863`) and directory variables from the [production recipe](reproduce-selection.md). For other releases, follow the chain of `base_policy` fields to its source.
 
 ```sh
-python3 scripts/archive_release.py publish "$FINAL" \
-  --base "$PRECISION_DIR" --base "$POLISHED_DIR" --base "$GUARDED_DIR"
+"$py" -B "$release/scripts/archive_release.py" publish "$final" \
+  --base "$precise" --base "$polished" --base "$base"
 ```
 
-The publisher checks the local freeze, review, source catalog, ancestor inventories, assembly totals and each refinement receipt before uploading. It reuses verified snapshots of the final selection, checks their remote bytes and logical contents, and writes the release index last. A retry uses the same content-addressed keys. Local disk space for verification includes one compact shard at a time. The JSON receipt is saved as `$FINAL/r2-archive/<final-policy>/release.receipt.json`. Keep its full `key` independently of the selection directory.
+The publisher checks the local freeze, review, source catalog, ancestor inventories, assembly totals and each refinement receipt before uploading. It reuses verified snapshots of the final selection, checks their remote bytes and logical contents, and writes the release index last. A retry uses the same content-addressed keys. Local disk space for verification includes one compact shard at a time. The JSON receipt is saved as `$final/r2-archive/<final-policy>/release.receipt.json`. Keep its full `key` independently of the selection directory.
 
 To recover into a new directory using that exact key:
 
 ```sh
-python3 scripts/archive_release.py restore "$RELEASE_KEY" "$DESTINATION"
+"$py" -B "$release/scripts/archive_release.py" restore "$RELEASE_KEY" "$DESTINATION"
 ```
 
 Recovery verifies the index hash, every object's byte count and SHA-256, the complete shard inventory and the review. The destination appears after verification. It contains the final sentence coordinates, content fingerprints, policy, review and assembly or supplementation evidence. Ancestor settings, aggregate inventories and per-shard provenance are under `bases/<ancestor-policy>/`. Intermediate sentence coordinates and source documents are omitted. To additionally check the restored offsets against the pinned FineWeb2 revision, run `scripts/selection_manifest.py verify` with `--replay` as described above. Both archive commands accept `--wrangler /path/to/wrangler`.
 
 ## Freeze web and literary selections together
 
-Run assembly after the precision pass over the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The external selection contains four sentences from four authors on two sites. Its sources are a 1921 short story, a 1946 essay with the multiplier 六倍, a 2019 adult romance released under CC0, and a 2013 novel released under CC BY 4.0. The manifest carries the editions, offsets and publisher credits, including the attribution and change notice for the 2013 work. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [2019 literary source](contemporary-literary-selection.md) · [2013 literary source](independent-fiction-selection.md)
+Run assembly after the precision pass over the polished FineWeb2 candidate has completed. The production release checkout `f190863` supplies four FineWeb2 supplement files with **57 reviewed occurrences** in the original coordinate system. The original three files supply 23. The fourth supplies 34 independently rechecked expressive endings from 30 sites. Use `expressive-ending-supplements.json`, the decision on the three candidate lists. [Reviewed endings and exceptions to the page cap](expressive-ending-selection.md)
+
+The external selection contains four sentences from four authors on two sites. Its sources are a 1921 short story, a 1946 essay with the multiplier 六倍, a 2019 adult romance released under CC0, and a 2013 novel released under CC BY 4.0. The manifest carries the editions, offsets and publisher credits, including the attribution and change notice for the 2013 work. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [2019 literary source](contemporary-literary-selection.md) · [2013 literary source](independent-fiction-selection.md)
 
 ```sh
-python3 scripts/assemble_selection.py "$PRECISION_DIR" "$FINAL_DIR" --max-identical 3 --seed 2026111947 \
-  --line-wrap-mask "$MASK_DIR" --locality-mask "$LOCALITY_LEDGER" --model-directory "$FLUENCY_MODEL_DIR" \
-  --supplements docs/genre-supplements.json \
-  --supplements docs/qualified-topic-supplements.json \
-  --supplements docs/spelling-supplements.json \
-  --external-selection docs/external-selection-v4.json
+"$py" -B "$release/scripts/assemble_selection.py" "$precise" "$final" --max-identical 3 --seed 2026111947 \
+  --line-wrap-mask "$masks" --locality-mask "$locality" --model-directory "$rinna" \
+  --supplements "$release/docs/genre-supplements.json" \
+  --supplements "$release/docs/qualified-topic-supplements.json" \
+  --supplements "$release/docs/spelling-supplements.json" \
+  --supplements "$release/docs/expressive-ending-supplements.json" \
+  --external-selection "$release/docs/external-selection-v4.json"
 ```
 
-The [production recipe](reproduce-selection.md) builds the two evidence directories before assembly and fixes the duplicate-selection seed. Use the project's Python 3.11.13 environment with PyArrow and Requests for source replay. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive and both contemporary works’ archived publications against their source and rights receipts. The policy includes a content digest for the entire external selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the external count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.
+The [production recipe](reproduce-selection.md) builds the two evidence directories before assembly and fixes the duplicate-selection seed. Assembly verifies the full line-wrap proof first, subtracts its overlap with the corroborated campaign, then adds approved spans and applies the three-context limit on identical surfaces. The merged web supplement digest is `ec63c77e9150c506f221e685a2b764d8c378ada62c64a42823e849815e4ef784`. Use the pinned Python environment and local precision model from the recipe. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive and both contemporary works’ archived publications against their source and rights receipts. The policy includes a content digest for the entire external selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the external count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.
