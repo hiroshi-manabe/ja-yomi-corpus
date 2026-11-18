@@ -11,6 +11,7 @@ from statistics import mean
 
 import fineweb_pilot as pilot
 import kanji_pair_pilot as pairs
+import strict_selection
 
 
 FAMILIES = ("kanji", "katakana")
@@ -41,7 +42,7 @@ class Profile:
     documents: Counter
 
 
-def web_documents(records, offsets):
+def web_documents(records, offsets, *, strict_cleaning=False, repeated=frozenset()):
     from kana_balance import katakana_runs
 
     documents = {}
@@ -49,6 +50,8 @@ def web_documents(records, offsets):
         document = []
         for text, line, marks in pilot.flagged_candidates(row["text"]):
             if not pairs.passes_targeted_filter(text, line, marks):
+                continue
+            if strict_cleaning and strict_selection.selection_reasons(text, row["url"], repeated=repeated):
                 continue
             han = Counter()
             has_kanji = False
@@ -169,6 +172,8 @@ def main():
     from kana_balance import profile_core
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bccwj-core", required=True, help="Path to the 2011 core_SUW.zip")
+    parser.add_argument("--strict-cleaning", action="store_true",
+                        help="Apply aggressive eligibility rules before fitting the lexical weights")
     parser.add_argument("--draw-seed", type=int, default=DRAW_SEED, help="Seed for guided and random draws")
     args = parser.parse_args()
     han = pairs.profile_core(args.bccwj_core)
@@ -176,7 +181,12 @@ def main():
     references = (Profile(han.counts, han.positions, han.support),
                   Profile(Counter(kana["counts"]), kana["total"], Counter(kana["docs"])))
     offsets = random.Random(pilot.SEED).sample(range(pilot.POPULATION), pilot.SAMPLE_SIZE)
-    report = experiment(web_documents(pilot.viewer_rows(offsets), offsets), references, args.draw_seed)
+    repeated = strict_selection.locality_catalog(pilot.viewer_rows(offsets)) if args.strict_cleaning else frozenset()
+    documents = web_documents(pilot.viewer_rows(offsets), offsets, strict_cleaning=args.strict_cleaning,
+                              repeated=repeated)
+    report = experiment(documents, references, args.draw_seed)
+    if args.strict_cleaning:
+        report["strict_cleaning"] = True
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

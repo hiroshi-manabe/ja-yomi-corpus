@@ -21,6 +21,8 @@ Count a maximal consecutive run of at least two katakana characters, requiring a
 
 ## Trial of BCCWJ-guided thinning after cleaning
 
+This first trial used the narrow filter. The [strict web selection trial](strict-web-selection.md) reruns the weighting on the smaller pool after additional noise removal.
+
 The trial started with the same **16,946** eligible fragments. Split the 384 original documents into even and odd positions in the seeded draw. Estimate web frequencies on one half and sample the fragments of the other, then swap halves. The BCCWJ reference gives white papers and newspapers weight 0.5 and other registers weight 1. Use all positions in each script family to compute rates. A spelling can lower a fragment’s probability only if it appears in at least six training web documents and five BCCWJ excerpts. This keeps an unfamiliar spelling or an expression absent from the core from triggering a penalty on its own.
 
 For each eligible spelling, measure the relative excess as `max(0, 1 − BCCWJ rate / training web rate)`. Average the excess across all kanji-pair positions and separately across all katakana runs in the fragment, with zero for unmatched spellings. Average the available family means. The trial retention probability is `1 − 0.65 × mean excess`, giving a theoretical floor of 35%. A fragment with no scored positions is retained. The factor and support thresholds were fixed for this pilot. Production sampling rates can be chosen after measuring coverage.

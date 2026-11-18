@@ -1,0 +1,460 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "sample_seed": 20261118,
+  "guided_seed": 2026111803,
+  "all_eligible": {
+    "original": {
+      "fragments": {
+        "adult_marker": 106,
+        "all": 16946,
+        "counter": 1055,
+        "digits": 3211,
+        "mixed_latin": 2232,
+        "no_end_mark_old": 5733,
+        "no_end_mark_strict": 5626,
+        "no_lexical_positions": 1971,
+        "quotes": 1586,
+        "twenty": 79
+      },
+      "documents": {
+        "adult_marker": 5,
+        "all": 384,
+        "counter": 252,
+        "digits": 339,
+        "mixed_latin": 289,
+        "no_end_mark_old": 362,
+        "no_end_mark_strict": 361,
+        "no_lexical_positions": 288,
+        "quotes": 247,
+        "twenty": 58
+      },
+      "hostnames": 379
+    },
+    "retained": {
+      "fragments": {
+        "adult_marker": 69,
+        "all": 11846,
+        "counter": 762,
+        "digits": 1991,
+        "mixed_latin": 1498,
+        "no_end_mark_old": 986,
+        "no_end_mark_strict": 976,
+        "no_lexical_positions": 888,
+        "quotes": 1342,
+        "twenty": 49
+      },
+      "documents": {
+        "adult_marker": 4,
+        "all": 384,
+        "counter": 221,
+        "digits": 302,
+        "mixed_latin": 249,
+        "no_end_mark_old": 233,
+        "no_end_mark_strict": 229,
+        "no_lexical_positions": 200,
+        "quotes": 235,
+        "twenty": 39
+      },
+      "hostnames": 379
+    },
+    "removed": {
+      "fragments": {
+        "adult_marker": 37,
+        "all": 5100,
+        "counter": 293,
+        "digits": 1220,
+        "mixed_latin": 734,
+        "no_end_mark_old": 4747,
+        "no_end_mark_strict": 4650,
+        "no_lexical_positions": 1083,
+        "quotes": 244,
+        "twenty": 30
+      },
+      "documents": {
+        "adult_marker": 5,
+        "all": 360,
+        "counter": 122,
+        "digits": 238,
+        "mixed_latin": 195,
+        "no_end_mark_old": 348,
+        "no_end_mark_strict": 348,
+        "no_lexical_positions": 228,
+        "quotes": 106,
+        "twenty": 24
+      },
+      "hostnames": 355
+    },
+    "matched": {
+      "comment_label": 8,
+      "local_service_heading": 1,
+      "no_japanese": 533,
+      "pipe_table": 108,
+      "short_without_stop": 4259,
+      "space_heavy": 407,
+      "terminal_ellipsis": 379,
+      "trailing_comma": 318
+    },
+    "unique_match": {
+      "local_service_heading": 1,
+      "no_japanese": 61,
+      "pipe_table": 27,
+      "short_without_stop": 3413,
+      "space_heavy": 329,
+      "terminal_ellipsis": 277,
+      "trailing_comma": 101
+    },
+    "matched_documents": {
+      "comment_label": 3,
+      "local_service_heading": 1,
+      "no_japanese": 146,
+      "pipe_table": 18,
+      "short_without_stop": 344,
+      "space_heavy": 113,
+      "terminal_ellipsis": 103,
+      "trailing_comma": 81
+    },
+    "short_limit_sensitivity": {
+      "16": {
+        "retained": 12830,
+        "documents": 384
+      },
+      "24": {
+        "retained": 11846,
+        "documents": 384
+      },
+      "32": {
+        "retained": 11334,
+        "documents": 384
+      }
+    }
+  },
+  "previously_guided": {
+    "original": {
+      "fragments": {
+        "adult_marker": 105,
+        "all": 15791,
+        "counter": 993,
+        "digits": 3013,
+        "mixed_latin": 2068,
+        "no_end_mark_old": 5349,
+        "no_end_mark_strict": 5248,
+        "no_lexical_positions": 1971,
+        "quotes": 1497,
+        "twenty": 75
+      },
+      "documents": {
+        "adult_marker": 5,
+        "all": 384,
+        "counter": 250,
+        "digits": 338,
+        "mixed_latin": 284,
+        "no_end_mark_old": 358,
+        "no_end_mark_strict": 357,
+        "no_lexical_positions": 288,
+        "quotes": 244,
+        "twenty": 55
+      },
+      "hostnames": 379
+    },
+    "retained": {
+      "fragments": {
+        "adult_marker": 68,
+        "all": 11027,
+        "counter": 715,
+        "digits": 1858,
+        "mixed_latin": 1379,
+        "no_end_mark_old": 916,
+        "no_end_mark_strict": 906,
+        "no_lexical_positions": 888,
+        "quotes": 1262,
+        "twenty": 47
+      },
+      "documents": {
+        "adult_marker": 4,
+        "all": 384,
+        "counter": 220,
+        "digits": 298,
+        "mixed_latin": 245,
+        "no_end_mark_old": 220,
+        "no_end_mark_strict": 216,
+        "no_lexical_positions": 200,
+        "quotes": 230,
+        "twenty": 37
+      },
+      "hostnames": 379
+    },
+    "removed": {
+      "fragments": {
+        "adult_marker": 37,
+        "all": 4764,
+        "counter": 278,
+        "digits": 1155,
+        "mixed_latin": 689,
+        "no_end_mark_old": 4433,
+        "no_end_mark_strict": 4342,
+        "no_lexical_positions": 1083,
+        "quotes": 235,
+        "twenty": 28
+      },
+      "documents": {
+        "adult_marker": 5,
+        "all": 358,
+        "counter": 117,
+        "digits": 231,
+        "mixed_latin": 192,
+        "no_end_mark_old": 345,
+        "no_end_mark_strict": 345,
+        "no_lexical_positions": 228,
+        "quotes": 103,
+        "twenty": 23
+      },
+      "hostnames": 353
+    },
+    "matched": {
+      "comment_label": 4,
+      "local_service_heading": 1,
+      "no_japanese": 533,
+      "pipe_table": 101,
+      "short_without_stop": 3974,
+      "space_heavy": 382,
+      "terminal_ellipsis": 353,
+      "trailing_comma": 298
+    },
+    "unique_match": {
+      "local_service_heading": 1,
+      "no_japanese": 61,
+      "pipe_table": 25,
+      "short_without_stop": 3159,
+      "space_heavy": 306,
+      "terminal_ellipsis": 257,
+      "trailing_comma": 95
+    },
+    "matched_documents": {
+      "comment_label": 3,
+      "local_service_heading": 1,
+      "no_japanese": 146,
+      "pipe_table": 17,
+      "short_without_stop": 341,
+      "space_heavy": 111,
+      "terminal_ellipsis": 100,
+      "trailing_comma": 77
+    },
+    "short_limit_sensitivity": {
+      "16": {
+        "retained": 11938,
+        "documents": 384
+      },
+      "24": {
+        "retained": 11027,
+        "documents": 384
+      },
+      "32": {
+        "retained": 10557,
+        "documents": 384
+      }
+    }
+  },
+  "reviewed_100": {
+    "original": {
+      "fragments": {
+        "all": 100,
+        "counter": 5,
+        "digits": 20,
+        "mixed_latin": 13,
+        "no_end_mark_old": 38,
+        "no_end_mark_strict": 36,
+        "no_lexical_positions": 14,
+        "quotes": 11,
+        "twenty": 1
+      },
+      "documents": {
+        "all": 78,
+        "counter": 5,
+        "digits": 17,
+        "mixed_latin": 12,
+        "no_end_mark_old": 33,
+        "no_end_mark_strict": 31,
+        "no_lexical_positions": 12,
+        "quotes": 10,
+        "twenty": 1
+      },
+      "hostnames": 78
+    },
+    "retained": {
+      "fragments": {
+        "all": 61,
+        "counter": 4,
+        "digits": 8,
+        "mixed_latin": 6,
+        "no_end_mark_old": 4,
+        "no_end_mark_strict": 4,
+        "no_lexical_positions": 5,
+        "quotes": 10,
+        "twenty": 1
+      },
+      "documents": {
+        "all": 51,
+        "counter": 4,
+        "digits": 7,
+        "mixed_latin": 6,
+        "no_end_mark_old": 4,
+        "no_end_mark_strict": 4,
+        "no_lexical_positions": 5,
+        "quotes": 10,
+        "twenty": 1
+      },
+      "hostnames": 51
+    },
+    "removed": {
+      "fragments": {
+        "all": 39,
+        "counter": 1,
+        "digits": 12,
+        "mixed_latin": 7,
+        "no_end_mark_old": 34,
+        "no_end_mark_strict": 32,
+        "no_lexical_positions": 9,
+        "quotes": 1
+      },
+      "documents": {
+        "all": 34,
+        "counter": 1,
+        "digits": 10,
+        "mixed_latin": 6,
+        "no_end_mark_old": 30,
+        "no_end_mark_strict": 28,
+        "no_lexical_positions": 8,
+        "quotes": 1
+      },
+      "hostnames": 34
+    },
+    "matched": {
+      "comment_label": 1,
+      "local_service_heading": 1,
+      "no_japanese": 4,
+      "pipe_table": 2,
+      "short_without_stop": 29,
+      "space_heavy": 3,
+      "terminal_ellipsis": 7
+    },
+    "unique_match": {
+      "local_service_heading": 1,
+      "pipe_table": 1,
+      "short_without_stop": 21,
+      "space_heavy": 2,
+      "terminal_ellipsis": 6
+    },
+    "matched_documents": {
+      "comment_label": 1,
+      "local_service_heading": 1,
+      "no_japanese": 4,
+      "pipe_table": 2,
+      "short_without_stop": 26,
+      "space_heavy": 3,
+      "terminal_ellipsis": 6
+    },
+    "short_limit_sensitivity": {
+      "16": {
+        "retained": 70,
+        "documents": 58
+      },
+      "24": {
+        "retained": 61,
+        "documents": 51
+      },
+      "32": {
+        "retained": 58,
+        "documents": 49
+      }
+    }
+  },
+  "refit_after_strict": {
+    "folds": [
+      {
+        "fold": 0,
+        "common_features": [
+          438,
+          62
+        ],
+        "entered": 5794,
+        "retained": 5407,
+        "before_distance": [
+          0.13908261398833777,
+          0.046995517374325974
+        ],
+        "after_distance": [
+          0.12590518384051536,
+          0.03897064854168023
+        ]
+      },
+      {
+        "fold": 1,
+        "common_features": [
+          466,
+          49
+        ],
+        "entered": 6052,
+        "retained": 5639,
+        "before_distance": [
+          0.11752423724341154,
+          0.04812644481384324
+        ],
+        "after_distance": [
+          0.10522161716125993,
+          0.04156506495882602
+        ]
+      }
+    ],
+    "retained": {
+      "fragments": {
+        "adult_marker": 65,
+        "all": 11046,
+        "counter": 726,
+        "digits": 1869,
+        "mixed_latin": 1382,
+        "no_end_mark_old": 909,
+        "no_end_mark_strict": 899,
+        "no_lexical_positions": 888,
+        "quotes": 1275,
+        "twenty": 47
+      },
+      "documents": {
+        "adult_marker": 4,
+        "all": 384,
+        "counter": 216,
+        "digits": 295,
+        "mixed_latin": 237,
+        "no_end_mark_old": 228,
+        "no_end_mark_strict": 224,
+        "no_lexical_positions": 200,
+        "quotes": 231,
+        "twenty": 37
+      },
+      "hostnames": 379
+    }
+  },
+  "locality_inventory": {
+    "candidate_fragments": 15,
+    "distinct_host_and_skeleton_combinations": 15,
+    "automatic_families_with_three_distinct_place_page_pairs": 0,
+    "additional_fragments_dropped": 0
+  },
+  "fresh_review": {
+    "seed": 2026111904,
+    "retained": {
+      "size": 24,
+      "documents": 23,
+      "usable": 17,
+      "clear_defect": 5,
+      "uncertain": 2
+    },
+    "filtered": {
+      "size": 24,
+      "documents": 19,
+      "usable": 3,
+      "clear_defect": 19,
+      "uncertain": 2
+    },
+    "privacy_replacements": 1
+  }
+}
