@@ -64,6 +64,12 @@ def needs_linked_health_review(source):
     ):
         return False
     for event in FUNCTION.finditer(text):
+        # 「動いてな。」 is an affirmative conversational ending. A negative
+        # ability verb needs the rest of its inflection, e.g. 「立てなくなった」.
+        if event.group().endswith(("られな", "けな", "てな")) and not text.startswith(
+            ("い", "かっ", "く"), event.end()
+        ):
+            continue
         nearby = text[max(0, event.start() - 200) : event.end() + 200]
         immediate = text[max(0, event.start() - 65) : event.end() + 65]
         before = text[max(0, event.start() - 65) : event.start()]

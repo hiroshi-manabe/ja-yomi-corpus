@@ -52,5 +52,34 @@
       "F": 1,
       "G": 4
     }
+  },
+  "paired_after_review": {
+    "rule_sha256": "fb828f155a64033e71a6c4f811563b18eb8ced478dcbf4a7947ab7d3965a2a07",
+    "counts": {
+      "additional": 0,
+      "all/linked_function_or_treatment": 37,
+      "all/public_educational_or_fiction": 139,
+      "all/sport_and_ordinary_discomfort": 41,
+      "all/technical_or_questions": 95,
+      "already_held": 1,
+      "extra/linked_function_or_treatment": 0,
+      "extra/public_educational_or_fiction": 0,
+      "extra/sport_and_ordinary_discomfort": 0,
+      "extra/technical_or_questions": 0,
+      "qualified/linked_function_or_treatment": 6,
+      "qualified/public_educational_or_fiction": 39,
+      "qualified/sport_and_ordinary_discomfort": 13,
+      "qualified/technical_or_questions": 46,
+      "qualified_prior": 12511,
+      "source_documents": 16000
+    },
+    "development_source_referred": true,
+    "new_source_rows": 0,
+    "original_paired_referral_dispositions": {
+      "fictional_drama_already_upstream_held": 1,
+      "fictional_story_now_permitted": 1
+    },
+    "matched_source_capped_q4_loss_before_correction": 3,
+    "matched_source_capped_q4_loss_after_correction": 0
   }
 }
