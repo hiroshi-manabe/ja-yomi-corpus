@@ -4,7 +4,7 @@ A Japanese reading corpus for written text. First select and freeze the sentence
 
 ## Select the sentences
 
-The [passage comparison](docs/passage-comparison.md) reports what the sentence rules recovered and what still passed as noise in a fresh contextual audit. The [source and freeze procedure](docs/streaming-and-freeze.md) describes how to reproduce the sampling frame and recover an exact sentence from it.
+The [passage comparison](docs/passage-comparison.md) reports what the sentence rules recovered and what still passed as noise in a fresh contextual audit. The [per-document cap experiment](docs/document-cap-pilot.md) measures how much long spam pages can affect the sample. The [selection runs](docs/selection-runs.md) record the configuration used for the survey and larger candidate. The [source and freeze procedure](docs/streaming-and-freeze.md) describes how to reproduce the sampling frame and recover an exact sentence from it.
 
 The [random FineWeb2 Japanese pilot](docs/fineweb2-random-pilot.md) compares the released material with the provisional BCCWJ reference before sentence selection. White papers and newspapers have half weight and the other core registers have full weight. The pilot measures the effect of Japanese web-cleaning rules on the same sampled documents. The [kanji-pair comparison](docs/kanji-pair-balance.md) measures which spellings cleaning removes and which have different frequencies in the two sources.
 

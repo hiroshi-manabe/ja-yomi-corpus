@@ -155,11 +155,13 @@ def summary(records):
         for repeat in range(REPEATS):
             capped, uniform = matched_draws(records, universe, cap, repeat)
             pairs.append((metrics(records, capped, supported, top), metrics(records, uniform, supported, top)))
-        result["caps"][cap] = {"sentences": n, **{name: {
-            k: interval([p[which][k] for p in pairs]) for k in pairs[0][which]}
-            for which, name in enumerate(("capped", "uniform"))},
-            "paired_difference": {k: interval([a[k]-b[k] for a,b in pairs]) for k in pairs[0][0]}}
-        result["caps"][cap]["supported_form_presence"] = presence_changes(records, cap, n, supported)
+        trial = {"sentences": n}
+        keys = pairs[0][0].keys()
+        for position, name in enumerate(("capped", "uniform")):
+            trial[name] = {key: interval([p[position][key] for p in pairs]) for key in keys}
+        trial["paired_difference"] = {key: interval([a[key] - b[key] for a, b in pairs]) for key in keys}
+        trial["supported_form_presence"] = presence_changes(records, cap, n, supported)
+        result["caps"][cap] = trial
     result["eligible_spans_sha256"] = eligibility_digest(records)
     illustrate = random.Random(f"{PANEL_SEED}:demonstrate")
     result["illustrations_cap3_first_draw"] = {}
@@ -213,14 +215,19 @@ def summarize_review(records, labels):
         return 100 * amount / population
 
     known_spam = {d.row for _, _, d, _ in review_panel(records) if "s" in labels[str(d.row)]["labels"]}
+    exposures = {}
+    for cap in [None, 1, 3, 8]:
+        sizes = {doc.row: min(cap, len(doc.ids)) if cap else len(doc.ids) for doc in records}
+        exposures[str(cap or "uniform")] = {"sentences": sum(sizes[row] for row in known_spam),
+                                           "out_of": sum(sizes.values())}
+    inspected = []
+    for h, rank in enumerate(["1-10", "11-40", "41+"]):
+        labels_for_stratum = "".join(pair[1] for pair in strata[h])
+        inspected.append({"eligible_document_rank": rank, "population": all_sizes[h],
+                          "inspected_documents": len(strata[h]), "sentences": len(labels_for_stratum),
+                          "observed": dict(Counter(labels_for_stratum))})
     result = {"counts": dict(checked), "documents_with_observed_keyword_spam": len(known_spam),
-              "known_page_exposure": {str(c or "uniform"): {
-                  "sentences": sum(len(d.ids) if c is None else min(c,len(d.ids)) for d in records if d.row in known_spam),
-                  "out_of": sum(len(d.ids) if c is None else min(c,len(d.ids)) for d in records)}
-                  for c in [None,1,3,8]}, "strata": [
-        {"eligible_document_rank": rank, "population": all_sizes[h], "inspected_documents": len(strata[h]),
-         "sentences": sum(len(x[1]) for x in strata[h]), "observed": dict(Counter("".join(x[1] for x in strata[h])))}
-        for h, rank in enumerate(["1-10", "11-40", "41+"])], "rates_percent": {}}
+              "known_page_exposure": exposures, "strata": inspected, "rates_percent": {}}
     for name, positive in [("gibberish_keyword_spam", "s"), ("all_clear_defects", "sfa")]:
         rates = {cap: estimated(strata, cap, positive) for cap in (None, 1, 3, 8)}
         # Paired within-frame bootstrap: resample reviewed docs within strata and

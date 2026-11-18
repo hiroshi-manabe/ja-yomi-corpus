@@ -1,0 +1,526 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "uniform_repeats": 100,
+  "frames": [
+    {
+      "seed": 20261119305,
+      "source_documents": 320,
+      "eligible_sentences": 7716,
+      "retained_sentences": 7244,
+      "omitted_pages": [
+        [
+          235718639,
+          89
+        ],
+        [
+          235718640,
+          337
+        ],
+        [
+          258312112,
+          46
+        ]
+      ],
+      "shared_spelling_support": {
+        "kanji": {
+          "initially_in_five_or_more": 1258,
+          "now_in_fewer_than_three": 0,
+          "now_in_exactly_one": 0
+        },
+        "kanji_pairs": {
+          "initially_in_five_or_more": 976,
+          "now_in_fewer_than_three": 0,
+          "now_in_exactly_one": 0
+        },
+        "katakana": {
+          "initially_in_five_or_more": 151,
+          "now_in_fewer_than_three": 0,
+          "now_in_exactly_one": 0
+        }
+      },
+      "measures": {
+        "adult_marker": {
+          "before": 6,
+          "after": 6,
+          "uniform_mean_lower_upper": [
+            5.59,
+            4,
+            6
+          ]
+        },
+        "counter": {
+          "before": 539,
+          "after": 521,
+          "uniform_mean_lower_upper": [
+            505.43,
+            495,
+            517
+          ]
+        },
+        "digits": {
+          "before": 1286,
+          "after": 1217,
+          "uniform_mean_lower_upper": [
+            1206.84,
+            1189,
+            1221
+          ]
+        },
+        "documents": {
+          "before": 302,
+          "after": 299,
+          "uniform_mean_lower_upper": [
+            301.89,
+            301,
+            302
+          ]
+        },
+        "hosts": {
+          "before": 285,
+          "after": 282,
+          "uniform_mean_lower_upper": [
+            284.94,
+            284,
+            285
+          ]
+        },
+        "kanji_pairs_supported": {
+          "before": 976,
+          "after": 976,
+          "uniform_mean_lower_upper": [
+            976,
+            976,
+            976
+          ]
+        },
+        "kanji_pairs_types": {
+          "before": 11299,
+          "after": 10602,
+          "uniform_mean_lower_upper": [
+            10885.23,
+            10824,
+            10943
+          ]
+        },
+        "kanji_supported": {
+          "before": 1258,
+          "after": 1258,
+          "uniform_mean_lower_upper": [
+            1258,
+            1258,
+            1258
+          ]
+        },
+        "kanji_types": {
+          "before": 2205,
+          "after": 2170,
+          "uniform_mean_lower_upper": [
+            2184.05,
+            2172,
+            2192
+          ]
+        },
+        "katakana_supported": {
+          "before": 151,
+          "after": 151,
+          "uniform_mean_lower_upper": [
+            151,
+            151,
+            151
+          ]
+        },
+        "katakana_types": {
+          "before": 2939,
+          "after": 2558,
+          "uniform_mean_lower_upper": [
+            2827.33,
+            2805,
+            2849
+          ]
+        },
+        "quotes": {
+          "before": 835,
+          "after": 805,
+          "uniform_mean_lower_upper": [
+            784.08,
+            771,
+            799
+          ]
+        },
+        "topic_adult": {
+          "before": 33,
+          "after": 33,
+          "uniform_mean_lower_upper": [
+            31.07,
+            29,
+            33
+          ]
+        },
+        "topic_adult_hosts": {
+          "before": 9,
+          "after": 9,
+          "uniform_mean_lower_upper": [
+            8.69,
+            7,
+            9
+          ]
+        },
+        "topic_finance": {
+          "before": 253,
+          "after": 108,
+          "uniform_mean_lower_upper": [
+            237.38,
+            229,
+            244
+          ]
+        },
+        "topic_finance_hosts": {
+          "before": 26,
+          "after": 24,
+          "uniform_mean_lower_upper": [
+            25.26,
+            23,
+            26
+          ]
+        },
+        "topic_food": {
+          "before": 60,
+          "after": 52,
+          "uniform_mean_lower_upper": [
+            56.27,
+            53,
+            59
+          ]
+        },
+        "topic_food_hosts": {
+          "before": 26,
+          "after": 24,
+          "uniform_mean_lower_upper": [
+            25.29,
+            23,
+            26
+          ]
+        },
+        "topic_health": {
+          "before": 61,
+          "after": 61,
+          "uniform_mean_lower_upper": [
+            57.34,
+            53,
+            61
+          ]
+        },
+        "topic_health_hosts": {
+          "before": 18,
+          "after": 18,
+          "uniform_mean_lower_upper": [
+            17.69,
+            17,
+            18
+          ]
+        },
+        "topic_software": {
+          "before": 40,
+          "after": 40,
+          "uniform_mean_lower_upper": [
+            37.73,
+            35,
+            40
+          ]
+        },
+        "topic_software_hosts": {
+          "before": 10,
+          "after": 10,
+          "uniform_mean_lower_upper": [
+            9.87,
+            9,
+            10
+          ]
+        },
+        "topic_travel": {
+          "before": 51,
+          "after": 50,
+          "uniform_mean_lower_upper": [
+            48.13,
+            44,
+            51
+          ]
+        },
+        "topic_travel_hosts": {
+          "before": 19,
+          "after": 18,
+          "uniform_mean_lower_upper": [
+            18.41,
+            17,
+            19
+          ]
+        },
+        "twenty": {
+          "before": 37,
+          "after": 36,
+          "uniform_mean_lower_upper": [
+            34.91,
+            32,
+            37
+          ]
+        }
+      }
+    },
+    {
+      "seed": 20261119306,
+      "source_documents": 320,
+      "eligible_sentences": 6841,
+      "retained_sentences": 6761,
+      "omitted_pages": [
+        [
+          191066290,
+          80
+        ]
+      ],
+      "shared_spelling_support": {
+        "kanji": {
+          "initially_in_five_or_more": 1153,
+          "now_in_fewer_than_three": 0,
+          "now_in_exactly_one": 0
+        },
+        "kanji_pairs": {
+          "initially_in_five_or_more": 800,
+          "now_in_fewer_than_three": 0,
+          "now_in_exactly_one": 0
+        },
+        "katakana": {
+          "initially_in_five_or_more": 124,
+          "now_in_fewer_than_three": 0,
+          "now_in_exactly_one": 0
+        }
+      },
+      "measures": {
+        "adult_marker": {
+          "before": 11,
+          "after": 11,
+          "uniform_mean_lower_upper": [
+            10.79,
+            9,
+            11
+          ]
+        },
+        "counter": {
+          "before": 396,
+          "after": 395,
+          "uniform_mean_lower_upper": [
+            391.27,
+            388,
+            395
+          ]
+        },
+        "digits": {
+          "before": 1026,
+          "after": 1012,
+          "uniform_mean_lower_upper": [
+            1013.55,
+            1007,
+            1019
+          ]
+        },
+        "documents": {
+          "before": 307,
+          "after": 306,
+          "uniform_mean_lower_upper": [
+            307,
+            307,
+            307
+          ]
+        },
+        "hosts": {
+          "before": 279,
+          "after": 278,
+          "uniform_mean_lower_upper": [
+            279,
+            279,
+            279
+          ]
+        },
+        "kanji_pairs_supported": {
+          "before": 800,
+          "after": 800,
+          "uniform_mean_lower_upper": [
+            800,
+            800,
+            800
+          ]
+        },
+        "kanji_pairs_types": {
+          "before": 9654,
+          "after": 9624,
+          "uniform_mean_lower_upper": [
+            9585.01,
+            9549,
+            9609
+          ]
+        },
+        "kanji_supported": {
+          "before": 1153,
+          "after": 1153,
+          "uniform_mean_lower_upper": [
+            1153,
+            1153,
+            1153
+          ]
+        },
+        "kanji_types": {
+          "before": 2114,
+          "after": 2114,
+          "uniform_mean_lower_upper": [
+            2109.86,
+            2105,
+            2114
+          ]
+        },
+        "katakana_supported": {
+          "before": 124,
+          "after": 124,
+          "uniform_mean_lower_upper": [
+            124,
+            124,
+            124
+          ]
+        },
+        "katakana_types": {
+          "before": 2489,
+          "after": 2479,
+          "uniform_mean_lower_upper": [
+            2471.01,
+            2457,
+            2481
+          ]
+        },
+        "quotes": {
+          "before": 644,
+          "after": 637,
+          "uniform_mean_lower_upper": [
+            636.08,
+            632,
+            641
+          ]
+        },
+        "topic_adult": {
+          "before": 21,
+          "after": 19,
+          "uniform_mean_lower_upper": [
+            20.7,
+            19,
+            21
+          ]
+        },
+        "topic_adult_hosts": {
+          "before": 9,
+          "after": 8,
+          "uniform_mean_lower_upper": [
+            8.96,
+            8,
+            9
+          ]
+        },
+        "topic_finance": {
+          "before": 114,
+          "after": 114,
+          "uniform_mean_lower_upper": [
+            112.47,
+            110,
+            114
+          ]
+        },
+        "topic_finance_hosts": {
+          "before": 18,
+          "after": 18,
+          "uniform_mean_lower_upper": [
+            17.94,
+            17,
+            18
+          ]
+        },
+        "topic_food": {
+          "before": 77,
+          "after": 77,
+          "uniform_mean_lower_upper": [
+            76.12,
+            74,
+            77
+          ]
+        },
+        "topic_food_hosts": {
+          "before": 27,
+          "after": 27,
+          "uniform_mean_lower_upper": [
+            26.85,
+            25,
+            27
+          ]
+        },
+        "topic_health": {
+          "before": 52,
+          "after": 52,
+          "uniform_mean_lower_upper": [
+            51.37,
+            50,
+            52
+          ]
+        },
+        "topic_health_hosts": {
+          "before": 14,
+          "after": 14,
+          "uniform_mean_lower_upper": [
+            13.95,
+            13,
+            14
+          ]
+        },
+        "topic_software": {
+          "before": 152,
+          "after": 130,
+          "uniform_mean_lower_upper": [
+            150.04,
+            147,
+            152
+          ]
+        },
+        "topic_software_hosts": {
+          "before": 21,
+          "after": 20,
+          "uniform_mean_lower_upper": [
+            20.87,
+            20,
+            21
+          ]
+        },
+        "topic_travel": {
+          "before": 110,
+          "after": 110,
+          "uniform_mean_lower_upper": [
+            108.87,
+            106,
+            110
+          ]
+        },
+        "topic_travel_hosts": {
+          "before": 18,
+          "after": 18,
+          "uniform_mean_lower_upper": [
+            17.92,
+            17,
+            18
+          ]
+        },
+        "twenty": {
+          "before": 42,
+          "after": 42,
+          "uniform_mean_lower_upper": [
+            41.52,
+            40,
+            42
+          ]
+        }
+      }
+    }
+  ]
+}

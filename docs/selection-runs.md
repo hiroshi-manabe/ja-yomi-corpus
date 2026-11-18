@@ -1,0 +1,24 @@
+# Selection runs before annotation
+
+Both runs use the 175 original shards of the pinned Japanese training split. The sampling frame assigns every source row group either to the selected frame or outside it. Only groups in the frame have their text assessed. Source text is streamed in bounded batches. A candidate record stores source coordinates and a digest. The `frame.json` used by the optional geographic experiment is independent of these runs. [Source catalog and replay](streaming-and-freeze.md)
+
+| Run | Code revision | Rows included in the frame | Eligibility and draw | Policy SHA-256 |
+| --- | --- | --- | --- | --- |
+| Passage survey | `9b073fc` | One randomly selected row group per shard, 175,000 documents in total | Combined passage rules, all eligible sentences | `5396b9fa015d67278fdb3a1d993cf3b62e0f52ebca5a66b3da2d206eeee1356c` |
+| First large candidate | `4b82eef` | One randomly selected row group from each consecutive block of 64 in each shard, including the last partial block, 6,349 groups | Additional boundary checks, screen strongly repetitive keyword pages, up to three eligible sentences per document | `cea07cfecb44002fa7379ec549da93dfb45247b87eb916a5c3b5a4a7628103f4` |
+
+The survey produced **4,005,443 candidate spans**. The larger candidate is undergoing collection and quality review. It uses the same frame seed, `2026111917`, and uses `2026111927` for the within-document draw. Both configurations use `--templates none`. In the paired geographic test, one of the two additional removals was genuine institutional reporting. Limiting how many sentences a long page can contribute had a larger measured effect on exposure to confirmed keyword spam. Some individual written forms also became rarer under that cap. [Geographic comparison](passage-comparison.md) · [Effect of the cap](document-cap-pilot.md) · [Independent keyword and coverage comparisons](keyword-risk-pilot.json)
+
+## Replay the larger candidate
+
+Use the recorded code revision and Python 3.11. Supply paths to private working directories. The input is the upstream pinned source. Re-running the command with the same output directory resumes its committed group decisions.
+
+```sh
+uv run --python 3.11 --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
+  scripts/collect_selection.py select "$FRAME_DIR" --output "$CANDIDATE_DIR" \
+  --method keyword_screened --per-document 3 --sample-seed 2026111927 \
+  --seed 2026111917 --stride 64 --templates none --workers 3
+python3 -B scripts/selection_manifest.py status "$CANDIDATE_DIR"
+```
+
+For the survey, use its code revision, `--method hybrid --stride 1000000 --seed 2026111917 --templates none`, and omit the cap options. A random sample of actual retained spans can be drawn and checked against the source with `scripts/review_manifest_sample.py DIRECTORY --seed 2026111931 --count 32 --display-context` from revision `f679f02` or later. Use a private terminal when displaying context. The full source corpus can still supply replacement passages outside the candidate frame when audits find gaps.
