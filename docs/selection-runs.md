@@ -48,3 +48,20 @@ uv run --python 3.11.13 --with pyarrow==18.1.0 --with requests==2.34.2 python -B
 ```
 
 The next steps for this candidate are to validate coverage and any additions, limit exact repeats across all shards, audit the retained and rejected populations, and freeze the approved version.
+
+## Whole-page qualification for automatic selection
+
+The narrower follow-up at `c54147b` was stopped after a blinded audit found identifiable medical accounts it could miss. The replacement uses the same complete base frame from `5d67c86`. It replays newly completed base shards with the stronger, source-wide qualification rule at `d0b69fe`. Its policy fingerprint is `830cdfedeb009c8e473b2d0bb845609847f4edf08a3e443fcb8a8eab72fc2404`. Against the development observations, this gate withheld all five clear and all three uncertain private cases. In an independent sample from the qualifying sources the reviewer found zero clear or unresolved cases in 48 uniform draws, as well as zero in 16 additional draws with sensitive-topic markers. The audit found meaningful losses in medical, legal and intimate topics. Supplement review therefore covers both the chosen sentence and its full original page. [Privacy assessment](source-qualification.md) · [Whole-source-reviewed register additions](genre-supplements.json)
+
+Five pages on one publisher used the same lending layout and varied the municipality. The narrow campaign rule flagged four before adding the observed word `金融` and five after it. There were zero flags in the 138 distinct comparison pages with public text. Eight additional pages were withheld from contextual review. This case establishes recognition of one campaign on its observed publisher. A separate two-stage search uses lexical matches followed by a local Japanese semantic model. Its implementation independently recovered both verified paraphrase families and flagged zero of the 24 genuine same-topic controls. [Independent paraphrase comparison and pinned model assets](semantic-spam-study.md)
+
+To resume this candidate from its exact source revision, use the following command at `d0b69fe`. The input directory holds the completed or growing guard-based candidate. The model directory holds the verified `model_int8.onnx` and `tokenizer.json` files.
+
+```sh
+uv run --python 3.11.13 --with pyarrow==18.1.0 --with requests==2.34.2 \
+  --with numpy==1.26.4 --with onnxruntime==1.23.2 --with tokenizers==0.21.4 \
+  --with ahocorasick-rs==1.0.3 python -B scripts/refine_selection.py \
+  "$CANDIDATE_DIR" "$QUALIFIED_DIR" --qualify-sources --semantic-model "$MODEL_DIR" --follow --workers 2
+```
+
+The annotation input is frozen only after the cross-shard repetition cap, coverage checks, supplements and final contextual review.
