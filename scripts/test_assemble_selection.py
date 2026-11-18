@@ -2,10 +2,10 @@ import hashlib
 import json
 import tempfile
 import unittest
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import assemble_selection as assemble
 import collect_selection as collect
@@ -61,6 +61,207 @@ class TestAssembly(unittest.TestCase):
         path.write_text(json.dumps({'revision':source.REVISION,'entries':[
             {'row':e.row,'start':e.start,'end':e.end,'digest':e.digest.hex(),'reason':'astronomy'} for e in extra]}))
         return path
+
+    def mask_api(self, removed):
+        # The reader contract is independent of the source and random cap fixture.
+        # Keep ordinals *local* to the upstream group, including zero-length groups.
+        entries = {}
+        receipts = []
+        for shard in self.catalog:
+            with manifest.ShardManifest(self.base, shard, self.policy, readonly=True) as original:
+                blocks = list(original.blocks())
+            upstream = excluded = 0
+            for group, block, _ in blocks:
+                hits = {i for i, e in enumerate(block) if e in removed}
+                entries[shard.number, group.number] = block, hits
+                upstream += len(block)
+                excluded += len(hits)
+            with manifest.ShardManifest(self.base, shard, self.policy, readonly=True) as original:
+                logical = original.summary()['logical_sha256']
+            receipts.append({'shard': shard.number, 'shard_sha256': logical, 'groups': len(blocks), 'upstream': upstream,
+                             'excluded': excluded, 'remaining': upstream-excluded, 'root_sha256': '7'*64})
+        inventory = manifest._inventory(self.base, self.policy, False)
+        decision = {'rule_sha256': 'b'*64}
+        proof = {'format': 'ja-yomi-line-wrap-mask/v1', 'rule_sha256': decision['rule_sha256'], 'profile': decision,
+                 'profile_sha256': hashlib.sha256(manifest.canonical(decision)).hexdigest(),
+                 'groups': inventory['groups'], 'source': source.REVISION, 'policy_sha256': self.policy,
+                 'inventory_sha256': hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
+                 'shards': receipts, 'upstream': inventory['sentences'], 'excluded': len(removed),
+                 'remaining': inventory['sentences'] - len(removed)}
+        checks = []
+
+        def open_shard(directory, base, shard, policy):
+            self.assertEqual((directory, base, policy), (self.root/'mask', self.base, self.policy))
+            def for_group(group, block):
+                expected, indices = entries[shard.number, group.number]
+                self.assertEqual(block, expected)
+                checks.append((shard.number, group.number))
+                return [e for i, e in enumerate(block) if i not in indices]
+            return nullcontext(SimpleNamespace(for_group=for_group, receipt=dict(receipts[shard.number])))
+        return SimpleNamespace(verify=Mock(return_value=proof), open_shard=open_shard, flags=Mock(return_value=False),
+                               Q5=self.policy, FORMAT=proof['format'], profile=lambda: decision), checks
+
+    def selected(self, directory, policy):
+        result = []
+        for shard in self.catalog:
+            with manifest.ShardManifest(directory, shard, policy, readonly=True) as handle:
+                result.extend(e for _, entries, _ in handle.blocks() for e in entries)
+        return result
+
+    def test_real_source_rule_mask_and_offline_release_validation_on_an_isolated_q5_fixture(self):
+        import copy
+        import line_wrap_mask as masks
+
+        base, private = self.root/'local-q5', self.root/'private'
+        settings = {'method': 'precision_refinement', 'source': source.REVISION, 'base_policy': 'a'*64,
+                    'rules_sha256': masks.precision_policy.rule_hashes(), 'frame_recipe': collect._sampling_plan(11, 2)}
+        policy = manifest.initialize(base, settings)
+        (base/'provenance').mkdir()
+        for shard in self.catalog:
+            group_id, = collect.frame_groups(shard, 11, 2)
+            with manifest.ShardManifest(base, shard, policy) as saved, self.reader(shard) as reader:
+                for group in reader.groups:
+                    if group.number != group_id:
+                        saved.mark_outside_frame([group])
+                        continue
+                    entries = []
+                    for idx in range(group.rows):
+                        row = group.first_row + idx
+                        prefix = 'この地域は\n' if idx == 0 else 'こんにちは\n'
+                        self.docs[row] = prefix + self.text
+                        entries.append(manifest.Entry.from_text(row, len(prefix), len(self.docs[row]), self.docs[row]))
+                    saved.write_group(group, entries, visited_rows=group.rows)
+                summary = saved.summary(frame={group_id})
+            evidence = {'base': {'number': shard.number}, 'refined': summary}
+            (base/'provenance'/f'{shard.number:03d}.json').write_bytes(manifest.canonical(evidence))
+        inventory = manifest._inventory(base, policy, False)
+        completion = {'shards': len(self.catalog), 'sentences': inventory['sentences'], 'policy_sha256': policy,
+                      'base_policy': settings['base_policy'], 'inventory_sha256': masks.fingerprint(inventory)}
+        (base/'refinement.json').write_bytes(manifest.canonical(completion))
+        with patch.object(masks, 'Q5', policy), patch.object(masks, 'TextShardReader', side_effect=self.reader):
+            for shard in self.catalog:
+                masks.build_shard(private, base, shard, policy)
+            result = assemble.assemble(base, self.dest, limit=1, line_wrap_mask=private)
+            self.assertEqual((result['line_wrap_excluded'], result['q5_after_line_wrap'], result['sentences']), (2, 2, 1))
+            final_policy = json.loads((self.dest/'policy.json').read_bytes())
+            final_inventory = manifest._inventory(self.dest, result['policy_sha256'], False)
+            final_entry, = self.selected(self.dest, result['policy_sha256'])
+            self.assertTrue(self.docs[final_entry.row].startswith('こんにちは'))
+            assemble.verify_line_wrap_binding(final_policy, inventory, final_inventory=final_inventory, assembly=result)
+            for field in ('line_wrap_excluded', 'eligible_with_supplements', 'copies_omitted',
+                          'supplemental_entries', 'base_selections'):
+                altered = {**result, field: result[field] + 1}
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'assembly counts'):
+                    assemble.verify_line_wrap_binding(final_policy, inventory, final_inventory=final_inventory, assembly=altered)
+            changed = copy.deepcopy(final_policy)
+            changed['pre_cap_line_wrap']['shards'].reverse()
+            with self.assertRaisesRegex(ValueError, 'order'):
+                assemble.verify_line_wrap_binding(changed, inventory)
+            changed = copy.deepcopy(final_policy)
+            changed['pre_cap_line_wrap']['shards'][0]['ordinals'] = [0]
+            with self.assertRaisesRegex(ValueError, 'verified shard'):
+                assemble.verify_line_wrap_binding(changed, inventory)
+            path = private/'shard-000.json'
+            corrupted = json.loads(path.read_bytes())
+            for block in corrupted['data']['groups']:
+                if block[3]:
+                    block[3] = [1]
+            path.write_bytes(manifest.canonical(corrupted) + b'\n')
+            with self.assertRaisesRegex(ValueError, 'checksum'):
+                assemble.assemble(base, self.root/'corrupt', limit=1, line_wrap_mask=private)
+            self.assertFalse((self.root/'corrupt'/'policy.json').exists())
+
+    def test_without_mask_original_recipe_and_legacy_occurrences_are_reproducible(self):
+        bare = assemble.assemble(self.base, self.dest, limit=2)
+        self.assertEqual(bare['policy_sha256'], '5df5e038e6013d2fb59df43408412e5f68f2f4ec6478b74aeb275b82bdda95a3')
+        self.assertNotIn('line_wrap_excluded', bare)
+        supplemented = assemble.assemble(self.base, self.root/'second', limit=2, supplements=self.approved(self.extra[:1]))
+        self.assertEqual(supplemented['policy_sha256'], 'ccde3425ee73d5808d9556fa5f8c7c05e53a9f357e7decb28f45455c24677243')
+
+    def test_veto_precedes_cap_and_preserves_other_documents_with_the_same_surface(self):
+        original = assemble.assemble(self.base, self.dest, limit=2)
+        old_winners = self.selected(self.dest, original['policy_sha256'])
+        api, checks = self.mask_api(set(old_winners))
+        self.assertEqual(len({e.digest for e in old_winners}), 1)
+        destination = self.root/'after'
+        kwargs = dict(limit=2, line_wrap_mask=self.root/'mask', supplements=self.approved(self.extra[:1]))
+        with patch.dict('sys.modules', line_wrap_mask=api):
+            result = assemble.assemble(self.base, destination, **kwargs)
+            expected = [(s.number, i) for s in self.catalog for i in range(s.groups)]
+            self.assertEqual(checks, expected * 2)
+            self.assertEqual(result, assemble.assemble(self.base, destination, **kwargs))
+            self.assertEqual(checks, expected * 4)
+        self.assertEqual((result['line_wrap_excluded'], result['q5_after_line_wrap'],
+                          result['eligible_with_supplements'], result['copies_omitted'], result['sentences']), (2,6,7,4,3))
+        selected = self.selected(destination, result['policy_sha256'])
+        self.assertIn(self.extra[0], selected)
+        self.assertTrue(set(old_winners).isdisjoint(selected))
+        replacements = [e for e in selected if e.digest == old_winners[0].digest]
+        self.assertEqual(len({e.row for e in replacements}), 2)
+        recipe = json.loads((destination/'policy.json').read_bytes())
+        bound = recipe['pre_cap_line_wrap']
+        self.assertEqual(bound, api.verify.return_value)
+        self.assertEqual(hashlib.sha256(manifest.canonical(bound)).hexdigest(), result['pre_cap_line_wrap_sha256'])
+
+    def test_corrupt_mask_ancestry_or_count_fails_before_output(self):
+        api, _ = self.mask_api(set())
+        api.verify.return_value['inventory_sha256'] = '0'*64
+        with patch.dict('sys.modules', line_wrap_mask=api), self.assertRaisesRegex(ValueError, 'ancestry'):
+            assemble.assemble(self.base, self.dest, limit=2, line_wrap_mask=self.root/'mask')
+        self.assertFalse(self.dest.exists())
+        api, _ = self.mask_api(set())
+        api.verify.return_value['shards'][0]['remaining'] -= 1
+        with patch.dict('sys.modules', line_wrap_mask=api), self.assertRaisesRegex(ValueError, 'verified shard'):
+            assemble.assemble(self.base, self.dest, limit=2, line_wrap_mask=self.root/'mask')
+        self.assertFalse((self.dest/'policy.json').exists())
+
+    def test_same_count_shard_replaced_between_passes_cannot_complete_and_can_retry(self):
+        api, _ = self.mask_api(set())
+        original_open = api.open_shard
+        opens = []
+
+        @contextmanager
+        def replaced(directory, base, shard, policy):
+            opens.append(shard.number)
+            with original_open(directory, base, shard, policy) as handle:
+                if len(opens) > len(self.catalog):
+                    handle.receipt['root_sha256'] = 'f'*64
+                yield handle
+        api.open_shard = replaced
+        with patch.dict('sys.modules', line_wrap_mask=api), self.assertRaisesRegex(ValueError, 'after aggregate'):
+            assemble.assemble(self.base, self.dest, limit=2, line_wrap_mask=self.root/'mask')
+        self.assertFalse((self.dest/'assembly.json').exists())
+        api.open_shard = original_open
+        with patch.dict('sys.modules', line_wrap_mask=api):
+            result = assemble.assemble(self.base, self.dest, limit=2, line_wrap_mask=self.root/'mask')
+        self.assertEqual(result['sentences'], 2)
+        self.assertEqual(result['line_wrap_excluded'], 0)
+
+    def test_vetoed_coordinate_cannot_be_reintroduced_as_protected_supplement(self):
+        shared = self.selected(self.base, self.policy)[0]
+        api, _ = self.mask_api({shared})
+        with patch.dict('sys.modules', line_wrap_mask=api), self.assertRaisesRegex(ValueError, 'disagrees with'):
+            assemble.assemble(self.base, self.dest, limit=2, line_wrap_mask=self.root/'mask', supplements=self.approved([shared]))
+        api.flags.assert_called_once()
+        self.assertFalse((self.dest/'policy.json').exists())
+
+    def test_supplement_checks_physical_previous_fragment_even_outside_q5_frame(self):
+        e = self.extra[0]
+        doc = '山のあたりは\n春が近づいてきました。'
+        self.docs[e.row] = doc
+        center = manifest.Entry.from_text(e.row, doc.index('春'), len(doc), doc)
+        def true_gap(parts, hidden, index, source_text):
+            self.assertEqual(index, 1)
+            self.assertFalse(hidden)
+            self.assertEqual(parts[index - 1].text, '山のあたりは')
+            self.assertEqual(source_text[parts[index - 1].end:parts[index].start], '\n')
+            return True
+        api, _ = self.mask_api(set())
+        api.flags.side_effect = true_gap
+        with patch.dict('sys.modules', line_wrap_mask=api), self.assertRaisesRegex(ValueError, 'pre-cap line-wrap'):
+            assemble.assemble(self.base, self.dest, limit=2, line_wrap_mask=self.root/'mask', supplements=self.approved([center]))
+        api.flags.assert_called_once()
+        self.assertFalse(self.dest.exists())
 
     def test_distinct_contexts_and_extra_group_survive_freeze_replay_and_retry(self):
         path = self.approved(self.extra[:1])

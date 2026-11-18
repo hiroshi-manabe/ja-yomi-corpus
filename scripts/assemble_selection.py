@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import itertools
 import json
+import re
 import sqlite3
 import struct
 import tempfile
@@ -17,6 +18,9 @@ import source_snapshot as source
 
 PACK = struct.Struct('>16sQQQ')
 SEED = 2026111947
+# The original unmasked policy pins the implementation at revision 47ee5f1.
+# Preserve that selection identity for existing outputs and unconditional replays.
+LEGACY_IMPLEMENTATION_SHA256 = 'ee1098c90ebc179a328fb819386096deeb6b937c0fbd5f7b486cf6773629831b'
 
 
 def _coordinate(entry):
@@ -59,7 +63,7 @@ def load_supplements(paths):
     return merged
 
 
-def _resolve_supplements(path, base, policy, *, model_directory=None):
+def _resolve_supplements(path, base, policy, *, model_directory=None, boundary_flags=None):
     """Replay approved additions and ensure every source row in each extra group is accounted for."""
     if path is None:
         return {}, {}
@@ -126,7 +130,8 @@ def _resolve_supplements(path, base, policy, *, model_directory=None):
                         continue
                     text = record['text']
                     parts = list(source_fragments(text))
-                    withheld = withheld_fragment_indices(text, parts)
+                    privacy_hidden = withheld_fragment_indices(text, parts)
+                    withheld = privacy_hidden
                     if qualified:
                         import register_audit
                         from urllib.parse import urlsplit
@@ -153,11 +158,14 @@ def _resolve_supplements(path, base, policy, *, model_directory=None):
                                                    if hits & surface_polish.SELECTED_REASONS}
                     if precision is not None and precision.choose(record,by_row[row]) != by_row[row]:
                         raise ValueError('A supplemental occurrence failed a final precision check')
-                    available = {(p.start,p.end) for i,p in enumerate(parts) if i not in withheld}
+                    available = {(p.start, p.end): i for i, p in enumerate(parts) if i not in withheld}
                     for e in by_row[row]:
-                        if (e.start,e.end) not in available:
+                        index = available.get((e.start, e.end))
+                        if index is None:
                             raise ValueError('A reviewed addition failed the current privacy or boundary screen')
                         e.recover(text)
+                        if boundary_flags is not None and boundary_flags(parts, privacy_hidden, index, text):
+                            raise ValueError('A reviewed addition failed the pre-cap line-wrap check')
                         located[shard.number,n].append(e)
                 if visited != group.rows:
                     raise ValueError('Incomplete supplemental source group')
@@ -197,7 +205,119 @@ def _select_contexts(rows, pinned, limit, seed):
     return chosen
 
 
-def _index_repetitions(base, policy, additions, scratch, db, limit, seed):
+def _fingerprint(value):
+    return hashlib.sha256(manifest.canonical(value)).hexdigest()
+
+
+def verify_line_wrap_binding(settings, base_inventory, *, final_inventory=None, assembly=None):
+    """Verify aggregate-only lineage and arithmetic, including after release recovery."""
+    fields = {'pre_cap_line_wrap_sha256', 'line_wrap_excluded', 'q5_after_line_wrap', 'eligible_with_supplements'}
+    if 'pre_cap_line_wrap' not in settings:
+        if assembly is not None and fields.intersection(assembly):
+            raise ValueError('Unexpected line-wrap totals without a matching policy')
+        return
+
+    import line_wrap_mask as masks
+    proof = settings['pre_cap_line_wrap']
+    totals = {'groups', 'upstream', 'excluded', 'remaining'}
+    proof_keys = {'format', 'source', 'policy_sha256', 'inventory_sha256',
+                  'rule_sha256', 'profile_sha256', 'profile', 'shards'} | totals
+    profile = masks.profile()
+    if (not isinstance(proof, dict) or set(proof) != proof_keys or proof['format'] != masks.FORMAT
+            or proof['profile'] != profile or proof['profile_sha256'] != _fingerprint(profile)
+            or proof['rule_sha256'] != profile['rule_sha256'] or settings.get('method') != 'limit_identical_surfaces'
+            or not settings.get('source') == proof['source'] == base_inventory.get('revision') == source.REVISION
+            or not settings.get('base_policy') == proof['policy_sha256'] == base_inventory.get('policy_sha256') == masks.Q5
+            or not settings.get('base_inventory_sha256') == proof['inventory_sha256'] == _fingerprint(base_inventory)):
+        raise ValueError('Line-wrap proof, rule or Q5 ancestry differs from the assembled policy')
+
+    shards = proof['shards']
+    if (not isinstance(shards, list) or len(shards) != len(source.shards())
+            or len(shards) != len(base_inventory['shards'])):
+        raise ValueError('Line-wrap proof has an incomplete source shard list')
+    summed = dict.fromkeys(totals, 0)
+    for n, (row, q5) in enumerate(zip(shards, base_inventory['shards'], strict=True)):
+        if (not isinstance(row, dict) or set(row) != totals | {'shard', 'shard_sha256', 'root_sha256'}
+                or any(type(row[k]) is not int or row[k] < 0 for k in totals | {'shard'})
+                or row['shard'] != n or q5['number'] != n or row['groups'] != q5['groups']
+                or row['shard_sha256'] != q5['logical_sha256'] or row['upstream'] != q5['sentences']
+                or type(row['root_sha256']) is not str or not re.fullmatch(r'[0-9a-f]{64}', row['root_sha256'])
+                or row['remaining'] + row['excluded'] != row['upstream']):
+            raise ValueError('Line-wrap shard counts, order or digest differ from the verified shard')
+        for key in totals:
+            summed[key] += row[key]
+    if (any(type(proof[k]) is not int or proof[k] != summed[k] for k in totals)
+            or proof['upstream'] != base_inventory['sentences'] or proof['groups'] != base_inventory['groups']):
+        raise ValueError('Line-wrap proof totals differ from its Q5 shards')
+
+    policy_sha = _fingerprint(settings)
+    if final_inventory is not None:
+        if (final_inventory.get('policy_sha256') != policy_sha or len(final_inventory['shards']) != len(shards)
+                or final_inventory['revision'] != proof['source'] or final_inventory['groups'] != proof['groups']):
+            raise ValueError('Final inventory differs from the line-wrap policy or source geometry')
+        positive_shard_growth = 0
+        for n, final in enumerate(final_inventory['shards']):
+            if (final['number'] != n or final['groups'] != shards[n]['groups']
+                    or final['rows'] != base_inventory['shards'][n]['rows']
+                    or type(final['sentences']) is not int or final['sentences'] < 0):
+                raise ValueError('Final shard geometry or sentence count differs from the line-wrap source')
+            growth = max(0, final['sentences'] - shards[n]['remaining'])
+            if growth and str(n) not in settings.get('supplemental_groups', {}):
+                raise ValueError('Final shard count exceeds its eligible line-wrap sources')
+            positive_shard_growth += growth
+        if final_inventory['sentences'] != sum(s['sentences'] for s in final_inventory['shards']):
+            raise ValueError('Final line-wrap inventory count differs from its shards')
+    if assembly is None:
+        return
+    count_keys = {'line_wrap_excluded', 'q5_after_line_wrap', 'eligible_with_supplements', 'base_selections',
+                  'supplemental_entries', 'copies_omitted', 'sentences'}
+    if any(type(assembly.get(k)) is not int or assembly[k] < 0 for k in count_keys):
+        raise ValueError('Missing or invalid line-wrap assembly count')
+    eligible = assembly['eligible_with_supplements']
+    if (assembly.get('policy_sha256') != policy_sha or assembly.get('complete_shards') != len(shards)
+            or assembly.get('pre_cap_line_wrap_sha256') != _fingerprint(proof)
+            or assembly['line_wrap_excluded'] != proof['excluded'] or assembly['q5_after_line_wrap'] != proof['remaining']
+            or assembly['base_selections'] != proof['upstream']
+            or bool(assembly['supplemental_entries']) != ('supplement_sha256' in settings)
+            or not proof['remaining'] <= eligible <= proof['remaining'] + assembly['supplemental_entries']
+            or assembly['sentences'] + assembly['copies_omitted'] != eligible
+            or (final_inventory is not None and (final_inventory['sentences'] != assembly['sentences']
+                or positive_shard_growth > eligible - proof['remaining']))):
+        raise ValueError('Line-wrap assembly counts differ from the final inventory, policy or cap')
+
+
+def _assembly_groups(base, policy, shard, additions, mask_directory, proof):
+    """Filter original Q5 ordinals before inserting any additional coordinates."""
+    with ExitStack() as stack:
+        original = stack.enter_context(manifest.ShardManifest(base, shard, policy, readonly=True))
+        veto = None
+        if mask_directory is not None:
+            import line_wrap_mask
+            veto = stack.enter_context(line_wrap_mask.open_shard(mask_directory, base, shard, policy))
+            bound = proof['shards'][shard.number]
+            if veto.receipt != bound:
+                raise ValueError('Line-wrap shard receipt changed after aggregate verification')
+        groups = upstream = excluded = 0
+        for group, entries, _, phase in original.blocks(with_disposition=True):
+            extra = additions.get((shard.number, group.number), ())
+            if veto is not None:
+                kept = veto.for_group(group, entries)
+                groups += 1
+                upstream += len(entries)
+                excluded += len(entries) - len(kept)
+                if extra and len(kept) != len(entries):
+                    dropped = {_coordinate(e) for e in entries} - {_coordinate(e) for e in kept}
+                    if any(_coordinate(e) in dropped for e in extra):
+                        raise ValueError('Reviewed addition disagrees with the line-wrap mask')
+                entries = kept
+            yield group, _combine(entries, extra), phase
+        if veto is not None:
+            if (bound['shard'], bound['groups'], bound['upstream'], bound['excluded'], bound['remaining']) != (
+                    shard.number, groups, upstream, excluded, upstream - excluded):
+                raise ValueError('Observed line-wrap counts disagree with the verified shard receipt')
+
+
+def _index_repetitions(base, policy, additions, scratch, db, limit, seed, mask_directory, proof):
     # A bucket contains coordinates and digests only. Its size does not depend on available RAM.
     paths = [scratch / f'{i:02x}.bin' for i in range(256)]
     protected = defaultdict(set)
@@ -207,20 +327,19 @@ def _index_repetitions(base, policy, additions, scratch, db, limit, seed):
     with ExitStack() as files:
         handles = {}
         for s in source.shards():
-            with manifest.ShardManifest(base, s, policy, readonly=True) as m:
-                for group, entries, _ in m.blocks():
-                    extra = additions.get((s.number, group.number), ())
-                    for e in manifest._ordered(group, _combine(entries, extra)):
-                        bucket = e.digest[0]
-                        if bucket not in handles:
-                            handles[bucket] = files.enter_context(paths[bucket].open('wb'))
-                        handles[bucket].write(PACK.pack(e.digest, *_coordinate(e)))
+            for group, entries, _ in _assembly_groups(base, policy, s, additions, mask_directory, proof):
+                for e in manifest._ordered(group, entries):
+                    bucket = e.digest[0]
+                    if bucket not in handles:
+                        handles[bucket] = files.enter_context(paths[bucket].open('wb'))
+                    handles[bucket].write(PACK.pack(e.digest, *_coordinate(e)))
     db.execute('CREATE TABLE retained (digest BLOB PRIMARY KEY, coordinates TEXT NOT NULL) WITHOUT ROWID')
-    unique = limited = omitted = 0
+    unique = limited = omitted = indexed = 0
     for path in paths:
         if not path.exists():
             continue
         records = sorted(PACK.iter_unpack(path.read_bytes()))
+        indexed += len(records)
         path.unlink()
         with db:
             for digest, occurrences in itertools.groupby(records, lambda r:r[0]):
@@ -232,7 +351,12 @@ def _index_repetitions(base, policy, additions, scratch, db, limit, seed):
                 db.execute('INSERT INTO retained VALUES (?,?)', (digest, json.dumps(sorted(retained))))
                 limited += 1
                 omitted += len(coordinates) - len(retained)
-    return {'distinct_surfaces':unique, 'surfaces_limited':limited, 'copies_omitted':omitted}
+    stats = {'distinct_surfaces':unique, 'surfaces_limited':limited, 'copies_omitted':omitted}
+    if proof is not None:
+        stats.update(pre_cap_line_wrap_sha256=hashlib.sha256(manifest.canonical(proof)).hexdigest(),
+                     line_wrap_excluded=proof['excluded'], q5_after_line_wrap=proof['remaining'],
+                     eligible_with_supplements=indexed)
+    return stats
 
 
 def _allowed(db, entries):
@@ -246,7 +370,8 @@ def _allowed(db, entries):
     return [e for e in entries if e.digest not in allowed or _coordinate(e) in allowed[e.digest]]
 
 
-def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=None, model_directory=None):
+def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=None, model_directory=None,
+             line_wrap_mask=None):
     if limit < 1:
         raise ValueError('Retain at least one occurrence of each eligible surface')
     if base.resolve() == destination.resolve() or (destination / 'freeze.json').exists():
@@ -254,14 +379,26 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
     settings = json.loads((base / 'policy.json').read_bytes())
     policy = hashlib.sha256(manifest.canonical(settings)).hexdigest()
     inventory = manifest._inventory(base, policy, False)
-    additions, evidence = _resolve_supplements(supplements, base, policy, model_directory=model_directory)
+    inventory_sha = hashlib.sha256(manifest.canonical(inventory)).hexdigest()
+    proof = boundary_flags = None
+    implementation = LEGACY_IMPLEMENTATION_SHA256
+    if line_wrap_mask is not None:
+        import line_wrap_mask as masks
+        proof = masks.verify(line_wrap_mask, base, policy, inventory)
+        implementation = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        boundary_flags = masks.flags
+    additions, evidence = _resolve_supplements(supplements, base, policy, model_directory=model_directory,
+                                              boundary_flags=boundary_flags)
     supplement_groups = defaultdict(list)
     for shard, group in sorted(additions):
         supplement_groups[str(shard)].append(group)
     recipe = {'method':'limit_identical_surfaces', 'source':source.REVISION, 'frame_recipe':settings['frame_recipe'],
-              'base_policy':policy, 'base_inventory_sha256':hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
+              'base_policy':policy, 'base_inventory_sha256':inventory_sha,
               'max_identical':limit, 'draw_seed':seed, 'requires_quality_review':True, 'requires_inventory_review':True,
-              'implementation_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+              'implementation_sha256':implementation}
+    if proof is not None:
+        recipe['pre_cap_line_wrap'] = proof
+        verify_line_wrap_binding(recipe, inventory)
     companion = None
     if external is not None:
         import external_selection
@@ -276,7 +413,7 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix='.span-counts-') as scratch:
         with closing(sqlite3.connect(Path(scratch)/'repetitions.sqlite')) as db:
-            stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed)
+            stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed, line_wrap_mask, proof)
             out_policy = manifest.initialize(destination, recipe)
             manifest._publish(destination / 'base-policy.json', manifest.canonical(settings) + b'\n')
             if companion is not None:
@@ -284,18 +421,17 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
             if additions:
                 manifest._publish(destination / 'supplements.json', manifest.canonical(evidence) + b'\n')
             for shard in source.shards():
-                with manifest.ShardManifest(base, shard, policy, readonly=True) as src, manifest.ShardManifest(destination, shard, out_policy) as dst:
+                with manifest.ShardManifest(destination, shard, out_policy) as dst:
                     outside = []
-                    for group, entries, _, phase in src.blocks(with_disposition=True):
-                        extra = additions.get((shard.number,group.number), ())
-                        if phase == 'outside_frame' and not extra:
+                    for group, entries, phase in _assembly_groups(base, policy, shard, additions, line_wrap_mask, proof):
+                        if phase == 'outside_frame' and not entries:
                             outside.append(group)
-                        elif not dst.has_group(group, expected='assessed'):
-                            merged = _combine(entries, extra)
-                            dst.write_group(group, _allowed(db, merged), visited_rows=group.rows)
+                        elif proof is not None or not dst.has_group(group, expected='assessed'):
+                            dst.write_group(group, _allowed(db, entries), visited_rows=group.rows)
                     dst.mark_outside_frame(outside)
     result = manifest.candidate_status(destination)
     result.update(stats, base_selections=inventory['sentences'], supplemental_entries=sum(map(len, additions.values())))
+    verify_line_wrap_binding(recipe, inventory, assembly=result)
     manifest._publish(destination / 'assembly.json', manifest.canonical(result) + b'\n')
     return result
 
@@ -309,9 +445,10 @@ def main():
     parser.add_argument('--supplements', type=Path, action='append', help='Verified supplement set; repeat to combine sets')
     parser.add_argument("--external-selection", type=Path, help="Approved independently published literary selection")
     parser.add_argument("--model-directory", type=Path, help="Local precision-model assets when required by the policy")
+    parser.add_argument("--line-wrap-mask", type=Path, help="Complete verified Q5 boundary mask, applied before repetition limits")
     args = parser.parse_args()
     print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements, external=args.external_selection,
-                              model_directory=args.model_directory)))
+                              model_directory=args.model_directory, line_wrap_mask=args.line_wrap_mask)))
 
 
 if __name__ == '__main__':
