@@ -1,0 +1,19 @@
+{
+  "assessed_documents": 6347929,
+  "assessed_groups": 6349,
+  "format": "upstream-frame-census-v1",
+  "guarded": {
+    "inventory_sha256": "d77e2321b0a6b221a5d7256531ed5e58d748987aea57fd836b8a8c93e2ab75ca",
+    "policy_sha256": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+    "sentences": 4665040
+  },
+  "polished": {
+    "inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+    "policy_sha256": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "sentences": 3497082
+  },
+  "source_groups": 400154,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "total_source_documents": 400138563,
+  "verified_shard_pairs": 175
+}

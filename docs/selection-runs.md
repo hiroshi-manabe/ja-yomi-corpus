@@ -99,3 +99,9 @@ python -B scripts/collect_precision_nospin.py "$ARCHIVED_PRECISION_SCRIPTS" \
 ```
 
 In a two-worker comparison using the archived collector, eight reviewed public pages produced 960 identical token losses, identical medians and the same three rejections in every round. With both thread pools sleeping, warm model throughput rose from 1.82 to 2.18 pages per second and CPU time fell from 0.685 to 0.483 seconds per page. This timing excludes network access and model initialization. To repeat the comparison, run `scripts/benchmark_precision_nospin.py` with the archived scripts directory, precision policy JSON and language-model directory. [Three rounds per setting](projected-cpu-trial.json)
+
+## Completed guarded and polished selections
+
+The guarded pass assessed **6,347,929 documents** in the predetermined 6,349 source groups and selected **4,665,040 sentence occurrences**. The polished pass retained **3,497,082** of those occurrences (74.96%). All 175 shards of the Japanese split participate. The remaining rows of the 400,138,563-document snapshot were accounted for outside the sampling frame.
+
+A separate read of both stored inventories reproduced their logical digests and every per-shard parent/child receipt. The two stages agreed on source row and group counts in each shard. These totals precede the precision pass, final repetition and boundary checks, and reviewed additions. [Full-frame counts and inventory hashes](guarded-polished-frame.json) · [Reproduction commands](reproduce-selection.md)
