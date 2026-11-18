@@ -1,0 +1,114 @@
+{
+  "entries": [
+    {
+      "automatic_source_qualified": true,
+      "digest": "0c519e3893708cafbf418479a36dec0f",
+      "end": 488,
+      "reason": "A self-directed exclamation about being clumsy ends emphatically in がっ; the next section starts a new step.",
+      "row": 3560006,
+      "source_site_sha256": "a2001a813dacf0174f9ca99b14b1b28ba952f3ec1ebdb58586c1d7f202644354",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 478,
+      "whole_source_purpose": "A household writer demonstrates and evaluates a way to save tissues, commenting humorously on her own craft work.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "cf4f1b724956b9ced54a51f76a278de8dde9011958035f8d21f966cc2530d92d"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "62babbea84f2f1b8be84d07212e54a92",
+      "end": 705,
+      "reason": "A freestanding kana-only interjection marks the moment a traveler notices a bed concealed in a bookcase. Both the explanation before it and the discovery after it have their own completed boundaries.",
+      "row": 5334762,
+      "source_site_sha256": "e84d2d7f70eaadd4d82337b5996147f37caeb3007cdabe952b29d42dd801847a",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 702,
+      "whole_source_purpose": "A travel writer reviews a publicly advertised book-themed guesthouse, its design, ordinary facilities and posted access details.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "075af37b3542d4db98df1e1e04bc45ecec4c03cea3a60c63145bf3e5eceddc84"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "ead39911ee419eb8ed41e7b85988b316",
+      "end": 828,
+      "reason": "The performer closes a first-person account by inviting readers to look forward to the next story, with an emphatic にっ.",
+      "row": 6488827,
+      "source_site_sha256": "eea2da4ef189a790edb3cd7a9d31ccf5884615a1761c83ef461dee9d4e7f0a2a",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 821,
+      "whole_source_purpose": "A performer describes what they learned at a show restaurant, mentions other performers in their professional roles and previews the next post.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "32d9df20472c64b4334760bf630a5dc28e7e786fe0dfa899c9baf77f384453bf"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "b26254919e1526860f5880442829f1bd",
+      "end": 584,
+      "reason": "A complete, explicitly closed imagined line about making a profit from blemished plums ends in a written chuckle. The following sentence independently describes the sound.",
+      "row": 7285266,
+      "source_site_sha256": "31b8205adefc0c2f16515a999d9aee20f2fb973d7424d1234d9f1de0a73ccbe7",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 545,
+      "whole_source_purpose": "A humorous food diary recounts shopping for fruit to pickle and gives the writer an imaginary theatrical role.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "c61069b6f2e1386351bf2b2a4cb96e0de9e31e39ff232b77350b8131f1b34561"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "0b57ac73925695ade89914a3328961e7",
+      "end": 680,
+      "reason": "The cook describes adding soy sauce with some skepticism and ends with a clipped exclamation of approval. The same sentence contains the mixed-script expressions for suspicion and soy sauce.",
+      "row": 8055800,
+      "source_site_sha256": "86585eed03ca1c28e563c4baef873f47a922ba366ae619f4a86bb7c6d3fc0986",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 643,
+      "whole_source_purpose": "A home-cooking diary describes making cheese-filled hamburgers and adjusting the seasoning of curry. The post ends with product bibliographic details.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "66592b67a4f1956e66a620f74963c680263a9bd0d204ce28993652a2227d8bff"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "595224b31a2b8731029c7003b56465ae",
+      "end": 491,
+      "reason": "A complete tasting note juxtaposes the sweetness of a sweet potato with the sharp effect of salt, using a sentence-final clipped mimetic. The next line starts a different product.",
+      "row": 13254123,
+      "source_site_sha256": "7c6688c804005db558f1147684a7a95ba90f92b7ed4c562f8ba1866483eac201",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 471,
+      "whole_source_purpose": "A snack company presents an illustrator collaboration and gives individual tasting notes for the eight products in the box.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "f5f83a020a976f21db27f2fb11a1d376762515ff9f006996b8f16bd06c1448d9"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "31b52251e9f60d95f630b8803db0b5a1",
+      "end": 232,
+      "reason": "A hardware reviewer asks why a control is mounted only on the left, using a complete negative rhetorical question with final かっ before a full stop.",
+      "row": 14493942,
+      "source_site_sha256": "a3952f62734c5c21deb0e9d301c62c5dfd2f0fd6638c67e92d4bb10f5e623a7f",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 214,
+      "whole_source_purpose": "A commentary on the announced design of a handheld computer discusses how the placement of its jog dial affects left-handed users.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "427aeef471efe18b73b9db83f01f3400429646dc2730a93b505e8e1222da469f"
+    },
+    {
+      "automatic_source_qualified": true,
+      "digest": "97b1fbeed181dd50e23f8330c68344a6",
+      "end": 274,
+      "reason": "A brief, complete exclamation about being swept up by a wave ends in the polite form ですっ. A fresh sentence about the rocks follows.",
+      "row": 16641469,
+      "source_site_sha256": "981a5a767515fa5402a41b48bf93f88e22e2fb7b17c51aa6f607f99296d07ff8",
+      "spoken_ending": "small_tsu_at_end",
+      "start": 263,
+      "whole_source_purpose": "A shore-fishing report describes waves, access across rocks, local fish and the facilities at a public coastal park.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "2b6411e4ad8257804fd06af05b7c45ecefb06984ed9cb6c42067988c7b336c4c"
+    }
+  ],
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "whole_source_review_rules": {
+    "privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "qualification_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "reviewer": "assistant contextual review"
+  }
+}

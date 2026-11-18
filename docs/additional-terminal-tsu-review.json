@@ -1,0 +1,32 @@
+{
+  "accepted": 8,
+  "counts": {
+    "already_represented_site_skipped": 1,
+    "already_selected_or_rejected_by_occurrence_checks": 5,
+    "eligible_endings_before_precision_and_review": 55,
+    "eligible_prior_sites_excluded": 28,
+    "new_sites_before_precision_and_review": 37,
+    "reserved_rows": 11104,
+    "rows_with_polished_witness": 3198,
+    "short_cleared_pages_with_form_at_new_site": 56,
+    "source_matches": 60
+  },
+  "excluded_collection_sha256": {
+    "colloquial-ending-candidates": "26b24358c8294604ed295089f1cee293b602d992154ac9e3c8bb0b816c303d22",
+    "genre-supplements": "6ab1486fb7decbf7807d37b5edacdfa8cc7702d22653954db98488ef0800afe7",
+    "qualified-topic-supplements": "160d46e13d791c472d51b38869d626f19ca1bb3b21692ea357f4c169c72b7259",
+    "spelling-supplements": "ddc9d14110507e11121f70030646d1731ba22b1fdda069430640b3bdf924e757"
+  },
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "rejection_counts": {
+    "boundary": 8,
+    "generic": 1,
+    "malformed": 1,
+    "privacy": 4
+  },
+  "reviewed": 22,
+  "seed": "supplement-terminal-tsu-20261119-v1",
+  "sites": 8,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_character_limit": 2400
+}
