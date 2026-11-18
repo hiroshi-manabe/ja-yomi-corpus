@@ -20,6 +20,22 @@ class CoverageTest(unittest.TestCase):
         self.assertNotIn('pair/本社', items)
         self.assertIn('katakana/アプリ', items)
 
+    def test_expressive_ending_probes_use_the_original_center_and_preserve_the_matched_study(self):
+        probes = {name:coverage.FORM_PROBES["expressive_ending/" + name] for name in coverage.COLLOQUIAL_ENDINGS}
+        samples = {
+            "うれしいよっ！（笑）": "small_tsu_at_end",
+            "後で教えてね～。」 ": "hiragana_plus_length_mark_at_end",
+            "明日も楽しみだなぁ。ｗ": "hiragana_plus_small_vowel_at_end",
+            "あっ、そうなんだね。": None,
+            "しっかり考えた。": None,
+            "ミルクティー。": None,
+            "よっ" + "w"*1000 + "後": None,
+        }
+        for text, expected in samples.items():
+            self.assertEqual([name for name, pattern in probes.items() if pattern.search(text)],
+                             [expected] if expected else [])
+        self.assertFalse(any(k.startswith("expressive_ending/") for k in coverage.MATCHED_FORM_PROBES))
+
     def test_cached_statistics_are_bound_to_inventory_and_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"stats.gz"

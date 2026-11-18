@@ -38,6 +38,16 @@ FOLLOW_UP_SPELLINGS = ("日本語入力", "かな入力", "ローマ字入力", 
                        "プラグイン", "アドオン", "金融政策", "ラズパイ", "ラズベリーパイ", "Raspberry Pi")
 FORM_PROBES = {**MATCHED_FORM_PROBES, **{
     f"follow_up_spelling/{term}": re.compile(re.escape(term)) for term in FOLLOW_UP_SPELLINGS}}
+# Keep the matched-study vocabulary fixed. These later probes measure the selected surface ending.
+# Decorations are ignored for measurement and remain part of the original text and its digest.
+COLLOQUIAL_DECORATION = r"(?:[（(]\s*笑\s*[）)]|[wｗ\s。｡．.!?！？…‥、」』）)】］\]”’])*\Z"
+COLLOQUIAL_ENDINGS = {
+    "small_tsu_at_end": r"っ[っッ]*",
+    "hiragana_plus_length_mark_at_end": r"[ぁ-ゖ][ー〜～]+",
+    "hiragana_plus_small_vowel_at_end": r"[ぁ-ゖ][ぁぃぅぇぉ]+",
+}
+FORM_PROBES.update({f"expressive_ending/{name}": re.compile(ending + COLLOQUIAL_DECORATION, re.I)
+                    for name, ending in COLLOQUIAL_ENDINGS.items()})
 TRACKED_REFERENCE = ("pair/商品", "pair/紹介", "pair/記事", "pair/購入", "pair/客様", "pair/東京",
                      "pair/二十", "pair/日本", "pair/平成", "pair/整備", "katakana/サイト",
                      "katakana/サービス", "katakana/ブログ", "katakana/サイズ", "katakana/メートル")
