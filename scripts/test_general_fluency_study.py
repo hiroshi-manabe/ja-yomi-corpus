@@ -1,7 +1,12 @@
 import unittest
 from unittest.mock import patch
 
-import general_fluency_study as study
+try:
+    import general_fluency_study as study
+except ModuleNotFoundError as error:
+    if error.name != "numpy":
+        raise
+    raise unittest.SkipTest("optional fluency study requires NumPy") from error
 
 
 class GeneralFluencyTest(unittest.TestCase):

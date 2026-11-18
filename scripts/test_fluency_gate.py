@@ -4,8 +4,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import numpy as np
-import fluency_gate as gate
+try:
+    import numpy as np
+    import fluency_gate as gate
+except ModuleNotFoundError as error:
+    if error.name != "numpy":
+        raise
+    raise unittest.SkipTest("optional causal language model requires NumPy") from error
 
 
 class FluencyGateTest(unittest.TestCase):
