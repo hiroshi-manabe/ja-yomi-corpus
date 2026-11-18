@@ -49,3 +49,15 @@ uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
 ```
 
 Freeze validates the policy, all 175 shard inventories, row continuity, frame membership, span ordering and checksums. A logical SHA-256 per shard covers the policy, source identity, group boundaries, assessment status and selections. A frozen inventory also binds the accepted review by SHA-256. Each sentence ID carries the source revision, global document row, zero-based Unicode code-point start, exclusive end and a 16-byte BLAKE2b digest of the exact UTF-8 substring. Replay recovers each selection from its pinned source and verifies its digest. The manifest contains no sentence text, URL or surrounding passage. A technical check independently confirmed the selected source text and document IDs in the first, middle and last shard through the Dataset Viewer. [Manifest operations](../scripts/selection_manifest.py)
+
+## Archive completed candidate shards to private R2
+
+Run this command while selection is in progress or after it finishes. The limit applies to newly archived shards in this invocation. Omit it to process every complete shard currently available.
+
+```sh
+python3 -B scripts/archive_candidate.py "$CANDIDATE_DIR" --limit 1
+```
+
+The first completed shard also uploads the selection policy. The archive rebuilds each SQLite shard from validated sentence coordinates and digests, checks the logical hash and frame membership, uploads to the private `ja-yomi-corpus` bucket, then downloads the object and verifies its byte checksum. It writes receipts under `$CANDIDATE_DIR/r2-archive/<policy-sha256>/`. Each shard receipt identifies the source policy, logical shard digest, R2 key, byte count and object SHA-256. Repeat the command to resume after interruption or as more shards finish. The candidate and its selection checkpoints stay on disk.
+
+To restore, download the policy and shard objects named in the receipts into one directory using their original filenames. Check their SHA-256 values against the receipts. If the local receipts are unavailable, the R2 object keys under `candidates/<policy-sha256>/` carry the object SHA-256 and the shard paths also include the logical digest. Run `scripts/selection_manifest.py status` on the restored candidate directory. An archive can contain a partial selection while the remaining shards are still being processed. [Archive command](../scripts/archive_candidate.py)
