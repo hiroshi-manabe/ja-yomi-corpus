@@ -15,6 +15,12 @@ A uniform draw of 32 of the 4,005,443 saved spans used seed `2026111931`. All 32
 
 The complete survey manifest bundle was uploaded to private R2 and downloaded again. Its 81,435,560 bytes have SHA-256 `6ca7bc36fdfb2493645fc36f78466899fd2f1a6ffa42c16a7b5567fbeb3e32dc`. In the project bucket the object key is `surveys/5396b9fa015d67278fdb3a1d993cf3b62e0f52ebca5a66b3da2d206eeee1356c/6ca7bc36fdfb2493645fc36f78466899fd2f1a6ffa42c16a7b5567fbeb3e32dc/survey-candidates.tar.gz`. It contains candidate coordinates and policy metadata. No candidate has been approved for release.
 
+## First check of the larger candidate
+
+An early review sampled 675 documents in nine completed groups of the first three shards. Replaying the pinned policy agreed with all 1,912 saved selections in those documents. Of 36 randomly drawn retained fragments, the context review judged 27 usable and found two boundary problems, two instances of spam and three fragments of interface text. Two were uncertain. All 36 came from this early frame. This result calls for a stricter passage test before accepting a sentence list.
+
+The privacy screen still needs a separate review before release. A second draw also separated sentences omitted only to meet the three-per-document cap from sentences that narrowly failed a quality check. Of 36 drawn from each group, reviewers judged 26 cap-only omissions usable and 11 near-misses usable. These are expected to have different meanings: a cap deliberately leaves out many eligible sentences, while near-misses expose the writing that a stronger quality rule might systematically lose. The first candidate stays available as a wider pool to find replacements when a stricter policy loses a genre or written form.
+
 ## Replay the larger candidate
 
 Use the recorded code revision and Python 3.11. Supply paths to private working directories. The input is the upstream pinned source. Re-running the command with the same output directory resumes its committed group decisions.
