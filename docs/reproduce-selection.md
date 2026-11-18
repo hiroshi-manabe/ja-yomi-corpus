@@ -10,7 +10,7 @@ The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermine
 
 ## Prepare the environment
 
-Run the following shell blocks in order from this Git checkout on macOS with Git, curl and uv. Use a new private working directory for an independent replay. The default below is separate from the live run. The scripts stream source groups and save sentence coordinates and checksums.
+Run the following shell blocks in order from this Git checkout on macOS with Git, curl and uv. Use a new private working directory for an independent replay. The default below is separate from the live run. The scripts stream source groups and save sentence coordinates and checksums. The production machine uses an Apple M2, macOS 27.2.1, arm64 CPython 3.11.13 with Unicode 14.0.0, and ONNX Runtime’s CPU provider. Compare the resulting logical shard hashes when reproducing on different hardware.
 
 ```bash
 set -euo pipefail
