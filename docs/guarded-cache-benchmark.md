@@ -8,6 +8,8 @@ The original guarded selector and the cached selector returned identical source 
 | CPU, repeat comparison | 35.84 s | 24.09 s |
 | Elapsed computation, repeat comparison | 42.32 s | 28.27 s |
 
+A separate scratch run performed two bounded invocations through the production collector. The first committed 616 spans in group 37 of shard 0. The resumed process committed 756 in group 79. Row counts, selection counts and both payload SHA-256 digests matched the previous collector’s actual checkpoints. All 2,718 outside-frame group records for that shard also matched.
+
 The repeat comparison reduced compute time by about a third. Network waits and concurrent workloads also affect end-to-end speed. Each document is split once. Repeated privacy checks reuse the result for that same document. Keyword evidence is reused only for the same ordered sequence of visible strings. The cache is discarded after that document. The archived evaluator still applies all eligibility rules. The archived collector still draws the same sample, writes the same geometry and records groups outside the frame. [Per-group mask and checkpoint payload hashes](guarded-cache-benchmark.json)
 
 To process pending groups, use the archived scripts from Git commit `5d67c860405d6630a9f5aa07cf94f5239a65ff80` and the original candidate directory. The command checks the archived rule files and recomputes the original policy fingerprint before writing. Run one owner of each shard at a time. When switching from the original runner, finish or stop its workers cleanly first. Each committed group is sufficient to resume. The default run covers all 175 shards in the existing frame.
