@@ -1,0 +1,241 @@
+{
+  "contributing_documents": 166991,
+  "documents_without_hostname": 0,
+  "ordered_logical_hashes_sha256": "4b81c238ea1b92e66b4a5337681f76dacd3db5a553bdbabe9bc7725387c3b6d0",
+  "policy": "5396b9fa015d67278fdb3a1d993cf3b62e0f52ebca5a66b3da2d206eeee1356c",
+  "reading_and_genre_probes": {
+    "adult_games": {
+      "documents": 32,
+      "occurrences": 45,
+      "sites_capped_at_four": 4
+    },
+    "assault_katakana": {
+      "documents": 179,
+      "occurrences": 474,
+      "sites_capped_at_four": 4
+    },
+    "colloquial_jan": {
+      "documents": 1331,
+      "occurrences": 1693,
+      "sites_capped_at_four": 4
+    },
+    "computer_api": {
+      "documents": 244,
+      "occurrences": 429,
+      "sites_capped_at_four": 4
+    },
+    "download": {
+      "documents": 3508,
+      "occurrences": 8550,
+      "sites_capped_at_four": 4
+    },
+    "erotic_literature": {
+      "documents": 26,
+      "occurrences": 46,
+      "sites_capped_at_four": 4
+    },
+    "internet_w": {
+      "documents": 1347,
+      "occurrences": 2576,
+      "sites_capped_at_four": 4
+    },
+    "kana_laugh": {
+      "documents": 5502,
+      "occurrences": 9493,
+      "sites_capped_at_four": 4
+    },
+    "kana_sex": {
+      "documents": 1332,
+      "occurrences": 3648,
+      "sites_capped_at_four": 4
+    },
+    "married_woman": {
+      "documents": 962,
+      "occurrences": 3408,
+      "sites_capped_at_four": 4
+    },
+    "mature_woman": {
+      "documents": 785,
+      "occurrences": 2666,
+      "sites_capped_at_four": 4
+    },
+    "nominal_iteration": {
+      "documents": 50044,
+      "occurrences": 99067,
+      "sites_capped_at_four": 4
+    },
+    "one_person": {
+      "documents": 4497,
+      "occurrences": 5969,
+      "sites_capped_at_four": 4
+    },
+    "place_name_lexeme_or_boundary": {
+      "documents": 94,
+      "occurrences": 131,
+      "sites_capped_at_four": 4
+    },
+    "sex_education": {
+      "documents": 45,
+      "occurrences": 81,
+      "sites_capped_at_four": 4
+    },
+    "unpunctuated_laugh": {
+      "documents": 2682,
+      "occurrences": 3878,
+      "sites_capped_at_four": 4
+    },
+    "七五三": {
+      "documents": 148,
+      "occurrences": 367,
+      "sites_capped_at_four": 4
+    }
+  },
+  "reference": {
+    "documents": 1980,
+    "minimum_sample_support": 5,
+    "sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51"
+  },
+  "reference_forms_in_fewer_than_four_sites": {
+    "katakana/ムシャラフ": {
+      "documents": 1,
+      "occurrences": 1,
+      "reference_documents": 5,
+      "sites_capped_at_four": 1,
+      "weighted_reference_occurrences": 5.0
+    },
+    "pair/両容": {
+      "documents": 0,
+      "occurrences": 0,
+      "reference_documents": 7,
+      "sites_capped_at_four": 0,
+      "weighted_reference_occurrences": 5.5
+    },
+    "pair/六一": {
+      "documents": 2,
+      "occurrences": 2,
+      "reference_documents": 9,
+      "sites_capped_at_four": 2,
+      "weighted_reference_occurrences": 6.0
+    },
+    "pair/六倍": {
+      "documents": 2,
+      "occurrences": 2,
+      "reference_documents": 6,
+      "sites_capped_at_four": 2,
+      "weighted_reference_occurrences": 4.0
+    },
+    "pair/地災": {
+      "documents": 1,
+      "occurrences": 1,
+      "reference_documents": 5,
+      "sites_capped_at_four": 1,
+      "weighted_reference_occurrences": 7.5
+    },
+    "pair/川情": {
+      "documents": 2,
+      "occurrences": 2,
+      "reference_documents": 6,
+      "sites_capped_at_four": 2,
+      "weighted_reference_occurrences": 9.5
+    },
+    "pair/庁調": {
+      "documents": 2,
+      "occurrences": 2,
+      "reference_documents": 5,
+      "sites_capped_at_four": 2,
+      "weighted_reference_occurrences": 2.5
+    },
+    "pair/広務": {
+      "documents": 3,
+      "occurrences": 3,
+      "reference_documents": 7,
+      "sites_capped_at_four": 3,
+      "weighted_reference_occurrences": 4.0
+    },
+    "pair/戒避": {
+      "documents": 3,
+      "occurrences": 8,
+      "reference_documents": 5,
+      "sites_capped_at_four": 3,
+      "weighted_reference_occurrences": 11.0
+    },
+    "pair/枢同": {
+      "documents": 0,
+      "occurrences": 0,
+      "reference_documents": 6,
+      "sites_capped_at_four": 0,
+      "weighted_reference_occurrences": 3.5
+    },
+    "pair/決公": {
+      "documents": 1,
+      "occurrences": 1,
+      "reference_documents": 5,
+      "sites_capped_at_four": 1,
+      "weighted_reference_occurrences": 2.5
+    },
+    "pair/渉再": {
+      "documents": 2,
+      "occurrences": 3,
+      "reference_documents": 5,
+      "sites_capped_at_four": 2,
+      "weighted_reference_occurrences": 4.5
+    },
+    "pair/牛海": {
+      "documents": 3,
+      "occurrences": 4,
+      "reference_documents": 6,
+      "sites_capped_at_four": 3,
+      "weighted_reference_occurrences": 3.5
+    },
+    "pair/移注": {
+      "documents": 0,
+      "occurrences": 0,
+      "reference_documents": 5,
+      "sites_capped_at_four": 0,
+      "weighted_reference_occurrences": 8.0
+    },
+    "pair/肉偽": {
+      "documents": 1,
+      "occurrences": 1,
+      "reference_documents": 5,
+      "sites_capped_at_four": 1,
+      "weighted_reference_occurrences": 3.0
+    },
+    "pair/計十": {
+      "documents": 3,
+      "occurrences": 3,
+      "reference_documents": 5,
+      "sites_capped_at_four": 3,
+      "weighted_reference_occurrences": 2.5
+    },
+    "pair/面参": {
+      "documents": 3,
+      "occurrences": 5,
+      "reference_documents": 10,
+      "sites_capped_at_four": 3,
+      "weighted_reference_occurrences": 5.5
+    }
+  },
+  "sentences_replayed": 4005443,
+  "shards": 175,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "support_by_type": {
+    "kanji": {
+      "reference_forms": 2171,
+      "sites_4": 2171
+    },
+    "katakana": {
+      "reference_forms": 902,
+      "sites_1": 1,
+      "sites_4": 901
+    },
+    "pair": {
+      "reference_forms": 7507,
+      "sites_0": 3,
+      "sites_1": 3,
+      "sites_2": 5,
+      "sites_3": 5,
+      "sites_4": 7491
+    }
+  }
+}

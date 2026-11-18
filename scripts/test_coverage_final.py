@@ -1,4 +1,8 @@
+import gzip
+import hashlib
+import tempfile
 import unittest
+from pathlib import Path
 
 import coverage_final as coverage
 
@@ -12,6 +16,23 @@ class CoverageTest(unittest.TestCase):
         self.assertIn('pair/社会', items)
         self.assertNotIn('pair/本社', items)
         self.assertIn('katakana/アプリ', items)
+
+    def test_cached_statistics_are_bound_to_inventory_and_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"stats.gz"
+            stats = {"logical_sha256":"source-shard","counts":{"pair/教育":2}}
+            digest = hashlib.sha256(coverage.manifest.canonical(stats)).hexdigest()
+            obj = {"plan_sha256":"reference","statistics_sha256":digest,"statistics":stats}
+            path.write_bytes(gzip.compress(coverage.manifest.canonical(obj)))
+            self.assertEqual(coverage.read_checkpoint(path,"reference","source-shard"),stats)
+            with self.assertRaisesRegex(ValueError, "checkpoint"):
+                coverage.read_checkpoint(path,"other","source-shard")
+            with self.assertRaisesRegex(ValueError, "checkpoint"):
+                coverage.read_checkpoint(path,"reference","changed")
+            stats["counts"].clear()
+            path.write_bytes(gzip.compress(coverage.manifest.canonical(obj)))
+            with self.assertRaisesRegex(ValueError, "checkpoint"):
+                coverage.read_checkpoint(path,"reference","source-shard")
 
     def test_capped_union_distinguishes_three_hosts_from_four(self):
         sites = {}

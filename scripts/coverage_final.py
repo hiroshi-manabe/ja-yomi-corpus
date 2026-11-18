@@ -1,6 +1,7 @@
 """Measure how many independent sources support reference spellings in the saved selection."""
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -127,18 +128,56 @@ def block_counts(directory, policy, shard, vocabulary, *, frame):
             "sites":{k:sorted(v) if v is not None else None for k,v in sites.items()}}
 
 
-def assess(directory, table, workers):
+def read_checkpoint(path, plan, shard_digest):
+    try:
+        blob = json.loads(gzip.decompress(path.read_bytes()))
+        st = blob["statistics"]
+        if (blob["plan_sha256"] != plan or st["logical_sha256"] != shard_digest or
+                hashlib.sha256(manifest.canonical(st)).hexdigest() != blob["statistics_sha256"]):
+            raise ValueError("Coverage checkpoint does not match its source inventory")
+        return st
+    except (OSError, KeyError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid coverage checkpoint") from exc
+
+
+def assess(directory, table, workers, *, numbers=None, checkpoints=None):
     if workers < 1:
         raise ValueError("Workers must be positive")
     state = manifest.candidate_status(directory)
-    shards = source.shards()
-    if state["complete_shards"] != len(shards):
+    catalog = source.shards()
+    shards = catalog if numbers is None else [catalog[n] for n in numbers]
+    if numbers is None and state["complete_shards"] != len(shards):
         raise ValueError("Full-collection coverage requires complete decisions in every shard")
     policy = state["policy_sha256"]
     settings = json.loads((directory / "policy.json").read_bytes())
     vocabulary = table["frequent"].keys()
+    cache = None
+    if checkpoints is not None:
+        import inspect
+        import unicodedata
+        rule = {"program":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), "policy":policy,
+                "reference":hashlib.sha256(manifest.canonical(table)).hexdigest(), "unicode":unicodedata.unidata_version,
+                "probes":{k:[rx.pattern,rx.flags] for k,rx in FORM_PROBES.items()},
+                "upstream_functions":[inspect.getsource(f) for f in (register_audit.name_of_site,
+                        kana_balance.katakana_runs, fineweb_pilot.is_kanji, kanji_pair_pilot.reconstruct_sample)],
+                "katakana_ranges":[rx.pattern for rx in (kana_balance.CARRIERS,kana_balance.KATAKANA,kana_balance.KATAKANA_LETTER)]}
+        plan = hashlib.sha256(manifest.canonical(rule)).hexdigest()
+        cache = checkpoints / plan
+        cache.mkdir(parents=True,exist_ok=True)
     def check(shard):
-        return block_counts(directory, policy, shard, vocabulary, frame=manifest.expected_frame(settings, shard))
+        frame = manifest.expected_frame(settings, shard)
+        if cache is not None:
+            path = cache / f"{shard.number:03d}.json.gz"
+            if path.exists():
+                with manifest.ShardManifest(directory,shard,policy,readonly=True) as part:
+                    binding = part.summary(frame=frame)
+                return read_checkpoint(path, plan, binding["logical_sha256"])
+        result = block_counts(directory, policy, shard, vocabulary, frame=frame)
+        if cache is not None:
+            blob = {"plan_sha256":plan,"statistics":result,
+                    "statistics_sha256":hashlib.sha256(manifest.canonical(result)).hexdigest()}
+            manifest._publish(path, gzip.compress(manifest.canonical(blob),mtime=0))
+        return result
     counts, support = Counter(), Counter()
     sites = {}
     documents = sentences = missing = 0
@@ -153,7 +192,7 @@ def assess(directory, table, workers):
             support.update(st["support"])
             for key,observed in st["sites"].items():
                 merge_sites(sites,key,observed)
-    if sentences != state["sentences"]:
+    if numbers is None and sentences != state["sentences"]:
         raise ValueError("Reported coverage count differs from the selection")
     def summary(k):
         observed = sites.get(k,set())
@@ -189,6 +228,8 @@ def assess(directory, table, workers):
                           "higher_in_core":[item[1:] for item in contrasts[:12] if item[0]<0],
                           "higher_in_selection":[item[1:] for item in reversed(contrasts[-12:]) if item[0]>0]}
     return {"source":source.REVISION, "policy":policy, "shards":len(shards),
+            "scope":"complete_selection" if numbers is None else "specified_shards",
+            "shard_numbers":[s.number for s in shards],
             "ordered_logical_hashes_sha256":hashlib.sha256(manifest.canonical(binding)).hexdigest(),
             "sentences_replayed":sentences, "contributing_documents":documents, "documents_without_hostname":missing,
             "reference":{k:v for k,v in table.items() if k!="frequent"}, "support_by_type":by_type,
@@ -202,9 +243,14 @@ if __name__ == "__main__":
     p.add_argument("--bccwj-core", type=Path, required=True)
     p.add_argument("--minimum-reference-documents", type=int, default=5)
     p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--shards", help="Only measure this half-open range of completed shards, e.g. 0:2")
+    p.add_argument("--checkpoints", type=Path, help="Private directory for verified, resumable per-shard aggregates")
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
-    result = assess(a.directory, reference(a.bccwj_core, a.minimum_reference_documents), a.workers)
+    from collect_selection import _shard_range
+    numbers = _shard_range(a.shards, len(source.shards())) if a.shards is not None else None
+    result = assess(a.directory, reference(a.bccwj_core, a.minimum_reference_documents), a.workers,
+                    numbers=numbers, checkpoints=a.checkpoints)
     a.output.parent.mkdir(parents=True, exist_ok=True)
     manifest._publish(a.output, manifest.canonical(result) + b"\n")
     print(json.dumps({k:result[k] for k in ("sentences_replayed","contributing_documents","support_by_type")}))
