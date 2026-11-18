@@ -42,17 +42,31 @@ class Profile:
     documents: Counter
 
 
-def web_documents(records, offsets, *, strict_cleaning=False, repeated=frozenset()):
+def eligible_texts(row, strict_cleaning, prose_passages, repeated, repeated_places):
+    if prose_passages:
+        from prose_passages import final_membership
+        selected = final_membership(row["text"], row["url"], repeated=repeated,
+                                    repeated_places=repeated_places).anchored
+        for index, (text, _, _) in enumerate(pilot.flagged_candidates(row["text"])):
+            if index in selected:
+                yield text
+        return
+    for text, line, marks in pilot.flagged_candidates(row["text"]):
+        if not pairs.passes_targeted_filter(text, line, marks):
+            continue
+        if strict_cleaning and strict_selection.selection_reasons(text, row["url"], repeated=repeated):
+            continue
+        yield text
+
+
+def web_documents(records, offsets, *, strict_cleaning=False, prose_passages=False,
+                  repeated=frozenset(), repeated_places=frozenset()):
     from kana_balance import katakana_runs
 
     documents = {}
     for offset, row in records:
         document = []
-        for text, line, marks in pilot.flagged_candidates(row["text"]):
-            if not pairs.passes_targeted_filter(text, line, marks):
-                continue
-            if strict_cleaning and strict_selection.selection_reasons(text, row["url"], repeated=repeated):
-                continue
+        for text in eligible_texts(row, strict_cleaning, prose_passages, repeated, repeated_places):
             han = Counter()
             has_kanji = False
             for is_kanji, chars in groupby(text, key=pilot.is_kanji):
@@ -172,8 +186,10 @@ def main():
     from kana_balance import profile_core
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bccwj-core", required=True, help="Path to the 2011 core_SUW.zip")
-    parser.add_argument("--strict-cleaning", action="store_true",
-                        help="Apply aggressive eligibility rules before fitting the lexical weights")
+    cleaning = parser.add_mutually_exclusive_group()
+    cleaning.add_argument("--strict-cleaning", action="store_true", help="Apply the earlier fragment-level rules")
+    cleaning.add_argument("--prose-passages", action="store_true",
+                          help="Replay the historical consecutive-passage and geographic-cues experiment before thinning")
     parser.add_argument("--draw-seed", type=int, default=DRAW_SEED, help="Seed for guided and random draws")
     args = parser.parse_args()
     han = pairs.profile_core(args.bccwj_core)
@@ -181,12 +197,19 @@ def main():
     references = (Profile(han.counts, han.positions, han.support),
                   Profile(Counter(kana["counts"]), kana["total"], Counter(kana["docs"])))
     offsets = random.Random(pilot.SEED).sample(range(pilot.POPULATION), pilot.SAMPLE_SIZE)
-    repeated = strict_selection.locality_catalog(pilot.viewer_rows(offsets)) if args.strict_cleaning else frozenset()
+    repeated = repeated_places = frozenset()
+    if args.prose_passages:
+        from prose_pilot import selection_catalogs
+        repeated, repeated_places = selection_catalogs(pilot.viewer_rows(offsets))
+    elif args.strict_cleaning:
+        repeated = strict_selection.locality_catalog(pilot.viewer_rows(offsets))
     documents = web_documents(pilot.viewer_rows(offsets), offsets, strict_cleaning=args.strict_cleaning,
-                              repeated=repeated)
+                              prose_passages=args.prose_passages, repeated=repeated, repeated_places=repeated_places)
     report = experiment(documents, references, args.draw_seed)
     if args.strict_cleaning:
         report["strict_cleaning"] = True
+    if args.prose_passages:
+        report["prose_passages"] = True
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

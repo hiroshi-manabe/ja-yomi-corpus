@@ -1,0 +1,1560 @@
+{
+  "paired": {
+    "counts": {
+      "strict": {
+        "documents": 383,
+        "fragments": 11706,
+        "digits": 1964,
+        "counter": 754,
+        "quotes": 1333,
+        "twenty": 49,
+        "adult_marker": 58,
+        "mixed_latin": 1485,
+        "question": 719
+      },
+      "consecutive": {
+        "documents": 351,
+        "fragments": 7530,
+        "digits": 1215,
+        "counter": 498,
+        "quotes": 653,
+        "twenty": 27,
+        "adult_marker": 34,
+        "mixed_latin": 841,
+        "question": 0
+      },
+      "local_ratio": {
+        "documents": 340,
+        "fragments": 7541,
+        "digits": 1195,
+        "counter": 495,
+        "quotes": 679,
+        "twenty": 30,
+        "adult_marker": 32,
+        "mixed_latin": 822,
+        "question": 215
+      },
+      "sandwich": {
+        "documents": 328,
+        "fragments": 7067,
+        "digits": 1128,
+        "counter": 454,
+        "quotes": 627,
+        "twenty": 26,
+        "adult_marker": 31,
+        "mixed_latin": 779,
+        "question": 134
+      },
+      "hybrid": {
+        "documents": 373,
+        "fragments": 8742,
+        "digits": 1347,
+        "counter": 538,
+        "quotes": 803,
+        "twenty": 33,
+        "adult_marker": 15,
+        "mixed_latin": 962,
+        "question": 436
+      }
+    },
+    "spellings": {
+      "strict": {
+        "kanji": {
+          "baseline_supported": 1402,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        },
+        "pairs": {
+          "baseline_supported": 1242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        },
+        "katakana": {
+          "baseline_supported": 242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        }
+      },
+      "consecutive": {
+        "kanji": {
+          "baseline_supported": 1402,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "禁",
+              6,
+              1
+            ],
+            [
+              "圏",
+              5,
+              1
+            ],
+            [
+              "射",
+              11,
+              3
+            ],
+            [
+              "菓",
+              7,
+              2
+            ],
+            [
+              "尾",
+              6,
+              2
+            ],
+            [
+              "斐",
+              6,
+              2
+            ],
+            [
+              "智",
+              6,
+              2
+            ],
+            [
+              "歓",
+              6,
+              2
+            ],
+            [
+              "童",
+              6,
+              2
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 1242,
+          "missing_supported": 2,
+          "missing_examples": [
+            "定公",
+            "開記"
+          ],
+          "source_loss_examples": [
+            [
+              "引用",
+              15,
+              2
+            ],
+            [
+              "億円",
+              7,
+              1
+            ],
+            [
+              "起動",
+              6,
+              1
+            ],
+            [
+              "学会",
+              5,
+              1
+            ],
+            [
+              "学園",
+              5,
+              1
+            ],
+            [
+              "復活",
+              5,
+              1
+            ],
+            [
+              "手帳",
+              5,
+              1
+            ],
+            [
+              "日時",
+              5,
+              1
+            ],
+            [
+              "朝日",
+              5,
+              1
+            ],
+            [
+              "甲斐",
+              5,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "アニメ",
+              8,
+              1
+            ],
+            [
+              "ストック",
+              14,
+              2
+            ],
+            [
+              "キス",
+              6,
+              1
+            ],
+            [
+              "ランキング",
+              16,
+              3
+            ],
+            [
+              "ビキニ",
+              5,
+              1
+            ],
+            [
+              "クリック",
+              12,
+              3
+            ],
+            [
+              "プレイ",
+              13,
+              4
+            ],
+            [
+              "セックス",
+              6,
+              2
+            ],
+            [
+              "モード",
+              6,
+              2
+            ],
+            [
+              "ライブ",
+              6,
+              2
+            ]
+          ]
+        }
+      },
+      "local_ratio": {
+        "kanji": {
+          "baseline_supported": 1402,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "菓",
+              7,
+              1
+            ],
+            [
+              "哲",
+              5,
+              1
+            ],
+            [
+              "圏",
+              5,
+              1
+            ],
+            [
+              "鏡",
+              7,
+              2
+            ],
+            [
+              "請",
+              13,
+              4
+            ],
+            [
+              "倫",
+              6,
+              2
+            ],
+            [
+              "又",
+              6,
+              2
+            ],
+            [
+              "斐",
+              6,
+              2
+            ],
+            [
+              "歓",
+              6,
+              2
+            ],
+            [
+              "溶",
+              6,
+              2
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 1242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "出番",
+              7,
+              1
+            ],
+            [
+              "菓子",
+              7,
+              1
+            ],
+            [
+              "起動",
+              6,
+              1
+            ],
+            [
+              "会保",
+              5,
+              1
+            ],
+            [
+              "学会",
+              5,
+              1
+            ],
+            [
+              "復活",
+              5,
+              1
+            ],
+            [
+              "意点",
+              5,
+              1
+            ],
+            [
+              "拠点",
+              5,
+              1
+            ],
+            [
+              "日時",
+              5,
+              1
+            ],
+            [
+              "明確",
+              5,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "アニメ",
+              8,
+              1
+            ],
+            [
+              "プレイ",
+              13,
+              2
+            ],
+            [
+              "オーナー",
+              5,
+              1
+            ],
+            [
+              "ダンス",
+              5,
+              1
+            ],
+            [
+              "ハプニング",
+              5,
+              1
+            ],
+            [
+              "ビキニ",
+              5,
+              1
+            ],
+            [
+              "ストック",
+              14,
+              3
+            ],
+            [
+              "ランキング",
+              16,
+              4
+            ],
+            [
+              "クリック",
+              12,
+              3
+            ],
+            [
+              "グループ",
+              9,
+              3
+            ]
+          ]
+        }
+      },
+      "sandwich": {
+        "kanji": {
+          "baseline_supported": 1402,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "又",
+              6,
+              1
+            ],
+            [
+              "禁",
+              6,
+              1
+            ],
+            [
+              "翻",
+              6,
+              1
+            ],
+            [
+              "哲",
+              5,
+              1
+            ],
+            [
+              "圏",
+              5,
+              1
+            ],
+            [
+              "預",
+              5,
+              1
+            ],
+            [
+              "兵",
+              9,
+              2
+            ],
+            [
+              "氷",
+              7,
+              2
+            ],
+            [
+              "菓",
+              7,
+              2
+            ],
+            [
+              "鏡",
+              7,
+              2
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 1242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "有料",
+              8,
+              1
+            ],
+            [
+              "億円",
+              7,
+              1
+            ],
+            [
+              "全力",
+              7,
+              1
+            ],
+            [
+              "出番",
+              7,
+              1
+            ],
+            [
+              "感動",
+              7,
+              1
+            ],
+            [
+              "削除",
+              6,
+              1
+            ],
+            [
+              "起動",
+              6,
+              1
+            ],
+            [
+              "判明",
+              5,
+              1
+            ],
+            [
+              "制度",
+              5,
+              1
+            ],
+            [
+              "地元",
+              5,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "アニメ",
+              8,
+              1
+            ],
+            [
+              "ダンス",
+              5,
+              1
+            ],
+            [
+              "ハプニング",
+              5,
+              1
+            ],
+            [
+              "ビキニ",
+              5,
+              1
+            ],
+            [
+              "プレイ",
+              13,
+              3
+            ],
+            [
+              "ランキング",
+              16,
+              4
+            ],
+            [
+              "クリック",
+              12,
+              3
+            ],
+            [
+              "チャンス",
+              12,
+              4
+            ],
+            [
+              "グループ",
+              9,
+              3
+            ],
+            [
+              "コード",
+              9,
+              3
+            ]
+          ]
+        }
+      },
+      "hybrid": {
+        "kanji": {
+          "baseline_supported": 1402,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        },
+        "pairs": {
+          "baseline_supported": 1242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "推進",
+              7,
+              1
+            ],
+            [
+              "起動",
+              6,
+              1
+            ],
+            [
+              "学会",
+              5,
+              1
+            ],
+            [
+              "復活",
+              5,
+              1
+            ],
+            [
+              "日時",
+              5,
+              1
+            ],
+            [
+              "独身",
+              5,
+              1
+            ],
+            [
+              "課金",
+              5,
+              1
+            ],
+            [
+              "岡県",
+              7,
+              2
+            ],
+            [
+              "真撮",
+              7,
+              2
+            ],
+            [
+              "確信",
+              7,
+              2
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 242,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "サッカー",
+              6,
+              1
+            ],
+            [
+              "セックス",
+              6,
+              1
+            ],
+            [
+              "ランキング",
+              16,
+              4
+            ],
+            [
+              "アニメ",
+              8,
+              2
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "fresh": {
+    "counts": {
+      "strict": {
+        "documents": 1529,
+        "fragments": 47241,
+        "digits": 8540,
+        "counter": 3332,
+        "quotes": 5639,
+        "twenty": 303,
+        "adult_marker": 187,
+        "mixed_latin": 6818,
+        "question": 2428
+      },
+      "consecutive": {
+        "documents": 1381,
+        "fragments": 29842,
+        "digits": 5196,
+        "counter": 2150,
+        "quotes": 2900,
+        "twenty": 210,
+        "adult_marker": 138,
+        "mixed_latin": 3777,
+        "question": 0
+      },
+      "local_ratio": {
+        "documents": 1339,
+        "fragments": 29543,
+        "digits": 4976,
+        "counter": 2064,
+        "quotes": 2972,
+        "twenty": 194,
+        "adult_marker": 153,
+        "mixed_latin": 3641,
+        "question": 730
+      },
+      "sandwich": {
+        "documents": 1302,
+        "fragments": 28076,
+        "digits": 4746,
+        "counter": 1973,
+        "quotes": 2798,
+        "twenty": 187,
+        "adult_marker": 151,
+        "mixed_latin": 3481,
+        "question": 466
+      },
+      "hybrid": {
+        "documents": 1469,
+        "fragments": 34846,
+        "digits": 5723,
+        "counter": 2336,
+        "quotes": 3493,
+        "twenty": 218,
+        "adult_marker": 165,
+        "mixed_latin": 4368,
+        "question": 1510
+      }
+    },
+    "spellings": {
+      "strict": {
+        "kanji": {
+          "baseline_supported": 2032,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        },
+        "pairs": {
+          "baseline_supported": 4685,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        },
+        "katakana": {
+          "baseline_supported": 1078,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": []
+        }
+      },
+      "consecutive": {
+        "kanji": {
+          "baseline_supported": 2032,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "辻",
+              7,
+              1
+            ],
+            [
+              "旭",
+              6,
+              1
+            ],
+            [
+              "朴",
+              6,
+              1
+            ],
+            [
+              "桑",
+              6,
+              1
+            ],
+            [
+              "塚",
+              10,
+              2
+            ],
+            [
+              "丹",
+              5,
+              1
+            ],
+            [
+              "亀",
+              5,
+              1
+            ],
+            [
+              "悦",
+              5,
+              1
+            ],
+            [
+              "攣",
+              5,
+              1
+            ],
+            [
+              "溺",
+              5,
+              1
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 4685,
+          "missing_supported": 7,
+          "missing_examples": [
+            "一挙",
+            "位商",
+            "射精",
+            "悲報",
+            "県名",
+            "開記",
+            "降臨"
+          ],
+          "source_loss_examples": [
+            [
+              "定公",
+              43,
+              1
+            ],
+            [
+              "出典",
+              10,
+              1
+            ],
+            [
+              "梅田",
+              8,
+              1
+            ],
+            [
+              "引用",
+              49,
+              7
+            ],
+            [
+              "貴方",
+              7,
+              1
+            ],
+            [
+              "都港",
+              7,
+              1
+            ],
+            [
+              "最強",
+              24,
+              4
+            ],
+            [
+              "心境",
+              6,
+              1
+            ],
+            [
+              "抹茶",
+              6,
+              1
+            ],
+            [
+              "町田",
+              6,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 1078,
+          "missing_supported": 2,
+          "missing_examples": [
+            "アレ",
+            "ヨガ"
+          ],
+          "source_loss_examples": [
+            [
+              "ストック",
+              45,
+              5
+            ],
+            [
+              "キュン",
+              7,
+              1
+            ],
+            [
+              "ドン",
+              7,
+              1
+            ],
+            [
+              "ラブ",
+              6,
+              1
+            ],
+            [
+              "クマ",
+              5,
+              1
+            ],
+            [
+              "スケベ",
+              5,
+              1
+            ],
+            [
+              "ビビ",
+              5,
+              1
+            ],
+            [
+              "ファンデーション",
+              5,
+              1
+            ],
+            [
+              "フェイスブック",
+              5,
+              1
+            ],
+            [
+              "ボックス",
+              5,
+              1
+            ]
+          ]
+        }
+      },
+      "local_ratio": {
+        "kanji": {
+          "baseline_supported": 2032,
+          "missing_supported": 1,
+          "missing_examples": [
+            "茅"
+          ],
+          "source_loss_examples": [
+            [
+              "喪",
+              8,
+              1
+            ],
+            [
+              "嘩",
+              7,
+              1
+            ],
+            [
+              "拳",
+              7,
+              1
+            ],
+            [
+              "辻",
+              7,
+              1
+            ],
+            [
+              "捗",
+              6,
+              1
+            ],
+            [
+              "朴",
+              6,
+              1
+            ],
+            [
+              "柳",
+              6,
+              1
+            ],
+            [
+              "桑",
+              6,
+              1
+            ],
+            [
+              "塚",
+              10,
+              2
+            ],
+            [
+              "悠",
+              10,
+              2
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 4685,
+          "missing_supported": 10,
+          "missing_examples": [
+            "位商",
+            "射精",
+            "心境",
+            "悲報",
+            "県名",
+            "誘惑",
+            "超人",
+            "都港",
+            "降臨",
+            "驚異"
+          ],
+          "source_loss_examples": [
+            [
+              "出典",
+              10,
+              1
+            ],
+            [
+              "美少",
+              10,
+              1
+            ],
+            [
+              "参戦",
+              9,
+              1
+            ],
+            [
+              "港区",
+              9,
+              1
+            ],
+            [
+              "枚目",
+              8,
+              1
+            ],
+            [
+              "合同",
+              7,
+              1
+            ],
+            [
+              "喧嘩",
+              7,
+              1
+            ],
+            [
+              "集計",
+              7,
+              1
+            ],
+            [
+              "伝授",
+              6,
+              1
+            ],
+            [
+              "児休",
+              6,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 1078,
+          "missing_supported": 4,
+          "missing_examples": [
+            "エビ",
+            "トラックバック",
+            "ヨガ",
+            "ラブ"
+          ],
+          "source_loss_examples": [
+            [
+              "シングル",
+              8,
+              1
+            ],
+            [
+              "ドン",
+              7,
+              1
+            ],
+            [
+              "アレ",
+              6,
+              1
+            ],
+            [
+              "クソ",
+              6,
+              1
+            ],
+            [
+              "トップクラス",
+              6,
+              1
+            ],
+            [
+              "ピストン",
+              6,
+              1
+            ],
+            [
+              "ヤバ",
+              6,
+              1
+            ],
+            [
+              "ユニット",
+              6,
+              1
+            ],
+            [
+              "ホワイト",
+              10,
+              2
+            ],
+            [
+              "クマ",
+              5,
+              1
+            ]
+          ]
+        }
+      },
+      "sandwich": {
+        "kanji": {
+          "baseline_supported": 2032,
+          "missing_supported": 1,
+          "missing_examples": [
+            "茅"
+          ],
+          "source_loss_examples": [
+            [
+              "喪",
+              8,
+              1
+            ],
+            [
+              "嘩",
+              7,
+              1
+            ],
+            [
+              "國",
+              7,
+              1
+            ],
+            [
+              "拳",
+              7,
+              1
+            ],
+            [
+              "辻",
+              7,
+              1
+            ],
+            [
+              "捗",
+              6,
+              1
+            ],
+            [
+              "朴",
+              6,
+              1
+            ],
+            [
+              "柳",
+              6,
+              1
+            ],
+            [
+              "桑",
+              6,
+              1
+            ],
+            [
+              "之",
+              10,
+              2
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 4685,
+          "missing_supported": 10,
+          "missing_examples": [
+            "位商",
+            "射精",
+            "心境",
+            "悲報",
+            "県名",
+            "誘惑",
+            "超人",
+            "都港",
+            "降臨",
+            "驚異"
+          ],
+          "source_loss_examples": [
+            [
+              "出典",
+              10,
+              1
+            ],
+            [
+              "美少",
+              10,
+              1
+            ],
+            [
+              "参戦",
+              9,
+              1
+            ],
+            [
+              "港区",
+              9,
+              1
+            ],
+            [
+              "中出",
+              8,
+              1
+            ],
+            [
+              "枚目",
+              8,
+              1
+            ],
+            [
+              "梅田",
+              8,
+              1
+            ],
+            [
+              "合同",
+              7,
+              1
+            ],
+            [
+              "喧嘩",
+              7,
+              1
+            ],
+            [
+              "集計",
+              7,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 1078,
+          "missing_supported": 5,
+          "missing_examples": [
+            "エビ",
+            "スケベ",
+            "トラックバック",
+            "ヨガ",
+            "ラブ"
+          ],
+          "source_loss_examples": [
+            [
+              "シングル",
+              8,
+              1
+            ],
+            [
+              "ドン",
+              7,
+              1
+            ],
+            [
+              "クソ",
+              6,
+              1
+            ],
+            [
+              "グラフィック",
+              6,
+              1
+            ],
+            [
+              "トップクラス",
+              6,
+              1
+            ],
+            [
+              "ピストン",
+              6,
+              1
+            ],
+            [
+              "ヤバ",
+              6,
+              1
+            ],
+            [
+              "ユニット",
+              6,
+              1
+            ],
+            [
+              "カート",
+              10,
+              2
+            ],
+            [
+              "ホワイト",
+              10,
+              2
+            ]
+          ]
+        }
+      },
+      "hybrid": {
+        "kanji": {
+          "baseline_supported": 2032,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "國",
+              7,
+              1
+            ],
+            [
+              "辻",
+              7,
+              1
+            ],
+            [
+              "攣",
+              5,
+              1
+            ],
+            [
+              "溺",
+              5,
+              1
+            ],
+            [
+              "痙",
+              5,
+              1
+            ],
+            [
+              "翔",
+              5,
+              1
+            ],
+            [
+              "蓮",
+              5,
+              1
+            ],
+            [
+              "喪",
+              8,
+              2
+            ],
+            [
+              "吾",
+              9,
+              3
+            ],
+            [
+              "朴",
+              6,
+              2
+            ]
+          ]
+        },
+        "pairs": {
+          "baseline_supported": 4685,
+          "missing_supported": 2,
+          "missing_examples": [
+            "位商",
+            "県名"
+          ],
+          "source_loss_examples": [
+            [
+              "出典",
+              10,
+              1
+            ],
+            [
+              "都港",
+              7,
+              1
+            ],
+            [
+              "喪失",
+              6,
+              1
+            ],
+            [
+              "心境",
+              6,
+              1
+            ],
+            [
+              "拝見",
+              6,
+              1
+            ],
+            [
+              "般人",
+              6,
+              1
+            ],
+            [
+              "勿体",
+              5,
+              1
+            ],
+            [
+              "召喚",
+              5,
+              1
+            ],
+            [
+              "台東",
+              5,
+              1
+            ],
+            [
+              "宿区",
+              5,
+              1
+            ]
+          ]
+        },
+        "katakana": {
+          "baseline_supported": 1078,
+          "missing_supported": 0,
+          "missing_examples": [],
+          "source_loss_examples": [
+            [
+              "アナ",
+              8,
+              1
+            ],
+            [
+              "ドン",
+              7,
+              1
+            ],
+            [
+              "ビビ",
+              5,
+              1
+            ],
+            [
+              "ヨガ",
+              5,
+              1
+            ],
+            [
+              "アマゾン",
+              8,
+              2
+            ],
+            [
+              "テレ",
+              7,
+              2
+            ],
+            [
+              "カテゴリ",
+              9,
+              3
+            ],
+            [
+              "クリエイター",
+              9,
+              3
+            ],
+            [
+              "シンガポール",
+              9,
+              3
+            ],
+            [
+              "アレ",
+              6,
+              2
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "blocks": 24,
+  "block_width": 64,
+  "fresh_seed": 2026111913,
+  "template_index": {
+    "confirmed_families": 13,
+    "pending_families": 2139
+  },
+  "template_effect": {
+    "paired": {
+      "counts": {
+        "documents_with_matches": 4,
+        "matching_fragments": 21,
+        "directly_removed": 1,
+        "neighbors_removed": 0,
+        "neighbors_added": 0
+      },
+      "changed_spans": [
+        [
+          365638209,
+          14431,
+          14511,
+          "direct"
+        ]
+      ]
+    },
+    "fresh": {
+      "counts": {
+        "documents_with_matches": 7,
+        "matching_fragments": 14,
+        "directly_removed": 1,
+        "neighbors_removed": 0,
+        "neighbors_added": 0
+      },
+      "changed_spans": [
+        [
+          10964988,
+          13801,
+          13828,
+          "direct"
+        ]
+      ]
+    }
+  }
+}

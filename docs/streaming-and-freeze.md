@@ -1,0 +1,49 @@
+# From a pinned source to a reviewed sentence list
+
+The Japanese FineWeb2 training split at revision `af9c13333eb981300149d5ca60a8e9d659b276b9` contains **400,138,563 documents in 400,154 Parquet row groups and 175 files**. The [local catalog](../scripts/jpn_train_shards.json) records the upstream file paths, lengths, SHA-256 identities, row counts, footer lengths and row-group counts. Those counts and identities were checked across all 175 files. The source files total 716,653,211,753 bytes. Global row numbers follow lexical file order and the original row order within a file. [Pinned source](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2/tree/af9c13333eb981300149d5ca60a8e9d659b276b9/data/jpn_Jpan/train)
+
+## Select a frame
+
+Before reading the articles, the default frame divides each shard into strata of 64 consecutive row groups and chooses one group uniformly per stratum (including the last, possibly shorter stratum). Seed `2026111917` gives 6,349 groups across all 175 shards. Documents in the same group are sampled together. Last, incomplete strata have different selection probabilities. Use group-aware weights for a representative population estimate. A row outside this frame is accounted for as **outside the frame**. Each row in a sampled group is **assessed** for sentence eligibility. These counts appear separately in every completed inventory.
+
+The example below builds a candidate using the hybrid passage rule. The method is a research choice and can be changed in a new candidate directory. A separate versioned directory is appropriate whenever the policy, privacy rules, seed, model or filter changes. The selection operates independently of any geographic evidence collection.
+
+```sh
+uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
+  scripts/collect_selection.py select "$INVENTORY_DIR" --output "$CANDIDATE_DIR" \
+  --method hybrid --templates none --workers 3
+python3 -B scripts/selection_manifest.py status "$CANDIDATE_DIR"
+```
+
+The runner prints the policy SHA-256. Its per-shard transactions allow interrupted work to resume with the same command. Use, for example, `--shards 0:20` for the first twenty shards and `--limit-per-shard 1` to visit at most one further group in each during an invocation. `--method fluency --fluency-model PATH` binds a fitted model by its content digest. Selection finishes in candidate state, ready to evaluate. [Selection runner](../scripts/collect_selection.py)
+
+## Optional search for geographic templates
+
+This experiment looks for an identical sentence skeleton with an observed place-name replacement. Presence of a place name alone supplies no evidence. `target` collects privacy-screened skeleton digests from the sampling frame. `witness` explicitly starts the expensive pass through **all 400,138,563 documents**, looking only for evidence relevant to those skeletons. The complete-pass receipts and a merged digest index are required only if selecting with `--templates corpus`. Run the stages in the same inventory directory with the same seed and stride. Select into a separate candidate directory for comparison. Neither evidence stage selects or freezes any sentence.
+
+```sh
+uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
+  scripts/collect_selection.py target "$INVENTORY_DIR" --workers 3
+python3 -B scripts/collect_selection.py status "$INVENTORY_DIR"
+# Only for an experiment requiring source-wide substitution evidence:
+uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
+  scripts/collect_selection.py witness "$INVENTORY_DIR" --workers 3
+uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
+  scripts/collect_selection.py select "$INVENTORY_DIR" --output "$GEOGRAPHIC_CANDIDATE_DIR" \
+  --method hybrid --templates corpus --workers 3
+```
+
+Source text stays in memory during processing. The reader checks exact HTTP ranges and validates the remote footer and every group's geometry on opening. It fetches only the projected columns. Sequential scanning uses two 16 MiB forward-cache blocks per reader, plus footer objects and decoded batches. Sparse frame access fetches exact column chunks. Checkpoints retain compact evidence digests and coordinates. A sequential transport check visited 24,000 documents in 15.92 seconds including setup, receiving 61,619,365 bytes. At that one observed rate, a single reader would take roughly 58 hours for a whole-source pass before filtering costs. A separate single-group hybrid extraction on shard 174 assessed 1,000 documents, received 2.48 MB and produced about 448 KiB of SQLite span data. Neither figure is a full-run forecast. To validate the filenames, sizes and upstream content identities again, run `scripts/source_snapshot.py --verify-tree` in the same environment. [Source reader](../scripts/source_snapshot.py)
+
+## Review, freeze and replay
+
+Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. Its `policy_sha256` identifies the exact candidate. Include `retained_review`, `rejected_review` and `coverage_review` with findings or references to the evidence. Set `decision` to `accept` only after the findings support using the candidate. Keep examples of excluded private disclosures out of the review file.
+
+```sh
+python3 -B scripts/selection_manifest.py freeze "$CANDIDATE_DIR" "$POLICY_DIGEST" --review "$QA_JSON"
+python3 -B scripts/selection_manifest.py verify "$CANDIDATE_DIR" "$POLICY_DIGEST"
+uv run --with pyarrow==18.1.0 --with requests==2.34.2 python -B \
+  scripts/selection_manifest.py verify "$CANDIDATE_DIR" "$POLICY_DIGEST" --replay
+```
+
+Freeze validates the policy, all 175 shard inventories, row continuity, frame membership, span ordering and checksums. A logical SHA-256 per shard covers the policy, source identity, group boundaries, assessment status and selections. A frozen inventory also binds the accepted review by SHA-256. Each sentence ID carries the source revision, global document row, zero-based Unicode code-point start, exclusive end and a 16-byte BLAKE2b digest of the exact UTF-8 substring. Replay recovers each selection from its pinned source and verifies its digest. The manifest contains no sentence text, URL or surrounding passage. A technical check independently confirmed the selected source text and document IDs in the first, middle and last shard through the Dataset Viewer. [Manifest operations](../scripts/selection_manifest.py)

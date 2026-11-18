@@ -4,6 +4,8 @@ A Japanese reading corpus for written text. First select and freeze the sentence
 
 ## Select the sentences
 
+The [passage comparison](docs/passage-comparison.md) reports what the sentence rules recovered and what still passed as noise in a fresh contextual audit. The [source and freeze procedure](docs/streaming-and-freeze.md) describes how to reproduce the sampling frame and recover an exact sentence from it.
+
 The [random FineWeb2 Japanese pilot](docs/fineweb2-random-pilot.md) compares the released material with the provisional BCCWJ reference before sentence selection. White papers and newspapers have half weight and the other core registers have full weight. The pilot measures the effect of Japanese web-cleaning rules on the same sampled documents. The [kanji-pair comparison](docs/kanji-pair-balance.md) measures which spellings cleaning removes and which have different frequencies in the two sources.
 
 1. Pin a FineWeb2 Japanese training snapshot and the sentence-boundary rules. Stream **every source shard** in bounded batches. Account for all shards, source documents, and sentence decisions. Keep resumable progress and permitted records in private Cloudflare R2. Store large compressed blocks and a compact index so one sentence does not require one storage object. [FineWeb2 dataset card](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) · [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/)
