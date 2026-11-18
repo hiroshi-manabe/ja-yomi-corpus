@@ -1,0 +1,93 @@
+# Reproduce the production sentence selection
+
+The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermined frame of 6,349 row groups spanning all 175 shards. The commands below reconstruct the candidate currently being processed. They use the same three selection policies, then apply the cross-document duplicate limit and add the reviewed sources. The final occurrence count and release key belong to the accepted inventory.
+
+| Stage | Code revision | Expected policy SHA-256 |
+| --- | --- | --- |
+| Guarded passage selection | `5d67c86` | `0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81` |
+| Polished source and sentence checks | `f0b91db` | `0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d` |
+| Precision checks | `47ee5f1` | `b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6` |
+
+## Prepare the environment
+
+Run the following shell blocks in order from this Git checkout on macOS with Git, curl and uv. Use a new private working directory for an independent replay. The default below is separate from the live run. The scripts stream source groups and save sentence coordinates and checksums.
+
+```bash
+set -euo pipefail
+repo=$(git rev-parse --show-toplevel)
+work="${YOMI_REPLAY_DIR:-$HOME/Library/Application Support/ja-yomi-corpus-replay}"
+mkdir -p "$work"
+guard="$work/code/5d67c86"
+polish="$work/code/f0b91db"
+precision="$work/code/47ee5f1"
+audit="$work/code/be12baf"
+for revision in 5d67c86 f0b91db 47ee5f1 be12baf; do
+  mkdir -p "$work/code/$revision"
+  git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
+done
+py="$work/py311/bin/python"
+if [ ! -x "$py" ]; then uv venv --python 3.11.13 "$work/py311"; fi
+uv pip install --python "$py" 'pyarrow==18.1.0' 'requests==2.34.2' 'numpy==1.26.4' \
+  'tokenizers==0.21.4' 'onnxruntime==1.23.2' 'onnx==1.17.0' 'ahocorasick-rs==1.0.3'
+```
+
+Fetch the four model assets. Together the four verified assets use 85,117,717 bytes. The runners check their recorded hashes. The polished stage also recovers six reference documents from the pinned FineWeb2 snapshot to initialize its campaign detector. [Ruri model export](https://huggingface.co/onnx-community/ruri-v3-30m-ONNX/tree/1b41a27f31213fc55a9c4653c067770e39406408/onnx) · [Ruri tokenizer](https://huggingface.co/cl-nagoya/ruri-v3-30m/tree/24899e5de370b56d179604a007c0d727bf144504) · [Rinna model export and tokenizer](https://huggingface.co/saldra/rinna-japanese-gpt2-xsmall-onnx/tree/4180cde312d4f516e375e069320c8d163985d991)
+
+```bash
+ruri="$work/models/ruri"
+rinna="$work/models/rinna"
+mkdir -p "$ruri" "$rinna"
+hub=https://huggingface.co
+rinna_url="$hub/saldra/rinna-japanese-gpt2-xsmall-onnx/resolve/4180cde312d4f516e375e069320c8d163985d991"
+fetch_asset() {
+  curl --fail --location --retry 4 --output "$2.part" "$1"
+  mv "$2.part" "$2"
+}
+fetch_asset "$hub/onnx-community/ruri-v3-30m-ONNX/resolve/1b41a27f31213fc55a9c4653c067770e39406408/onnx/model_int8.onnx" "$ruri/model_int8.onnx"
+fetch_asset "$hub/cl-nagoya/ruri-v3-30m/resolve/24899e5de370b56d179604a007c0d727bf144504/tokenizer.json" "$ruri/tokenizer.json"
+fetch_asset "$rinna_url/onnx/decoder_model_quantized.onnx" "$rinna/decoder_model_quantized.onnx"
+fetch_asset "$rinna_url/tokenizer.json" "$rinna/tokenizer.json"
+```
+
+## Select and assemble the sentences
+
+Each completed group is independently resumable. Repeating a stage with its original arguments checks existing decisions and continues the work. The commands use the reference implementation. The optional cached and sleeping-thread implementations used to accelerate the production run were checked against the reference. [Guarded collector comparison](guarded-cache-benchmark.md) · [Full precision-group comparison](live-precision-group-parity.json)
+
+```bash
+base="$work/guarded"
+polished="$work/polished"
+precise="$work/precision"
+final="$work/assembled"
+"$py" -B "$guard/scripts/collect_selection.py" select "$work/frame" --output "$base" \
+  --method guarded --per-document 3 --sample-seed 2026111927 \
+  --seed 2026111917 --stride 64 --templates none --workers 3
+"$py" -B "$polish/scripts/refine_selection.py" "$base" "$polished" \
+  --qualify-sources --semantic-model "$ruri" --final-checks --workers 3
+"$py" -B "$precision/scripts/collect_precision.py" "$polished" "$precise" \
+  --model-directory "$rinna" --workers 3
+"$py" -B "$precision/scripts/assemble_selection.py" "$precise" "$final" \
+  --max-identical 3 --seed 2026111947 --model-directory "$rinna" \
+  --supplements "$precision/docs/genre-supplements.json" \
+  --supplements "$precision/docs/qualified-topic-supplements.json" \
+  --supplements "$precision/docs/spelling-supplements.json" \
+  --external-selection "$precision/docs/external-selection-v3.json"
+```
+
+For a quick setup check in a separate replay directory, add `--shards 0:1 --limit-per-shard 1` to the guarded command and run the first three stages. From a clean checkout, the guarded check assessed 1,000 source rows and selected 616 occurrences. The polished and precision commands wrote the policy fingerprints listed above and reported incomplete upstream inputs. Assembly requires a complete precision inventory. It verifies the 23 in-source additions and retrieves the pinned Aozora editions and the Hoshizora archival capture for the three external passages.
+
+## Measure coverage and review the candidate
+
+Set `YOMI_BCCWJ_CORE` to the path of your licensed `core_SUW.zip`. The web survey and its supplements can be replayed without the licensed reference. The comparison uses the BCCWJ core, with white papers and newspapers each weighted by one half.
+
+```bash
+"$py" -B "$audit/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
+  --workers 7 --coalesce --checkpoints "$work/coverage-checkpoints" --output "$work/coverage.json"
+"$py" -B "$audit/scripts/compare_precision_coverage.py" "$polished" "$precise" \
+  --output "$work/matched-coverage.json"
+"$py" -B "$audit/scripts/audit_final_selection.py" --base "$base" --base-rules "$guard/scripts" \
+  --pre-cap "$polished" --stage-rules "$polish/scripts" --model "$ruri" --stage-python "$py" \
+  --precision "$precise" --precision-rules "$precision/scripts" --precision-model "$rinna" \
+  --precision-python "$py" --final "$final" --blind-review --output "$work/context-review.json"
+```
+
+The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. The three source-reviewed external passages form a separate exhaustive review. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Use that record to freeze, verify and restore the private release. [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
