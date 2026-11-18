@@ -36,7 +36,23 @@ For the core, omit rows whose top-level part of speech is `空白`, `補助記�
 
 For the kanji count, take the original-text field once per unique original start/end offset pair within each sample, then count Unicode unified and compatibility ideographs. This avoids repeating characters from normalized numbers. A kanji occurrence measures exposure only. For example, `日本` contributes two characters here and one correction unit in the project. The actual correction-unit shares can be counted once benchmark spans have been assigned.
 
-**Use the core for checked examples by register.** Before choosing web sentences, profile the eligible FineWeb2 Japanese material by register and subject, check the classifications on a random sample from across sites, and compare source diversity, sentence length, script, and vocabulary within each register. Count adult and erotic writing explicitly across registers. A book or blog label alone cannot establish whether it covers that subject. Use this inventory to choose the intended mix and any supplements. For the benchmark, distribute core examples across source samples, report results by register, and use a probability sample of the frozen web corpus to estimate its missed-error rate per correction unit. [BCCWJ sampling design](https://clrd.ninjal.ac.jp/bccwj/basic-design.html) · [Register-specific word lists](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html)
+### A weighted reference for FineWeb2
+
+Keep every core sentence and give each occurrence a weight when computing the reference distributions. As a first comparison, give white-paper and newspaper sentences half weight and the other four registers full weight. This preserves the relative influence of the other registers. The factor of one half is a trial editorial choice. A second comparison weights all six registers to reproduce their relative short-unit word volumes in the full BCCWJ1. The two choices have different consequences for text that a reader encounters.
+
+| Measure in the local core | Original | Half weight for white papers and newspapers | All six weighted to full BCCWJ1 word shares |
+| --- | ---: | ---: | ---: |
+| White-paper share of sentence starts | 10.04% | 6.20% | 4.32% |
+| Newspaper share of sentence starts | 28.13% | 17.38% | 2.17% |
+| Publishing-book share of sentence starts | 16.77% | 20.73% | 40.73% |
+| Sentences containing Arabic digits | 20.30% | 17.65% | 12.96% |
+| Mean kanji occurrences per marked sentence | 11.80 | 10.49 | 9.35 |
+
+Compute each column by multiplying each register’s counts by its weight, summing, then dividing by the weighted sentence total. For the last column, each register’s weight is its word share within the full corpus’s six shared registers divided by its word share in the core. Applying those weights to local sentence counts gives the sentence shares above. For example, the full word calibration gives 40.73% of the sentence weight to just 83 book excerpts. The spread between columns shows how much the choice matters before assigning any FineWeb2 quotas. [NINJAL register counts](https://clrd.ninjal.ac.jp/bccwj/dvd-index.html)
+
+During the full FineWeb2 inventory, compare the eligible pool and proposed selections against the reference on sentence length, kanji per sentence, digits, and frequencies of common words and compounds. Use the same feature definitions on both sides and check genre labels on a random sample from across sites. Compare like genres where possible. If news prose from a few sites is crowding out conversational writing, try selecting more of the latter across distinct sites and compare the resulting profiles. Record both the natural web distribution and the effect of each proposed adjustment. [Register-specific word lists](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html)
+
+Keep coverage counts for web writing with no clear core counterpart, such as product reviews and forum threads. Track adult and erotic writing as a subject across books, blogs, forums and other genres. Use the web inventory to choose those coverage targets and identify any need for supplements. Freeze the chosen reference weights and their rationale alongside the selection rules and sentence IDs. For the later benchmark, distribute checked core examples across source samples and report their results by register. Use a probability sample of the frozen web population to estimate the missed-error rate per correction unit.
 
 ## Realign the enriched core to Sudachi B units
 
