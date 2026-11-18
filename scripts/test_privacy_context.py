@@ -35,6 +35,22 @@ class PrivacyContextTests(unittest.TestCase):
         n, hidden = check("中学校の保健の授業では月経周期と体温の関係を学びます。基礎体温の測り方を紹介します。")
         self.assertFalse(hidden)
 
+    def test_private_care_and_accusation_are_linked_to_the_source(self):
+        sources = ("入院中の叔母のお見舞いに行きました。今日は花を買いました。",
+                   "お知らせです。はるママの持病による発熱が続いています。返信が遅くなります。",
+                   "私は頻繁にめまいを感じて、何度も体調を崩しています。今日も休みます。",
+                   "書類によると被告の精神鑑定が実施された。さくらさんは実在の事件に言及していた。",
+                   "手術後に娘が死亡したことについて、家族が記者会見で発表した。")
+        for text in sources:
+            n, hidden = check(text)
+            self.assertEqual(hidden, set(range(n)), text)
+        for text in ("看護研修では入院中の家族に会う場合の手続を説明します。事前に予約してください。",
+                     "登場人物の被告が精神鑑定を受けるというフィクションです。物語の背景を解説します。",
+                     "教科書では熱中症を予防する方法を学びます。体温調節の仕組みを解説します。",
+                     "獣医が愛犬の体調を調べています。動物病院への相談方法を紹介します。"):
+            _, hidden = check(text)
+            self.assertFalse(hidden, text)
+
     def test_general_medical_sexual_culture_and_official_accounts(self):
         for text in (
                 "医療統計を確認します。薬の処方について一般的に使われる指針です。",

@@ -76,6 +76,24 @@ INDIVIDUAL_COURSE = re.compile(r"(?:数|[0-9一二三四五六七八九十]+)(?:
 CYCLE = re.compile(r"基礎体温|排卵検査薬|排卵日|排卵検査|高温期|低温期|生理周期|月経周期")
 SINGLE_PERSON_MEASURE = re.compile(r"(?:3[5-8][.．]\d+|[0-9]{1,2}日目|陽性が出|服用(?:中|して)|飲み始め|を飲んで|計測し|測りま)")
 
+KIN = r"(?:祖母|祖父|祖父母|実母|実父|義母|義父|母親|父親|母|父|夫|妻|娘|息子|伯母|叔母)"
+HOSPITAL_EVENT = r"(?:入院中|通院中|療養中|闘病中|退院後|入院した|入院して|手術を受けた|治療を受けて)"
+FAMILY_CARE = re.compile(rf"{HOSPITAL_EVENT}の{KIN}|{KIN}(?:は|が|の).{{0,16}}{HOSPITAL_EVENT}")
+PERSONAL_ILLNESS = re.compile(r"(?:熱中症|頭痛|吐き気|めまい|発熱|湿疹|体調を崩|体調不良|不眠|体温調節)")
+RECURRENT = re.compile(r"繰り返|慢性的|何年も|頻繁に|何度も|すぐに|繰り返し|しょっちゅう|なりやす|"
+                       r"ずっと(?:悩|続)|崩しっぱなし|できない(?:んじゃ|ほど|状態)")
+ALIASED_HEALTH = re.compile(r"(?:管理人|筆者|投稿主|本人|[一-龯ぁ-ゖァ-ヺー]{1,10}(?:ママ|パパ|さん|ちゃん|くん))"
+                            r"の(?:持病|闘病|病状|治療歴|病歴)")
+CLINICAL_DETAIL = re.compile(r"障害|症候群|による(?:微熱|発熱|痛み)|治療を続け|服薬|処方|再発|通院|発作")
+FORENSIC = re.compile(r"精神鑑定|刑事責任能力|責任能力|鑑定留置")
+CASE_PARTY = re.compile(r"被告|被疑者|容疑者|取調べ|取り調べ|検察側")
+DEATH_MEDICINE = re.compile(r"中絶|妊娠|産後|出産|手術")
+PRIVATE_FAMILY_REPORT = re.compile(r"妻|夫|娘|息子|遺族")
+SEVERE_OUTCOME = re.compile(r"急死|死亡|亡くな")
+ATTRIBUTED_CASE = re.compile(r"体験談|寄稿|お話を(?:伺|聞)|投稿を(?:寄せ|いただ)|体験を(?:寄せ|お話)|"
+                             r"提供(?:して|いただ)|相談を(?:寄せ|いただ)")
+PET = re.compile(r"愛犬|愛猫|飼い犬|飼い猫|獣医|動物病院|犬の|猫の")
+
 
 def _named(s):
     return any(not GENERIC_NAME.search(m.group()) for m in NAME.finditer(s))
@@ -110,6 +128,32 @@ def withheld_fragment_indices(source, fragments):
             window = text[max(0, i-3):i+4]
             if BIRTH_NOTE.search(s) and any(SCHOOL_NOTE.search(q) for q in window):
                 baseline.update(range(max(0, i-3), min(len(text), i+4)))
+    # Identify attached private accounts using multiple cues. A clinical or
+    # legal subject alone does not distinguish a lived account from instruction
+    # or fiction. A public hearing also does not make a private party prominent.
+    for i, sentence in enumerate(text):
+        case_features = (FAMILY_CARE.search(sentence) or ALIASED_HEALTH.search(sentence)
+                         or (SELF.search(sentence) and PERSONAL_ILLNESS.search(sentence))
+                         or FORENSIC.search(sentence)
+                         or (DEATH_MEDICINE.search(sentence) and SEVERE_OUTCOME.search(sentence)))
+        if not case_features:
+            continue
+        window = " ".join(text[max(0,i-2):i+3])
+        personal_history = (
+            (FAMILY_CARE.search(sentence) and (SELF.search(window) or re.search(r"お見舞い|見舞いに|会いに行", window)))
+            or (ALIASED_HEALTH.search(sentence) and CLINICAL_DETAIL.search(window) and not PET.search(sentence))
+            or (SELF.search(sentence) and PERSONAL_ILLNESS.search(sentence)
+                and RECURRENT.search(window))
+        )
+        if personal_history and not GENERIC.search(sentence) and not FICTION.search(window):
+            return all_ids
+        attributed_case = (FORENSIC.search(sentence) and CASE_PARTY.search(window)
+                           and has_name and not PUBLIC_ROLE.search(sentence))
+        medical_reporting = (DEATH_MEDICINE.search(sentence) and SEVERE_OUTCOME.search(sentence)
+                             and PRIVATE_FAMILY_REPORT.search(sentence)
+                             and re.search(r"記者会見|遺族が|会見で|実名で", window))
+        if (attributed_case or medical_reporting) and not FICTION.search(window) and not GENERIC.search(sentence):
+            return all_ids
     hits = [i for i, s in enumerate(text) if SENSITIVE.search(s)]
     possible = hits or any(TREATMENT.search(s) or ILLNESS.search(s) for s in text)
     if not possible:
@@ -125,7 +169,7 @@ def withheld_fragment_indices(source, fragments):
         return all_ids
     if private_page and any(FINANCIAL_NARRATIVE.search(s) for s in text):
         return all_ids
-    if (any(QUESTIONER.search(s) for s in text)
+    if (any(QUESTIONER.search(s) or ATTRIBUTED_CASE.search(s) for s in text)
             and any(TREATMENT.search(s) and not GENERIC.search(s) for s in text)
             and any(TIMELINE.search(s) and not GENERIC.search(s) for s in text)
             and not any(FICTION.search(s) for s in text)):
