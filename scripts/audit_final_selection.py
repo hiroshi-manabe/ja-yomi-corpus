@@ -501,7 +501,7 @@ def show(state,pool,start=0,stop=None):
         print(rank,json.dumps([left,parts[i].text,right],ensure_ascii=False))
 
 
-def report(state,labels):
+def report(state,labels,*,registers=None):
     meta,chosen,contexts=state
     if set(labels)!=set(chosen):
         raise ValueError('Verdicts must cover each requested audit pool')
@@ -530,6 +530,11 @@ def report(state,labels):
                                 'whole_draw_sha256':draw_commitment,
                                 'verdict_counts':dict(Counter(verdicts)),'aggregate_only':blind,
                                 'receipts':[] if blind else receipts}
+    if registers is not None:
+        import register_composition
+        result['register_composition']=register_composition.summarize(labels,registers)
+        result['audit_rule_hashes']={**result.get('audit_rule_hashes',{}),
+                                    'register_composition.py':hashlib.sha256(Path(register_composition.__file__).read_bytes()).hexdigest()}
     return result
 
 
@@ -538,7 +543,7 @@ def verify_report(state, reference):
     # A newer auditor may reproduce an earlier reviewed panel. The original code
     # hashes remain in the report; source policy, population and all draw commitments must match.
     fixed={k:v for k,v in meta.items() if k!='audit_rule_hashes'}
-    if fixed!={k:v for k,v in reference.items() if k not in ('panels','audit_rule_hashes')} or set(reference['panels'])!=set(chosen):
+    if fixed!={k:v for k,v in reference.items() if k not in ('panels','audit_rule_hashes','register_composition')} or set(reference['panels'])!=set(chosen):
         raise ValueError('Source population or pool definitions changed')
     for name,positions in chosen.items():
         panel=reference['panels'][name]
@@ -554,6 +559,9 @@ def verify_report(state, reference):
             one=(meta,{name:positions},state[2])
             if report(one,{name:labels})['panels'][name]!=panel:
                 raise ValueError('Recorded occurrence fingerprints differ from the drawn source spans')
+    if 'register_composition' in reference:
+        import register_composition
+        register_composition.validate(reference['register_composition'],reference['panels'])
 
 
 def main():
@@ -573,29 +581,40 @@ def main():
     p.add_argument('--retained-count',type=int,default=120)
     p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded'))
     p.add_argument('--blind-review',action='store_true',help='Review mixed retained and rejected contexts in one paged local session')
+    p.add_argument('--registers',action='store_true',help='After blind quality review, label the writing form and topics of the usable centers in memory')
     p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
     p.add_argument('--labels',type=Path,help='JSON mapping each panel to its verdicts in randomized order')
     p.add_argument('--output',type=Path,help='Save labeled counts and privacy-screened occurrence fingerprints')
     args=p.parse_args()
     if args.blind_review and (args.labels or args.show or args.review):
         p.error('--blind-review is a separate labeling mode')
+    if args.registers and not args.blind_review:
+        p.error('--registers requires --blind-review')
     if bool(args.labels or args.blind_review)!=bool(args.output):
         p.error('Use --output with either --labels or --blind-review')
+    if args.registers:
+        import register_composition
+        register_composition.load_reference()
     config,_=policy(args.base)
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
                  precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python)
     if args.show:
         show(state,args.show)
+    register_codes=None
     if args.blind_review:
         from blind_selection_review import rate
         labels=rate(state,show)
         if labels is None:
             raise SystemExit('Review cancelled before publication')
+        if args.registers:
+            register_codes=register_composition.rate(state,labels,show)
+            if register_codes is None:
+                raise SystemExit('Review cancelled before publication')
     elif args.labels:
         labels=json.loads(args.labels.read_bytes())
     if args.output:
-        result=report(state,labels)
+        result=report(state,labels,registers=register_codes)
         verify_report(state,result)
         manifest._publish(args.output,manifest.canonical(result)+b'\n')
     if args.review:
