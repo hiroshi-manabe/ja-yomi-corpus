@@ -1,0 +1,355 @@
+{
+  "frame_recipe": {
+    "catalog_sha256": "a52f3cbb87293d20ae1cc5700c719607226ab4249607d800cf554ef5eb1bd56a",
+    "dataset": "HuggingFaceFW/fineweb-2",
+    "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "seed": 2026111917,
+    "stride": 64,
+    "version": "japanese-row-group-frame-1"
+  },
+  "group_seed": 20261119730,
+  "ordered_groups_and_decisions_sha256": "50e120da532bfdeedc05edf5ed78657dbac9ceee0885647b7668c90e8683e44f",
+  "ranked_by": "guarded",
+  "requested_hostname_detail": {
+    "fc2.com": {
+      "source_documents": {
+        "distinct_hostnames": 6175,
+        "largest_hostname": 128,
+        "total": 7180
+      },
+      "stages": {
+        "guarded": {
+          "documents": {
+            "distinct_hostnames": 3000,
+            "largest_hostname": 34,
+            "total": 3286
+          },
+          "sentences": {
+            "distinct_hostnames": 3000,
+            "largest_hostname": 60,
+            "total": 6642
+          }
+        }
+      }
+    },
+    "hatenablog.com": {
+      "source_documents": {
+        "distinct_hostnames": 5876,
+        "largest_hostname": 16,
+        "total": 7573
+      },
+      "stages": {
+        "guarded": {
+          "documents": {
+            "distinct_hostnames": 2446,
+            "largest_hostname": 6,
+            "total": 2722
+          },
+          "sentences": {
+            "distinct_hostnames": 2446,
+            "largest_hostname": 12,
+            "total": 5644
+          }
+        }
+      }
+    }
+  },
+  "shards": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133,
+    134,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    172,
+    173,
+    174
+  ],
+  "source_documents": {
+    "distinct_sites": 84818,
+    "largest_site": 7573,
+    "largest_ten_sites": 25249,
+    "total": 175000,
+    "unknown_site": 0
+  },
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "stages": {
+    "guarded": {
+      "documents": {
+        "distinct_sites": 32936,
+        "largest_site": 3286,
+        "largest_ten_sites": 10671,
+        "total": 59261,
+        "unknown_site": 0
+      },
+      "policy_sha256": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+      "sentences": {
+        "distinct_sites": 32936,
+        "largest_site": 6642,
+        "largest_ten_sites": 21847,
+        "total": 128167,
+        "unknown_site": 0
+      }
+    }
+  },
+  "ten_largest_selected_sites": [
+    {
+      "coarse_site": "fc2.com",
+      "source_documents": 7180,
+      "stages": {
+        "guarded": {
+          "documents": 3286,
+          "sentences": 6642
+        }
+      }
+    },
+    {
+      "coarse_site": "hatenablog.com",
+      "source_documents": 7573,
+      "stages": {
+        "guarded": {
+          "documents": 2722,
+          "sentences": 5644
+        }
+      }
+    },
+    {
+      "source_documents": 2012,
+      "stages": {
+        "guarded": {
+          "documents": 1090,
+          "sentences": 2316
+        }
+      }
+    },
+    {
+      "source_documents": 1836,
+      "stages": {
+        "guarded": {
+          "documents": 855,
+          "sentences": 1723
+        }
+      }
+    },
+    {
+      "source_documents": 995,
+      "stages": {
+        "guarded": {
+          "documents": 644,
+          "sentences": 1206
+        }
+      }
+    },
+    {
+      "source_documents": 1154,
+      "stages": {
+        "guarded": {
+          "documents": 474,
+          "sentences": 1009
+        }
+      }
+    },
+    {
+      "source_documents": 1114,
+      "stages": {
+        "guarded": {
+          "documents": 480,
+          "sentences": 957
+        }
+      }
+    },
+    {
+      "source_documents": 1390,
+      "stages": {
+        "guarded": {
+          "documents": 380,
+          "sentences": 821
+        }
+      }
+    },
+    {
+      "source_documents": 1069,
+      "stages": {
+        "guarded": {
+          "documents": 378,
+          "sentences": 783
+        }
+      }
+    },
+    {
+      "source_documents": 926,
+      "stages": {
+        "guarded": {
+          "documents": 325,
+          "sentences": 746
+        }
+      }
+    }
+  ]
+}
