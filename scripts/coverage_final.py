@@ -28,6 +28,13 @@ FORM_PROBES = {**register_audit.FORMS,
                "sex_education": re.compile("性教育|性の教育"),
                "assault_katakana": re.compile(r"(?<![ァ-ヺー])レイプ(?![ァ-ヺー])"),
                "download": re.compile("ダウンロード"), "unpunctuated_laugh": re.compile(r"[（(]笑[）)]$")}
+# A marker occurrence is inspectable evidence for a follow-up, not a genre label.
+FORM_PROBES.update({f"topic_cue/{name}": pattern for name, pattern in register_audit.TOPICS.items()})
+FOCUS_TERMS = ("ムシャラフ", "野中広務", "山地災害", "河川情報", "警戒避難", "牛海綿状脳症", "交渉再開", "一九六一", "六倍")
+FORM_PROBES.update({f"long_form/{word}": re.compile(re.escape(word)) for word in FOCUS_TERMS})
+TRACKED_REFERENCE = ("pair/商品", "pair/紹介", "pair/記事", "pair/購入", "pair/客様", "pair/東京",
+                     "pair/二十", "pair/日本", "pair/平成", "pair/整備", "katakana/サイト",
+                     "katakana/サービス", "katakana/ブログ", "katakana/サイズ", "katakana/メートル")
 SITE_LIMIT = 4
 is_kanji = lru_cache(maxsize=16384)(fineweb_pilot.is_kanji)
 
@@ -87,13 +94,15 @@ def merge_sites(sites, key, observed):
             sites[key] = None
 
 
-def block_counts(directory, policy, shard, vocabulary, *, frame):
+def block_counts(directory, policy, shard, vocabulary, *, frame, coalesce=False):
     counts, support = Counter(), Counter()
     sites = {}
     n = ndocs = missing_hosts = 0
     with manifest.ShardManifest(directory, shard, policy, readonly=True) as stored:
         binding = stored.summary(frame=frame)
-        with source.open_shard(shard, read_ahead=0) as reader:
+        from projected_parquet import ProjectedShardReader
+        reader_context = ProjectedShardReader(shard) if coalesce else source.open_shard(shard, read_ahead=0)
+        with reader_context as reader:
             for group, entries, _ in stored.blocks():
                 if group != reader.groups[group.number]:
                     raise ValueError("Saved group boundaries differ from the source")
@@ -140,7 +149,7 @@ def read_checkpoint(path, plan, shard_digest):
         raise ValueError("Invalid coverage checkpoint") from exc
 
 
-def assess(directory, table, workers, *, numbers=None, checkpoints=None):
+def assess(directory, table, workers, *, numbers=None, checkpoints=None, coalesce=False):
     if workers < 1:
         raise ValueError("Workers must be positive")
     state = manifest.candidate_status(directory)
@@ -172,7 +181,7 @@ def assess(directory, table, workers, *, numbers=None, checkpoints=None):
                 with manifest.ShardManifest(directory,shard,policy,readonly=True) as part:
                     binding = part.summary(frame=frame)
                 return read_checkpoint(path, plan, binding["logical_sha256"])
-        result = block_counts(directory, policy, shard, vocabulary, frame=frame)
+        result = block_counts(directory, policy, shard, vocabulary, frame=frame, coalesce=coalesce)
         if cache is not None:
             blob = {"plan_sha256":plan,"statistics":result,
                     "statistics_sha256":hashlib.sha256(manifest.canonical(result)).hexdigest()}
@@ -210,11 +219,17 @@ def assess(directory, table, workers, *, numbers=None, checkpoints=None):
             gaps[k] = {"reference_documents":doc_support,
                        "weighted_reference_occurrences":weighted, **measured}
     profiles = {}
+    tracked = {}
     for kind in by_type:
         expected = {k:stat[1] for k,stat in table["frequent"].items() if k.startswith(kind + "/")}
         ref_total, web_total = sum(expected.values()), sum(counts[k] for k in expected)
         if not ref_total or not web_total:
             continue
+        for k in TRACKED_REFERENCE:
+            if k in expected:
+                tracked[k] = {**summary(k), "reference_documents":table["frequent"][k][0],
+                              "weighted_core_per_10000":round(10000*expected[k]/ref_total,2),
+                              "selection_per_10000":round(10000*counts[k]/web_total,2)}
         contrasts = []
         for k, ref_count in expected.items():
             if table["frequent"][k][0] < 10 or support[k] < 10:
@@ -231,7 +246,7 @@ def assess(directory, table, workers, *, numbers=None, checkpoints=None):
             "scope":"complete_selection" if numbers is None else "specified_shards",
             "shard_numbers":[s.number for s in shards],
             "ordered_logical_hashes_sha256":hashlib.sha256(manifest.canonical(binding)).hexdigest(),
-            "sentences_replayed":sentences, "contributing_documents":documents, "documents_without_hostname":missing,
+            "tracked_reference_forms":tracked, "sentences_replayed":sentences, "contributing_documents":documents, "documents_without_hostname":missing,
             "reference":{k:v for k,v in table.items() if k!="frequent"}, "support_by_type":by_type,
             "reference_forms_in_fewer_than_four_sites":gaps, "frequency_contrasts":profiles,
             "reading_and_genre_probes":{k:summary("probe/"+k) for k in sorted(FORM_PROBES)}}
@@ -243,6 +258,7 @@ if __name__ == "__main__":
     p.add_argument("--bccwj-core", type=Path, required=True)
     p.add_argument("--minimum-reference-documents", type=int, default=5)
     p.add_argument("--workers", type=int, default=3)
+    p.add_argument("--coalesce", action="store_true", help="Read adjacent source columns in one bounded request")
     p.add_argument("--shards", help="Only measure this half-open range of completed shards, e.g. 0:2")
     p.add_argument("--checkpoints", type=Path, help="Private directory for verified, resumable per-shard aggregates")
     p.add_argument("--output", type=Path, required=True)
@@ -250,7 +266,7 @@ if __name__ == "__main__":
     from collect_selection import _shard_range
     numbers = _shard_range(a.shards, len(source.shards())) if a.shards is not None else None
     result = assess(a.directory, reference(a.bccwj_core, a.minimum_reference_documents), a.workers,
-                    numbers=numbers, checkpoints=a.checkpoints)
+                    numbers=numbers, checkpoints=a.checkpoints, coalesce=a.coalesce)
     a.output.parent.mkdir(parents=True, exist_ok=True)
     manifest._publish(a.output, manifest.canonical(result) + b"\n")
     print(json.dumps({k:result[k] for k in ("sentences_replayed","contributing_documents","support_by_type")}))
