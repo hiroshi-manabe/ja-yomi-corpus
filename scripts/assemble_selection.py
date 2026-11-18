@@ -72,6 +72,12 @@ def _resolve_supplements(path, base, policy):
         digest = hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest()
         if base_settings['source_qualification_sha256'] != digest:
             raise ValueError('Qualified source policy must be replayed at its original revision')
+    polished = 'final_checks' in base_settings
+    if polished:
+        import refine_selection
+        import surface_polish
+        if base_settings['final_checks'] != refine_selection.final_recipe():
+            raise ValueError('Supplement checks differ from the polished selection')
     evidence = load_supplements(path)
     if evidence.get('revision') != source.REVISION:
         raise ValueError('Supplement source revision differs from the selection')
@@ -107,24 +113,40 @@ def _resolve_supplements(path, base, policy):
                 if recorded != (group.first_row, group.rows):
                     raise ValueError('Supplement group disagrees with source geometry')
                 visited = 0
-                for row, record in reader.rows(n, columns=('text',)):
+                columns = ('text', 'url') if qualified else ('text',)
+                for row, record in reader.rows(n, columns=columns):
                     if row != group.first_row + visited:
                         raise ValueError('Supplement group has a missing or unordered row')
                     visited += 1
                     if row not in check:
                         continue
                     text = record['text']
+                    parts = list(source_fragments(text))
+                    withheld = withheld_fragment_indices(text, parts)
                     if qualified:
+                        import register_audit
+                        from urllib.parse import urlsplit
+                        if withheld:
+                            raise ValueError('A whole-source-reviewed page contains withheld material')
+                        host = register_audit.name_of_site(urlsplit(record['url']).hostname)
+                        host_digest = hashlib.sha256(host.encode("utf-8")).hexdigest()
                         automatic = source_qualification.qualifies_source(text)
                         whole_digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
                         for entry in by_row[row]:
                             review = whole_page_reviewed.get(entry, {})
                             if (review.get("whole_source_sha256") != whole_digest or
                                     review.get("automatic_source_qualified") is not automatic or
+                                    review.get("source_site_sha256") != host_digest or
                                     not str(review.get("whole_source_purpose", "")).strip()):
                                 raise ValueError('Supplement needs a verified whole-source review')
-                    parts = list(source_fragments(text))
-                    withheld = withheld_fragment_indices(text, parts)
+                    if polished:
+                        if refine_selection.final_source_hold(text):
+                            raise ValueError('A supplemental source failed a final source check')
+                        if refine_selection.reviewed_campaign(record['url'], parts, withheld):
+                            raise ValueError('A supplemental source matches a reviewed campaign')
+                        reasons = surface_polish.reasons(text, parts, withheld)
+                        withheld = set(withheld) | {i for i, hits in reasons.items()
+                                                   if hits & surface_polish.SELECTED_REASONS}
                     available = {(p.start,p.end) for i,p in enumerate(parts) if i not in withheld}
                     for e in by_row[row]:
                         if (e.start,e.end) not in available:

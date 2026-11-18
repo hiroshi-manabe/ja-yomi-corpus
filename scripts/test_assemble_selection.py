@@ -53,7 +53,7 @@ class TestAssembly(unittest.TestCase):
         def rows(n,columns=('text',)):
             g = groups[n]
             for r in range(g.first_row,g.first_row+2):
-                yield r,{'text':self.docs[r]}
+                yield r,{'text':self.docs[r], 'url':'https://example.org/story'}
         yield SimpleNamespace(groups=groups,group_for_row=lambda r:groups[(r-shard.first_row)//2],rows=rows)
 
     def approved(self, extra):
@@ -102,6 +102,35 @@ class TestAssembly(unittest.TestCase):
         second.write_text(json.dumps(conflicting))
         with self.assertRaisesRegex(ValueError, 'Conflicting evidence'):
             assemble.load_supplements([first,second])
+
+    def test_qualified_supplement_requires_complete_page_and_publisher_receipt(self):
+        import privacy_context
+        import source_qualification
+        e = self.extra[0]
+        path = self.approved([e])
+        evidence = json.loads(path.read_bytes())
+        digest = lambda module: hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
+        evidence['whole_source_review_rules'] = {
+            'qualification_sha256': digest(source_qualification), 'privacy_sha256': digest(privacy_context)}
+        item, = evidence['entries']
+        item.update(whole_source_review='accepted', automatic_source_qualified=True,
+                    whole_source_sha256=hashlib.sha256(self.docs[e.row].encode()).hexdigest(),
+                    source_site_sha256=hashlib.sha256(b'example.org').hexdigest(),
+                    whole_source_purpose='Astronomy essay.')
+        settings = {'source_qualification_sha256':digest(source_qualification),
+                    'privacy_context_sha256':digest(privacy_context)}
+        (self.base/'policy.json').write_text(json.dumps(settings))
+        path.write_text(json.dumps(evidence))
+        with patch.object(source_qualification, 'qualifies_source', return_value=True):
+            located, _ = assemble._resolve_supplements(path, self.base, self.policy)
+            self.assertEqual([e], next(iter(located.values())))
+            item['source_site_sha256'] = 'a' * 64
+            path.write_text(json.dumps(evidence))
+            with self.assertRaisesRegex(ValueError, 'whole-source review'):
+                assemble._resolve_supplements(path, self.base, self.policy)
+            with patch.object(privacy_context, 'withheld_fragment_indices', return_value={0}):
+                with self.assertRaisesRegex(ValueError, 'withheld material'):
+                    assemble._resolve_supplements(path, self.base, self.policy)
 
     def test_wrong_source_digest_refused_before_persisting(self):
         e = self.extra[0]

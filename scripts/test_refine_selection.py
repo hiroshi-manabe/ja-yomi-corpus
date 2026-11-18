@@ -38,6 +38,22 @@ class RefinedSelectionTest(unittest.TestCase):
             self.assertEqual(refine.choose(rec, [e], qualify=True, model_directory=Path('test')), [])
             self.assertEqual(refine.choose(rec, [e], qualify=True), [e])
 
+    def test_final_source_holds_and_reviewed_surface_in_context(self):
+        text = '明日も港に行きます。船に乗りました。空を見上げました。'
+        parts = list(refine.passage_methods.source_fragments(text))
+        entries = [manifest.Entry.from_text(4, p.start, p.end, text) for p in parts]
+        record = {'text': text, 'url': 'https://example.invalid'}
+        with patch('personal_source_review.needs_personal_source_review', return_value=True):
+            self.assertEqual(refine.final_source_hold(text), 'privacy')
+        with patch.object(refine, 'reviewed_spam', return_value=True):
+            self.assertEqual(refine.final_source_hold(text), 'quality')
+            self.assertEqual(refine.choose(record, entries, final_checks=True), [])
+        with patch('surface_polish.reasons', return_value={1:{'attached_report'},2:{'untested'}}), \
+                patch.object(refine.body_length, 'evaluate_document', return_value=(parts, {'guarded': {2}})) as body:
+            self.assertEqual(refine.choose(record, entries, final_checks=True), entries[2:])
+            body.assert_called_once_with(text, withheld_spans={(parts[1].start,parts[1].end)})
+        self.assertFalse(refine.reviewed_spam(text))
+
     def test_refine_preserves_geometry_and_links_immutable_parent(self):
         shard = source.Shard(0, 0, 'x.parquet', 150, 4, 2, 7, 'e' * 64)
         groups = [source.Group(i, i*2, 2) for i in range(2)]

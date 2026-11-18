@@ -65,3 +65,11 @@ uv run --python 3.11.13 --with pyarrow==18.1.0 --with requests==2.34.2 \
 ```
 
 The annotation input is frozen only after the cross-shard repetition cap, coverage checks, supplements and final contextual review.
+
+## Final quality checks on the guarded frame
+
+The next candidate replays the same base frame and capped input from `5d67c86`. It applies whole-source qualification, the tested lending and semantic campaign rules, two narrow source-level privacy holds, and a reversible encoding diagnostic. Fourteen manually adjudicated public spam sources are matched by exact page fingerprints. An unchanged copy can be recognized on a different URL. This list describes known cases and supplies no estimate of future spam recall. Place names are eligible throughout the corpus. [Encoding study](reversible-encoding-study.md) · [Source privacy checks](personal-source-review.md) · [Sentence boundary comparison](surface-polish-study.md)
+
+The two additional boundary checks mask fragments that split a quotation from its reporting clause or fuse two utterances at an informal ending. The surrounding passage is assessed again with defective fragments hidden. Each resulting occurrence still has the original Unicode offsets and sentence fingerprint. A source referral leaves no selected occurrence for that page.
+
+Reproduce this stage in a separate candidate directory with the preceding qualified-stage command, adding `--final-checks`. Its policy fingerprint is `0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d`. The complete frame, final selection and quality-review evidence have different fingerprints.

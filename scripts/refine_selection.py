@@ -46,7 +46,35 @@ def load_matcher(directory):
     return CampaignMatcher(directory)
 
 
-def choose(record, entries, *, qualify=False, model_directory=None):
+REVIEWED_SPAM_FILE = Path(__file__).with_name("reviewed_spam_sha256.json")
+
+
+@lru_cache(maxsize=1)
+def reviewed_spam_digests():
+    evidence = json.loads(REVIEWED_SPAM_FILE.read_bytes())
+    hashes = evidence["whole_source_sha256"]
+    if (evidence["source_revision"] != source.REVISION or not hashes
+            or hashes != sorted(set(hashes)) or any(not re.fullmatch(r"[a-f0-9]{64}", h) for h in hashes)):
+        raise ValueError("Reviewed source fingerprints do not match the declared source")
+    return frozenset(hashes)
+
+
+def reviewed_spam(text):
+    return hashlib.sha256(text.encode()).hexdigest() in reviewed_spam_digests()
+
+
+def final_source_hold(text):
+    from encoding_quality import document_signal
+    from personal_source_review import needs_personal_source_review
+    from youth_source_review import needs_youth_privacy_review
+    if needs_personal_source_review(text) or needs_youth_privacy_review(text):
+        return "privacy"
+    if reviewed_spam(text) or document_signal(text):
+        return "quality"
+    return None
+
+
+def choose(record, entries, *, qualify=False, model_directory=None, final_checks=False):
     """Return a subset of the base entries. No text or suspected private locations are logged."""
     text = record["text"]
     for entry in entries:
@@ -55,6 +83,8 @@ def choose(record, entries, *, qualify=False, model_directory=None):
         from source_qualification import qualifies_source
         if not qualifies_source(text):
             return []
+    if final_checks and final_source_hold(text):
+        return []
     parts = list(passage_methods.source_fragments(text))
     positions = {(p.start, p.end) for p in parts}
     if any((e.start, e.end) not in positions for e in entries):
@@ -64,17 +94,20 @@ def choose(record, entries, *, qualify=False, model_directory=None):
         return []
     if model_directory is not None and load_matcher(model_directory).matches(text):
         return []
+    if final_checks:
+        import surface_polish
+        reasons = surface_polish.reasons(text, parts, hidden)
+        hidden = set(hidden) | {i for i, hits in reasons.items() if hits & surface_polish.SELECTED_REASONS}
     if not hidden:
         return entries
-    # A private neighbor cannot supply evidence for keeping an otherwise clean
-    # sentence. Re-evaluate the surrounding passage with the withheld spans masked.
+    # Withheld material cannot supply evidence for keeping a neighboring sentence.
     blocked = {(parts[i].start, parts[i].end) for i in hidden}
     parts, methods = body_length.evaluate_document(text, withheld_spans=blocked)
     allowed = {(parts[i].start, parts[i].end) for i in methods["guarded"]}
     return [e for e in entries if (e.start, e.end) in allowed]
 
 
-def recipe(settings, *, qualify=False, model_directory=None):
+def recipe(settings, *, qualify=False, model_directory=None, final_checks=False):
     import body_coherence, body_recovery, body_selection, fineweb_pilot, keyword_risk
     import kanji_pair_pilot, privacy_screen, prose_passages, strict_selection
     if settings.get("method") != "guarded" or settings.get("templates") != "none":
@@ -104,10 +137,26 @@ def recipe(settings, *, qualify=False, model_directory=None):
         modules = (campaign_matcher, semantic_prefilter, semantic_spam_study, spun_text)
         config["rules_sha256"] = {Path(m.__file__).name:hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest() for m in modules}
         result["semantic_campaigns"] = config
+    if final_checks:
+        if not qualify:
+            raise ValueError("Final checks require source qualification")
+        reviewed_spam_digests()
+        result["final_checks"] = final_recipe()
     return result
 
 
-def checked_entries(reader, group, entries, *, qualify=False, model_directory=None):
+def final_recipe():
+    import encoding_quality, personal_source_review, surface_polish, youth_source_review
+    modules = (encoding_quality, personal_source_review, surface_polish, youth_source_review)
+    return {
+        "rules_sha256": {Path(m.__file__).name: hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest()
+                         for m in modules},
+        "surface_reasons": sorted(surface_polish.SELECTED_REASONS),
+        "reviewed_spam_file_sha256": hashlib.sha256(REVIEWED_SPAM_FILE.read_bytes()).hexdigest(),
+    }
+
+
+def checked_entries(reader, group, entries, *, qualify=False, model_directory=None, final_checks=False):
     by_row = defaultdict(list)
     for e in entries:
         by_row[e.row].append(e)
@@ -119,13 +168,13 @@ def checked_entries(reader, group, entries, *, qualify=False, model_directory=No
         visited += 1
         wanted = by_row.pop(row, None)
         if wanted:
-            result.extend(choose(record, wanted, qualify=qualify, model_directory=model_directory))
+            result.extend(choose(record, wanted, qualify=qualify, model_directory=model_directory, final_checks=final_checks))
     if by_row or visited != group.rows:
         raise ValueError("Source group incomplete during refinement")
     return result
 
 
-def refine_shard(base, out, settings, policy, shard, qualify=False, model_directory=None):
+def refine_shard(base, out, settings, policy, shard, qualify=False, model_directory=None, final_checks=False):
     base_digest = hashlib.sha256(manifest.canonical(settings)).hexdigest()
     frame = manifest.expected_frame(settings, shard)
     receipt_path = out / "provenance" / f"{shard.number:03d}.json"
@@ -145,7 +194,7 @@ def refine_shard(base, out, settings, policy, shard, qualify=False, model_direct
                     if phase == "outside_frame":
                         outside.append(group)
                     elif not dst.has_group(group, expected="assessed"):
-                        refined = checked_entries(reader, group, entries, qualify=qualify, model_directory=model_directory) if entries else []
+                        refined = checked_entries(reader, group, entries, qualify=qualify, model_directory=model_directory, final_checks=final_checks) if entries else []
                         dst.write_group(group, refined, visited_rows=group.rows)
             dst.mark_outside_frame(outside)
             result = {"base": origin, "refined": dst.summary(frame=frame)}
@@ -161,11 +210,11 @@ def ready(base, base_digest, shard):
         return handle.db.execute("SELECT COUNT(*) FROM groups").fetchone() == (shard.groups,)
 
 
-def refine(base, destination, *, workers=2, follow=False, qualify=False, model_directory=None):
+def refine(base, destination, *, workers=2, follow=False, qualify=False, model_directory=None, final_checks=False):
     if workers < 1 or base.resolve() == destination.resolve() or (destination / "freeze.json").exists():
         raise ValueError("Use a separate unfrozen destination and at least one worker")
     settings = json.loads((base / "policy.json").read_bytes())
-    setup = recipe(settings, qualify=qualify, model_directory=model_directory)
+    setup = recipe(settings, qualify=qualify, model_directory=model_directory, final_checks=final_checks)
     policy = manifest.initialize(destination, setup)
     manifest._publish(destination / "base-policy.json", manifest.canonical(settings) + b"\n")
     provenance = destination / "provenance"
@@ -176,7 +225,7 @@ def refine(base, destination, *, workers=2, follow=False, qualify=False, model_d
         while waiting:
             available = [s for s in waiting if ready(base, setup["base_policy"], s)]
             if available:
-                args = [(base, destination, settings, policy, s, qualify, model_directory) for s in available]
+                args = [(base, destination, settings, policy, s, qualify, model_directory, final_checks) for s in available]
                 jobs = [pool.submit(refine_shard, *a) for a in args] if pool else ()
                 for i, s in enumerate(available):
                     result = jobs[i].result() if pool else refine_shard(*args[i])
@@ -206,9 +255,10 @@ def main():
     p.add_argument("--follow", action="store_true", help="Wait for each upstream shard to complete")
     p.add_argument("--qualify-sources", action="store_true", help="Omit ambiguous personal sources from automatic selection")
     p.add_argument("--semantic-model", type=Path, help="Directory with the pinned Japanese tokenizer and ONNX model")
+    p.add_argument("--final-checks", action="store_true", help="Apply reviewed privacy and text-quality checks")
     args = p.parse_args()
     print(json.dumps(refine(args.base, args.destination, workers=args.workers, follow=args.follow,
-                            qualify=args.qualify_sources, model_directory=args.semantic_model)))
+                            qualify=args.qualify_sources, model_directory=args.semantic_model, final_checks=args.final_checks)))
 
 
 if __name__ == "__main__":
