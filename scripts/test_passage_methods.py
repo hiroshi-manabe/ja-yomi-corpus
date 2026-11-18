@@ -64,6 +64,19 @@ class MethodTests(unittest.TestCase):
             _, masks = evaluate_document("今日は暖かいです。" + sample + "もう一度見ました。")
             self.assertFalse(masks["hybrid"], sample)
 
+    def test_separate_bounded_variant_rejects_physical_continuations_and_fused_title(self):
+        for middle in ("ロビーの講演会にて\n開発方法を紹介しています。",
+                       "拍手の絶えない\n楽しい講演会でした",
+                       "社内教育の専門家集団100年もの間、現場で講演してきました。"):
+            src = "今日は講演会に来ました。よい話が聞けそうです。\n" + middle + "\n明日も来ます。説明を聞きます。"
+            f, masks = evaluate_document(src)
+            self.assertGreater(len(masks["hybrid"]), len(masks["bounded"]), middle)
+            self.assertEqual({f[i].text for i in masks["bounded"]},
+                             {"今日は講演会に来ました。", "よい話が聞けそうです。", "明日も来ます。", "説明を聞きます。"})
+        physical = "専門家の声を聞きました。学校で100年にわたり、研究が続いています。"
+        _, masks = evaluate_document(physical)
+        self.assertEqual(masks["hybrid"], masks["bounded"])
+
     def test_missing_stops_at_section_edge_are_not_bridged(self):
         src = "初めは前を向きます。少し早く走ります。\n\n明日から学校へ行きます"
         self.assertEqual(evaluate_document(src)[1]["hybrid"], {0, 1})

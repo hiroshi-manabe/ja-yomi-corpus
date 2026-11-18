@@ -52,11 +52,11 @@ class SelectionTest(unittest.TestCase):
             yield i, {"text": self.documents[i]}
         yield SimpleNamespace(groups=groups, rows=rows, source=SimpleNamespace(bytes_received=1234))
 
-    def candidate(self, mode):
-        dest = self.root / mode
+    def candidate(self, mode, *, name=None, workers=1, **options):
+        dest = self.root / (name or mode)
         args = SimpleNamespace(directory=self.frame, output=dest, seed=self.seed, stride=self.stride, shards=None,
-                               workers=1, stage="select", templates=mode, limit_per_shard=None, method="strict",
-                               fluency_model=None)
+                               workers=workers, stage="select", templates=mode, limit_per_shard=None, method="strict",
+                               fluency_model=None, **options)
         # Use the same runner in-process to retain the fake source catalog.
         with patch.object(job.concurrent.futures, "ProcessPoolExecutor", job.concurrent.futures.ThreadPoolExecutor):
             with redirect_stdout(StringIO()):
@@ -68,6 +68,43 @@ class SelectionTest(unittest.TestCase):
         self.assertEqual(status["complete_shards"], 2)
         self.assertFalse((dest / "freeze.json").exists())
         return dest, status["policy_sha256"], status
+
+    def test_per_document_draw_is_nested_and_replayable(self):
+        spans = [(i * 10, i * 10 + 5) for i in range(10)]
+        draw = job._cap_spans(17, spans, 3, job.SAMPLE_SEED)
+        self.assertEqual(draw, [(0, 5), (20, 25), (70, 75)])
+        self.assertEqual(draw, job._cap_spans(17, spans[::-1], 3, job.SAMPLE_SEED))
+        self.assertTrue(set(job._cap_spans(17, spans, 1, job.SAMPLE_SEED)) <= set(draw))
+        self.assertNotEqual(draw, job._cap_spans(18, spans, 3, job.SAMPLE_SEED))
+        self.assertNotEqual(draw, job._cap_spans(17, spans, 3, job.SAMPLE_SEED + 1))
+        self.assertEqual(job._cap_spans(17, spans, None, job.SAMPLE_SEED), spans)
+        self.assertEqual(job._cap_spans(17, spans, 12, job.SAMPLE_SEED), spans)
+        self.assertEqual(job._cap_spans(17, spans, 0, job.SAMPLE_SEED), [])
+
+    def test_cap_applies_after_selection_and_is_bound_to_the_policy(self):
+        plain, unbounded, _ = self.candidate("none")
+        self.assertNotIn("document_cap", json.loads((plain / "policy.json").read_bytes()))
+        self.assertEqual(unbounded, self.candidate("none", sample_seed=651)[1])
+        dest, policy, status = self.candidate("none", name="one", per_document=1, workers=2)
+        self.assertNotEqual(policy, unbounded)
+        config = json.loads((dest / "policy.json").read_bytes())["document_cap"]
+        self.assertEqual((config["limit"], config["seed"]), (1, job.SAMPLE_SEED))
+        self.assertEqual(status["sentences"], 2)
+        for shard in self.shards:
+            with manifest.ShardManifest(plain, shard, unbounded, readonly=True) as full:
+                rows = [e for _, entries, _ in full.blocks() for e in entries]
+            with manifest.ShardManifest(dest, shard, policy, readonly=True) as capped:
+                picked = [e for _, entries, _ in capped.blocks() for e in entries]
+            self.assertEqual(len(picked), 1)
+            self.assertIn(picked[0], rows)
+            expected = job._cap_spans(picked[0].row, [(e.start, e.end) for e in rows], 1, job.SAMPLE_SEED)
+            self.assertEqual(expected, [(picked[0].start, picked[0].end)])
+        self.visits.clear()
+        self.assertEqual(status, self.candidate("none", name="one", per_document=1, workers=1)[2])
+        self.assertFalse(self.visits)
+        for settings in ({"per_document": 2}, {"per_document": 1, "sample_seed": 731}):
+            with self.assertRaisesRegex(ValueError, "policy.json"):
+                self.candidate("none", name="one", **settings)
 
     def test_deferred_geographic_check_and_truly_assessed_rows(self):
         plain, policy, before = self.candidate("none")

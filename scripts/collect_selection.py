@@ -3,6 +3,7 @@
 import argparse
 import concurrent.futures
 import hashlib
+import heapq
 import json
 import os
 import random
@@ -22,6 +23,8 @@ import template_index
 
 STRIDE = 64
 SEED = 2026111917
+SAMPLE_SEED = 2026111927
+CAP_VERSION = "ja-yomi-document-cap-v1"
 FRAME_VERSION = "japanese-row-group-frame-1"
 OCCURRENCE_VERSION = "flagged-candidates-codepoint-v1"
 
@@ -259,8 +262,23 @@ def _fluency_model(file):
     return ShapeModel.load(file)
 
 
+def _cap_spans(row, spans, limit, seed):
+    """Draw without replacement after eligibility, returning original coordinate order."""
+    if limit is None or len(spans) <= limit:
+        return spans
+    if limit < 0:
+        raise ValueError("The document cap must be nonnegative")
+    prefix = f"{CAP_VERSION}:{source.REVISION}:{seed}:{row}:".encode("ascii")
+
+    def rank(span):
+        start, end = span
+        return hashlib.sha256(prefix + f"{start}:{end}".encode("ascii")).digest(), span
+
+    return sorted(heapq.nsmallest(limit, spans, key=rank))
+
+
 def select_shard(root, destination, shard, identity, policy_digest, method, target_numbers,
-                 templates="none", group_limit=None, model_path=None):
+                 templates="none", group_limit=None, model_path=None, per_document=None, sample_seed=SAMPLE_SEED):
     """Select eligible spans only within the declared frame. Record other groups as outside it."""
     from compare_selection import evaluate_row
     started = time.monotonic()
@@ -276,7 +294,8 @@ def select_shard(root, destination, shard, identity, policy_digest, method, targ
     with index as idx, manifest.ShardManifest(destination, shard, policy_digest) as output:
         def choose(row, record):
             parts, masks = evaluate_row(record, idx, fluency_model=model)
-            return [(parts[i].start, parts[i].end) for i in sorted(masks[method])]
+            spans = [(parts[i].start, parts[i].end) for i in sorted(masks[method])]
+            return _cap_spans(row, spans, per_document, sample_seed)
 
         n, sentences = output.db.execute("SELECT COUNT(*),COALESCE(SUM(selections),0) FROM groups").fetchone()
         if n < shard.groups:
@@ -301,7 +320,7 @@ def _sampling_plan(seed, stride):
             "catalog_sha256": hashlib.sha256(source.CATALOG.read_bytes()).hexdigest(), "seed": seed, "stride": stride}
 
 
-def _selection_recipe(root, identity, method, templates, model_path, frame):
+def _selection_recipe(root, identity, method, templates, model_path, frame, per_document=None, sample_seed=SAMPLE_SEED):
     import inspect
     from compare_selection import evaluate_row
     import prose_passages
@@ -312,10 +331,18 @@ def _selection_recipe(root, identity, method, templates, model_path, frame):
               "frame_recipe": frame,
               "frame_identity": identity, "requires_quality_review": True,
               "evaluate_row_sha256": hashlib.sha256(inspect.getsource(evaluate_row).encode()).hexdigest()}
+    if per_document is not None:
+        if per_document < 0:
+            raise ValueError("The document cap must be nonnegative")
+        result["document_cap"] = {"limit": per_document, "seed": sample_seed, "version": CAP_VERSION,
+                                  "implementation_sha256": hashlib.sha256(inspect.getsource(_cap_spans).encode()).hexdigest()}
     if templates == "corpus":
         algo_files.append(template_index)
         result["geographic_recipe"] = json.loads((root / "frame.json").read_bytes())
         result["witness_index"] = json.loads((root / "witness-complete.json").read_bytes())
+    if method == "keyword_screened":
+        import keyword_risk
+        algo_files.append(keyword_risk)
     if model_path:
         import fluency
         algo_files.append(fluency)
@@ -354,8 +381,11 @@ def run_stage(args):
         destination = args.output.resolve()
         if destination == root:
             raise ValueError("Keep the selection output in its own directory")
+        per_document = getattr(args, "per_document", None)
+        sample_seed = getattr(args, "sample_seed", SAMPLE_SEED)
         policy = manifest.initialize(destination, _selection_recipe(root, identity, args.method,
-                                                                    args.templates, args.fluency_model, frame))
+                                                                    args.templates, args.fluency_model, frame,
+                                                                    per_document, sample_seed))
         print(json.dumps({"state": "candidate", "policy_sha256": policy}), flush=True)
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as workers:
         jobs = []
@@ -368,7 +398,7 @@ def run_stage(args):
                 job = workers.submit(witness_shard, root, s, identity, range(s.groups), args.limit_per_shard)
             else:
                 job = workers.submit(select_shard, root, destination, s, identity, policy, args.method, framed,
-                                     args.templates, args.limit_per_shard, args.fluency_model)
+                                     args.templates, args.limit_per_shard, args.fluency_model, per_document, sample_seed)
             jobs.append(job)
         for job in concurrent.futures.as_completed(jobs):
             print(json.dumps(job.result()), flush=True)
@@ -414,7 +444,10 @@ def main():
             cmd.add_argument("--templates", choices=("none", "corpus"), default="none",
                              help="Use no geographic veto, or use a separately completed corpus-wide witness index")
             cmd.add_argument("--fluency-model", type=Path, help="Local fitted model for --method fluency")
-            cmd.add_argument("--method", choices=("strict", "consecutive", "local_ratio", "sandwich", "hybrid", "fluency"),
+            cmd.add_argument("--per-document", type=int, help="Maximum selected sentences per document (default unlimited)")
+            cmd.add_argument("--sample-seed", type=int, default=SAMPLE_SEED,
+                             help=f"Seed for sampling eligible spans with --per-document (default {SAMPLE_SEED})")
+            cmd.add_argument("--method", choices=("strict", "consecutive", "local_ratio", "sandwich", "hybrid", "bounded", "keyword_screened", "fluency"),
                              required=True)
             cmd.add_argument("--output", type=Path, required=True, help="Separate versioned selection directory")
     state = subs.add_parser("status")
@@ -426,6 +459,8 @@ def main():
             parser.error("Worker, stride and group limits must be positive")
         if args.stage == "select" and (args.method == "fluency") != bool(args.fluency_model):
             parser.error("The fluency method requires --fluency-model, used only by that method")
+        if args.stage == "select" and args.per_document is not None and args.per_document < 0:
+            parser.error("The document cap must be nonnegative")
         run_stage(args)
     else:
         print(json.dumps(status(args.directory), indent=2))

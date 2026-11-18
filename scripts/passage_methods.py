@@ -1,11 +1,12 @@
 """Compare independent, offset-preserving eligibility signals for Japanese web sentences."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 
 import fineweb_pilot as pilot
 import kanji_pair_pilot as pairs
+import keyword_risk
 import prose_passages as passage
 import strict_selection as strict
 
@@ -36,6 +37,19 @@ EMPHATIC_CLAUSE = re.compile(r"(?:なので|ですので|ますので|ました�
 CONTINUING_QUOTE = re.compile(r"^(?:という(?:よう|もの|わけ|反応|言葉|意味|こと)|と(?:言って|いいながら|声を))")
 LABEL_PREFIX = re.compile(r"^【[^】]{2,12}(?:について|のご案内|の注意|はこちら)】[ 　]")
 SPEAKER = re.compile(r"^(?:[一-鿿ぁ-ゖァ-ヺA-Za-z]{1,10}[：:]\s*|[「『].+[」』]$)")
+
+
+# A following physical line can complete these syntactically dependent forms.
+# A period, intervening blank line or a withheld span takes precedence.
+DEPENDENT_LINE_END = re.compile(
+    r"(?:にて|における|をめぐる|に基づく|をはじめとする|に伴う|に対する|"
+    r"の(?:絶え|尽き|やま|欠かせ|途切れ)ない)$"
+)
+# A nominal introductory string immediately fused to a temporal reset.
+# Match the beginning narrowly so an ordinary date inside a sentence is safe.
+FUSED_DURATION = re.compile(
+    r"^[一-鿿ぁ-ゖァ-ヺー]{7,28}[一-鿿][0-9０-９]{1,4}年(?:もの間|にわた(?:り|って))、"
+)
 
 
 @dataclass(frozen=True)
@@ -123,14 +137,7 @@ def _evidence(source, is_template, withheld_spans):
     return rows
 
 
-def evaluate_document(text, *, is_template=None, withheld_spans=frozenset(), fluency_model=None):
-    """Return ordered Fragment objects and sets of their indexes for each method.
-
-    is_template(surface) should return true only for an externally confirmed
-    substitution. Exact withheld_spans (original start, end) are ineligible and
-    break context windows in every method. The scorer receives one document.
-    """
-    rows = _evidence(text, is_template, withheld_spans)
+def _select(rows):
     masks = {name: set() for name in ("strict", "consecutive", "local_ratio", "sandwich", "hybrid")}
     consecutive, ratio, sandwich, hybrid = (masks[k] for k in ("consecutive", "local_ratio", "sandwich", "hybrid"))
     masks["strict"] = {i for i, row in enumerate(rows) if row.baseline}
@@ -172,10 +179,38 @@ def evaluate_document(text, *, is_template=None, withheld_spans=frozenset(), flu
                 if (row.finite and other.finite and not (row.ending and other.ending)
                         and len(row.fragment.text) >= 8 and len(other.fragment.text) >= 8):
                     hybrid.update((i, i + 1))
+    return masks
+
+
+def evaluate_document(text, *, is_template=None, withheld_spans=frozenset(), fluency_model=None):
+    """Return ordered Fragment objects and sets of their indexes for each method.
+
+    is_template(surface) should return true only for an externally confirmed
+    substitution. Exact withheld_spans (original start, end) are ineligible and
+    break context windows in every method. The scorer receives one document.
+    """
+    rows = _evidence(text, is_template, withheld_spans)
+    masks = _select(rows)
+    joined = {i for i, row in enumerate(rows)
+              if not row.withheld and FUSED_DURATION.search(row.fragment.text)}
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        if a.withheld or b.withheld or a.section != b.section or a.ending:
+            continue
+        if (DEPENDENT_LINE_END.search(a.fragment.text)
+                and passage.NEWLINE.search(text, a.fragment.end, b.fragment.start)):
+            joined.update((i, i + 1))
+    if joined:
+        adjusted = [replace(row, eligible=False) if i in joined else row for i, row in enumerate(rows)]
+        masks["bounded"] = _select(adjusted)["hybrid"]
+    else:
+        masks["bounded"] = set(masks["hybrid"])
+    risk = keyword_risk.assess(row.fragment.text for row in rows if not row.withheld)
+    masks["keyword_screened"] = (set() if risk and risk.warrants_review()
+                                 else set(masks["bounded"]))
     if fluency_model is not None:
         # Respect both source section boundaries and privacy holes when using
         # neighboring sentences to corroborate a fluency outlier.
-        filtered = set(hybrid)
+        filtered = set(masks["hybrid"])
         sections = groupby(range(len(rows)), lambda i: (rows[i].section, rows[i].withheld))
         for (_, withheld), indices in sections:
             if withheld:

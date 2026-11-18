@@ -1,0 +1,1141 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "frame_seed": 2026111921,
+  "draw_seed": 2026111927,
+  "panel_seed": 2026111928,
+  "draw_repeats": 100,
+  "source_documents": 384,
+  "eligible_documents": 368,
+  "eligible_sentences": 10122,
+  "spelling_support_minimum_documents": 5,
+  "supported_types": {
+    "kanji": 1350,
+    "kanji_pairs": 1104,
+    "katakana": 195
+  },
+  "population": {
+    "documents": 368,
+    "top_ten_sentences": 2878,
+    "kanji_types": 2227,
+    "kanji_pairs_types": 12563,
+    "katakana_types": 3432,
+    "kanji_supported": 1350,
+    "kanji_pairs_supported": 1104,
+    "katakana_supported": 195,
+    "digits": 1508,
+    "counter": 600,
+    "quotes": 822,
+    "twenty": 50,
+    "adult_marker": 49
+  },
+  "caps": {
+    "1": {
+      "sentences": 368,
+      "capped": {
+        "documents": [
+          368,
+          368,
+          368
+        ],
+        "top_ten_sentences": [
+          10,
+          10,
+          10
+        ],
+        "kanji_types": [
+          1010.73,
+          970,
+          1055
+        ],
+        "kanji_pairs_types": [
+          1389.78,
+          1290,
+          1487
+        ],
+        "katakana_types": [
+          335.62,
+          303,
+          369
+        ],
+        "kanji_supported": [
+          916.99,
+          886,
+          949
+        ],
+        "kanji_pairs_supported": [
+          517.97,
+          484,
+          550
+        ],
+        "katakana_supported": [
+          83,
+          72,
+          95
+        ],
+        "digits": [
+          64.23,
+          51,
+          75
+        ],
+        "counter": [
+          29.77,
+          19,
+          38
+        ],
+        "quotes": [
+          38.88,
+          29,
+          50
+        ],
+        "twenty": [
+          2.37,
+          0,
+          6
+        ],
+        "adult_marker": [
+          1.53,
+          0,
+          3
+        ]
+      },
+      "uniform": {
+        "documents": [
+          164.36,
+          151,
+          175
+        ],
+        "top_ten_sentences": [
+          104.65,
+          90,
+          123
+        ],
+        "kanji_types": [
+          966.8,
+          926,
+          1019
+        ],
+        "kanji_pairs_types": [
+          1231.52,
+          1126,
+          1343
+        ],
+        "katakana_types": [
+          297.99,
+          263,
+          331
+        ],
+        "kanji_supported": [
+          879.15,
+          845,
+          921
+        ],
+        "kanji_pairs_supported": [
+          475.75,
+          441,
+          505
+        ],
+        "katakana_supported": [
+          73.9,
+          60,
+          88
+        ],
+        "digits": [
+          55.29,
+          43,
+          69
+        ],
+        "counter": [
+          21.8,
+          12,
+          32
+        ],
+        "quotes": [
+          29.64,
+          20,
+          40
+        ],
+        "twenty": [
+          2.02,
+          0,
+          5
+        ],
+        "adult_marker": [
+          2.05,
+          0,
+          5
+        ]
+      },
+      "paired_difference": {
+        "documents": [
+          203.64,
+          193,
+          217
+        ],
+        "top_ten_sentences": [
+          -94.65,
+          -113,
+          -80
+        ],
+        "kanji_types": [
+          43.93,
+          -16,
+          101
+        ],
+        "kanji_pairs_types": [
+          158.26,
+          22,
+          307
+        ],
+        "katakana_types": [
+          37.63,
+          -4,
+          83
+        ],
+        "kanji_supported": [
+          37.84,
+          -14,
+          85
+        ],
+        "kanji_pairs_supported": [
+          42.22,
+          -6,
+          97
+        ],
+        "katakana_supported": [
+          9.1,
+          -12,
+          28
+        ],
+        "digits": [
+          8.94,
+          -14,
+          26
+        ],
+        "counter": [
+          7.97,
+          -5,
+          20
+        ],
+        "quotes": [
+          9.24,
+          -4,
+          22
+        ],
+        "twenty": [
+          0.35,
+          -4,
+          5
+        ],
+        "adult_marker": [
+          -0.52,
+          -4,
+          2
+        ]
+      },
+      "supported_form_presence": {
+        "kanji": {
+          "down_at_least_20_points": 41,
+          "up_at_least_20_points": 128,
+          "largest_drops": [
+            [
+              "掃",
+              8,
+              0.347,
+              0.819
+            ],
+            [
+              "麻",
+              7,
+              0.205,
+              0.659
+            ],
+            [
+              "臭",
+              5,
+              0.131,
+              0.506
+            ],
+            [
+              "政",
+              8,
+              0.558,
+              0.911
+            ],
+            [
+              "君",
+              8,
+              0.348,
+              0.695
+            ]
+          ]
+        },
+        "kanji_pairs": {
+          "down_at_least_20_points": 41,
+          "up_at_least_20_points": 162,
+          "largest_drops": [
+            [
+              "掃除",
+              8,
+              0.334,
+              0.773
+            ],
+            [
+              "国民",
+              6,
+              0.237,
+              0.633
+            ],
+            [
+              "接続",
+              6,
+              0.396,
+              0.782
+            ],
+            [
+              "性能",
+              9,
+              0.397,
+              0.737
+            ],
+            [
+              "友人",
+              13,
+              0.376,
+              0.695
+            ]
+          ]
+        },
+        "katakana": {
+          "down_at_least_20_points": 14,
+          "up_at_least_20_points": 35,
+          "largest_drops": [
+            [
+              "トイレ",
+              11,
+              0.582,
+              0.985
+            ],
+            [
+              "レビュー",
+              9,
+              0.428,
+              0.773
+            ],
+            [
+              "ダメ",
+              6,
+              0.087,
+              0.405
+            ],
+            [
+              "メリット",
+              14,
+              0.411,
+              0.683
+            ],
+            [
+              "ケース",
+              14,
+              0.415,
+              0.671
+            ]
+          ]
+        }
+      }
+    },
+    "3": {
+      "sentences": 1094,
+      "capped": {
+        "documents": [
+          368,
+          368,
+          368
+        ],
+        "top_ten_sentences": [
+          30,
+          30,
+          30
+        ],
+        "kanji_types": [
+          1441.73,
+          1414,
+          1473
+        ],
+        "kanji_pairs_types": [
+          3194.97,
+          3082,
+          3323
+        ],
+        "katakana_types": [
+          821.3,
+          769,
+          863
+        ],
+        "kanji_supported": [
+          1208.71,
+          1194,
+          1226
+        ],
+        "kanji_pairs_supported": [
+          872.93,
+          846,
+          893
+        ],
+        "katakana_supported": [
+          149.32,
+          142,
+          162
+        ],
+        "digits": [
+          192.02,
+          171,
+          212
+        ],
+        "counter": [
+          89.57,
+          77,
+          105
+        ],
+        "quotes": [
+          117.46,
+          103,
+          132
+        ],
+        "twenty": [
+          6.58,
+          2,
+          12
+        ],
+        "adult_marker": [
+          3.9,
+          2,
+          6
+        ]
+      },
+      "uniform": {
+        "documents": [
+          268.69,
+          256,
+          281
+        ],
+        "top_ten_sentences": [
+          313.42,
+          285,
+          338
+        ],
+        "kanji_types": [
+          1409.83,
+          1376,
+          1452
+        ],
+        "kanji_pairs_types": [
+          2871.69,
+          2746,
+          2992
+        ],
+        "katakana_types": [
+          737,
+          685,
+          792
+        ],
+        "kanji_supported": [
+          1184.02,
+          1165,
+          1206
+        ],
+        "kanji_pairs_supported": [
+          828,
+          800,
+          862
+        ],
+        "katakana_supported": [
+          140.58,
+          128,
+          150
+        ],
+        "digits": [
+          162.95,
+          144,
+          180
+        ],
+        "counter": [
+          64.77,
+          50,
+          78
+        ],
+        "quotes": [
+          88.16,
+          70,
+          106
+        ],
+        "twenty": [
+          5.67,
+          2,
+          10
+        ],
+        "adult_marker": [
+          5.53,
+          1,
+          11
+        ]
+      },
+      "paired_difference": {
+        "documents": [
+          99.31,
+          87,
+          112
+        ],
+        "top_ten_sentences": [
+          -283.42,
+          -308,
+          -255
+        ],
+        "kanji_types": [
+          31.9,
+          -17,
+          80
+        ],
+        "kanji_pairs_types": [
+          323.28,
+          153,
+          542
+        ],
+        "katakana_types": [
+          84.3,
+          21,
+          143
+        ],
+        "kanji_supported": [
+          24.69,
+          -2,
+          55
+        ],
+        "kanji_pairs_supported": [
+          44.93,
+          2,
+          86
+        ],
+        "katakana_supported": [
+          8.74,
+          -5,
+          26
+        ],
+        "digits": [
+          29.07,
+          1,
+          59
+        ],
+        "counter": [
+          24.8,
+          5,
+          49
+        ],
+        "quotes": [
+          29.3,
+          6,
+          53
+        ],
+        "twenty": [
+          0.91,
+          -6,
+          7
+        ],
+        "adult_marker": [
+          -1.63,
+          -7,
+          3
+        ]
+      },
+      "supported_form_presence": {
+        "kanji": {
+          "down_at_least_20_points": 60,
+          "up_at_least_20_points": 98,
+          "largest_drops": [
+            [
+              "胸",
+              6,
+              0.187,
+              0.774
+            ],
+            [
+              "臭",
+              5,
+              0.353,
+              0.886
+            ],
+            [
+              "麻",
+              7,
+              0.503,
+              0.964
+            ],
+            [
+              "怪",
+              8,
+              0.423,
+              0.857
+            ],
+            [
+              "慌",
+              6,
+              0.256,
+              0.682
+            ]
+          ]
+        },
+        "kanji_pairs": {
+          "down_at_least_20_points": 88,
+          "up_at_least_20_points": 184,
+          "largest_drops": [
+            [
+              "流行",
+              6,
+              0.206,
+              0.747
+            ],
+            [
+              "相場",
+              5,
+              0.309,
+              0.82
+            ],
+            [
+              "半分",
+              5,
+              0.201,
+              0.682
+            ],
+            [
+              "苦手",
+              10,
+              0.407,
+              0.84
+            ],
+            [
+              "心地",
+              6,
+              0.285,
+              0.716
+            ]
+          ]
+        },
+        "katakana": {
+          "down_at_least_20_points": 19,
+          "up_at_least_20_points": 37,
+          "largest_drops": [
+            [
+              "ダメ",
+              6,
+              0.244,
+              0.799
+            ],
+            [
+              "デメリット",
+              5,
+              0.249,
+              0.682
+            ],
+            [
+              "ペット",
+              6,
+              0.219,
+              0.643
+            ],
+            [
+              "キレイ",
+              7,
+              0.448,
+              0.799
+            ],
+            [
+              "マンション",
+              5,
+              0.293,
+              0.643
+            ]
+          ]
+        }
+      }
+    },
+    "8": {
+      "sentences": 2612,
+      "capped": {
+        "documents": [
+          368,
+          368,
+          368
+        ],
+        "top_ten_sentences": [
+          80,
+          80,
+          80
+        ],
+        "kanji_types": [
+          1755.8,
+          1734,
+          1777
+        ],
+        "kanji_pairs_types": [
+          5730.21,
+          5616,
+          5827
+        ],
+        "katakana_types": [
+          1514.36,
+          1459,
+          1569
+        ],
+        "kanji_supported": [
+          1322.82,
+          1313,
+          1332
+        ],
+        "kanji_pairs_supported": [
+          1059.34,
+          1048,
+          1069
+        ],
+        "katakana_supported": [
+          186.35,
+          181,
+          191
+        ],
+        "digits": [
+          453.41,
+          432,
+          474
+        ],
+        "counter": [
+          199.98,
+          182,
+          216
+        ],
+        "quotes": [
+          277.15,
+          258,
+          298
+        ],
+        "twenty": [
+          16.3,
+          11,
+          21
+        ],
+        "adult_marker": [
+          6.75,
+          5,
+          10
+        ]
+      },
+      "uniform": {
+        "documents": [
+          334.92,
+          327,
+          343
+        ],
+        "top_ten_sentences": [
+          743.02,
+          698,
+          781
+        ],
+        "kanji_types": [
+          1753.92,
+          1708,
+          1785
+        ],
+        "kanji_pairs_types": [
+          5303.62,
+          5123,
+          5441
+        ],
+        "katakana_types": [
+          1403.72,
+          1342,
+          1465
+        ],
+        "kanji_supported": [
+          1317.36,
+          1303,
+          1329
+        ],
+        "kanji_pairs_supported": [
+          1040.92,
+          1025,
+          1053
+        ],
+        "katakana_supported": [
+          183.14,
+          177,
+          188
+        ],
+        "digits": [
+          387.91,
+          362,
+          419
+        ],
+        "counter": [
+          154.39,
+          134,
+          177
+        ],
+        "quotes": [
+          212.27,
+          189,
+          235
+        ],
+        "twenty": [
+          12.86,
+          7,
+          19
+        ],
+        "adult_marker": [
+          12.77,
+          5,
+          19
+        ]
+      },
+      "paired_difference": {
+        "documents": [
+          33.08,
+          25,
+          41
+        ],
+        "top_ten_sentences": [
+          -663.02,
+          -701,
+          -618
+        ],
+        "kanji_types": [
+          1.88,
+          -34,
+          47
+        ],
+        "kanji_pairs_types": [
+          426.59,
+          216,
+          661
+        ],
+        "katakana_types": [
+          110.64,
+          34,
+          198
+        ],
+        "kanji_supported": [
+          5.46,
+          -12,
+          20
+        ],
+        "kanji_pairs_supported": [
+          18.42,
+          -3,
+          38
+        ],
+        "katakana_supported": [
+          3.21,
+          -6,
+          10
+        ],
+        "digits": [
+          65.5,
+          30,
+          107
+        ],
+        "counter": [
+          45.59,
+          20,
+          69
+        ],
+        "quotes": [
+          64.88,
+          35,
+          101
+        ],
+        "twenty": [
+          3.44,
+          -4,
+          11
+        ],
+        "adult_marker": [
+          -6.02,
+          -13,
+          2
+        ]
+      },
+      "supported_form_presence": {
+        "kanji": {
+          "down_at_least_20_points": 19,
+          "up_at_least_20_points": 12,
+          "largest_drops": [
+            [
+              "胸",
+              6,
+              0.437,
+              0.979
+            ],
+            [
+              "吟",
+              5,
+              0.366,
+              0.775
+            ],
+            [
+              "慌",
+              6,
+              0.583,
+              0.95
+            ],
+            [
+              "仰",
+              7,
+              0.517,
+              0.876
+            ],
+            [
+              "潰",
+              6,
+              0.478,
+              0.833
+            ]
+          ]
+        },
+        "kanji_pairs": {
+          "down_at_least_20_points": 37,
+          "up_at_least_20_points": 32,
+          "largest_drops": [
+            [
+              "流行",
+              6,
+              0.466,
+              0.972
+            ],
+            [
+              "半分",
+              5,
+              0.468,
+              0.95
+            ],
+            [
+              "火災",
+              5,
+              0.361,
+              0.833
+            ],
+            [
+              "世間",
+              5,
+              0.384,
+              0.775
+            ],
+            [
+              "苦労",
+              7,
+              0.517,
+              0.908
+            ]
+          ]
+        },
+        "katakana": {
+          "down_at_least_20_points": 7,
+          "up_at_least_20_points": 7,
+          "largest_drops": [
+            [
+              "ダメ",
+              6,
+              0.547,
+              0.985
+            ],
+            [
+              "ペット",
+              6,
+              0.495,
+              0.932
+            ],
+            [
+              "デメリット",
+              5,
+              0.547,
+              0.95
+            ],
+            [
+              "マシ",
+              6,
+              0.512,
+              0.876
+            ],
+            [
+              "ゲット",
+              6,
+              0.539,
+              0.876
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "eligible_spans_sha256": "5b292e7f47dff3cc555142d7a4d042a8f7a0dcb9f7fa83e92939b09d28bff6b6",
+  "illustrations_cap3_first_draw": {
+    "capped": [
+      [
+        198296347,
+        977,
+        1001
+      ],
+      [
+        333419909,
+        90,
+        162
+      ],
+      [
+        331304763,
+        22,
+        61
+      ],
+      [
+        211134504,
+        67,
+        92
+      ]
+    ],
+    "uniform": [
+      [
+        211134527,
+        1843,
+        1870
+      ],
+      [
+        333419915,
+        695,
+        735
+      ],
+      [
+        333419917,
+        230,
+        242
+      ],
+      [
+        352333357,
+        5950,
+        5983
+      ]
+    ]
+  },
+  "review": {
+    "counts": {
+      "p": 87,
+      "a": 7,
+      "?": 4,
+      "f": 4,
+      "s": 12
+    },
+    "documents_with_observed_keyword_spam": 5,
+    "known_page_exposure": {
+      "uniform": {
+        "sentences": 1268,
+        "out_of": 10122
+      },
+      "1": {
+        "sentences": 5,
+        "out_of": 368
+      },
+      "3": {
+        "sentences": 15,
+        "out_of": 1094
+      },
+      "8": {
+        "sentences": 40,
+        "out_of": 2612
+      }
+    },
+    "strata": [
+      {
+        "eligible_document_rank": "1-10",
+        "population": 10,
+        "inspected_documents": 10,
+        "sentences": 30,
+        "observed": {
+          "p": 18,
+          "s": 12
+        }
+      },
+      {
+        "eligible_document_rank": "11-40",
+        "population": 30,
+        "inspected_documents": 8,
+        "sentences": 24,
+        "observed": {
+          "p": 20,
+          "?": 2,
+          "f": 2
+        }
+      },
+      {
+        "eligible_document_rank": "41+",
+        "population": 328,
+        "inspected_documents": 20,
+        "sentences": 60,
+        "observed": {
+          "p": 49,
+          "a": 7,
+          "f": 2,
+          "?": 2
+        }
+      }
+    ],
+    "rates_percent": {
+      "gibberish_keyword_spam": {
+        "uniform": 9.45,
+        "1": {
+          "capped": 1.09,
+          "delta_pct_points": -8.37,
+          "bootstrap_delta_interval": [
+            -11.17,
+            -5.43
+          ]
+        },
+        "3": {
+          "capped": 1.1,
+          "delta_pct_points": -8.36,
+          "bootstrap_delta_interval": [
+            -11.16,
+            -5.42
+          ]
+        },
+        "8": {
+          "capped": 1.23,
+          "delta_pct_points": -8.23,
+          "bootstrap_delta_interval": [
+            -11.0,
+            -5.33
+          ]
+        }
+      },
+      "all_clear_defects": {
+        "uniform": 18.04,
+        "1": {
+          "capped": 15.14,
+          "delta_pct_points": -2.9,
+          "bootstrap_delta_interval": [
+            -8.94,
+            5.07
+          ]
+        },
+        "3": {
+          "capped": 15.27,
+          "delta_pct_points": -2.76,
+          "bootstrap_delta_interval": [
+            -8.9,
+            5.27
+          ]
+        },
+        "8": {
+          "capped": 16.64,
+          "delta_pct_points": -1.4,
+          "bootstrap_delta_interval": [
+            -8.16,
+            6.93
+          ]
+        }
+      }
+    }
+  }
+}
