@@ -1,0 +1,26 @@
+{
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "reference_code_commit": "47ee5f1a3ff2472ebc263a39a9d8b5b95a5d21e1",
+  "live_launcher_commit": "5159c6c980d01049bbc52363424adf8609921049",
+  "upstream_policy_sha256": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "precision_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "shard": 1,
+  "row_group": 1447,
+  "sampling": "First newly committed assessed group in the numerically lowest shard in the verified two-shard handover receipt.",
+  "handover_before_sha256": "70b8349b5f8beaffc260a8468184e364d18dc9fdba50c58bbbfdb5a15bf5a9e1",
+  "handover_after_sha256": "2d611a6f51b499f4fd9ce35d4dfd5fcecfcd7b8d5f49885dcdc6935316ad2eab",
+  "source_rows_checked_in_order": 1000,
+  "upstream_q4_occurrences": 497,
+  "upstream_group_payload_sha256": "9e07b2103917ddc5745b94b2fd00690d0bf4728b94e2ee52f397ec3ca47d9d92",
+  "reference_q5_occurrences": 421,
+  "live_q5_occurrences": 421,
+  "ordered_occurrences_equal": true,
+  "reference_group_payload_sha256": "cd777962f75e126ec659d58f15f30009e9588bce6d2d35800090db969549177b",
+  "live_group_payload_sha256": "cd777962f75e126ec659d58f15f30009e9588bce6d2d35800090db969549177b",
+  "archived_python_modules_verified_against_git": 22,
+  "reference_onnx_threads": {
+    "intra": 2,
+    "inter": 1,
+    "spinning": "archived runtime default"
+  }
+}
