@@ -1,7 +1,6 @@
 """Select independent production groups before reading any source or transition evidence."""
 import argparse
 import bisect
-import hashlib
 import json
 from functools import cache
 from pathlib import Path
@@ -64,6 +63,35 @@ def load_plan():
             or data["source_documents"] != sum(g[3] for g in groups)):
         raise ValueError("Independent validation geometry or settings changed")
     return data
+
+
+def decode_reservation(data, plan):
+    if (data["frame_sha256"] != plan["groups_sha256"] or data["block_size"] != BLOCK
+            or pre.fingerprint(data["blocks"]) != data["blocks_sha256"]):
+        raise ValueError("Boundary review reservation differs")
+    geometry = {(n, g): (start, size) for n, g, start, size in plan["groups"]}
+    by_shard = {}
+    keys = set()
+    for n, group, blocks in data["blocks"]:
+        key = (n, group)
+        if key not in geometry or key in keys:
+            raise ValueError("Duplicate or undeclared review group")
+        keys.add(key)
+        start, size = geometry[key]
+        rows = by_shard.setdefault(n, set())
+        if blocks is None:
+            rows.update(range(start, start + size))
+            continue
+        if not blocks or sorted(set(blocks)) != blocks or any(type(b) != int or not 0 <= b * BLOCK < size for b in blocks):
+            raise ValueError("Invalid source neighborhood")
+        for block in blocks:
+            rows.update(range(start + block * BLOCK, start + min((block + 1) * BLOCK, size)))
+    return {n: frozenset(rows) for n, rows in by_shard.items()}
+
+
+@cache
+def reserved_by_shard():
+    return decode_reservation(json.loads(RESERVATION.read_bytes()), load_plan())
 
 
 if __name__ == "__main__":
