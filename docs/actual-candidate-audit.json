@@ -1,0 +1,416 @@
+{
+  "status": "unfrozen candidate-01, early committed groups only",
+  "code_git": "4b82eefc64457f1db8c608a16e85a3054913ec86",
+  "dataset": "HuggingFaceFW/fineweb-2",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "policy_sha256": "cea07cfecb44002fa7379ec549da93dfb45247b87eb916a5c3b5a4a7628103f4",
+  "policy": {
+    "selection": "keyword_screened",
+    "per_document": 3,
+    "cap_seed": 2026111927,
+    "geographic_templates": "none"
+  },
+  "sampling": {
+    "frame_seed": 20261119403,
+    "pool_seeds": {
+      "retained": 20261119404,
+      "rejected": 20261119405,
+      "near_quality": 20261119406,
+      "keyword_only": 20261119407,
+      "cap_only": 20261119408
+    },
+    "shards": [
+      0,
+      1,
+      2
+    ],
+    "eligible_groups_per_shard": 16,
+    "groups_drawn_per_shard": 3,
+    "rows_per_group": 75,
+    "algorithm": "Python random.Random(frame_seed), traverse shards in ascending order. For each shard sample three groups uniformly from its first sixteen assessed groups ordered by group id. Sort these three, then sample 75 distinct source rows per group. Sort all sampled rows by global coordinate. Candidates within a document are ordered by source offset. For each pool use its seed to take a uniform sample without replacement. Interpret results on this finite early-run frame.",
+    "retained": "All saved candidate spans from the 675 sampled documents, also verified by independent replay.",
+    "rejected": "All source fragments passing the privacy heuristic but absent from the capped candidate, including both cap omissions and quality rejections.",
+    "cap_only": "Passed keyword_screened quality; the deterministic per-document cap omitted this span.",
+    "near_quality": "Passed strict or hybrid and failed keyword_screened quality before application of the cap.",
+    "keyword_only": "Passed bounded and failed keyword_screened before application of the cap. These are omissions caused specifically by the page-level keyword rule."
+  },
+  "scope": {
+    "assessed_groups_checked": 9,
+    "rows_replayed": 675,
+    "saved_selections_replayed": 1912,
+    "span_and_digest_mismatches": 0,
+    "pool_sizes": {
+      "retained": 1912,
+      "rejected": 27406,
+      "cap_only": 12055,
+      "near_quality": 6142,
+      "keyword_only": 180
+    }
+  },
+  "groups": [
+    {
+      "shard": 0,
+      "group": 37,
+      "first_row": 37000,
+      "rows": 1000,
+      "selected_in_manifest": 2762,
+      "group_sha256": "1f5ba26f00a49f23d4efb1ec618b026544f92852ebb466a697a9c39edf35409a"
+    },
+    {
+      "shard": 0,
+      "group": 377,
+      "first_row": 377000,
+      "rows": 1000,
+      "selected_in_manifest": 2795,
+      "group_sha256": "519f9a9d2206ad9d3515b646fcb0f3f8a4df1043248dfbade0eedd23d1d6701a"
+    },
+    {
+      "shard": 0,
+      "group": 957,
+      "first_row": 957000,
+      "rows": 1000,
+      "selected_in_manifest": 2727,
+      "group_sha256": "e7975327ad77e852258e95115e23ab8a7d97a24db0f15debb88e9e3f9e611adb"
+    },
+    {
+      "shard": 1,
+      "group": 8,
+      "first_row": 2770000,
+      "rows": 1000,
+      "selected_in_manifest": 2804,
+      "group_sha256": "0795e00b6fbd541d866b3a57c3b163c80ad6fedc0ee02f31f5498a5037557006"
+    },
+    {
+      "shard": 1,
+      "group": 175,
+      "first_row": 2937000,
+      "rows": 1000,
+      "selected_in_manifest": 2814,
+      "group_sha256": "c727b3d34d940d41477b456d7d8a6aaaa03591892a9913166de7dea095a989ab"
+    },
+    {
+      "shard": 1,
+      "group": 454,
+      "first_row": 3216000,
+      "rows": 1000,
+      "selected_in_manifest": 2807,
+      "group_sha256": "3737bbb1cf1095c3008f91c6802fd6df0d0adf550078b5d1749f6f1296c53ce2"
+    },
+    {
+      "shard": 2,
+      "group": 148,
+      "first_row": 5670000,
+      "rows": 1000,
+      "selected_in_manifest": 2810,
+      "group_sha256": "03ea64c8b5c5738f589291b5862ebc7f38978162ee47404c181ecc167d4bc93d"
+    },
+    {
+      "shard": 2,
+      "group": 408,
+      "first_row": 5930000,
+      "rows": 1000,
+      "selected_in_manifest": 2791,
+      "group_sha256": "f07ce7560f35282a69ed8d014b7362d5c987554eee543d520c64b6bddcb146e8"
+    },
+    {
+      "shard": 2,
+      "group": 612,
+      "first_row": 6134000,
+      "rows": 1000,
+      "selected_in_manifest": 2768,
+      "group_sha256": "bd42dbad2306cdb7e8fb7394d8fe0e3cf066678964e8054929a2e15c69fde09e"
+    }
+  ],
+  "rubric": {
+    "usable": "A coherent intact utterance in context, including informal and specialist writing. The factual accuracy of content was not assessed.",
+    "boundary": "A sentence split by a line break or other extraction boundary, or a word or unrelated heading fused to the sentence.",
+    "spam": "Visible semantically broken word replacement or keyword-driven wording.",
+    "interface": "Navigation, a heading presented as prose, a page prompt or other interface boilerplate.",
+    "uncertain": "A defensible judgment could not be made from the excerpts.",
+    "privacy": "Sensitive information may relate to an identifiable private individual. A restricted adjudication is needed. Privacy takes priority over the linguistic verdict."
+  },
+  "receipt_format": "SHA-256 in hexadecimal of the ASCII selection_manifest.Entry.sentence_id. No source text or individual coordinates are included. Receipts on pages with a suspected privacy issue in these draws are suppressed from all panels. Digests within panels are sorted and have no publication-rank significance.",
+  "review": "Context reviewed by two assistant readers with separate panels. One read retained, rejected and cap-only; another read quality near-misses and keyword-only. This is a preliminary review, without human adjudication or inter-rater measurement. Presentation clipped long spans and neighboring context.",
+  "panels": {
+    "retained": {
+      "drawn": 36,
+      "documents": 36,
+      "labels": {
+        "uncertain": 2,
+        "usable": 27,
+        "spam": 2,
+        "interface": 3,
+        "boundary": 2
+      },
+      "labels_by_selection_reason": {
+        "retained": {
+          "uncertain": 2,
+          "usable": 27,
+          "spam": 2,
+          "interface": 3,
+          "boundary": 2
+        }
+      },
+      "suppressed_receipts": 0,
+      "receipts": {
+        "0004b4fff291802a92a7ae36e39a16db34824c18244cba24dbbd05f4c1bedfe0": "uncertain",
+        "1241cab9572da1e85a44b2084f5690dc1301dd84255d48ea5dcd62b257d66b82": "usable",
+        "2ab11727a7f2c33545381d923aa1e3657321b30ee010fdec08c0263b4c2d0593": "usable",
+        "2b69a5d2cf62955efe4e7cc3b23467689f51a3d23a5e15c9919dad07453a4618": "usable",
+        "33183d2bf1bbe7886b09b914cab22b121402a9e450607d94969650c5fe5a4e73": "usable",
+        "484f99fb97f14257b162bdb0aa2c1a04c9517c0b2e73d4cd2de8017c1321a8d8": "usable",
+        "48f5141db2aec8c58dcf95a0949be13d321720746d3979a8e762606d8d8e916c": "usable",
+        "4acd081255e79a49d35c80f51feca6b6993660150cf779fdbf600a5a93dc0a4c": "usable",
+        "58c44b0bdc9bb5c3184607a3395b30927a4531d28d113c22206e5021d1daf24b": "usable",
+        "60fa30e013133e031c308751ab6bc3c08c544c172e919d0d8fc5ee5af27feb59": "usable",
+        "643fcac01a3e39d537545551ab1731f1be8afe8a82ff88b92b8f54845459ddee": "interface",
+        "676879f4ec33e05be3bb1a28899b35878aa32c674b1e2af28febec4cb34b8eba": "spam",
+        "6e1737e05126237716aa7e69c4a87d2ebc3b935bbedb535f5bdba1f4355af092": "usable",
+        "7452789c037f67d2e1bbe47b3abc905ec0e3f499feb920860e307000e94a3867": "usable",
+        "7b7525c50fb8ea84dc3b542ce6f0a55b6a1d9d2e6a86d1f3df436ebc4084a07e": "usable",
+        "7ef179e8cd0f2a050c1d7cbea032c9f2f96e2068e4689a1f62c34fe51279121f": "usable",
+        "836944a3961086c6053bbd253081166aa4f795d49734f02008fd141d5f6415f0": "usable",
+        "8d0011625a781fa5b73b84fca3b6d0667abd432e3035b2476e51e6ab747487ed": "boundary",
+        "955713a2c09db3794bcee53f775e6720f7570546dc3ecdf90c76ad21e3c5695a": "boundary",
+        "96b1da2d827c9b1bafd06923ade2f0805120e5414090804a6d17b5c22e7518b7": "usable",
+        "99b488476b82e1e6bf8d309bb8c9595f6923f52ec4b551b2759dd3301f821c34": "usable",
+        "99eeed36fd1cb97c57395238cc2c110a5ebc7ff16b0b7c3de90dc272235c5eca": "interface",
+        "9d7707a08dd441182ae8b6d4a11b6d53c902d7a7f539dfc1c4301d4291c5bb09": "uncertain",
+        "a17728fb1674c9c22f94dcadba3cda532985955403983ac4575c8576306c6b3e": "usable",
+        "a98453bcab2d5528c9c634a05e7661f018d9389df654769eae924fa516129051": "usable",
+        "aef350ad9267c12947eb39690c142c354fab7dbabdc4fcadab5a4ba9369941bc": "usable",
+        "b025beffd82af5151803ba2a3442d08b41c55578ce11f7c2e505944f74a27c89": "usable",
+        "cbb5c7f2f399266ccbb6042ad882a6d6a49afd8dea5a4f54507852dd26462f42": "usable",
+        "d42fd454cc4e3ea64ee71ad98075829b9b3a74f241330e3bf86c854e31530a17": "usable",
+        "d8f6812ff3dd601093e3ce581bd8b61bc44728ba5b95fc52e47d05581f721aae": "interface",
+        "dae8ddd9170046c9f73ad04d60a913d8ac4c349cc39d26e27bb0203dd7abc4a2": "usable",
+        "e50cfa76340abf0c4fa9e1c373b00c15538233267742f7a3c145607d0f7d38b0": "usable",
+        "e52c1348c7a9a178877d2ac8fccb04fcdb5306884d6bcd9b3d8c2a318dd34100": "usable",
+        "e66ab1fa7ea1a3f3eb3331d99a4178d4f7f96e11d5ee8a40ea0b980ea8634c31": "spam",
+        "ee99a79ac5c3ab9042ce4b45a0787085e53b22535087ef0a7f7a3bab3642c8e4": "usable",
+        "f3b15f18a91e87248f84f335fa332eb1359a8d73848a0dff07caf93e42e1725e": "usable"
+      }
+    },
+    "rejected": {
+      "drawn": 36,
+      "documents": 31,
+      "labels": {
+        "privacy": 1,
+        "usable": 18,
+        "interface": 10,
+        "uncertain": 2,
+        "boundary": 5
+      },
+      "labels_by_selection_reason": {
+        "cap": {
+          "privacy": 1,
+          "usable": 12,
+          "uncertain": 1
+        },
+        "structure": {
+          "interface": 10,
+          "usable": 6,
+          "uncertain": 1,
+          "boundary": 5
+        }
+      },
+      "suppressed_receipts": 1,
+      "receipts": {
+        "04b1b4e3421120350aa60ef91dcd966b28aef86791a3b38fe2a40f70aed302c2": "interface",
+        "07bd99e45bfbd965b20ae0753e4fda69f4788157defb0b924fe6ae2e44525697": "interface",
+        "0a98fdba7191e67ebf092e875b438c684aa20d1eb78feb665c9a2828e25f1695": "usable",
+        "1eff282c73c4d895b4f18f707ddd125f0ed16820fd28c0736d381a838e9243af": "usable",
+        "1fb6a217c69890dda1a9ad4d9be81bd49e8fd172646046c955f63d81eac28182": "interface",
+        "22cbda65586c6ad8644863d3cdefa5a2327cb58833588b7a92ddbf09ba51639e": "usable",
+        "23ce6f24894c452a9fe54fca0d0912058f69646780557a217d12f5f210e6124b": "interface",
+        "25d80918bf80021b38fe0db51bb89a1dfa8037b68c1584e80d99ba87784f3e7d": "interface",
+        "2be36c8cb4f7224d93fbe742b53191c8691324a39741fcf9426fe4668e2dfca5": "usable",
+        "44e224945af330213de3ee87a8d2b6d63592d068850ff10af6a3749d546825eb": "usable",
+        "4925e8606df62d09b671d6fe8105c42a23211858414d9c4b3d9c05a27f4d66b6": "usable",
+        "5050e4a4059e3bbe68d5a89f7ecb298c903254edb4341412e1371fccba8521c1": "interface",
+        "53ff6199a69b8a375cb505b805f8c4803dea2d7d56ae710533353d23bec1ad66": "interface",
+        "5f1ba9378a5bb735bca593701d043c2831607ad012975f7e88a78613c84079bf": "boundary",
+        "61e9051dd84c4b4d0f8c788639fd877218692476750abb7fef9ee819d4f53780": "boundary",
+        "6387e0c125c3f8a1e077dd7c6c8f8245e909c46bd04a3d000a0f8b9b839ba56e": "usable",
+        "6bcc374dcc1a4dc93a062965da63a475767f5e8a1ba3b40dd6f0b38e049b80e5": "usable",
+        "7f5fcc69b6bb7feae236242224375ad9826267d7f49cb3cdf120f884090de04f": "uncertain",
+        "7ff35312fe26b0a17d8e93b98d234009658dce941ab657e5e704056cc27d56b7": "usable",
+        "8143ad66a0530006fce77c902a90e0d3080c6610f4d057790bd88d3ec6783878": "boundary",
+        "8447ba374c64be22db03296d39e139fb4a2e0119608c1eed46144be47ff3d277": "usable",
+        "88c4087871ef69ea5603e508257b878f9664241718dabaa8b696e4453977e240": "usable",
+        "916395ed098597fefbfdab5c9da730c05e865ace3f6b78abdb933f9db0d87f8b": "interface",
+        "956e403dd1764bf7731a5e4618191c37bada11c0e1c4935ec4ef8a44aeeada34": "usable",
+        "99cdcbd0e54249a5bc518870715ebd50e38f69754df0aeabccda46fe05bbae9b": "uncertain",
+        "a6c53d49261ee2f87f6dbaef7ec3cd27466bab3f07239ea5fc5812614b1e9f77": "interface",
+        "d165c83ee7514928456c1d58d46f77bce5e2015041d663ada92b5b4d62210af9": "usable",
+        "d88143a3d8acbb7cf318982c617553818d998cdc18bf394934816ee4c1bb8b20": "usable",
+        "dc1307edf38c1ad6c74299075f41a110e36166d2ff1a98a5f8a25437b389871a": "usable",
+        "dfb971ebd623ac5741fed977a6d0a22c43192ab7955734e90aa82315b6221f11": "interface",
+        "e137a19cb88c1a5e0dff7ab1c92d6dbc4118a9d1e1748e9ff2c15994dbef2ce6": "boundary",
+        "e221cedf5855189806b61a7327997e0868ddc01f1d49b59725cc39a5e253c093": "usable",
+        "e576820cabc9782999ef5742eb47e68109104fe781fb26c5dc7c508a4db2d1f4": "usable",
+        "e61821e6d1fd7e79e4dc697107cc49b79f05dfb73161764e7c2ed06b92191dcd": "usable",
+        "f01cc51090c3f22c72136a214c504ac594338794dc0e1ba83ec15f446860100d": "boundary"
+      }
+    },
+    "near_quality": {
+      "drawn": 36,
+      "documents": 31,
+      "labels": {
+        "uncertain": 3,
+        "usable": 11,
+        "interface": 10,
+        "boundary": 11,
+        "privacy": 1
+      },
+      "labels_by_selection_reason": {
+        "structure": {
+          "uncertain": 3,
+          "usable": 11,
+          "interface": 10,
+          "boundary": 11,
+          "privacy": 1
+        }
+      },
+      "suppressed_receipts": 1,
+      "receipts": {
+        "0045f4b8b7805287a763c3ea91f0b06f20baf8d9109147ae03084bce11ba4bee": "boundary",
+        "0528afe041c2919aa5e97cd307d79d6ea2204695a6cbbf58fb745da72e112355": "interface",
+        "07c5f21288fbfd0460036b992683aaed00cd6cd32d3c0dc52c974991b0e45846": "boundary",
+        "112ba7efe553a6e5093f07c7d3cd4ba80f38511d6306d805b86341de9a107400": "boundary",
+        "1eafb1c83b4fe4949acc1c90528dd77c46c88836ded389fa34ce1c04a8ea3685": "boundary",
+        "27ea4458379ba90a8db196ecdf51e5520011f1c245556ad2f3b1e13b6330f0d5": "boundary",
+        "2e0d84f89c84c03fe16d53baa78026eb2ddf7182e4d0c03b77cab7cef070da91": "interface",
+        "39a722d64a0b8edfecb8133862a85ecc634ba2e9f70787f34d738c6e69cca78b": "interface",
+        "42d04d7b9fadc815ed9b342e060f34aea64d8e4d10311e25abee9daec1391481": "usable",
+        "47c1af984f77abea8804db9cbf69365e4186c3d6e8cab51c951fc6ff6a7ce0b4": "interface",
+        "50b8005f38fbcf6cf0e02f090608a5c1ad226158d605aec9e4417967fe53240d": "boundary",
+        "529c347c70c38fd09e03c996ce35ba3ca37b460ff7ecf9574da0ae7e807756e4": "usable",
+        "574cfb265f56c5a7ae0e048331c880e8b20434878e2454cdf1fc4281570bebfd": "uncertain",
+        "602834378d53813b56cac9f4bd6d77fb2f9c66203ba49b76cceec98aafe6c726": "interface",
+        "655d810d188e76062a6623135c691847157bdba6cc480831ae35991037b1627a": "uncertain",
+        "701408b5ea7f7e318808a25d65239c48f6d0a0a49b502471ea06018118a3fc9d": "usable",
+        "74f54f59583c75c0b38023b1eb59ebdbd53faeac0b96170d1403f8d3ea8129de": "interface",
+        "871bcc1c008682aee6e83653aaf9af7a3022f3fc4b06c04135c764e6223a9aac": "usable",
+        "8862f0b45995c0003ed9e542e07ad9129cc08fd6c18595d4a9852145cd683b61": "usable",
+        "94cab647300476c9ea6152642e29a7158a72e1150d0167c80aa88e134dcb3a04": "usable",
+        "9542657e64b4bcaec92cf308c58b6c8124c8aac169f718fbb033f1fb5cb3d1ae": "boundary",
+        "a17e972fd9bf07a6e30ad74c6cf4ff435287db865bac5efd6d3b4dafe58c3d56": "boundary",
+        "a700e2756aecd3f9f7aff171a63d00c2546477ea632d6afff320371d3dea2743": "usable",
+        "b33db746fcb09034e105a6a635fe5d3733639bd38bf28ae7551f80aa274ab8c9": "boundary",
+        "b8f77e0c54180314675d3c05f35a3b32987be129c725ff9c044c0e4aa7659a2f": "interface",
+        "b96e05703cf48bef069af3496e5f845f8b22b93bfe70240b9728a700cf3eea5a": "interface",
+        "bf0d7b8a02e8f5896e7c8e40e99f1ee1c85ef8767e57284b6e30fd67c245674e": "interface",
+        "c3e260ee9d3a4d0a03a5cf07e6457199f0100e66f2070c5230e8b48d18d48ae2": "uncertain",
+        "c73cf49c49c45bbc82763b87f06c511df9af23e6f84c994e693497ad942c434c": "usable",
+        "c8599dbd32adbc129ffc5c2588f9ab0065c633865262ba5aeba70daa0ab9acd6": "usable",
+        "de002432acf4123d3e326054bfbc4e54108172d1edb2c634a5e390d7bfc4fc72": "usable",
+        "e2998a2fc433d4c2867b1942ed56b7b650c9ef5fb4368c32a17087d2df5ba83d": "usable",
+        "f49040ea4e92eddcacc65a9d5cb0977311135c25ac9a6b5395c2fea5daad0d60": "boundary",
+        "f99687dbb848bfc449102008eef59c2aeca38560f07a60eca2014657e3befc68": "boundary",
+        "fe87dc9c3f9fda2f1040ae48c604d1f5fa991efc817ecdb208db3912d2948174": "interface"
+      }
+    },
+    "keyword_only": {
+      "drawn": 20,
+      "documents": 2,
+      "labels": {
+        "uncertain": 3,
+        "boundary": 4,
+        "spam": 4,
+        "usable": 8,
+        "interface": 1
+      },
+      "labels_by_selection_reason": {
+        "keyword": {
+          "uncertain": 3,
+          "boundary": 4,
+          "spam": 4,
+          "usable": 8,
+          "interface": 1
+        }
+      },
+      "suppressed_receipts": 0,
+      "receipts": {
+        "05d2a8e4e7f6b026ab33444ead00376141650385a5f3684085fc1295878ec0ee": "usable",
+        "19e697d09a437583c0d5bd9acfcca2a90e61fb5ac0227bbaea954b60b3253a2f": "boundary",
+        "2354a0a09ca153a49d0c246f81668b81627affc968ad8f8eea46e52834f00ce1": "usable",
+        "5529727c1a895b8945f717be39574029d5e9f09c1a43188be7cde93fa951f286": "uncertain",
+        "589bd1cfd891f0770802647e125ebfb19f1f4ad4f8934ff26fb69fda87a10fc1": "boundary",
+        "6a28689fd49dfd81d8a77c7feb3e1a9e9f5bb2bcd06633cbb685bd520a018629": "interface",
+        "6edc368f4bad4f936d6954c0e14afc503dfb947e37b1584fc5a7ebce1dc94af3": "usable",
+        "76ad9b04e00902bec42129b4f70cd6b32f7a58de9ce887176168fb037216dd65": "usable",
+        "82c6561892a245ce888dc4d11c50ff15ac18e52dd02ecdd560d8b7b28f53080c": "usable",
+        "928623bc506ffb478084c12d7e6a35e45ebd34d2c7ff7c8e65970f6e9dd5b598": "spam",
+        "9dd24a01d0b709f60de62f091dfbabd0aa0e3af7df03897f539532bdf73d85cb": "boundary",
+        "a0d133c46d6b1b90b7ff1ad7e993ab9e99f7ed318c679e496ff8bf6823771b4e": "boundary",
+        "ada1b34a54d3eed18d8d79cb277d532287c51ddf52d5762fd55cf0cab4a85885": "spam",
+        "b4931e318df9829364ba219376fe885a819fb2ee99a57f0d7d628200ec936745": "usable",
+        "bebf020c342068767c09f1b926f3f2cbe8967b57761bf2bf94af044f88c8e85c": "usable",
+        "c1196942d217ddb2462fa83e0e4cfb18e338de9fa3f221bbae9a9c164ac09055": "usable",
+        "c4a79987f9bd4d618bb256b12535f248cd8a802fbfa4fec4fd487bed789ad0f8": "spam",
+        "d9e64945140ceffc32bf1017114a57c9fc1c6c30c2f278575d801cf522c16724": "uncertain",
+        "dcccb1daf0b9c6ee170ddfd0f92faab24fd64bb507526dfa11ef96a8703aa2b5": "spam",
+        "fb851bd399d19e1d55cad116fedd8a0f6a7b483266ddd6bea17aaee24b37ec66": "uncertain"
+      }
+    },
+    "cap_only": {
+      "drawn": 36,
+      "documents": 33,
+      "labels": {
+        "usable": 26,
+        "privacy": 1,
+        "interface": 7,
+        "uncertain": 1,
+        "boundary": 1
+      },
+      "labels_by_selection_reason": {
+        "cap": {
+          "usable": 26,
+          "privacy": 1,
+          "interface": 7,
+          "uncertain": 1,
+          "boundary": 1
+        }
+      },
+      "suppressed_receipts": 1,
+      "receipts": {
+        "059abdd66fa5db032f2b7acbcb0acf8b4cc2904b3cdc75762d68782001628a93": "usable",
+        "0da16cb9100591fb0068dc2d34d582ff94ac2fc3d35337973d1ee02385cef350": "usable",
+        "1c77f59cda9e339a6fbec732ff504ebcfdcefa7f8a0f35538851bd61af8e6fd9": "interface",
+        "33a5de2fa04d2084a1a34a787fc2099385968e226defaeda596e7af209aed5a6": "usable",
+        "3f04215eb678297b41d80f888725ac22caf04b05ae5a78b13f0acf738fb23869": "usable",
+        "463021e0c3e389206252fd18dac09a9f45361ec479d8797cd55755821d334231": "usable",
+        "4a2d847b20fefdbde153aa370750f91d49a5fb7d7241df76c804089d2592a602": "usable",
+        "5216ddb15e41c60f460a73147dbf761e763c8c5b4f1de9d0fd5f76cbfea2bf97": "interface",
+        "52251c61337637217fdde26f0ae9baf55902cd45f8f89dbecba5ffc608046f1e": "interface",
+        "528f7d4feebb4365395c8a3ef96c8ba135bcea45257d6b27128ce0132b401395": "usable",
+        "6044c13e3a06afee36b8863fcd6ac856b157511dc69a4cf9e7c6862461c87c80": "usable",
+        "6ba674f0643375e9474ddfd57d498a0456366cf628b836a752c75fab078e3792": "usable",
+        "745a2f585872306dc14d2f2611ac210f8eb52faa7c426beba6adf93b324e5200": "usable",
+        "74a489ce0bfed8995d43d9da38aafeace68e93cf146bbc9ffbac725c8dcf3c69": "usable",
+        "751637dbdf01f74cb0568bcb5e9646036ee4bc50eed4d447ca526edb22d4d9bb": "usable",
+        "85e2734e27508a44cf8343890dce15fe2d87d7c23e518f6f3d62e978f781e83e": "usable",
+        "8f6c830ef6bd7280c250d9070d8c49180655365088b76d96c17cb237214c1427": "usable",
+        "97ccd12289034811bf49780bd5aa45396745d0f36c48b82dc5c8f58ebec8dcc7": "interface",
+        "9f5ea021cf37372aa44cd15482d99d98219a50cf4ceba62a3ba3c4218fb9d79c": "usable",
+        "ad4509baa7903e3aab3c709533443ff18380e1c5b318e270212ba0a249376e89": "interface",
+        "b3d59e107e3a13e721602883ff9936d80a91025d5c9d5c0b1ec740883809ee9c": "usable",
+        "b65a9ae2d0fc3b805b43ea68d8f39169c8db25a667de8db1b31d6b9843bd5709": "usable",
+        "c60ccbe8aed5443f561c6494b3479e90bb0d6fcc96b245c25605424ab0ff03e6": "usable",
+        "c8ff8381516a2f0d521c09af6ee93ac663d2971146e74581da7ba73d8fbe7489": "usable",
+        "cac3bc90dd1028a642fabf5bf78080827471d932bdca7c6addf79de5d79dafb4": "interface",
+        "cff7288b97a2a390c5d4882a5bea1a74b63b98910718fe59baf7faa7246b11b9": "interface",
+        "d4df2e439294a698d19c6782c833ea92291f5f639c075f87403e931046aea3d7": "usable",
+        "d855cb84cc148b2d96e64653c5af982313c352a25836e5b858c2e830aa8e53e6": "usable",
+        "d92077df30dcd3484399f032384e7e0980503f1178ee2748405f47fc911e762b": "usable",
+        "d99874fd8f2a56a397c743e545b9a6a911fbcd564c2d30c6ebeec1610ca1f701": "boundary",
+        "e16995d19323709f2c20571814f9eddccb0a32d1fcc4c743792d2a4ff5633609": "usable",
+        "e376041b33a4e0f7e59efa56f787bbc5509e54c7e5268b7dab2c6774e9ceb61e": "usable",
+        "f9a147b0166453a5995bb34516c031c124fc3bc8fd7b8b2796eb63eeb60386cd": "usable",
+        "fa1162af122645df59384a3fab8f1f0168347df027363a78b84610449c5273fa": "uncertain",
+        "ff6b72c3f27fcf056900f15a354b96548c309a77390ca74901beb1dc73fb4810": "usable"
+      }
+    }
+  }
+}
