@@ -1,0 +1,124 @@
+{
+  "base_revision": "5d67c860405d6630a9f5aa07cf94f5239a65ff80",
+  "base_policy_sha256": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+  "runner_source_sha256": "df4de1822af875d659c3201fb7f53fa4e5305ceab033f26b794666799fd77e0a",
+  "draw_seed": 20261119471,
+  "frame_seed": 2026111917,
+  "frame_stride": 64,
+  "document_cap": 3,
+  "sample_seed": 2026111927,
+  "measurements": [
+    {
+      "shard": 22,
+      "group": 1666,
+      "counts": {
+        "documents": 1000,
+        "fragments": 49444,
+        "eligible": 2009,
+        "selected": 945
+      },
+      "group_payload_sha256": "7c41274b3195d684720052a562a66bf651b7767770d9386dfeeb26d6c5db57b8",
+      "source_seconds": 19.15,
+      "cpu_seconds": [
+        9.172,
+        6.494
+      ],
+      "wall_seconds": [
+        11.255,
+        7.842
+      ],
+      "masks_sha256": "48d4219c01b70dff67f5ddae9b2083723bc9fdc54e6c79880fed558d8bc0cef2",
+      "selection_sha256": "07957b38ee50728404be6a088daba3d7a2e7c2178b5f1c0988148712dc932ef3"
+    },
+    {
+      "shard": 68,
+      "group": 2530,
+      "counts": {
+        "documents": 1000,
+        "fragments": 42938,
+        "eligible": 1466,
+        "selected": 624
+      },
+      "group_payload_sha256": "7f26c1b59d29abfc00f422b9241870590b9794f54006128bebc5cd029ce77a51",
+      "source_seconds": 22.34,
+      "cpu_seconds": [
+        8.28,
+        5.505
+      ],
+      "wall_seconds": [
+        9.621,
+        6.463
+      ],
+      "masks_sha256": "8d0f3ae5a52f85bf8263766c7dbeb30465aa640a66d9a0483edb129fd00ade48",
+      "selection_sha256": "d0a29df14ffbff17c49931c48aa2ce968543130c2f60834f5f2577e60026c3af"
+    },
+    {
+      "shard": 129,
+      "group": 1014,
+      "counts": {
+        "documents": 1000,
+        "fragments": 52686,
+        "eligible": 1718,
+        "selected": 738
+      },
+      "group_payload_sha256": "a1ee1c801e1d0923a80a7a4d743553c0ba2391a4002c41a2ecbfe1a2b06b5b09",
+      "source_seconds": 13.77,
+      "cpu_seconds": [
+        8.802,
+        5.836
+      ],
+      "wall_seconds": [
+        10.682,
+        6.927
+      ],
+      "masks_sha256": "2b55c4f3bd8135bd3d582379a16b1668c147654539a526e5961c91e5a938b773",
+      "selection_sha256": "8359eb471fb3387f3db4e51f7aa2d7e5441c5d187a8abc702c5802fc20b9c02d"
+    },
+    {
+      "shard": 155,
+      "group": 203,
+      "counts": {
+        "documents": 1000,
+        "fragments": 46990,
+        "eligible": 1475,
+        "selected": 644
+      },
+      "group_payload_sha256": "2e7871592981140a60dac1eca00c9039a554e1b64df2db72150ca6863d1b1883",
+      "source_seconds": 8.67,
+      "cpu_seconds": [
+        9.583,
+        6.259
+      ],
+      "wall_seconds": [
+        10.763,
+        7.034
+      ],
+      "masks_sha256": "29ddb406d16298894bcfc03559f0e3cd2808b3bf7497f45ce3d3995e2cef7ef5",
+      "selection_sha256": "fd4838a77e57eb41324de69b39b6f70f501b7a76e8b77ce78940d2aefb77ee97"
+    }
+  ],
+  "upstream_replayed_shards": [],
+  "checkpoint_resume_trial": {
+    "shard": 0,
+    "fresh_then_resumed_invocations": 2,
+    "group_limit": 1,
+    "assessed_groups": [
+      {
+        "group_id": 37,
+        "first_row": 37000,
+        "rows": 1000,
+        "sentences": 616,
+        "group_payload_sha256": "f5414d7f7cc9e5659d2a2a677da1d0d0c7966afc5cbe6ee7f65026f6251115a6"
+      },
+      {
+        "group_id": 79,
+        "first_row": 79000,
+        "rows": 1000,
+        "sentences": 756,
+        "group_payload_sha256": "b42b941ace418db1ede898e5e7ff7f573b0f6bb5ed3ea93909c9e7bedddd811e"
+      }
+    ],
+    "outside_groups_verified": 2718,
+    "matches_existing_upstream": true
+  }
+}
