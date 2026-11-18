@@ -1,0 +1,158 @@
+{
+  "registers": {
+    "OC": {
+      "counts": {
+        "hiragana_plus_length_mark_at_end": 52,
+        "hiragana_plus_small_vowel_at_end": 19,
+        "interior/hiragana_plus_length_mark_at_end": 32,
+        "interior/hiragana_plus_small_vowel_at_end": 15,
+        "interior/small_tsu_at_end": 6,
+        "interior_sentences": 4501,
+        "samples": 938,
+        "sentences": 6376,
+        "small_tsu_at_end": 7,
+        "wave_mark_at_both_ends": 0,
+        "with_kanji/hiragana_plus_length_mark_at_end": 44,
+        "with_kanji/hiragana_plus_small_vowel_at_end": 14,
+        "with_kanji/small_tsu_at_end": 6
+      },
+      "samples_with_ending": {
+        "hiragana_plus_length_mark_at_end": 46,
+        "hiragana_plus_small_vowel_at_end": 16,
+        "small_tsu_at_end": 7
+      },
+      "weight": 1
+    },
+    "OW": {
+      "counts": {
+        "hiragana_plus_length_mark_at_end": 9,
+        "hiragana_plus_small_vowel_at_end": 0,
+        "interior/hiragana_plus_length_mark_at_end": 9,
+        "interior/hiragana_plus_small_vowel_at_end": 0,
+        "interior/small_tsu_at_end": 0,
+        "interior_sentences": 5843,
+        "samples": 62,
+        "sentences": 5967,
+        "small_tsu_at_end": 0,
+        "wave_mark_at_both_ends": 9,
+        "with_kanji/hiragana_plus_length_mark_at_end": 9,
+        "with_kanji/hiragana_plus_small_vowel_at_end": 0,
+        "with_kanji/small_tsu_at_end": 0
+      },
+      "samples_with_ending": {
+        "hiragana_plus_length_mark_at_end": 1,
+        "hiragana_plus_small_vowel_at_end": 0,
+        "small_tsu_at_end": 0
+      },
+      "weight": 0.5
+    },
+    "OY": {
+      "counts": {
+        "hiragana_plus_length_mark_at_end": 182,
+        "hiragana_plus_small_vowel_at_end": 81,
+        "interior/hiragana_plus_length_mark_at_end": 152,
+        "interior/hiragana_plus_small_vowel_at_end": 69,
+        "interior/small_tsu_at_end": 32,
+        "interior_sentences": 6614,
+        "samples": 471,
+        "sentences": 7542,
+        "small_tsu_at_end": 34,
+        "wave_mark_at_both_ends": 0,
+        "with_kanji/hiragana_plus_length_mark_at_end": 139,
+        "with_kanji/hiragana_plus_small_vowel_at_end": 67,
+        "with_kanji/small_tsu_at_end": 19
+      },
+      "samples_with_ending": {
+        "hiragana_plus_length_mark_at_end": 89,
+        "hiragana_plus_small_vowel_at_end": 43,
+        "small_tsu_at_end": 18
+      },
+      "weight": 1
+    },
+    "PB": {
+      "counts": {
+        "hiragana_plus_length_mark_at_end": 11,
+        "hiragana_plus_small_vowel_at_end": 2,
+        "interior/hiragana_plus_length_mark_at_end": 11,
+        "interior/hiragana_plus_small_vowel_at_end": 2,
+        "interior/small_tsu_at_end": 12,
+        "interior_sentences": 9803,
+        "samples": 83,
+        "sentences": 9969,
+        "small_tsu_at_end": 12,
+        "wave_mark_at_both_ends": 0,
+        "with_kanji/hiragana_plus_length_mark_at_end": 10,
+        "with_kanji/hiragana_plus_small_vowel_at_end": 1,
+        "with_kanji/small_tsu_at_end": 2
+      },
+      "samples_with_ending": {
+        "hiragana_plus_length_mark_at_end": 3,
+        "hiragana_plus_small_vowel_at_end": 2,
+        "small_tsu_at_end": 5
+      },
+      "weight": 1
+    },
+    "PM": {
+      "counts": {
+        "hiragana_plus_length_mark_at_end": 8,
+        "hiragana_plus_small_vowel_at_end": 11,
+        "interior/hiragana_plus_length_mark_at_end": 8,
+        "interior/hiragana_plus_small_vowel_at_end": 11,
+        "interior/small_tsu_at_end": 6,
+        "interior_sentences": 12689,
+        "samples": 86,
+        "sentences": 12861,
+        "small_tsu_at_end": 6,
+        "wave_mark_at_both_ends": 0,
+        "with_kanji/hiragana_plus_length_mark_at_end": 8,
+        "with_kanji/hiragana_plus_small_vowel_at_end": 9,
+        "with_kanji/small_tsu_at_end": 5
+      },
+      "samples_with_ending": {
+        "hiragana_plus_length_mark_at_end": 6,
+        "hiragana_plus_small_vowel_at_end": 4,
+        "small_tsu_at_end": 3
+      },
+      "weight": 1
+    },
+    "PN": {
+      "counts": {
+        "hiragana_plus_length_mark_at_end": 2,
+        "hiragana_plus_small_vowel_at_end": 1,
+        "interior/hiragana_plus_length_mark_at_end": 2,
+        "interior/hiragana_plus_small_vowel_at_end": 1,
+        "interior/small_tsu_at_end": 2,
+        "interior_sentences": 16037,
+        "samples": 340,
+        "sentences": 16717,
+        "small_tsu_at_end": 2,
+        "wave_mark_at_both_ends": 0,
+        "with_kanji/hiragana_plus_length_mark_at_end": 0,
+        "with_kanji/hiragana_plus_small_vowel_at_end": 0,
+        "with_kanji/small_tsu_at_end": 2
+      },
+      "samples_with_ending": {
+        "hiragana_plus_length_mark_at_end": 2,
+        "hiragana_plus_small_vowel_at_end": 1,
+        "small_tsu_at_end": 2
+      },
+      "weight": 0.5
+    }
+  },
+  "samples": 1980,
+  "source_archive_sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51",
+  "weighted": {
+    "hiragana_plus_length_mark_at_end": 258.5,
+    "hiragana_plus_small_vowel_at_end": 113.5,
+    "interior/hiragana_plus_length_mark_at_end": 208.5,
+    "interior/hiragana_plus_small_vowel_at_end": 97.5,
+    "interior/small_tsu_at_end": 57.0,
+    "interior_sentences": 44547.0,
+    "sentences": 48090.0,
+    "small_tsu_at_end": 60.0,
+    "wave_mark_at_both_ends": 4.5,
+    "with_kanji/hiragana_plus_length_mark_at_end": 205.5,
+    "with_kanji/hiragana_plus_small_vowel_at_end": 91.0,
+    "with_kanji/small_tsu_at_end": 33.0
+  }
+}

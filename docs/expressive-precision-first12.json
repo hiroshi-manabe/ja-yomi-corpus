@@ -1,0 +1,99 @@
+{
+  "contributing_documents": 126404,
+  "ordered_logical_hashes_sha256": "a2ffb180526a584cd97654e738a7bf72ca8c26c5cb38203f0be91fb8f8f75bc7",
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "reading_and_genre_probes": {
+    "expressive_ending/hiragana_plus_length_mark_at_end": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    },
+    "expressive_ending/hiragana_plus_small_vowel_at_end": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    },
+    "expressive_ending/small_tsu_at_end": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    },
+    "follow_up_spelling/Raspberry Pi": {
+      "documents": 5,
+      "occurrences": 6,
+      "sites_capped_at_four": 4
+    },
+    "follow_up_spelling/かな入力": {
+      "documents": 5,
+      "occurrences": 5,
+      "sites_capped_at_four": 4
+    },
+    "follow_up_spelling/アドオン": {
+      "documents": 11,
+      "occurrences": 12,
+      "sites_capped_at_four": 4
+    },
+    "follow_up_spelling/デスクトップ": {
+      "documents": 65,
+      "occurrences": 70,
+      "sites_capped_at_four": 4
+    },
+    "follow_up_spelling/プラグイン": {
+      "documents": 67,
+      "occurrences": 75,
+      "sites_capped_at_four": 4
+    },
+    "follow_up_spelling/ラズパイ": {
+      "documents": 2,
+      "occurrences": 2,
+      "sites_capped_at_four": 2
+    },
+    "follow_up_spelling/ラズベリーパイ": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    },
+    "follow_up_spelling/ローマ字入力": {
+      "documents": 1,
+      "occurrences": 1,
+      "sites_capped_at_four": 1
+    },
+    "follow_up_spelling/日本語入力": {
+      "documents": 6,
+      "occurrences": 7,
+      "sites_capped_at_four": 4
+    },
+    "follow_up_spelling/漢字変換": {
+      "documents": 3,
+      "occurrences": 3,
+      "sites_capped_at_four": 3
+    },
+    "follow_up_spelling/金融政策": {
+      "documents": 23,
+      "occurrences": 24,
+      "sites_capped_at_four": 4
+    }
+  },
+  "reference": {
+    "documents": 1980,
+    "minimum_sample_support": 5,
+    "sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51"
+  },
+  "scope": "specified_shards",
+  "sentences_replayed": 267747,
+  "shard_numbers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
