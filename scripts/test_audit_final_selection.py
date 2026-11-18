@@ -72,6 +72,35 @@ class FinalAuditTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     audit.external_population(directory,settings,inventory)
 
+    def test_second_stage_checks_parent_and_child_and_splits_caps_from_quality(self):
+        with tempfile.TemporaryDirectory() as temp:
+            q4,q5,final=(Path(temp)/name for name in ('qualified','precision','assembled'))
+            orig={'source':'s','frame_recipe':{'seed':12},'method':'refine_guarded'}
+            q4_digest=manifest.initialize(q4,orig)
+            new=dict(orig,method='precision_refinement',base_policy=q4_digest)
+            q5_digest=manifest.initialize(q5,new)
+            (q5/'base-policy.json').write_bytes(manifest.canonical(orig))
+            manifest.initialize(final,{'method':'limit_identical_surfaces','base_policy':q5_digest})
+            self.assertEqual(audit.validate_precision_chain(q4,q5,final),q5_digest)
+            (q5/'base-policy.json').write_bytes(b'{}')
+            with self.assertRaises(ValueError):
+                audit.validate_precision_chain(q4,q5,final)
+        self.assertEqual(audit.disposition(1,{1},{1},{1},set()),'precision_quality_excluded')
+        self.assertEqual(audit.disposition(1,{1},{1},{1},{1}),'identical_surface_omitted')
+        self.assertEqual(audit.disposition(1,{1},set(),set(),set()),'document_cap_omitted')
+        self.assertEqual(audit.disposition(1,set(),set(),set(),set()),'quality_excluded')
+        self.assertEqual(audit.disposition(1,{1},{1},set(),set()),'downstream_quality_excluded')
+
+    def test_second_stage_privacy_applies_even_to_sources_with_no_entries(self):
+        from audit_precision_eligibility import replay
+        policy=SimpleNamespace(privacy_hold=lambda text:text.startswith('hidden'),
+                               choose=lambda record,entries:entries[:1])
+        rows=[(10,{'text':'hidden context'},[]),(11,{'text':'abcdef'},[(0,2),(2,4)])]
+        self.assertEqual(list(replay(policy,rows,manifest)),[(10,True,[]),(11,False,[(0,2)])])
+        policy.choose=lambda record,entries:[manifest.Entry.from_text(10,0,3,record['text'])]
+        with self.assertRaises(ValueError):
+            list(replay(policy,rows,manifest))
+
     def test_additional_privacy_holds_are_applied_only_when_in_the_archived_recipe(self):
         with patch('source_qualification.qualifies_source',return_value=True), \
                 patch('youth_source_review.needs_youth_privacy_review',return_value=True):

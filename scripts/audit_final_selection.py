@@ -255,12 +255,55 @@ def allowed_source(text,settings):
     return True
 
 
-def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120,prospective=False):
+def precision_replay(directory,rules,model,python,records,entries):
+    worker=Path(__file__).with_name('audit_precision_eligibility.py')
+    command=[str(python or sys.executable),'-B',str(worker),str(rules),str(directory/'policy.json')]
+    if model is not None:
+        command.append(str(model))
+    rows=[[row,rec,[(e.start,e.end) for e in entries.get(row,())]] for row,rec in sorted(records.items())]
+    run=subprocess.run(command,input=json.dumps(rows).encode(),stdout=subprocess.PIPE,check=True)
+    result={row:(held,set(map(tuple,spans))) for row,held,spans in json.loads(run.stdout)}
+    if set(result)!=set(records):
+        raise ValueError('Precision audit failed to cover its complete input')
+    return result
+
+
+def validate_precision_chain(refinement,precision,directory):
+    settings,digest=policy(precision)
+    base,base_hash=policy(refinement)
+    if (settings.get('method')!='precision_refinement' or settings.get('base_policy')!=base_hash
+            or settings.get('source')!=base.get('source') or settings.get('frame_recipe')!=base.get('frame_recipe')
+            or json.loads((precision/'base-policy.json').read_bytes())!=base):
+        raise ValueError('The precision candidate must descend from the archived qualified candidate')
+    if directory is not None and policy(directory)[0].get('base_policy')!=digest:
+        raise ValueError('The occurrence cap must descend from the precision stage')
+    return digest
+
+
+def disposition(span,qualified,capped,source_quality,precision_quality):
+    if span not in qualified:
+        return 'quality_excluded'
+    if span not in capped:
+        return 'document_cap_omitted'
+    if span not in source_quality:
+        return 'downstream_quality_excluded'
+    if precision_quality is not None and span not in precision_quality:
+        return 'precision_quality_excluded'
+    return 'identical_surface_omitted'
+
+
+def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120,prospective=False,
+           precision=None,precision_rules=None,precision_model=None,precision_python=None):
     if final and prospective:
         raise ValueError("Use a separate final and prospective review")
     base_settings,base_hash=policy(base)
     if not pre_cap or not stage_rules or not model:
         raise ValueError('The pinned pre-cap candidate, its archived scripts and model directory are required')
+    if bool(precision)!=bool(precision_rules):
+        raise ValueError('A precision stage needs both its candidates and archived rule directory')
+    if precision and not final:
+        raise ValueError('Saved precision-stage QA needs an assembled candidate')
+    precision_hash=validate_precision_chain(pre_cap,precision,final) if precision else None
     refinement=policy(pre_cap)[0]
     for module,field in ((source_qualification,'source_qualification_sha256'),(privacy_context,'privacy_context_sha256')):
         if hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()!=refinement.get(field):
@@ -273,19 +316,33 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             if hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()!=declared.get(name):
                 raise ValueError('Final whole-source privacy overlay differs from the candidate')
     public={r:v for r,v in records.items() if allowed_source(v['text'],refinement)}
+    stage_entries=frame_entries(pre_cap,geometry,set(public)) if final else None
+    precision_entries=None
+    extra_held=set()
+    if precision:
+        results=precision_replay(precision,precision_rules,precision_model,precision_python,public,stage_entries)
+        precision_entries=frame_entries(precision,geometry,set(public))
+        for row,(held,expected) in results.items():
+            stored=precision_entries.get(row,[])
+            for e in stored:
+                e.recover(public[row]['text'])
+            if {(e.start,e.end) for e in stored}!=expected:
+                raise ValueError('Archived precision replay differs from saved membership')
+            if held:
+                extra_held.add(row)
+        public={r:v for r,v in public.items() if r not in extra_held}
     plans=base_eligible(base,rules,public)
     payload=[[r,public[r],sorted(plans[r][0])] for r in sorted(public)]
     worker=Path(__file__).with_name('audit_refined_eligibility.py')
     proc=subprocess.run([str(stage_python or sys.executable),'-B',str(worker),str(stage_rules),str(base/'policy.json'),str(pre_cap/'policy.json'),str(model)],
                         input=json.dumps(payload).encode(),stdout=subprocess.PIPE,check=True)
     qualified_map={r:set(map(tuple,spans)) for r,spans in json.loads(proc.stdout)}
-    staged=None
     inspected_supplements=set()
     if final:
         settings,_=policy(final)
         stage_settings,_=policy(pre_cap) if pre_cap else ({},None)
         if (settings.get('method')!='limit_identical_surfaces' or not pre_cap
-                or settings.get('base_policy')!=policy(pre_cap)[1]
+                or settings.get('base_policy')!=(precision_hash or policy(pre_cap)[1])
                 or settings.get('frame_recipe')!=base_settings.get('frame_recipe')
                 or stage_settings.get('base_policy')!=base_hash
 ):
@@ -296,7 +353,6 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             if hashlib.sha256(manifest.canonical(supplement)).hexdigest()!=settings['supplement_sha256']:
                 raise ValueError('Supplement approvals differ')
             inspected_supplements={(v['row'],v['start'],v['end']) for v in supplement['entries'] if v.get('whole_source_review')=='accepted'}
-        staged=frame_entries(pre_cap,geometry,set(public))
     actual=frame_entries(final,geometry,set(public)) if final else None
     before=frame_entries(base,geometry,set(public)) if final else None
     pools=defaultdict(list)
@@ -312,34 +368,32 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             for e in saved: e.recover(text)
             if {(e.start,e.end) for e in saved}!=capped:
                 raise ValueError('Pinned row does not replay the actual base document cap')
-            pre_entries=staged.get(row,[])
+            pre_entries=stage_entries.get(row,[])
             for e in pre_entries: e.recover(text)
-            before_occurrence_cap={(e.start,e.end) for e in pre_entries}
-            if not before_occurrence_cap<=capped:
+            source_quality={(e.start,e.end) for e in pre_entries}
+            precision_quality=({(e.start,e.end) for e in precision_entries.get(row,[])} if precision else None)
+            if not source_quality<=capped:
                 raise ValueError('Quality stage reported a non-base selection before supplements')
             final_entries=actual.get(row,[])
             for e in final_entries: e.recover(text)
             kept={(e.start,e.end) for e in final_entries}
         else:
-            before_occurrence_cap=capped&qualified
-            kept=before_occurrence_cap
+            source_quality=capped&qualified
+            precision_quality=None
+            kept=source_quality
         for i,p in enumerate(parts):
             span=(p.start,p.end)
             if span in kept:
                 pools['assessed_frame_retained'].append((row,i))
             elif i in hidden:
                 continue
-            elif span not in qualified:
-                pools['quality_excluded'].append((row,i))
-            elif span not in capped:
-                pools['document_cap_omitted'].append((row,i))
             else:
-                pool='identical_surface_omitted' if span in before_occurrence_cap else 'downstream_quality_excluded'
-                pools[pool].append((row,i))
+                pools[disposition(span,qualified,capped,source_quality,precision_quality)].append((row,i))
     draw_seed=FINAL_DRAW_SEED if final else (PROSPECTIVE_DRAW_SEED if prospective else DRAW_SEED)
     chosen={name:random_draw(pools[name],n,draw_seed+offset) for offset,(name,n) in enumerate(
         [('quality_excluded',40 if prospective else 48),('document_cap_omitted',0 if prospective else 36),
-         ('downstream_quality_excluded',0 if prospective else 24),('identical_surface_omitted',0 if prospective else 24)])}
+         ('downstream_quality_excluded',0 if prospective else 24),('identical_surface_omitted',0 if prospective else 24)]
+        +([('precision_quality_excluded',24)] if precision else []))}
     meta={'scope':'actual_complete_manifest' if final else ('prospective_policy_replay' if prospective else 'preflight_policy_replay'), 'source_revision':source.REVISION,
           'python':platform.python_version(),'audit_rule_hashes':{name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('audit_final_selection.py','audit_base_eligibility.py','audit_refined_eligibility.py')},
           'base_policy_sha256':base_hash,'refinement_policy_sha256':hashlib.sha256(manifest.canonical(refinement)).hexdigest(),
@@ -348,6 +402,10 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
           'source_disqualified_rows':len(records)-len(public),'source_qualification_sha256':hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest(),
           'frame_geometry_sha256':hashlib.sha256(manifest.canonical([[n,g.number,g.first_row,g.rows] for n,g in sorted(geometry.items())])).hexdigest(),
           'frame_pools':{k:len(v) for k,v in sorted(pools.items())}}
+    if precision:
+        meta.update(precision_policy_sha256=precision_hash,precision_privacy_disqualified_rows=len(extra_held))
+        meta['audit_rule_hashes']['audit_precision_eligibility.py']=hashlib.sha256(
+            Path(__file__).with_name('audit_precision_eligibility.py').read_bytes()).hexdigest()
     if final:
         historical=prior_review_rows(base,base_settings)
         if historical&records.keys():
@@ -365,6 +423,10 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
 
         data=load_spans({e.row for e in entries}-set(records))
         data.update({e.row:records[e.row] for e in entries if e.row in records})
+        retained_precision_held=set()
+        if precision:
+            screening=precision_replay(precision,precision_rules,precision_model,precision_python,data,{})
+            retained_precision_held={row for row,(held,_) in screening.items() if held}
         actual_retained=[]
         by_row={}
         for e in entries:
@@ -372,7 +434,9 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             e.recover(rec['text'])
             if e.row not in contexts:
                 parts,hidden=evidence(rec)
-                if not allowed_source(rec['text'],refinement):
+                if e.row in retained_precision_held:
+                    hidden.update(range(len(parts)))
+                elif not allowed_source(rec['text'],refinement):
                     hidden |= {i for i,p in enumerate(parts) if (e.row,p.start,p.end) not in inspected_supplements}
                 contexts[e.row]=parts,hidden
             if e.row not in by_row:
@@ -382,7 +446,7 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
         meta.update(retained_population='FineWeb2 Japanese training occurrences including verified in-source supplements',
                     external_stratum=external_population(final,settings,inventory),
                     policy_sha256=inventory['policy_sha256'],inventory_sha256=hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
-                    total_fineweb2_retained=inventory['sentences'],pre_occurrence_cap_policy_sha256=policy(pre_cap)[1])
+                    total_fineweb2_retained=inventory['sentences'],pre_occurrence_cap_policy_sha256=precision_hash or policy(pre_cap)[1])
     else:
         chosen['retained']=random_draw(pools['assessed_frame_retained'],retained_count,draw_seed+11)
     return meta,chosen,contexts
@@ -467,13 +531,17 @@ def main():
     p.add_argument('--base',type=Path,required=True)
     p.add_argument('--base-rules',type=Path,required=True)
     p.add_argument('--final',type=Path,help='Require a complete final inventory; otherwise preflight only')
-    p.add_argument('--pre-cap',type=Path,required=True,help='Exact complete input to the final occurrence cap')
+    p.add_argument('--pre-cap',type=Path,required=True,help='Qualified refinement of the original capped base')
     p.add_argument('--stage-rules',type=Path,required=True,help='Archived qualified-stage scripts')
     p.add_argument('--model',type=Path,required=True,help='Immutable local campaign model assets')
+    p.add_argument('--precision',type=Path,help='Optional saved second quality refinement')
+    p.add_argument('--precision-rules',type=Path,help='Archived scripts for the second refinement')
+    p.add_argument('--precision-model',type=Path,help='Optional pinned second-stage model assets')
+    p.add_argument('--precision-python',type=Path,help='Interpreter for the second-stage archive')
     p.add_argument('--stage-python',type=Path,help='Interpreter containing the pinned qualified-stage dependency versions')
     p.add_argument('--prospective',action='store_true',help='Draw a separate prospective frame, leaving final QA unopened')
     p.add_argument('--retained-count',type=int,default=120)
-    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted'))
+    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded'))
     p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
     p.add_argument('--labels',type=Path,help='JSON mapping each panel to its verdicts in randomized order')
     p.add_argument('--output',type=Path,help='Save labeled counts and privacy-screened occurrence fingerprints')
@@ -482,7 +550,8 @@ def main():
         p.error('--labels and --output must be used together')
     config,_=policy(args.base)
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective)
-    state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective)
+    state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
+                 precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python)
     if args.show:
         show(state,args.show)
     if args.labels:
