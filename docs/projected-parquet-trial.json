@@ -1,0 +1,378 @@
+{
+  "first_comparison": {
+    "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "runs": [
+      {
+        "shard": 47,
+        "group": 307,
+        "first": "sparse",
+        "sparse": {
+          "seconds": 1.9385,
+          "bytes": 1567211,
+          "range_requests": 2,
+          "statuses": {
+            "302": 2,
+            "206": 2
+          },
+          "rows": 1000,
+          "sha256": "8092a73d9c96273b60a4513b8f4ce0b5a29da3c5468b744f84c6878d5d2621c5"
+        },
+        "projected": {
+          "seconds": 0.467,
+          "bytes": 1588177,
+          "range_requests": 1,
+          "statuses": {
+            "302": 1,
+            "206": 1
+          },
+          "rows": 1000,
+          "sha256": "8092a73d9c96273b60a4513b8f4ce0b5a29da3c5468b744f84c6878d5d2621c5"
+        }
+      },
+      {
+        "shard": 47,
+        "group": 562,
+        "first": "projected",
+        "projected": {
+          "seconds": 2.4394,
+          "bytes": 1813853,
+          "range_requests": 1,
+          "statuses": {
+            "302": 1,
+            "206": 1
+          },
+          "rows": 1000,
+          "sha256": "3ab744a0285c19c9fb3a782c909040a78a31acfd0b6418bfc9917ec0ee04a3fe"
+        },
+        "sparse": {
+          "seconds": 0.9137,
+          "bytes": 1792901,
+          "range_requests": 2,
+          "statuses": {
+            "302": 2,
+            "206": 2
+          },
+          "rows": 1000,
+          "sha256": "3ab744a0285c19c9fb3a782c909040a78a31acfd0b6418bfc9917ec0ee04a3fe"
+        }
+      },
+      {
+        "shard": 139,
+        "group": 408,
+        "first": "projected",
+        "projected": {
+          "seconds": 1.6516,
+          "bytes": 1788249,
+          "range_requests": 1,
+          "statuses": {
+            "302": 1,
+            "206": 1
+          },
+          "rows": 1000,
+          "sha256": "95e865b348b3a873ca2db27f9c9a3e2458abae85c358c1a415cef96e5f84136e"
+        },
+        "sparse": {
+          "seconds": 1.4115,
+          "bytes": 1767301,
+          "range_requests": 2,
+          "statuses": {
+            "302": 2,
+            "206": 2
+          },
+          "rows": 1000,
+          "sha256": "95e865b348b3a873ca2db27f9c9a3e2458abae85c358c1a415cef96e5f84136e"
+        }
+      },
+      {
+        "shard": 139,
+        "group": 980,
+        "first": "sparse",
+        "sparse": {
+          "seconds": 2.623,
+          "bytes": 1650559,
+          "range_requests": 2,
+          "statuses": {
+            "302": 2,
+            "206": 2
+          },
+          "rows": 1000,
+          "sha256": "12caaf7603e1efff68d005dda4874f1da2cdb8390afca7426db2eaf9391f13d4"
+        },
+        "projected": {
+          "seconds": 1.0481,
+          "bytes": 1671554,
+          "range_requests": 1,
+          "statuses": {
+            "302": 1,
+            "206": 1
+          },
+          "rows": 1000,
+          "sha256": "12caaf7603e1efff68d005dda4874f1da2cdb8390afca7426db2eaf9391f13d4"
+        }
+      }
+    ],
+    "footers": [
+      {
+        "shard": 47,
+        "seconds": 3.054,
+        "bytes": 10901895,
+        "statuses": {
+          "302": 1,
+          "206": 1
+        },
+        "range_requests": 1
+      },
+      {
+        "shard": 139,
+        "seconds": 2.2276,
+        "bytes": 10339242,
+        "statuses": {
+          "302": 1,
+          "206": 1
+        },
+        "range_requests": 1
+      }
+    ]
+  },
+  "warmed_order_balanced_comparison": {
+    "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "runs": [
+      {
+        "shard": 47,
+        "group": 307,
+        "first": "sparse",
+        "sparse": [
+          {
+            "seconds": 1.0855,
+            "bytes": 1567211,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "8092a73d9c96273b60a4513b8f4ce0b5a29da3c5468b744f84c6878d5d2621c5"
+          },
+          {
+            "seconds": 0.8295,
+            "bytes": 1567211,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "8092a73d9c96273b60a4513b8f4ce0b5a29da3c5468b744f84c6878d5d2621c5"
+          }
+        ],
+        "projected": [
+          {
+            "seconds": 0.5167,
+            "bytes": 1588177,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "8092a73d9c96273b60a4513b8f4ce0b5a29da3c5468b744f84c6878d5d2621c5"
+          },
+          {
+            "seconds": 0.6853,
+            "bytes": 1588177,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "8092a73d9c96273b60a4513b8f4ce0b5a29da3c5468b744f84c6878d5d2621c5"
+          }
+        ]
+      },
+      {
+        "shard": 47,
+        "group": 562,
+        "first": "projected",
+        "sparse": [
+          {
+            "seconds": 1.3428,
+            "bytes": 1792901,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "3ab744a0285c19c9fb3a782c909040a78a31acfd0b6418bfc9917ec0ee04a3fe"
+          },
+          {
+            "seconds": 1.3303,
+            "bytes": 1792901,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "3ab744a0285c19c9fb3a782c909040a78a31acfd0b6418bfc9917ec0ee04a3fe"
+          }
+        ],
+        "projected": [
+          {
+            "seconds": 0.8061,
+            "bytes": 1813853,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "3ab744a0285c19c9fb3a782c909040a78a31acfd0b6418bfc9917ec0ee04a3fe"
+          },
+          {
+            "seconds": 0.781,
+            "bytes": 1813853,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "3ab744a0285c19c9fb3a782c909040a78a31acfd0b6418bfc9917ec0ee04a3fe"
+          }
+        ]
+      },
+      {
+        "shard": 139,
+        "group": 408,
+        "first": "projected",
+        "sparse": [
+          {
+            "seconds": 0.9159,
+            "bytes": 1767301,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "95e865b348b3a873ca2db27f9c9a3e2458abae85c358c1a415cef96e5f84136e"
+          },
+          {
+            "seconds": 1.054,
+            "bytes": 1767301,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "95e865b348b3a873ca2db27f9c9a3e2458abae85c358c1a415cef96e5f84136e"
+          }
+        ],
+        "projected": [
+          {
+            "seconds": 1.0594,
+            "bytes": 1788249,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "95e865b348b3a873ca2db27f9c9a3e2458abae85c358c1a415cef96e5f84136e"
+          },
+          {
+            "seconds": 0.6416,
+            "bytes": 1788249,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "95e865b348b3a873ca2db27f9c9a3e2458abae85c358c1a415cef96e5f84136e"
+          }
+        ]
+      },
+      {
+        "shard": 139,
+        "group": 980,
+        "first": "sparse",
+        "sparse": [
+          {
+            "seconds": 0.7483,
+            "bytes": 1650559,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "12caaf7603e1efff68d005dda4874f1da2cdb8390afca7426db2eaf9391f13d4"
+          },
+          {
+            "seconds": 1.1689,
+            "bytes": 1650559,
+            "range_requests": 2,
+            "statuses": {
+              "302": 2,
+              "206": 2
+            },
+            "rows": 1000,
+            "sha256": "12caaf7603e1efff68d005dda4874f1da2cdb8390afca7426db2eaf9391f13d4"
+          }
+        ],
+        "projected": [
+          {
+            "seconds": 0.5718,
+            "bytes": 1671554,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "12caaf7603e1efff68d005dda4874f1da2cdb8390afca7426db2eaf9391f13d4"
+          },
+          {
+            "seconds": 0.9859,
+            "bytes": 1671554,
+            "range_requests": 1,
+            "statuses": {
+              "302": 1,
+              "206": 1
+            },
+            "rows": 1000,
+            "sha256": "12caaf7603e1efff68d005dda4874f1da2cdb8390afca7426db2eaf9391f13d4"
+          }
+        ]
+      }
+    ],
+    "footers": [
+      {
+        "shard": 47,
+        "seconds": 3.2952,
+        "bytes": 10901895,
+        "statuses": {
+          "302": 1,
+          "206": 1
+        },
+        "range_requests": 1
+      },
+      {
+        "shard": 139,
+        "seconds": 2.8409,
+        "bytes": 10339242,
+        "statuses": {
+          "302": 1,
+          "206": 1
+        },
+        "range_requests": 1
+      }
+    ]
+  },
+  "unit": "bytes of validated range bodies excluding redirect bodies and HTTP headers; seconds include Arrow decode and identical ordered digest calculation",
+  "cache": "same four immutable row groups; remote cache state uncontrolled, warm period after initial paired period; local projection retained only during one row group"
+}
