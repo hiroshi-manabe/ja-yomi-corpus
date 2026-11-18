@@ -108,6 +108,12 @@ class ReleaseTest(unittest.TestCase):
     def test_combined_companion_round_trip_and_binding(self):
         self.check_companion(external_selection.DEFAULT.with_name('external-selection-v2.json'), 2)
 
+    def test_merged_essay_companion_round_trip_and_binding(self):
+        two = release._read(external_selection.DEFAULT.with_name('external-selection-v2.json'))
+        essay = release._read(external_selection.DEFAULT.with_name('aozora-sixfold-supplement.json'))
+        self.metadata(self.root, 'combined.json', external_selection.merge_aozora(two, essay))
+        self.check_companion(self.root / 'combined.json', 3)
+
     def check_companion(self, manifest_file, expected):
         package = release._read(manifest_file)
         directory = self.root / 'external'

@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 import hoshizora_selection
-from selection_manifest import canonical
+from selection_manifest import canonical, _publish
 
 
 FORMAT = 'ja-yomi-aozora-selection-v1'
@@ -22,7 +22,10 @@ CATALOG_HASH = 'e1862029f8673fe54f592e9142271ac431fddd99469dfea39a9062716983a6f7
 DEFAULT = Path(__file__).resolve().parents[1] / 'docs' / 'external-selection.json'
 # The digest covers the exact work, approved spans, context, credits and review findings.
 # A new span or new edition needs its own source review before being accepted.
-REVIEWED = {'000090': 'be21cb5278c43f485f83081aa0e3bec2b0755ea95fd5192611d374ad9dfa9f9f'}
+REVIEWED = {
+    '000090': 'be21cb5278c43f485f83081aa0e3bec2b0755ea95fd5192611d374ad9dfa9f9f',
+    '003254': '4453df55c267904bd7a774fc5486aa49f384cb88145234e8bdfcea87d5b79d49',
+}
 
 
 def _sha(value):
@@ -132,6 +135,18 @@ def verify(data, *, replay=False):
     return {'sources': counts['sources'] + 1, 'sentences': counts['sentences'] + 1}
 
 
+def merge_aozora(data, addition):
+    """Union approved work receipts from the same pinned catalogue without changing either input."""
+    verify(data)
+    _verify_aozora(addition)
+    current = data['aozora'] if _combined(data) else data
+    works = {w['work_id']: w for w in current['works'] + addition['works']}
+    aozora = {**current, 'works': [works[key] for key in sorted(works)]}
+    result = {**data, 'aozora': aozora} if _combined(data) else aozora
+    verify(result)
+    return result
+
+
 def resolve(data):
     """Recover accepted surfaces for annotation after verifying their full source and context."""
     verify(data)
@@ -146,18 +161,27 @@ def main():
     parser.add_argument('--replay', action='store_true', help='Fetch and verify pinned public source and catalogue')
     parser.add_argument('--show', action='store_true', help='Replay and display accepted sentences for annotation')
     parser.add_argument('--check-publisher', action='store_true', help='Also compare the dated Hoshizora EPUB edition')
+    parser.add_argument('--add-aozora', type=Path, help='Merge a separately reviewed Aozora receipt from the same snapshot')
+    parser.add_argument('--write-merged', type=Path, help='Write the combined receipt to a new path')
     args = parser.parse_args()
     data = json.loads(args.manifest.read_bytes())
+    if args.write_merged and not args.add_aozora:
+        parser.error('--write-merged needs --add-aozora')
+    if args.add_aozora:
+        data = merge_aozora(data, json.loads(args.add_aozora.read_bytes()))
     if args.check_publisher:
         verify(data)
         if not _combined(data):
             parser.error('--check-publisher needs the combined external manifest')
         hoshizora_selection.check_publisher(data['hoshizora'])
+    result = verify(data, replay=args.replay and not args.show)
+    rows = resolve(data) if args.show else []
+    if args.write_merged:
+        _publish(args.write_merged, (json.dumps(data, ensure_ascii=False, indent=2) + '\n').encode())
     if args.show:
-        for row in resolve(data):
+        for row in rows:
             print(json.dumps(row, ensure_ascii=False))
         return
-    result = verify(data, replay=args.replay)
     print(json.dumps({**result, 'external_selection_sha256': _sha(canonical(data)), 'replayed': args.replay}))
 
 

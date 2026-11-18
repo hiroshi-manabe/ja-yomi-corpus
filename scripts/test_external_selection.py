@@ -94,6 +94,20 @@ class CombinedSelectionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             external.verify(self.package)
 
+    def test_add_reviewed_essay_without_changing_previously_saved_sets(self):
+        supplement = json.loads(external.DEFAULT.with_name('aozora-sixfold-supplement.json').read_bytes())
+        original = copy.deepcopy(self.package)
+        merged = external.merge_aozora(self.package, supplement)
+        self.assertEqual(self.package, original)
+        self.assertEqual(external.verify(supplement), {'sources': 1, 'sentences': 1})
+        self.assertEqual(external.verify(merged), {'sources': 3, 'sentences': 3})
+        self.assertEqual(external.merge_aozora(merged, supplement), merged)
+        self.assertEqual(external.merge_aozora(self.package['aozora'], supplement), merged['aozora'])
+        invalid = copy.deepcopy(supplement)
+        invalid['works'][0]['spans'][0]['end'] -= 1
+        with self.assertRaisesRegex(ValueError, 'unreviewed'):
+            external.merge_aozora(merged, invalid)
+
     def test_original_record_applies_cc0_to_work_and_uses_complete_original_chapter_line(self):
         surface = 'これは原本にある一文です。'
         paragraph = '庭を眺めた。<br>' + surface

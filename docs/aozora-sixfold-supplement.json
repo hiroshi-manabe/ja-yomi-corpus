@@ -1,0 +1,55 @@
+{
+  "format": "ja-yomi-aozora-selection-v1",
+  "mirror": "tknf/aozorabunko",
+  "catalog": "index_pages/list_person_all_extended_utf8.zip",
+  "revision": "e15e8593ab4a17ff97c42f6bd795f9c5ef4b0e5b",
+  "catalog_sha256": "e1862029f8673fe54f592e9142271ac431fddd99469dfea39a9062716983a6f7",
+  "works": [
+    {
+      "work_id": "003254",
+      "author_id": "000311",
+      "zip_name": "3254_ruby_10899.zip",
+      "zip_sha256": "51d931232e5a2777eb2fb01fa46adb5eee623d12dba08d3c4fcd171e348016b0",
+      "member": "watashitachino_kensetsu.txt",
+      "member_sha256": "88aaaa99cae96c909e3f2bfe00e61adc29a0f4ef5ecbd02374715d265c3cbcf7",
+      "bibliography": {
+        "作品名": "私たちの建設",
+        "初出": "「私たちの建設」実業之日本社、1946（昭和21）年4月",
+        "分類番号": "NDC 367",
+        "文字遣い種別": "新字新仮名",
+        "作品著作権フラグ": "なし",
+        "人物著作権フラグ": "なし",
+        "姓": "宮本",
+        "名": "百合子",
+        "役割フラグ": "著者",
+        "没年月日": "1951-01-21",
+        "底本名1": "宮本百合子全集　第十五巻",
+        "底本出版社名1": "新日本出版社",
+        "入力に使用した版1": "1986（昭和61）年3月20日第4刷",
+        "入力者": "柴田卓治",
+        "校正者": "米田進",
+        "公開日": "2003-09-14",
+        "テキストファイル最終更新日": "2003-06-04",
+        "テキストファイル符号化方式": "ShiftJIS"
+      },
+      "review": {
+        "whole_work_privacy": "accepted-published-public-policy-and-economic-history",
+        "genre": "postwar-Japanese-nonfiction",
+        "purpose": "actual-kanji-numeral-six-and-counter-bai",
+        "judgment": "source-and-passage-reviewed-2026-11-19",
+        "rights": "public-domain-in-Japan",
+        "bibliography_attribution": "Aozora Bunko (selected catalogue fields, CC BY 4.0)"
+      },
+      "spans": [
+        {
+          "start": 51942,
+          "end": 51965,
+          "byte_start": 103300,
+          "byte_end": 103346,
+          "digest": "6940a73995543dd92fbdb0a89de1a9bb",
+          "paragraph_sha256": "f445b574abf54e8ff9b2910d0f2e06aa497d59b4963db6948eef56c8a57d7c28"
+        }
+      ]
+    }
+  ]
+}
