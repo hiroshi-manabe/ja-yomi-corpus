@@ -4,10 +4,12 @@ import hashlib
 import json
 import os
 import platform
+import re
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import audit_final_selection as audit
 import collect_selection
@@ -27,6 +29,24 @@ def load_json(path):
     return json.loads(path.read_bytes())
 
 
+def production_chapter_kind(url):
+    legacy = fiction.chapter_kind(url)
+    if legacy:
+        return legacy
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+    except ValueError:
+        return None
+    if parsed.scheme not in ('http','https'):
+        return None
+    if host=='kakuyomu.jp' and re.fullmatch(r'/works/[0-9]+/episodes/[0-9]+/?',parsed.path):
+        return 'kakuyomu-episode'
+    if host=='slib.net' and re.fullmatch(r'/[0-9]+/?',parsed.path):
+        return 'hoshizora-work'
+    return None
+
+
 def url_kinds(reader, group):
     seen = 0
     for row, record in reader.rows(group.number, columns=('url',)):
@@ -34,7 +54,7 @@ def url_kinds(reader, group):
             raise ValueError('Pinned URL projection yielded missing or unordered rows')
         seen += 1
         url = record['url']
-        kind = fiction.chapter_kind(url) if isinstance(url,str) else None
+        kind = production_chapter_kind(url) if isinstance(url,str) else None
         if kind:
             yield row, kind
     if seen != group.rows:
@@ -100,7 +120,7 @@ def frame_identity(path):
         raise ValueError('Production frame does not cover the expected 6,349 groups')
     modules = [Path(__file__), Path(fiction.__file__), Path(source.__file__),
                Path(collect_selection.__file__), Path(manifest.__file__)]
-    plan = {'format':'ja-yomi-chapter-framing-v1','dataset':source.DATASET,'revision':source.REVISION,
+    plan = {'format':'ja-yomi-chapter-framing-v2','dataset':source.DATASET,'revision':source.REVISION,
             'policy':Q5,'frame_recipe':config['frame_recipe'],'source_shards':len(catalog),
             'source_groups':count,'column':'url','python':platform.python_version(),
             'pyarrow':version('pyarrow'),'requests':version('requests'),

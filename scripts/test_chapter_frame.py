@@ -11,6 +11,18 @@ import source_snapshot as source
 
 
 class ChapterFrameTest(unittest.TestCase):
+    def test_expanded_reader_patterns_and_unchanged_historical_counts(self):
+        episode = 'https://kakuyomu.jp/works/123/episodes/456?ref=test'
+        work = 'https://slib.net/123'
+        self.assertEqual(chapter_frame.production_chapter_kind(episode),'kakuyomu-episode')
+        self.assertEqual(chapter_frame.production_chapter_kind(work),'hoshizora-work')
+        self.assertIsNone(chapter_frame.fiction.chapter_kind(episode))
+        self.assertIsNone(chapter_frame.fiction.chapter_kind(work))
+        for url in ('https://kakuyomu.jp/works/123','https://kakuyomu.jp/works/123/reviews/456',
+                    'https://kakuyomu.jp/users/author','https://kakuyomu.jp/works/１２３/episodes/456',
+                    'https://slib.net/123.epub','https://slib.net/a/123','https://slib.net.example/123'):
+            self.assertIsNone(chapter_frame.production_chapter_kind(url))
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
