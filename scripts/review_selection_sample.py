@@ -60,7 +60,7 @@ def main():
     p.add_argument('--frame-seed', type=int, default=2026111921)
     p.add_argument('--draw-seed', type=int, default=2026111922)
     p.add_argument('--count', type=int, default=24, help='Examples per side of the filter')
-    p.add_argument('--method', choices=('strict','consecutive','local_ratio','sandwich','hybrid'), default='hybrid')
+    p.add_argument('--method', choices=('strict','consecutive','local_ratio','sandwich','hybrid','bounded','keyword_screened'), default='hybrid')
     p.add_argument('--display-context', action='store_true', help='Display source text in this private terminal')
     args = p.parse_args()
     frame = audit_frame(args.frame_seed)
