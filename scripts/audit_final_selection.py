@@ -149,6 +149,17 @@ def prior_review_rows(base, settings):
     return historical
 
 
+def additional_final_reservations(settings):
+    if not settings.get("pre_cap_locality"):
+        return set()
+    import tutoring_reuse
+    rows = tutoring_reuse.reserved_rows()
+    if settings.get("pre_cap_line_wrap"):
+        import raspberry_pi_review_reservation
+        rows.update(raspberry_pi_review_reservation.reserved_rows())
+    return rows
+
+
 def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False,additional_exclusions=()):
     group_id,gen=frame_group(shard,settings,final=final,prospective=prospective)
     amount=PROSPECTIVE_PER_SHARD if prospective else PER_SHARD
@@ -518,8 +529,10 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             Path(__file__).with_name('audit_precision_eligibility.py').read_bytes()).hexdigest()
     if final:
         historical=prior_review_rows(base,base_settings)
-        if locality_proof:
-            historical.update(tutoring_reuse.reserved_rows())
+        historical.update(additional_final_reservations(settings))
+        if locality_proof and boundary_proof:
+            import raspberry_pi_review_reservation
+            meta["prior_raspberry_pi_reservation_sha256"] = raspberry_pi_review_reservation.SHA256
         if historical&records.keys():
             raise ValueError('Final rejected frame overlaps an earlier reviewed source row')
         overlap_counts=[]
@@ -709,17 +722,15 @@ def main():
         import register_composition
         register_composition.load_reference()
     config,_=policy(args.base)
-    extra_reservations = ()
     final_settings = policy(args.final)[0] if args.final else {}
     if bool(args.locality_mask) != bool(final_settings.get('pre_cap_locality')):
         p.error('Supply --locality-mask exactly when the final policy includes locality evidence')
     if bool(args.line_wrap_masks) != bool(final_settings.get('pre_cap_line_wrap')):
         p.error('Supply --line-wrap-masks exactly when the final policy includes boundary evidence')
     if args.locality_mask:
-        import tutoring_reuse
         if json.loads((args.locality_mask/'proof.json').read_bytes()) != final_settings['pre_cap_locality']:
             p.error('The locality ledger does not match the supplied final policy')
-        extra_reservations = tutoring_reuse.reserved_rows()
+    extra_reservations = additional_final_reservations(final_settings)
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective,additional_exclusions=extra_reservations)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
                  precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python,

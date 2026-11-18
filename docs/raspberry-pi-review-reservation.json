@@ -1,0 +1,12 @@
+{
+  "first_reserved_row": 19149704,
+  "format": "ja-yomi-verified-device-source-review-v1",
+  "frame_seed": "setup-slug-202611191904",
+  "group": 2595,
+  "precision": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "prior_reviewed_row_sha256": "c5157ad13c765317dde02afee9db0f93799112502033f80f0cd96677b507fea1",
+  "reserved_rows": 32,
+  "shard": 6,
+  "shortlisted_centers": 2,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
