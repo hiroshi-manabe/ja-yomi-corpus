@@ -37,6 +37,18 @@ Challenge cases should cover names, rendaku, numbers and counters, plain and gro
 
 ## Measure errors that never reach review
 
-Use **selected sentences** as the provisional denominator for the 0.05% goal. Count a sentence once if it contains any wrong, missing, spurious or misplaced reading on a span the ordinary workflow never presented for a decision. Another highlighted span in the same sentence does not catch it. Freeze those decisions before the audit. Track final errors after review, unflagged errors as a share of all true errors, reviewer workload, and the coverage of completed annotations as separate quantities. A held sentence remains visible in coverage reporting.
+The 10,000-sentence target sets the size of the benchmark. The **99.95% quality target uses kanji reading correction units (漢字修正単位)**. A unit is an occurrence of a kanji or group of characters whose reading the reviewer can correct as one decision in context.
 
-For a fixed workload and a simple random audit under the binomial model, zero misses in **5,990 target sentences** yields a one-sided 95% upper bound just under 0.05%. With 10,000 representative sentences, one miss qualifies and two exceed that bound. BCCWJ and deliberately difficult sentences serve different populations. Extend the untouched representative set or draw a fresh production audit. A change to the model, selection mix or routing rules needs evidence appropriate to the changed workflow. At one minute per audit, 6,000 take about 100 reviewer-hours across multiple months. [NIST on binomial intervals](https://itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
+| Original text | Correction units | Count |
+| --- | --- | ---: |
+| 持ち上げる | 持 · 上 | 2 |
+| 日本 | 日本 | 1 |
+| 社会保障 | 社会 · 保障 | 2 |
+
+Use these examples to calibrate editorial judgment. Other compounds can admit several reasonable divisions. For each benchmark version, save the chosen groups as source offsets before comparing models. Sudachi B boundaries, ruby rendering and UI clicks can differ from this grouping. Accept equivalent representations that preserve the reading and its attachment. When a grouping is debatable, record it for reconsideration. A revision to the grouping requires rescoring the runs under comparison.
+
+**Missed-error rate = correction units with at least one unflagged reading or ruby error / all eligible reference correction units.** Count each occurrence once in the denominator, including a target for which the system produced nothing. Multiple missed errors within one unit count once. For example, a correct 社会 followed by an incorrect, unflagged 保障 contributes **one miss across two units**. Count a unit as presented only when the reviewer is asked to decide its affected reading or placement. Save that routing decision before the blind audit. If a flagged error survives human review, record it in final error rates. Record spurious ruby entirely outside the defined units, such as ruby on a bare number, as a separate error count.
+
+Report misses, total scored units, excluded or unscorable cases and the grouping version alongside the percentage. Also report the proportion sent to review, final unit accuracy, and the share of sentences containing a miss. Report BCCWJ, representative target material and challenge cases separately.
+
+For a fixed workflow, a simple random sample of **5,990 representative correction units** with zero misses gives a one-sided 95% upper bound just below 0.05% under the binomial model. When auditors sample whole sentences or documents and check all their units, estimate the rate from the unit totals using the sampling weights as needed, and account for clustering when calculating uncertainty. Measure the time to audit a full sentence and the number of units it contributes before budgeting reviewer hours. [NIST on binomial intervals](https://itl.nist.gov/div898/handbook/prc/section2/prc241.htm)

@@ -16,7 +16,7 @@ The existing BCCWJ core is immediately useful for balance. The owner has a kana-
 
 ## Evaluate semi-automatic annotation
 
-Compare dictionary-only readings, an inexpensive API model, a stronger model, and selective second opinions on the same held-out inputs. Treat dictionary-backed rendaku alternatives as a distinct risk even when models agree. Time actual human edits and measure billed tokens before increasing volume. The provisional target is **at most 0.05% of selected sentences containing an erroneous reading that ordinary review never flagged**. Measure residual errors after review separately. Choose the workflow that meets the quality target with the best coverage and throughput inside the two budgets. [Annotation and review](docs/reading-and-review.md) · [Audit design](docs/bccwj-and-benchmark.md#measure-errors-that-never-reach-review)
+Compare dictionary-only readings, an inexpensive API model, a stronger model, and selective second opinions on the same held-out inputs. Treat dictionary-backed rendaku alternatives as a distinct risk even when models agree. The goal is **at most 0.05% of kanji reading correction units with an error that ordinary review never flagged**. The benchmark counts two units in `持ち上げる` (持 and 上), one in `日本`, and two in `社会保障` (社会 and 保障). The benchmark records its grouping so every workflow is scored on the same units. Track final errors after review, reviewer time, API cost and throughput separately. [Annotation and review](docs/reading-and-review.md) · [Audit design](docs/bccwj-and-benchmark.md#measure-errors-that-never-reach-review)
 
 ## Annotation decisions
 
