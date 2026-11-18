@@ -34,7 +34,7 @@ def reserved_rows():
     return set().union(*(sampled_rows(n,g) for n,g in geometry()))
 
 
-def plan(state):
+def eligible_groups(state):
     import audit_literary_ratings as literary
     import audit_spelling_coverage as spelling
     import benchmark_projected_lm as projected
@@ -61,7 +61,6 @@ def plan(state):
     _, parent=audit.policy(polished)
     if policy!=pre.PRECISION:
         raise ValueError('Wrong precision policy')
-    result=[]
     for shard in source.shards()[:SHARDS]:
         n=shard.number
         if not (directory/'provenance'/f'{n:03d}.json').is_file():
@@ -98,8 +97,15 @@ def plan(state):
                 i=bisect.bisect_left(ordered,first)
                 if count>=ROWS and (i==len(ordered) or ordered[i]>=first+count):
                     choices.append((n,g,first,count))
+        yield n, choices
+
+
+def plan(state):
+    result=[]
+    for n,choices in eligible_groups(state):
         rng=random.Random(f'wrap-groups:{source.REVISION}:{GROUP_SEED}:{n}')
         result.extend(sorted(rng.sample(choices,GROUPS)))
+    _, policy=audit.policy(state/'candidate-05-precision/candidates')
     rows=set().union(*(sampled_rows(n,source.Group(g,f,c)) for n,g,f,c in result))
     return dict(revision=source.REVISION,policy=policy,group_seed=GROUP_SEED,row_seed=ROW_SEED,
                 rows_per_group=ROWS,geometry=result,geometry_sha256=pre.fingerprint(result),
