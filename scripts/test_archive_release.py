@@ -105,6 +105,45 @@ class ReleaseTest(unittest.TestCase):
     def test_aozora_companion_round_trip_and_binding(self):
         self.check_companion(external_selection.DEFAULT, 1)
 
+    def test_precision_lineage_requires_its_own_receipts_and_restores_all_three_sources(self):
+        precision = self.root / 'precision'
+        polished = manifest._inventory(self.refined, self.refined_policy, False)
+        precision_policy, selected = self.selection(precision, {
+            'method':'precision_refinement', 'frame_recipe':self.frame, 'base_policy':self.refined_policy}, 1)
+        self.metadata(precision, 'base-policy.json', release._read(self.refined / 'policy.json'))
+        for a, b in zip(polished['shards'], selected['shards'], strict=True):
+            self.metadata(precision, f"provenance/{b['number']:03d}.json", {'base':a, 'refined':b})
+        completion = {'state':'candidate', 'policy_sha256':precision_policy, 'base_policy':self.refined_policy,
+                      'base_inventory_sha256':release._id(polished), 'inventory_sha256':release._id(selected),
+                      'base_sentences':polished['sentences'], 'sentences':selected['sentences'], 'shards':2}
+        package = release._read(external_selection.DEFAULT.with_name('external-selection-v3.json'))
+        final = self.root / 'approved'
+        policy, inventory = self.selection(final, {
+            'method':'limit_identical_surfaces', 'frame_recipe':self.frame, 'base_policy':precision_policy,
+            'base_inventory_sha256':release._id(selected), 'requires_quality_review':True,
+            'requires_inventory_review':True, 'external_selection_sha256':release._id(package)}, 1, companion=package)
+        self.metadata(final, 'base-policy.json', release._read(precision / 'policy.json'))
+        self.metadata(final, 'assembly.json', {'policy_sha256':policy, 'sentences':2, 'base_selections':2})
+        frozen = manifest.freeze(final, policy, review={**self.review, 'policy_sha256':policy,
+                                                       'inventory_sha256':release._id(inventory)})
+        ancestors = [precision, self.refined, self.base]
+        with self.assertRaisesRegex(ValueError, 'Missing refinement completion receipt'):
+            release.publish(final, ancestors, wrangler='fake')
+        self.assertFalse(self.calls)
+        self.metadata(precision, 'refinement.json', completion)
+        receipt = release.publish(final, ancestors, wrangler='fake')
+        for directory in [final, *ancestors]:
+            shutil.rmtree(directory)
+        dest = self.root / 'recovered'
+        restored = release.restore(receipt['key'], dest, wrangler='fake')
+        self.assertEqual(restored['total_sentences'], 5)
+        self.assertEqual(manifest.verify(dest, policy), frozen)
+        self.assertEqual(release._read(dest / 'external-selection.json'), package)
+        self.assertEqual(release._read(dest / 'bases' / precision_policy / 'refinement.json'), completion)
+        self.assertEqual(set(p.name for p in (dest / 'bases').iterdir()),
+                         {precision_policy, self.refined_policy, self.base_policy})
+        self.assertFalse(list((dest / 'bases').rglob('*.sqlite')))
+
     def test_combined_companion_round_trip_and_binding(self):
         self.check_companion(external_selection.DEFAULT.with_name('external-selection-v2.json'), 2)
 

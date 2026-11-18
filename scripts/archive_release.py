@@ -96,8 +96,10 @@ def _check_metadata(policy, metadata, base, is_final):
         if (not base or assembly['policy_sha256'] != policy or assembly['sentences'] != inventory['sentences']
                 or assembly['base_selections'] != base['inventory.json']['sentences']):
             raise ValueError('Assembly totals disagree with the release')
-    if settings.get('method') == 'refine_guarded' or 'refinement.json' in metadata:
-        detail = metadata['refinement.json']
+    if settings.get('method') in {'refine_guarded', 'precision_refinement'} or 'refinement.json' in metadata:
+        detail = metadata.get('refinement.json')
+        if not isinstance(detail, dict):
+            raise ValueError('Missing refinement completion receipt')
         if (not base or detail['base_policy'] != settings['base_policy'] or detail['policy_sha256'] != policy
                 or detail['inventory_sha256'] != _id(inventory)
                 or detail['base_inventory_sha256'] != _id(base['inventory.json'])

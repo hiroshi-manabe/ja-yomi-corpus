@@ -39,7 +39,7 @@ Source text stays in memory during processing. The reader checks exact HTTP rang
 
 ## Review, freeze and replay
 
-Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. Its `policy_sha256` identifies the exact candidate. Include `retained_review`, `rejected_review` and `coverage_review` with findings or references to the evidence. Set `decision` to `accept` only after the findings support using the candidate. Keep examples of excluded private disclosures out of the review file.
+Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. For an assembled candidate, copy both `policy_sha256` and `inventory_sha256` from the final audit report. Include `retained_review`, `rejected_review` and `coverage_review` with findings or references to the evidence. Findings embedded in the review travel with the release. Set `decision` to `accept` only after the findings support using the candidate. Keep examples of excluded private disclosures out of the review file.
 
 ```sh
 python3 -B scripts/selection_manifest.py freeze "$CANDIDATE_DIR" "$POLICY_DIGEST" --review "$QA_JSON"
@@ -64,10 +64,11 @@ To restore, download the policy and shard objects named in the receipts into one
 
 ### Final private R2 release and recovery
 
-Publish the frozen, accepted selection from its project checkout. Supply the complete local directories for each ancestor named by `base_policy`. A selection produced directly from the source needs no `--base`.
+Publish the frozen, accepted selection from its project checkout. For the current assembly, supply the precision candidate (05), the polished candidate (04) and the guarded candidate (02). Each variable below points to that stage's `candidates` directory. For other releases, follow the chain of `base_policy` fields to its source.
 
 ```sh
-python3 scripts/archive_release.py publish "$FINAL" --base "$REFINED" --base "$BASE"
+python3 scripts/archive_release.py publish "$FINAL" \
+  --base "$PRECISION_DIR" --base "$POLISHED_DIR" --base "$GUARDED_DIR"
 ```
 
 The publisher checks the local freeze, review, source catalog, ancestor inventories, assembly totals and each refinement receipt before uploading. It reuses verified snapshots of the final selection, checks their remote bytes and logical contents, and writes the release index last. A retry uses the same content-addressed keys. Local disk space for verification includes one compact shard at a time. The JSON receipt is saved as `$FINAL/r2-archive/<final-policy>/release.receipt.json`. Keep its full `key` independently of the selection directory.
