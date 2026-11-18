@@ -18,3 +18,12 @@ nice -n 12 "$python" -B scripts/line_wrap_mask.py \
 Private `shard-NNN.json` files bind each group's exact encoded q5 block, count and zero-based omitted ordinals to the shard's logical hash and the rule profile. Keep these files in local private storage. A complete `proof.json` binds the entire q5 inventory, per-shard logical and mask hashes, group counts and selection totals. Assembly can publish this small proof. It contains no row identifiers, group-level decisions, excluded ordinals, URLs or passages. The original q5 database and its provenance can regenerate the private masks from the pinned source.
 
 The read-only assembly API is `line_wrap_mask.verify(mask_dir, q5_root, q5_policy_sha, inventory)`. Its proof exposes aggregate totals under `groups`, `upstream`, `excluded` and `remaining`. Inside `open_shard(mask_dir, q5_root, shard, q5_policy_sha)`, `receipt` equals the corresponding public proof entry, `nonempty_groups()` supports private audit draws, and `for_group(group, original_q5_entries)` returns the surviving entries in original order after checking the entire input block. For an already available source context, `flags(parts, hidden, index, source_text)` computes the direct decision.
+
+## Replay of the first completed production shard
+
+A separate source replay reconstructed all original fragment boundaries and privacy decisions on the 44 assessed groups of shard 0. It compared the expected survivors with the actual saved mask in source order. All 22,350 occurrences across the 44,000 source documents agreed, including the 17 marked for omission. This checks the implementation and stored decisions. The blind reviews assess whether the underlying linguistic rule made good choices. [Production shard counts and checksums](line-wrap-production-shard-000.json)
+
+```sh
+python -B scripts/check_line_wrap_mask_parity.py "$PRECISION_DIR" --mask-directory "$MASK_DIR" \
+  --shard 0 --output boundary-shard-000-replay.json
+```

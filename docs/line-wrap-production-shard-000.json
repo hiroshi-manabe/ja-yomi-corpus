@@ -1,0 +1,13 @@
+{
+  "assessed_documents": 44000,
+  "assessed_groups": 44,
+  "mask_root_sha256": "6336c6a4b5648ac3571566569319a75d81ba8dfd589982c773b6b230ef55fc07",
+  "matching_occurrences": 17,
+  "ordinal_mismatches": 0,
+  "policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "profile_sha256": "2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89",
+  "q5_logical_sha256": "d14aedd3c59d325421791d033d7c9ab7042ea102f806d165c43ffb8ad41cc13d",
+  "saved_occurrences": 22350,
+  "shard": 0,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
