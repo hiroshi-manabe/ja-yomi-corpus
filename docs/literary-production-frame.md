@@ -1,6 +1,6 @@
 # Published fiction platforms in the production selection
 
-We compared the original URL column with the saved precision-stage sentence inventory in the first completed shard. Its 44 declared groups comprise 44,000 documents. Thirteen URLs matched mapped publishers. Seven of these pages contributed 18 sentence occurrences before the final cap on duplicate surfaces. [Verified source and selection counts](literary-production-shard-000.json)
+We compared the original URL column with the saved precision-stage sentence inventory in shard 0. Its 44 declared groups comprise 44,000 documents. Thirteen URLs matched mapped publishers. Seven of these pages contributed 18 sentence occurrences before the final cap on duplicate surfaces. [Verified source and selection counts](literary-production-shard-000.json)
 
 | Recognized URL | Source pages | Pages contributing to the precision selection | Selected sentence occurrences |
 | --- | ---: | ---: | ---: |
@@ -8,6 +8,8 @@ We compared the original URL column with the saved precision-stage sentence inve
 | Everystar reader (エブリスタ) | 1 | 1 | 3 |
 | Kakuyomu episode (カクヨム) | 7 | 5 | 13 |
 | Hoshizora Bunko work (星空文庫) | 2 | 0 | 0 |
+
+Counting the numeric work identifiers in these same URLs gave seven distinct Kakuyomu works in the source and five in the precision selection. The two Hoshizora pages were also distinct works. This check establishes title diversity within the platform. It leaves author identity and genre open.
 
 The Kakuyomu publisher page has an episode heading and body under `/works/{number}/episodes/{number}`. Its work landing page has a separate path. Hoshizora publishes a work under a single numeric path, with its author, synopsis and body on the same page. The added URL patterns identify these page types independently of genre and age rating. The earlier 350,000-document study retains its original classifier. [Kakuyomu episode](https://kakuyomu.jp/works/2912051602642898150/episodes/2912051602642920173) · [Hoshizora work](https://slib.net/90053) · [Earlier chapter search](literary-chapter-search.md)
 
