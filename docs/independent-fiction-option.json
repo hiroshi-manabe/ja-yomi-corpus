@@ -1,0 +1,37 @@
+{
+  "title": "月の影踏み地を歩く",
+  "author": "琴里和水",
+  "author_id": "9075",
+  "work_id": "22323",
+  "work_url": "https://slib.net/22323",
+  "first_published": "2013-09-08",
+  "work_updated": "2013-09-18",
+  "rights": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "capture_url": "https://web.archive.org/web/20160714114333id_/http://slib.net:80/22323",
+  "original_bytes": 537804,
+  "html_sha256": "1a7d72df4b12202f243cccd5ce250f9ea8ca86a98abb38d6625cf9df02c17e27",
+  "cdx_sha1_base32": "UD2QOFQ765WUUWXU3BCVFW54DRVYUK4N",
+  "canonical_chapter_prose_sha256": "a04e40d061effbc67cd7d65f870d544c5bf3e16d0f87efd5eb53093518a651f2",
+  "span": {
+    "chapter": 1,
+    "start": 21358,
+    "end": 21380,
+    "byte_start": 50000,
+    "byte_end": 50066,
+    "digest": "c7f315209e64b7f1d57a56a1777601f4",
+    "paragraph_sha256": "6208d6c38701649a8b1ebf1caeca1423d98bc9e9c1c3b4f700f4b5ec45d648bc"
+  },
+  "epub": {
+    "url": "https://slib.net/22323.epub",
+    "epub_sha256": "4bc06ce8faab19eb25c706197594d352bdd9c503c48436af7c22e9042d4149c8",
+    "member": "OEBPS/chapter1.xhtml",
+    "member_sha256": "c28eb52c3c341c6dd53e1899f7920cd46ae4fe8ec5624247e23d87137277f925",
+    "start": 17232,
+    "end": 17254,
+    "byte_start": 43332,
+    "byte_end": 43398,
+    "paragraph_sha256": "e2c5f8a5cdd6a6a1fdd2c5bfdbb0b0186f2f0dde18c914bad2c3cd49293a7a20"
+  },
+  "independent_chapter_url": "https://blove.jp/novel/5258/27193/"
+}
