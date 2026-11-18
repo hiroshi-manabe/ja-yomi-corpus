@@ -21,6 +21,8 @@ The first search used the existing 25 reviewed substitute rows, the six-shard pr
 
 All checked centers were matched to their original Q5 offsets and UTF-8 text digests. Each reviewed page passed the source qualification, whole-source privacy and fragment checks. Before displaying the newly identified tutorial, we reserved its 32-row source neighborhood, verified it was outside its shard’s final rejected-review group and committed the reservation. No other document from the wider URL search was opened for contextual review. [Committed reservation](raspberry-pi-review-reservation.json) · [Aggregate counts and verdicts](raspberry-pi-coverage.json)
 
+An independent replay of **all 267,747 precision occurrences in the first twelve shards**, including pages with opaque URLs, found six selected centers containing the spelling `Raspberry Pi` on five documents and at least four coarse sites. It found two centers with `ラズパイ` on two sites and none with `ラズベリーパイ`. These exact-spelling counts establish support outside the single contextually verified tutorial. They cannot tell whether the other centers give setup instructions. [Complete twelve-shard spelling counts](expressive-precision-first12.json)
+
 ## Replay
 
 From the project root in the pinned Python 3.11.13 environment, use the state directory holding the guarded, polished and precision inventories.
