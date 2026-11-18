@@ -209,6 +209,67 @@ class ReleaseTest(unittest.TestCase):
             self.publish()
         self.assertFalse(self.calls)
 
+    def test_corroborated_locality_totals_survive_restore_and_reject_false_net_omissions(self):
+        import locality_mask
+
+        original = manifest._inventory(self.refined, self.refined_policy, False)
+        shards = [{
+            "number": i, "logical_sha256": row["logical_sha256"], "scanned_occurrences": 1,
+            "localized_introduction": 1 - i, "repeated_later_promotion": 0,
+            "matched_occurrences": 1 - i, "entries_sha256": "c" * 64 if not i else locality_mask.digest([])
+        } for i, row in enumerate(original["shards"])]
+        proof = {
+            "format": locality_mask.FORMAT, "source": source.REVISION, "policy": self.refined_policy,
+            "shards": 2, "inventory_sha256": release._id(original), "registry_sha256": locality_mask.REGISTRY_SHA,
+            "postal_zip_sha256": locality_mask.ZIP_SHA, "surface_index_sha256": locality_mask.INDEX_SHA,
+            "implementation_sha256": locality_mask.software(), "scanned": 2, "scanned_groups": 2,
+            "shortlist_documents": 1, "shortlist_occurrences": 1, "matched_occurrences": 1,
+            "verified": {"public_shortlist_documents": 1, "localized_introduction": 1, "repeated_later_promotion": 0},
+            "shard_receipt_root": release._id([r["logical_sha256"] for r in shards]),
+            "entries_sha256": release._id([r["entries_sha256"] for r in shards]),
+            "shard_summaries": shards, "includes_reserved_groups": True,
+        }
+        final = self.root / "campaign-final"
+        settings = {"method": "limit_identical_surfaces", "source": source.REVISION, "frame_recipe": self.frame,
+                    "base_policy": self.refined_policy, "base_inventory_sha256": release._id(original),
+                    "pre_cap_locality": proof, "pre_cap_locality_overlap_by_shard": [0, 0], "requires_quality_review": True}
+        policy = manifest.initialize(final, settings)
+        for shard in self.shards:
+            group = source.Group(0, shard.first_row, 2)
+            kept = [manifest.Entry.from_text(shard.first_row, 0, 3, "雪だ。")] if shard.number else []
+            with manifest.ShardManifest(final, shard, policy) as saved:
+                saved.write_group(group, kept, visited_rows=2)
+        assembly = {"policy_sha256": policy, "sentences": 1, "base_selections": 2, "complete_shards": 2,
+                    "supplemental_entries": 0, "copies_omitted": 0, "eligible_with_supplements": 1,
+                    "locality_gross_excluded": 1, "locality_boundary_overlap": 0, "locality_excluded": 1,
+                    "q5_after_pre_cap_filters": 1, "pre_cap_locality_sha256": release._id(proof)}
+        self.metadata(final, "assembly.json", assembly)
+        self.metadata(final, "base-policy.json", release._read(self.refined / "policy.json"))
+        manifest.freeze(final, policy, review={**self.review, "policy_sha256": policy})
+        with patch.object(locality_mask, "PRECISION", self.refined_policy):
+            published = release.publish(final, [self.refined, self.base], wrangler="fake")
+            restored = self.root / "campaign-restored"
+            receipt = release.restore(published["key"], restored, wrangler="fake")
+            self.assertEqual(receipt["sentences"], 1)
+            self.assertEqual(release._read(restored / "assembly.json"), assembly)
+            self.assertFalse(list(restored.rglob("shard-000.json")))
+            original_read = release._read
+            def inconsistent_metadata(path):
+                data = original_read(path)
+                if path.name == "metadata.json" and "assembly.json" in data:
+                    data["assembly.json"]["locality_excluded"] = 0
+                return data
+            invalid = self.root / "campaign-corrupt"
+            with patch.object(release, "_read", side_effect=inconsistent_metadata):
+                with self.assertRaisesRegex(ValueError, "assembly counts"):
+                    release.restore(published["key"], invalid, wrangler="fake")
+            self.assertFalse(invalid.exists())
+            self.metadata(final, "assembly.json", dict(assembly, locality_excluded=0))
+            self.calls.clear()
+            with self.assertRaisesRegex(ValueError, "assembly counts"):
+                release.publish(final, [self.refined, self.base], wrangler="fake")
+            self.assertFalse(self.calls)
+
     def test_corrupt_object_and_wrong_index_digest_never_expose_partial_restore(self):
         receipt = self.publish()
         shard = next(self.remote.rglob('*.sqlite'))

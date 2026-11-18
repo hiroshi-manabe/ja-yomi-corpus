@@ -99,7 +99,7 @@ def _check_metadata(policy, metadata, base, is_final):
         if (not base or assembly['policy_sha256'] != policy or assembly['sentences'] != inventory['sentences']
                 or assembly['base_selections'] != base['inventory.json']['sentences']):
             raise ValueError('Assembly totals disagree with the release')
-        assemble_selection.verify_line_wrap_binding(settings, base['inventory.json'],
+        assemble_selection.verify_pre_cap_binding(settings, base['inventory.json'],
                                                     final_inventory=inventory, assembly=assembly)
     if settings.get('method') in {'refine_guarded', 'precision_refinement'} or 'refinement.json' in metadata:
         detail = metadata.get('refinement.json')

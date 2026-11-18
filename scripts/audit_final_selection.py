@@ -149,7 +149,7 @@ def prior_review_rows(base, settings):
     return historical
 
 
-def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
+def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False,additional_exclusions=()):
     group_id,gen=frame_group(shard,settings,final=final,prospective=prospective)
     amount=PROSPECTIVE_PER_SHARD if prospective else PER_SHARD
     with source.open_shard(shard,read_ahead=0) as reader:
@@ -158,7 +158,7 @@ def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
         if final:
             from line_wrap_enriched_frame import reserved_by_shard
             excluded=excluded|precision_smoke_rows(shard,group,settings,forbidden)|reviewed_substitute_rows()
-            excluded=excluded.union(reserved_by_shard().get(shard.number, ()))
+            excluded=excluded.union(reserved_by_shard().get(shard.number, ()), additional_exclusions)
         available=[r for r in range(group.first_row,group.first_row+group.rows) if r not in excluded]
         rows=set(gen.sample(available,min(amount,len(available))))
         records={r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}
@@ -167,10 +167,12 @@ def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
     return shard.number,group,records
 
 
-def fetch_frame(settings, workers=4, *, final=False,prospective=False):
+def fetch_frame(settings, workers=4, *, final=False,prospective=False,additional_exclusions=()):
     forbidden=bounded_tuning_rows() if (final or prospective) else set()
+    if additional_exclusions and not final:
+        raise ValueError("Additional final reservations only apply to the assembled release")
     def fetch(shard):
-        return read_audit_shard(shard,settings,forbidden,final=final,prospective=prospective)
+        return read_audit_shard(shard,settings,forbidden,final=final,prospective=prospective,additional_exclusions=additional_exclusions)
     docs,geometry={},{}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for number,group,items in pool.map(fetch,source.shards()):
@@ -322,10 +324,11 @@ def validate_precision_chain(refinement,precision,directory):
     return digest
 
 
-def verified_line_wrap_exclusions(mask_dir, precision, precision_hash, final, proof):
+def verified_line_wrap_exclusions(mask_dir, precision, precision_hash, final, proof, *, inventory=None):
     """Check each saved veto against the actual precision and final inventories."""
     import line_wrap_mask
-    inventory = manifest._inventory(precision, precision_hash, False)
+    if inventory is None:
+        inventory = manifest._inventory(precision, precision_hash, False)
     if line_wrap_mask.verify(mask_dir, precision, precision_hash, inventory) != proof:
         raise ValueError('Line-wrap evidence differs from the final policy')
     _, final_hash = policy(final)
@@ -346,7 +349,7 @@ def verified_line_wrap_exclusions(mask_dir, precision, precision_hash, final, pr
     return rejected
 
 
-def disposition(span,qualified,capped,source_quality,precision_quality,line_wrap=False):
+def disposition(span,qualified,capped,source_quality,precision_quality,line_wrap=False,locality=False):
     if span not in qualified:
         return 'quality_excluded'
     if span not in capped:
@@ -357,11 +360,13 @@ def disposition(span,qualified,capped,source_quality,precision_quality,line_wrap
         return 'precision_quality_excluded'
     if line_wrap:
         return 'line_wrap_excluded'
+    if locality:
+        return 'locality_excluded'
     return 'identical_surface_omitted'
 
 
 def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120,prospective=False,
-           precision=None,precision_rules=None,precision_model=None,precision_python=None,line_wrap_masks=None):
+           precision=None,precision_rules=None,precision_model=None,precision_python=None,line_wrap_masks=None,locality_mask=None):
     if final and prospective:
         raise ValueError("Use a separate final and prospective review")
     base_settings,base_hash=policy(base)
@@ -408,12 +413,27 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
     inspected_supplements=set()
     settings = policy(final)[0] if final else {}
     boundary_proof = settings.get('pre_cap_line_wrap')
+    locality_proof = settings.get('pre_cap_locality')
     if bool(boundary_proof) != bool(line_wrap_masks) or (boundary_proof and not precision):
         raise ValueError('The boundary-screened final selection requires its precision input and verified line-wrap masks')
+    if bool(locality_proof) != bool(locality_mask) or (locality_proof and not precision):
+        raise ValueError('The locality-screened final selection requires its matching precision inventory and locality mask')
+    if locality_proof or boundary_proof:
+        original_inventory = manifest._inventory(precision, precision_hash, False)
     boundary_omissions = set()
     if boundary_proof:
         import line_wrap_mask
-        boundary_omissions = verified_line_wrap_exclusions(line_wrap_masks, precision, precision_hash, final, boundary_proof)
+        boundary_omissions = verified_line_wrap_exclusions(line_wrap_masks, precision, precision_hash, final, boundary_proof,
+                                                            inventory=original_inventory)
+    locality_omissions = set()
+    if locality_proof:
+        import assemble_selection
+        import audit_locality_selection
+        import tutoring_reuse
+        assemble_selection.verify_pre_cap_binding(settings, original_inventory, assembly=json.loads((final/'assembly.json').read_bytes()))
+        locality_rules = tutoring_reuse.load_registry()
+        locality_omissions = audit_locality_selection.verified_omissions(locality_mask, precision, precision_hash, final,
+                locality_proof, boundary_omissions, settings['pre_cap_locality_overlap_by_shard'], inventory=original_inventory)
     if final:
         stage_settings,_=policy(pre_cap) if pre_cap else ({},None)
         if (settings.get('method')!='limit_identical_surfaces' or not pre_cap
@@ -459,8 +479,16 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
         removed_by_boundary = set()
         if boundary_proof:
             removed_by_boundary = {(e.start,e.end) for e in precision_entries.get(row,[]) if e in boundary_omissions}
+        removed_by_locality = set()
+        if locality_proof:
+            direct_locality = tutoring_reuse.matched_spans(rec, locality_rules)
+            removed_by_locality = {(e.start,e.end) for e in precision_entries.get(row,[]) if e in locality_omissions}
         for i,p in enumerate(parts):
             span=(p.start,p.end)
+            if locality_proof and (span in precision_quality or span in kept):
+                matched = span in direct_locality
+                if matched != (span in removed_by_locality) or (matched and span in kept):
+                    raise ValueError('Original locality occurrence differs from the recorded decision')
             if boundary_proof and (span in precision_quality or span in kept):
                 flagged = line_wrap_mask.flags(parts,hidden,i,text)
                 if flagged != (span in removed_by_boundary) or (flagged and span in kept):
@@ -470,7 +498,7 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             elif i in hidden:
                 continue
             else:
-                pools[disposition(span,qualified,capped,source_quality,precision_quality,span in removed_by_boundary)].append((row,i))
+                pools[disposition(span,qualified,capped,source_quality,precision_quality,span in removed_by_boundary,span in removed_by_locality)].append((row,i))
     draw_seed=FINAL_DRAW_SEED if final else (PROSPECTIVE_DRAW_SEED if prospective else DRAW_SEED)
     chosen={name:random_draw(pools[name],n,draw_seed+offset) for offset,(name,n) in enumerate(
         [('quality_excluded',40 if prospective else 48),('document_cap_omitted',0 if prospective else 36),
@@ -490,6 +518,8 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             Path(__file__).with_name('audit_precision_eligibility.py').read_bytes()).hexdigest()
     if final:
         historical=prior_review_rows(base,base_settings)
+        if locality_proof:
+            historical.update(tutoring_reuse.reserved_rows())
         if historical&records.keys():
             raise ValueError('Final rejected frame overlaps an earlier reviewed source row')
         overlap_counts=[]
@@ -512,6 +542,13 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             meta['global_line_wrap_draw'] = {'total_omitted': len(boundary_omissions),
                 'eligible_after_prior_review': len(eligible), 'draw_seed': boundary_seed,
                 'proof_sha256': hashlib.sha256(manifest.canonical(boundary_proof)).hexdigest()}
+        if locality_proof:
+            sampled, summary = audit_locality_selection.draw(locality_omissions, boundary_omissions,
+                    historical, FINAL_DRAW_SEED + 22000)
+            global_panels['locality_excluded'] = sampled
+            meta['global_locality_draw'] = dict(summary, proof_sha256=hashlib.sha256(manifest.canonical(locality_proof)).hexdigest(),
+                    prior_campaign_reservation_sha256=hashlib.sha256(tutoring_reuse.REGISTRY.with_name('tutoring-reuse-reservation.json').read_bytes()).hexdigest())
+            meta['audit_rule_hashes']['audit_locality_selection.py'] = hashlib.sha256(Path(audit_locality_selection.__file__).read_bytes()).hexdigest()
         requested = {e.row for panel in global_panels.values() for e in panel}
         data=load_spans(requested-set(records))
         data.update({r:records[r] for r in requested if r in records})
@@ -520,6 +557,7 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             screening=precision_replay(precision,precision_rules,precision_model,precision_python,data,{})
             retained_precision_held={row for row,(held,_) in screening.items() if held}
         by_row={}
+        global_locality_spans={}
         for panel, members in global_panels.items():
             chosen[panel] = []
             for e in members:
@@ -539,6 +577,12 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
                 index=positions[e.start,e.end]
                 if boundary_proof and line_wrap_mask.flags(parts,raw_hidden,index,rec['text']) != (panel=='line_wrap_excluded'):
                     raise ValueError('Global review center does not reproduce its original boundary decision')
+                if locality_proof:
+                    if e.row not in global_locality_spans:
+                        global_locality_spans[e.row] = tutoring_reuse.matched_spans(rec, locality_rules)
+                    matched = (e.start,e.end) in global_locality_spans[e.row]
+                    if matched != (e in locality_omissions) or (panel=='locality_excluded' and not matched) or (panel=='retained' and matched):
+                        raise ValueError('Global review center does not reproduce the original locality decision')
                 chosen[panel].append((e.row,index))
         meta.update(retained_population='FineWeb2 Japanese training occurrences including verified in-source supplements',
                     external_stratum=external_population(final,settings,inventory),
@@ -644,10 +688,11 @@ def main():
     p.add_argument('--precision-model',type=Path,help='Optional pinned second-stage model assets')
     p.add_argument('--precision-python',type=Path,help='Interpreter for the second-stage archive')
     p.add_argument('--line-wrap-masks',type=Path,help='Verified private omission masks for an assembly with the line-wrap screen')
+    p.add_argument('--locality-mask',type=Path,help='Verified private occurrence ledger for the corroborated locality campaign')
     p.add_argument('--stage-python',type=Path,help='Interpreter containing the pinned qualified-stage dependency versions')
     p.add_argument('--prospective',action='store_true',help='Draw a separate prospective frame, leaving final QA unopened')
     p.add_argument('--retained-count',type=int,default=120)
-    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded','line_wrap_excluded'))
+    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded','line_wrap_excluded','locality_excluded'))
     p.add_argument('--blind-review',action='store_true',help='Review mixed retained and rejected contexts in one paged local session')
     p.add_argument('--registers',action='store_true',help='After blind quality review, label the writing form and topics of the usable centers in memory')
     p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
@@ -664,10 +709,21 @@ def main():
         import register_composition
         register_composition.load_reference()
     config,_=policy(args.base)
-    records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective)
+    extra_reservations = ()
+    final_settings = policy(args.final)[0] if args.final else {}
+    if bool(args.locality_mask) != bool(final_settings.get('pre_cap_locality')):
+        p.error('Supply --locality-mask exactly when the final policy includes locality evidence')
+    if bool(args.line_wrap_masks) != bool(final_settings.get('pre_cap_line_wrap')):
+        p.error('Supply --line-wrap-masks exactly when the final policy includes boundary evidence')
+    if args.locality_mask:
+        import tutoring_reuse
+        if json.loads((args.locality_mask/'proof.json').read_bytes()) != final_settings['pre_cap_locality']:
+            p.error('The locality ledger does not match the supplied final policy')
+        extra_reservations = tutoring_reuse.reserved_rows()
+    records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective,additional_exclusions=extra_reservations)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
                  precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python,
-                 line_wrap_masks=args.line_wrap_masks)
+                 line_wrap_masks=args.line_wrap_masks,locality_mask=args.locality_mask)
     if args.show:
         show(state,args.show)
     register_codes=None
