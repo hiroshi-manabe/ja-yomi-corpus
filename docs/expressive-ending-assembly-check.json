@@ -1,0 +1,14 @@
+{
+  "coarse_sites": 30,
+  "confirmed_upstream_omissions": 34,
+  "documents": 33,
+  "precision_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "source_groups": 23,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "supplement_sha256": "ff4bf2f19388cc7d7b7880b348c2a3cbd725f7b1161fb2899b077d467b14789a",
+  "upstream_plus_additions_sentences_per_document_histogram": {
+    "2": 12,
+    "3": 8,
+    "4": 13
+  }
+}
