@@ -9,6 +9,7 @@ from unittest.mock import patch
 import archive_checkpoint
 import archive_release as release
 import collect_selection
+import external_selection
 import selection_manifest as manifest
 import source_snapshot as source
 
@@ -47,8 +48,10 @@ class ReleaseTest(unittest.TestCase):
                        'retained_review':'quality', 'rejected_review':'loss', 'coverage_review':'register audit'}
         self.frozen = manifest.freeze(self.final, self.policy, review=self.review)
 
-    def selection(self, directory, recipe, count):
+    def selection(self, directory, recipe, count, *, companion=None):
         policy = manifest.initialize(directory, recipe)
+        if companion is not None:
+            self.metadata(directory, 'external-selection.json', companion)
         for s in self.shards:
             with manifest.ShardManifest(directory, s, policy) as m:
                 entries = [manifest.Entry.from_text(s.first_row+i, 0, 3, '雪だ。') for i in range(count)]
@@ -98,6 +101,33 @@ class ReleaseTest(unittest.TestCase):
         self.assertFalse(list((restored / 'bases').rglob('*.sqlite')))
         with self.assertRaises(FileExistsError):
             release.restore(receipt['key'], restored, wrangler='fake')
+
+    def test_external_companion_round_trip_and_binding(self):
+        package = release._read(external_selection.DEFAULT)
+        directory = self.root / 'external'
+        recipe = {'frame_recipe': self.frame, 'requires_quality_review': True,
+                  'external_selection_sha256': release._id(package)}
+        policy, _ = self.selection(directory, recipe, 1, companion=package)
+        frozen = manifest.freeze(directory, policy, review={**self.review, 'policy_sha256': policy})
+        receipt = release.publish(directory, wrangler='fake')
+        shutil.rmtree(directory)
+        dest = self.root / 'recovered'
+        result = release.restore(receipt['key'], dest, wrangler='fake')
+        self.assertEqual(result['external_sources'], 1)
+        self.assertEqual(result['external_sentences'], 1)
+        self.assertEqual(result['total_sentences'], 3)
+        self.assertEqual(release._read(dest / 'external-selection.json'), package)
+        self.assertEqual(manifest.verify(dest, policy), frozen)
+        self.calls.clear()
+        self.metadata(dest, 'external-selection.json', {**package, 'works': []})
+        with self.assertRaisesRegex(ValueError, 'External selection'):
+            release.publish(dest, wrangler='fake')
+        self.metadata(self.final, 'external-selection.json', package)
+        with self.assertRaisesRegex(ValueError, 'External selection'):
+            self.publish()
+        with self.assertRaisesRegex(ValueError, 'ancestor'):
+            release._metadata_name('external-selection.json', final=False)
+        self.assertFalse(self.calls)
 
     def test_bad_local_lineage_and_incomplete_final_never_upload(self):
         with self.assertRaisesRegex(ValueError, 'Missing'):

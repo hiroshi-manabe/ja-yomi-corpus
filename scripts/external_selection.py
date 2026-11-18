@@ -1,0 +1,140 @@
+"""Verify the separate, source-relative selection of reviewed Aozora literary prose."""
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from selection_manifest import canonical
+
+
+FORMAT = 'ja-yomi-aozora-selection-v1'
+MIRROR = 'tknf/aozorabunko'
+REVISION = 'e15e8593ab4a17ff97c42f6bd795f9c5ef4b0e5b'
+CATALOG = 'index_pages/list_person_all_extended_utf8.zip'
+CATALOG_HASH = 'e1862029f8673fe54f592e9142271ac431fddd99469dfea39a9062716983a6f7'
+DEFAULT = Path(__file__).resolve().parents[1] / 'docs' / 'external-selection.json'
+# The digest covers the exact work, approved spans, context, credits and review findings.
+# A new span or new edition needs its own source review before being accepted.
+REVIEWED = {'000090': 'be21cb5278c43f485f83081aa0e3bec2b0755ea95fd5192611d374ad9dfa9f9f'}
+
+
+def _sha(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def _download(path):
+    with urllib.request.urlopen(f'https://raw.githubusercontent.com/{MIRROR}/{REVISION}/{path}', timeout=60) as response:
+        return response.read(4_000_001)
+
+
+def _member(fetch, path, expected, name, limit):
+    packed = fetch(path)
+    if _sha(packed) != expected:
+        raise ValueError(f'Archive digest differs for {path}')
+    with zipfile.ZipFile(io.BytesIO(packed)) as archive:
+        if archive.namelist() != [name] or archive.getinfo(name).file_size > limit:
+            raise ValueError(f'Unexpected ZIP member in {path}')
+        return archive.read(name)
+
+
+def _check_span(raw, source, span):
+    start, end = span['start'], span['end']
+    left, right = span['byte_start'], span['byte_end']
+    if not (0 < start < end <= len(source) and 0 < left < right <= len(raw)):
+        raise ValueError('Span outside original member')
+    surface = source[start:end]
+    # Strict decoding without newline translation or stripping any Aozora markup.
+    if (raw[:left].decode('shift_jis') != source[:start]
+            or raw[left:right].decode('shift_jis') != surface
+            or hashlib.blake2b(surface.encode(), digest_size=16).hexdigest() != span['digest']):
+        raise ValueError('Original byte or character coordinates disagree with the reviewed sentence')
+    if (source[start - 1] not in '。\n　' or not surface.endswith('。')
+            or re.search(r'[。！？\s｜《》［］※]', surface[:-1])):
+        raise ValueError('Span is not one intact unmarked sentence')
+    lo = source.rfind('\n', 0, start) + 1
+    hi = source.find('\r\n', end)
+    if hi < 0 or _sha(source[lo:hi].encode()) != span['paragraph_sha256']:
+        raise ValueError('Surrounding paragraph differs from the reviewed passage')
+    return surface
+
+
+def _replay(data, fetch):
+    records = {w['work_id']: w for w in data['works']}
+    catalog = _member(fetch, CATALOG, CATALOG_HASH, 'list_person_all_extended_utf8.csv', 32_000_000)
+    rows = csv.DictReader(io.TextIOWrapper(io.BytesIO(catalog), encoding='utf-8-sig', newline=''))
+    found = set()
+    resolved = []
+    for row in rows:
+        key = row['作品ID']
+        if key not in records:
+            continue
+        work = records[key]
+        path = f"cards/{work['author_id']}/files/{work['zip_name']}"
+        if (key in found or row['人物ID'] != work['author_id']
+                or row['テキストファイルURL'] != f'https://www.aozora.gr.jp/{path}'
+                or any(row[field] != value for field, value in work['bibliography'].items())
+                or row['作品著作権フラグ'] != 'なし' or row['人物著作権フラグ'] != 'なし'):
+            raise ValueError('Unexpected rights, credit, edition or contributor in the pinned Aozora catalogue')
+        raw = _member(fetch, path, work['zip_sha256'], work['member'], 2_000_000)
+        if _sha(raw) != work['member_sha256']:
+            raise ValueError('Whole-work digest has changed')
+        original = raw.decode('shift_jis')
+        for span in work['spans']:
+            surface = _check_span(raw, original, span)
+            resolved.append({'origin': 'aozora', 'work_id': key, 'start': span['start'],
+                             'end': span['end'], 'digest': span['digest'], 'surface': surface})
+        found.add(key)
+    if found != set(records):
+        raise ValueError('Work missing from pinned Aozora catalogue')
+    return resolved
+
+
+def verify(data, *, replay=False):
+    """Check registered reviews offline. With replay, verify the catalogue and the complete original source."""
+    if (not isinstance(data, dict) or set(data) != {'format', 'mirror', 'revision', 'catalog', 'catalog_sha256', 'works'}
+            or data['format'] != FORMAT or data['mirror'] != MIRROR or data['revision'] != REVISION
+            or data['catalog'] != CATALOG or data['catalog_sha256'] != CATALOG_HASH
+            or not isinstance(data['works'], list) or not data['works']):
+        raise ValueError('Unrecognized external source snapshot')
+    ids = set()
+    count = 0
+    for work in data['works']:
+        key = work.get('work_id') if isinstance(work, dict) else None
+        if not isinstance(key, str) or key in ids or _sha(canonical(work)) != REVIEWED.get(key):
+            raise ValueError('Duplicate or unreviewed external source, edition or sentence')
+        ids.add(key)
+        count += len(work['spans'])
+    if replay:
+        _replay(data, _download)
+    return {'sources': len(ids), 'sentences': count}
+
+
+def resolve(data):
+    """Recover accepted surfaces for annotation, verifying both source files first."""
+    verify(data)
+    return _replay(data, _download)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('manifest', type=Path, nargs='?', default=DEFAULT)
+    parser.add_argument('--replay', action='store_true', help='Fetch and verify pinned public source and catalogue')
+    parser.add_argument('--show', action='store_true', help='Replay and display accepted sentences for annotation')
+    args = parser.parse_args()
+    data = json.loads(args.manifest.read_bytes())
+    if args.show:
+        for row in resolve(data):
+            print(json.dumps(row, ensure_ascii=False))
+        return
+    result = verify(data, replay=args.replay)
+    print(json.dumps({**result, 'external_selection_sha256': _sha(canonical(data)), 'replayed': args.replay}))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,56 @@
+{
+  "format": "ja-yomi-aozora-selection-v1",
+  "mirror": "tknf/aozorabunko",
+  "catalog": "index_pages/list_person_all_extended_utf8.zip",
+  "revision": "e15e8593ab4a17ff97c42f6bd795f9c5ef4b0e5b",
+  "catalog_sha256": "e1862029f8673fe54f592e9142271ac431fddd99469dfea39a9062716983a6f7",
+  "works": [
+    {
+      "work_id": "000090",
+      "author_id": "000879",
+      "zip_name": "90_ruby_1292.zip",
+      "zip_sha256": "72d0d7dc6bd19b81f2fcf3353e791e36f176ac764802f18818f64f59cb46a21e",
+      "member": "koshoku.txt",
+      "member_sha256": "a3c33d5a9c6a70fdfd0426167679c47cb3aa4d08ba369003cc3c737f520fdca6",
+      "bibliography": {
+        "作品名": "好色",
+        "初出": "「改造」1921（大正10）年10月",
+        "分類番号": "NDC 913",
+        "文字遣い種別": "新字旧仮名",
+        "作品著作権フラグ": "なし",
+        "人物著作権フラグ": "なし",
+        "姓": "芥川",
+        "名": "竜之介",
+        "役割フラグ": "著者",
+        "没年月日": "1927-07-24",
+        "底本名1": "現代日本文学大系　43　芥川龍之介集",
+        "底本出版社名1": "筑摩書房",
+        "入力に使用した版1": "1968（昭和43）年8月25日初版第1刷",
+        "入力者": "j.utiyama",
+        "校正者": "かとうかおり",
+        "公開日": "1999-01-19",
+        "テキストファイル最終更新日": "2004-03-01",
+        "テキストファイル符号化方式": "ShiftJIS"
+      },
+      "review": {
+        "whole_work_privacy": "accepted-historical-fiction",
+        "posting_and_reference": "aozora-work-90-and-kci-ART001520103",
+        "genre": "historical-Japanese-literary-fiction-of-adult-desire",
+        "passage": "nonexplicit-narration-in-3-rainy-night",
+        "judgment": "source-and-passage-reviewed-2026-11-19",
+        "rights": "public-domain-in-Japan",
+        "bibliography_attribution": "Aozora Bunko (selected catalogue fields, CC BY 4.0)"
+      },
+      "spans": [
+        {
+          "start": 7305,
+          "end": 7338,
+          "byte_start": 14270,
+          "byte_end": 14336,
+          "digest": "56e6ecd325bdc53f0d6b126fbec4c284",
+          "paragraph_sha256": "2364b5c03b5c708d1fe996bb487296adf766251c9a84046eda1d79fcbf0f40da"
+        }
+      ]
+    }
+  ]
+}

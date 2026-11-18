@@ -12,6 +12,7 @@ from pathlib import Path
 
 import archive_candidate
 import archive_checkpoint
+import external_selection
 import selection_manifest as manifest
 import source_snapshot as source
 
@@ -21,7 +22,7 @@ BUCKET = archive_candidate.BUCKET
 HEX = r'[0-9a-f]{64}'
 RELEASE_KEY = re.compile(rf'releases/({HEX})/({HEX})/release\.json')
 NAMES = {'policy.json', 'base-policy.json', 'freeze.json', 'quality-review.json', 'assembly.json',
-         'supplements.json', 'refinement.json', 'inventory.json'}
+         'supplements.json', 'external-selection.json', 'refinement.json', 'inventory.json'}
 
 
 def _id(value):
@@ -108,6 +109,16 @@ def _check_metadata(policy, metadata, base, is_final):
                 raise ValueError('Per-shard refinement provenance differs')
     if is_final and 'supplement_sha256' in settings and _id(metadata['supplements.json']) != settings['supplement_sha256']:
         raise ValueError('Final supplementation evidence differs from policy')
+    if is_final:
+        companion = metadata.get('external-selection.json')
+        binding = settings.get('external_selection_sha256')
+        if 'external-selection.json' in metadata or 'external_selection_sha256' in settings:
+            if not isinstance(companion, dict) or _id(companion) != binding:
+                raise ValueError('External selection is missing or differs from the final policy')
+            counts = external_selection.verify(companion)
+            if (inventory.get('external_sources') != counts['sources'] or inventory.get('external_sentences') != counts['sentences']
+                    or inventory.get('total_sentences') != inventory['sentences'] + counts['sentences']):
+                raise ValueError('External selection and final inventory counts disagree')
     for value in metadata.values():
         _validate_metadata(value)
 
@@ -129,7 +140,7 @@ def _collect(final, bases):
         # intermediate coordinate lists could point to later-withheld material.
         optional = {'base-policy.json', 'assembly.json', 'refinement.json'}
         if is_final:
-            optional.update(('freeze.json', 'supplements.json', 'quality-review.json'))
+            optional.update(('freeze.json', 'supplements.json', 'quality-review.json', 'external-selection.json'))
         for name in optional:
             if (directory / name).is_file():
                 group[name] = _read(directory / name)
@@ -162,7 +173,7 @@ def _receipt(obj, prefix, name):
 def _metadata_name(name, *, final):
     if name not in NAMES and not re.fullmatch(r'provenance/[0-9]{3}\.json', name):
         raise ValueError('Invalid release metadata path')
-    if not final and name in {'supplements.json', 'quality-review.json', 'freeze.json'}:
+    if not final and name in {'supplements.json', 'quality-review.json', 'freeze.json', 'external-selection.json'}:
         raise ValueError('Unexpected ancestor coordinate or review metadata')
 
 
@@ -260,7 +271,10 @@ def restore(key, destination, *, wrangler=None):
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(destination)
         os.rename(final, destination)
-    return {'directory': str(destination), 'policy_sha256': policy, 'sentences': groups[policy]['inventory.json']['sentences']}
+    inventory = groups[policy]['inventory.json']
+    counts = {name: inventory[name] for name in ('sentences', 'external_sources', 'external_sentences', 'total_sentences')
+              if name in inventory}
+    return {'directory': str(destination), 'policy_sha256': policy, **counts}
 
 
 def main():
