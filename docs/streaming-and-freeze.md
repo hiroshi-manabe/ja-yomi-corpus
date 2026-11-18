@@ -82,14 +82,14 @@ Recovery verifies the index hash, every object's byte count and SHA-256, the com
 
 ## Freeze web and literary selections together
 
-Run assembly after the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The Aozora selection contains one independently published sentence. Its own manifest identifies the edition, source bytes and sentence offsets. [Spelling search](reference-spelling-survey.md) · [Literary source and retrieval](external-literary-selection.md)
+Run assembly after the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The external selection contains two sentences from two authors. One comes from a 1921 short story in Aozora Bunko and one from a 2019 adult romance released by its author under CC0. Their manifest identifies both editions, source bytes and sentence offsets. [Spelling search](reference-spelling-survey.md) · [Historical literary source](external-literary-selection.md) · [Contemporary literary source](contemporary-literary-selection.md)
 
 ```sh
 python3 scripts/assemble_selection.py "$POLISHED_DIR" "$FINAL_DIR" --max-identical 3 \
   --supplements docs/genre-supplements.json \
   --supplements docs/qualified-topic-supplements.json \
   --supplements docs/spelling-supplements.json \
-  --external-selection docs/external-selection.json
+  --external-selection docs/external-selection-v2.json
 ```
 
-Use the project's Python 3.11.13 environment with PyArrow and Requests for source replay. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive against the catalogue and the original bytes. The policy includes a content digest for the entire Aozora selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the Aozora count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.
+Use the project's Python 3.11.13 environment with PyArrow and Requests for source replay. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive and the contemporary work’s archived publication against their source and rights receipts. The policy includes a content digest for the entire external selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the external count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.
