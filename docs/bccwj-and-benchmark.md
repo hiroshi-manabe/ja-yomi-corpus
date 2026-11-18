@@ -38,7 +38,7 @@ For the kanji count, take the original-text field once per unique original start
 
 ### A weighted reference for FineWeb2
 
-Keep every core sentence and give each occurrence a weight when computing the reference distributions. As a first comparison, give white-paper and newspaper sentences half weight and the other four registers full weight. This preserves the relative influence of the other registers. The factor of one half is a trial editorial choice. A second comparison weights all six registers to reproduce their relative short-unit word volumes in the full BCCWJ1. The two choices have different consequences for text that a reader encounters.
+The provisional reference for FineWeb2 gives white papers and newspapers a weight of **0.5** and the other four registers a weight of **1.0**. Keep every core sentence. The weights apply when computing the reference distributions. The comparison below also shows the effect of weighting all six registers to reproduce their relative short-unit word volumes in the full BCCWJ1. The half-weight column governs the first [random FineWeb2 pilot](fineweb2-random-pilot.md).
 
 | Measure in the local core | Original | Half weight for white papers and newspapers | All six weighted to full BCCWJ1 word shares |
 | --- | ---: | ---: | ---: |

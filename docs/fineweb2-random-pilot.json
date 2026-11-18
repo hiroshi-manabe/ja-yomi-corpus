@@ -1,0 +1,108 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "population": 400138563,
+  "seed": 20261118,
+  "documents": 384,
+  "hostnames": 379,
+  "empty_docs": 0,
+  "max_fragments_in_one_doc": 455,
+  "original": {
+    "fragments": 17173,
+    "characters": {
+      "mean": 31.090956734408664,
+      "approx_95_half_width": 2.074745591715869
+    },
+    "kanji": {
+      "mean": 8.342514412158621,
+      "approx_95_half_width": 0.6618364228709601
+    },
+    "digits": {
+      "mean": 0.19070634134979328,
+      "approx_95_half_width": 0.02074643637797638
+    },
+    "latin": {
+      "mean": 0.14680020963139812,
+      "approx_95_half_width": 0.020554540412048322
+    },
+    "no_end_mark": {
+      "mean": 0.3440866476445583,
+      "approx_95_half_width": 0.0338290024724349
+    },
+    "p50_length": 24,
+    "p90_length": 59
+  },
+  "excluding_flagged": {
+    "fragments": 16972,
+    "characters": {
+      "mean": 31.18341975017676,
+      "approx_95_half_width": 2.0610596382674884
+    },
+    "kanji": {
+      "mean": 8.378152250765968,
+      "approx_95_half_width": 0.6631576833984943
+    },
+    "digits": {
+      "mean": 0.19043129860947444,
+      "approx_95_half_width": 0.020706031999381005
+    },
+    "latin": {
+      "mean": 0.14512137638463352,
+      "approx_95_half_width": 0.020253361823910538
+    },
+    "no_end_mark": {
+      "mean": 0.33932359179825594,
+      "approx_95_half_width": 0.033349726707138934
+    },
+    "p50_length": 24,
+    "p90_length": 59
+  },
+  "signals": {
+    "any": {
+      "fragments": 201,
+      "documents": 71
+    },
+    "repeat_line": {
+      "fragments": 187,
+      "documents": 58
+    },
+    "ui_label": {
+      "fragments": 1,
+      "documents": 1
+    },
+    "url_line": {
+      "fragments": 13,
+      "documents": 12
+    },
+    "sparse_100": {
+      "documents": 58,
+      "fragments": 2530
+    },
+    "sparse_250": {
+      "documents": 10,
+      "fragments": 592
+    }
+  },
+  "genre_pilot": {
+    "documents": 48,
+    "genres": {
+      "mixed": 6,
+      "personalBlog": 10,
+      "productService": 16,
+      "editorialFeature": 2,
+      "literary": 4,
+      "review": 1,
+      "other": 1,
+      "newsReport": 4,
+      "uncertain": 3,
+      "questionAnswer": 1
+    },
+    "adult_subject": {
+      "absentFromExcerpts": 45,
+      "uncertain": 3
+    },
+    "status": {
+      "ok": 45,
+      "failed": 3
+    }
+  }
+}
