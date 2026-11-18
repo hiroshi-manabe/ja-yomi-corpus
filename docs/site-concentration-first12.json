@@ -1,0 +1,354 @@
+{
+  "frame_recipe": {
+    "catalog_sha256": "a52f3cbb87293d20ae1cc5700c719607226ab4249607d800cf554ef5eb1bd56a",
+    "dataset": "HuggingFaceFW/fineweb-2",
+    "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "seed": 2026111917,
+    "stride": 64,
+    "version": "japanese-row-group-frame-1"
+  },
+  "group_seed": 20261119730,
+  "ordered_groups_and_decisions_sha256": "2ab0a907930a9a833ac9fa7954757e6a5bb1b2479ffdb826d5756a314d0e0d0d",
+  "ranked_by": "precision",
+  "requested_hostname_detail": {
+    "fc2.com": {
+      "source_documents": {
+        "distinct_hostnames": 790,
+        "largest_hostname": 4,
+        "total": 831
+      },
+      "stages": {
+        "guarded": {
+          "documents": {
+            "distinct_hostnames": 376,
+            "largest_hostname": 3,
+            "total": 392
+          },
+          "sentences": {
+            "distinct_hostnames": 376,
+            "largest_hostname": 8,
+            "total": 811
+          }
+        },
+        "polished": {
+          "documents": {
+            "distinct_hostnames": 287,
+            "largest_hostname": 3,
+            "total": 297
+          },
+          "sentences": {
+            "distinct_hostnames": 287,
+            "largest_hostname": 8,
+            "total": 590
+          }
+        },
+        "precision": {
+          "documents": {
+            "distinct_hostnames": 281,
+            "largest_hostname": 3,
+            "total": 290
+          },
+          "sentences": {
+            "distinct_hostnames": 281,
+            "largest_hostname": 8,
+            "total": 580
+          }
+        }
+      }
+    },
+    "hatenablog.com": {
+      "source_documents": {
+        "distinct_hostnames": 509,
+        "largest_hostname": 4,
+        "total": 529
+      },
+      "stages": {
+        "guarded": {
+          "documents": {
+            "distinct_hostnames": 254,
+            "largest_hostname": 4,
+            "total": 262
+          },
+          "sentences": {
+            "distinct_hostnames": 254,
+            "largest_hostname": 8,
+            "total": 565
+          }
+        },
+        "polished": {
+          "documents": {
+            "distinct_hostnames": 212,
+            "largest_hostname": 3,
+            "total": 216
+          },
+          "sentences": {
+            "distinct_hostnames": 212,
+            "largest_hostname": 7,
+            "total": 450
+          }
+        },
+        "precision": {
+          "documents": {
+            "distinct_hostnames": 195,
+            "largest_hostname": 3,
+            "total": 199
+          },
+          "sentences": {
+            "distinct_hostnames": 195,
+            "largest_hostname": 7,
+            "total": 420
+          }
+        }
+      }
+    }
+  },
+  "shards": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "source_documents": {
+    "distinct_sites": 7213,
+    "largest_site": 831,
+    "largest_ten_sites": 2441,
+    "total": 12000,
+    "unknown_site": 0
+  },
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "stages": {
+    "guarded": {
+      "documents": {
+        "distinct_sites": 2635,
+        "largest_site": 392,
+        "largest_ten_sites": 1184,
+        "total": 4359,
+        "unknown_site": 0
+      },
+      "policy_sha256": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+      "sentences": {
+        "distinct_sites": 2635,
+        "largest_site": 811,
+        "largest_ten_sites": 2466,
+        "total": 9471,
+        "unknown_site": 0
+      }
+    },
+    "polished": {
+      "documents": {
+        "distinct_sites": 2066,
+        "largest_site": 297,
+        "largest_ten_sites": 939,
+        "total": 3376,
+        "unknown_site": 0
+      },
+      "policy_sha256": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+      "sentences": {
+        "distinct_sites": 2066,
+        "largest_site": 590,
+        "largest_ten_sites": 1887,
+        "total": 7072,
+        "unknown_site": 0
+      }
+    },
+    "precision": {
+      "documents": {
+        "distinct_sites": 1830,
+        "largest_site": 290,
+        "largest_ten_sites": 880,
+        "total": 3025,
+        "unknown_site": 0
+      },
+      "policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+      "sentences": {
+        "distinct_sites": 1830,
+        "largest_site": 580,
+        "largest_ten_sites": 1780,
+        "total": 6331,
+        "unknown_site": 0
+      }
+    }
+  },
+  "ten_largest_selected_sites": [
+    {
+      "coarse_site": "fc2.com",
+      "source_documents": 831,
+      "stages": {
+        "guarded": {
+          "documents": 392,
+          "sentences": 811
+        },
+        "polished": {
+          "documents": 297,
+          "sentences": 590
+        },
+        "precision": {
+          "documents": 290,
+          "sentences": 580
+        }
+      }
+    },
+    {
+      "coarse_site": "hatenablog.com",
+      "source_documents": 529,
+      "stages": {
+        "guarded": {
+          "documents": 262,
+          "sentences": 565
+        },
+        "polished": {
+          "documents": 216,
+          "sentences": 450
+        },
+        "precision": {
+          "documents": 199,
+          "sentences": 420
+        }
+      }
+    },
+    {
+      "source_documents": 290,
+      "stages": {
+        "guarded": {
+          "documents": 160,
+          "sentences": 332
+        },
+        "polished": {
+          "documents": 122,
+          "sentences": 246
+        },
+        "precision": {
+          "documents": 119,
+          "sentences": 237
+        }
+      }
+    },
+    {
+      "source_documents": 212,
+      "stages": {
+        "guarded": {
+          "documents": 103,
+          "sentences": 207
+        },
+        "polished": {
+          "documents": 83,
+          "sentences": 161
+        },
+        "precision": {
+          "documents": 74,
+          "sentences": 143
+        }
+      }
+    },
+    {
+      "source_documents": 160,
+      "stages": {
+        "guarded": {
+          "documents": 75,
+          "sentences": 153
+        },
+        "polished": {
+          "documents": 66,
+          "sentences": 128
+        },
+        "precision": {
+          "documents": 54,
+          "sentences": 106
+        }
+      }
+    },
+    {
+      "source_documents": 120,
+      "stages": {
+        "guarded": {
+          "documents": 59,
+          "sentences": 119
+        },
+        "polished": {
+          "documents": 51,
+          "sentences": 99
+        },
+        "precision": {
+          "documents": 46,
+          "sentences": 89
+        }
+      }
+    },
+    {
+      "source_documents": 90,
+      "stages": {
+        "guarded": {
+          "documents": 42,
+          "sentences": 97
+        },
+        "polished": {
+          "documents": 36,
+          "sentences": 80
+        },
+        "precision": {
+          "documents": 34,
+          "sentences": 77
+        }
+      }
+    },
+    {
+      "source_documents": 55,
+      "stages": {
+        "guarded": {
+          "documents": 28,
+          "sentences": 53
+        },
+        "polished": {
+          "documents": 25,
+          "sentences": 48
+        },
+        "precision": {
+          "documents": 24,
+          "sentences": 47
+        }
+      }
+    },
+    {
+      "source_documents": 59,
+      "stages": {
+        "guarded": {
+          "documents": 26,
+          "sentences": 59
+        },
+        "polished": {
+          "documents": 19,
+          "sentences": 44
+        },
+        "precision": {
+          "documents": 17,
+          "sentences": 42
+        }
+      }
+    },
+    {
+      "source_documents": 63,
+      "stages": {
+        "guarded": {
+          "documents": 34,
+          "sentences": 69
+        },
+        "polished": {
+          "documents": 24,
+          "sentences": 41
+        },
+        "precision": {
+          "documents": 22,
+          "sentences": 39
+        }
+      }
+    }
+  ]
+}
