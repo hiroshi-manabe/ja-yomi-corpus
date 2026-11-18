@@ -6,14 +6,14 @@ The private release carries the accepted `quality-review.json` and binds its com
 
 1. Finish the blind quality review, optional register classification, coverage measurement and external review. Run the final audit again with the original arguments and `--review "$work/context-review.json"` to verify the recorded draw and visible occurrence receipts. [Pinned commands](reproduce-selection.md) · [What the judgment labels mean](final-selection-audit.md)
 2. Write your own decision JSON after examining those results. Include the exact `policy_sha256` and `inventory_sha256` from the completed contextual audit, `retained_review`, `rejected_review`, `coverage_review`, and any unresolved issues that affected your judgment. Under `reviewers`, record the role of each contributor. State who rated the contexts and who accepted the candidate. For model assistance, include the model identifier or version if known and how it participated. Record the audit checkout revision, review date and any adjudication. Use aggregate findings and omit identifying or quoted source material. Choose `"decision": "accept"` only if that is your explicit decision. The packer takes an existing decision and never issues one.
-3. From a checkout containing the evidence helper, run the commands below using the paths from the reproduction guide. The optional matched-coverage argument is for the upstream Q4/Q5 comparison when it informed the decision. The packer verifies policy and inventory identities, web and companion counts, the two exclusion-proof bindings, privacy-panel suppression and the coverage report’s ordered shard digest. [Evidence helper](../scripts/review_evidence.py)
+3. From a checkout containing the evidence helper, run the commands below using the paths from the reproduction guide. The optional matched-coverage argument is for the upstream Q4/Q5 comparison when it informed the decision. The packer checks the retained draw against its eligible and excluded occurrence counts and the number of previously reviewed supplement pages. It also verifies policy and inventory identities, web and companion counts, the two exclusion-proof bindings, privacy-panel suppression and the coverage report’s ordered shard digest. [Evidence helper](../scripts/review_evidence.py)
 
 ```sh
-"$py" -B scripts/review_evidence.py pack "$final" "$work/decision.json" "$work/acceptance-with-evidence.json" \
+"$py" -B "$review/scripts/review_evidence.py" pack "$final" "$work/decision.json" "$work/acceptance-with-evidence.json" \
   --context-review "$work/context-review.json" --coverage "$work/coverage.json" \
   --external-review docs/external-context-review.json --matched-coverage "$work/matched-coverage.json"
 policy=$("$py" -c 'import json,sys;print(json.load(open(sys.argv[1]))["policy_sha256"])' "$work/decision.json")
-"$py" -B scripts/selection_manifest.py freeze "$final" "$policy" --review "$work/acceptance-with-evidence.json"
+"$py" -B "$release/scripts/selection_manifest.py" freeze "$final" "$policy" --review "$work/acceptance-with-evidence.json"
 ```
 
 Four works by four authors receive a separate exhaustive literary review. Its first three passages were shown without titles or author names. The fourth was rated with the work identity known. The FineWeb2 evidence includes the actual sampling frame, seeds, size of each sample, decision counts, ordered draw commitments, the auditor’s source fingerprints, and register aggregates when collected. Every panel containing a privacy referral keeps its whole-draw commitment and aggregate labels only. For other panels, the saved per-occurrence fingerprints associate the source identities with the reviewer’s judgments. The text, excluded coordinates and context displayed to the reviewer do not belong in the evidence file. [External findings](external-context-review.json) · [Final contextual audit](../scripts/audit_final_selection.py)
@@ -21,8 +21,8 @@ Four works by four authors receive a separate exhaustive literary review. Its fi
 ### After restoration
 
 ```sh
-"$py" -B scripts/archive_release.py restore "$RELEASE_KEY" "$restored"
-"$py" -B scripts/review_evidence.py extract "$restored" "$work/recovered-reports"
+"$py" -B "$release/scripts/archive_release.py" restore "$RELEASE_KEY" "$restored"
+"$py" -B "$review/scripts/review_evidence.py" extract "$restored" "$work/recovered-reports"
 ```
 
 The second command verifies the frozen selection and exports the original JSON values as `context-review.json`, `coverage.json`, `external-context-review.json`, and, when supplied, `matched-coverage.json`. The decision narrative, contributor descriptions and unresolved issues stay in `$restored/quality-review.json`. JSON whitespace may differ from the input reports. Their values and recorded verdicts are preserved.
