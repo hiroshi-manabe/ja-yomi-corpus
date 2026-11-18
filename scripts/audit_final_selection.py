@@ -10,6 +10,7 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from pathlib import Path
 
 import collect_selection
@@ -23,28 +24,61 @@ FRAME_SEED = 20261119551
 DRAW_SEED = 20261119552
 FINAL_FRAME_SEED = 20261119601
 FINAL_DRAW_SEED = 20261119602
+PROSPECTIVE_FRAME_SEED = 20261119631
+PROSPECTIVE_DRAW_SEED = 20261119632
+PROSPECTIVE_PER_SHARD = 8
 PER_SHARD = 12
 RATE_LABELS = {'usable','spam','boundary','interface','non_sentence','malformed','encoding','uncertain','privacy'}
 
 
-def frame_group(shard, recipe, *, final=False):
+def register_group(shard):
+    survey = set(collect_selection.frame_groups(shard,2026111917,1000000))
+    groups = sorted(set(collect_selection.frame_groups(shard,2026111917,64))-survey)
+    rng = random.Random(f'register-audit-v1:20261119431:{source.REVISION}:{shard.number}')
+    return rng.choice(groups),rng
+
+
+@cache
+def register_prior_exclusions():
+    from compare_selection import frames
+    return set().union(*frames())
+
+
+def register_overlap(shard,group):
+    number,rng = register_group(shard)
+    if group.number!=number:
+        return set()
+    population=[r for r in range(group.first_row,group.first_row+group.rows) if r not in register_prior_exclusions()]
+    return set(rng.sample(population,min(24,len(population))))
+
+
+def frame_group(shard, recipe, *, final=False,prospective=False):
+    if final and prospective:
+        raise ValueError("Final and prospective frames are distinct")
     groups = set(manifest.expected_frame(recipe,shard))
     # Avoid the previously inspected 24-document register panel as well as the first underlying survey.
     survey = set(collect_selection.frame_groups(shard,2026111917,1000000))
-    prior = random.Random(f'register-audit-v1:20261119431:{source.REVISION}:{shard.number}')
-    old_groups = sorted(set(collect_selection.frame_groups(shard,2026111917,64))-survey)
-    if old_groups:
-        groups.discard(prior.choice(old_groups))
+    register,_ = register_group(shard)
+    groups.discard(register)
     available = sorted(groups-survey)
     if not available:
         raise ValueError('No independently sampled group in declared frame')
     gen = random.Random(f'final-quality-v1:{FRAME_SEED}:{source.REVISION}:{shard.number}')
     preflight=gen.choice(available)
-    if not final:
+    if not final and not prospective:
         return preflight,gen
     available.remove(preflight)
     independent=random.Random(f'final-quality-v2:{FINAL_FRAME_SEED}:{source.REVISION}:{shard.number}')
-    return independent.choice(available),independent
+    reserved=independent.choice(available)
+    if not prospective:
+        return reserved,independent
+    available.remove(reserved)
+    early=random.Random(f'prospective-quality-v1:{PROSPECTIVE_FRAME_SEED}:{source.REVISION}:{shard.number}')
+    # The last, much shorter shard has exactly three assessed groups. Reuse the
+    # register group there, sampling only documents outside the earlier register panel.
+    if not available and register in manifest.expected_frame(recipe,shard):
+        available=[register]
+    return early.choice(available),early
 
 
 def bounded_tuning_rows():
@@ -56,36 +90,45 @@ def bounded_tuning_rows():
 
 
 def prior_review_rows(base, settings):
-    from compare_selection import frames
-    excluded=set().union(*frames())
-    historical=bounded_tuning_rows()|excluded
+    bounded=bounded_tuning_rows()
+    historical=bounded|register_prior_exclusions()
     _,digest=policy(base)
     for shard in source.shards():
         pre,pre_rng=frame_group(shard,settings)
-        survey=set(collect_selection.frame_groups(shard,2026111917,1000000))
-        prod=set(collect_selection.frame_groups(shard,2026111917,64))
-        reg_rng=random.Random(f'register-audit-v1:20261119431:{source.REVISION}:{shard.number}')
-        reg=reg_rng.choice(sorted(prod-survey))
+        prospect,prospect_rng=frame_group(shard,settings,prospective=True)
+        reg,_=register_group(shard)
         with manifest.ShardManifest(base,shard,digest,readonly=True) as source_manifest:
-            for n,gen,amount,omit in ((reg,reg_rng,24,excluded),(pre,pre_rng,PER_SHARD,set())):
+            for n in {reg,pre,prospect}:
                 first,count=source_manifest.db.execute('SELECT first_row,rows FROM groups WHERE group_id=?',(n,)).fetchone()
-                population=[r for r in range(first,first+count) if r not in omit]
-                historical.update(gen.sample(population,min(amount,len(population))))
+                group=source.Group(n,first,count)
+                used=register_overlap(shard,group)
+                historical.update(used)
+                if n==pre:
+                    historical.update(pre_rng.sample(range(first,first+count),min(PER_SHARD,count)))
+                if n==prospect:
+                    available=[r for r in range(first,first+count) if r not in bounded and r not in used]
+                    historical.update(prospect_rng.sample(available,min(PROSPECTIVE_PER_SHARD,len(available))))
     return historical
 
 
-def fetch_frame(settings, workers=4, *, final=False):
-    forbidden=bounded_tuning_rows() if final else set()
+def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
+    group_id,gen=frame_group(shard,settings,final=final,prospective=prospective)
+    amount=PROSPECTIVE_PER_SHARD if prospective else PER_SHARD
+    with source.open_shard(shard,read_ahead=0) as reader:
+        group=reader.groups[group_id]
+        excluded=forbidden|register_overlap(shard,group) if prospective else forbidden
+        available=[r for r in range(group.first_row,group.first_row+group.rows) if r not in excluded]
+        rows=set(gen.sample(available,min(amount,len(available))))
+        records={r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}
+        if set(records)!=rows:
+            raise ValueError('Pinned source group yielded an incomplete audit frame')
+    return shard.number,group,records
+
+
+def fetch_frame(settings, workers=4, *, final=False,prospective=False):
+    forbidden=bounded_tuning_rows() if (final or prospective) else set()
     def fetch(shard):
-        group_id,gen = frame_group(shard,settings,final=final)
-        with source.open_shard(shard,read_ahead=0) as reader:
-            group=reader.groups[group_id]
-            available = [r for r in range(group.first_row,group.first_row+group.rows) if r not in forbidden]
-            rows = set(gen.sample(available,min(PER_SHARD,len(available))))
-            records = {r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}
-            if set(records)!=rows:
-                raise ValueError('Pinned source group yielded an incomplete audit frame')
-            return shard.number,group,records
+        return read_audit_shard(shard,settings,forbidden,final=final,prospective=prospective)
     docs,geometry={},{}
     with ThreadPoolExecutor(max_workers=workers) as pool:
         for number,group,items in pool.map(fetch,source.shards()):
@@ -143,7 +186,9 @@ def frame_entries(directory,geometry,requested):
 def retained_frame(directory,count,seed):
     _,digest=policy(directory)
     inventory=manifest._inventory(directory,digest,False,workers=3)
-    total=inventory['sentences']
+    total=sum(shard['sentences'] for shard in inventory['shards'])
+    if total!=inventory['sentences']:
+        raise ValueError('FineWeb2 population differs from its occurrence inventory')
     ranks=sorted(random.Random(seed).sample(range(total),min(count,total)))
     offset=0
     sampled=[]
@@ -180,6 +225,25 @@ def evidence(record):
     return parts,hidden
 
 
+def external_population(directory,settings,inventory):
+    digest=settings.get('external_selection_sha256')
+    fineweb2=inventory['sentences']
+    if not digest:
+        if (inventory.get('external_sentences',0) or inventory.get('external_sources',0)
+                or inventory.get('total_sentences',fineweb2)!=fineweb2):
+            raise ValueError('Reported external population lacks an approved companion')
+        return {'separate_review':False,'sentences':0,'sources':0}
+    import external_selection
+    data=json.loads((directory/'external-selection.json').read_bytes())
+    if hashlib.sha256(manifest.canonical(data)).hexdigest()!=digest:
+        raise ValueError('External stratum content differs from the approved policy')
+    result=external_selection.verify(data,replay=False)
+    if (result['sentences']!=inventory['external_sentences'] or result['sources']!=inventory['external_sources']
+            or inventory['total_sentences']!=fineweb2+result['sentences']):
+        raise ValueError('External reviewed amounts differ from the frozen inventory')
+    return {'separate_review':True,'selection_sha256':digest,'sentences':result['sentences'],'sources':result['sources']}
+
+
 def allowed_source(text,settings):
     if not source_qualification.qualifies_source(text):
         return False
@@ -191,7 +255,9 @@ def allowed_source(text,settings):
     return True
 
 
-def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120):
+def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120,prospective=False):
+    if final and prospective:
+        raise ValueError("Use a separate final and prospective review")
     base_settings,base_hash=policy(base)
     if not pre_cap or not stage_rules or not model:
         raise ValueError('The pinned pre-cap candidate, its archived scripts and model directory are required')
@@ -270,14 +336,15 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             else:
                 pool='identical_surface_omitted' if span in before_occurrence_cap else 'downstream_quality_excluded'
                 pools[pool].append((row,i))
-    draw_seed=FINAL_DRAW_SEED if final else DRAW_SEED
+    draw_seed=FINAL_DRAW_SEED if final else (PROSPECTIVE_DRAW_SEED if prospective else DRAW_SEED)
     chosen={name:random_draw(pools[name],n,draw_seed+offset) for offset,(name,n) in enumerate(
-        [('quality_excluded',48),('document_cap_omitted',36),('downstream_quality_excluded',24),('identical_surface_omitted',24)])}
-    meta={'scope':'actual_complete_manifest' if final else 'preflight_policy_replay', 'source_revision':source.REVISION,
+        [('quality_excluded',40 if prospective else 48),('document_cap_omitted',0 if prospective else 36),
+         ('downstream_quality_excluded',0 if prospective else 24),('identical_surface_omitted',0 if prospective else 24)])}
+    meta={'scope':'actual_complete_manifest' if final else ('prospective_policy_replay' if prospective else 'preflight_policy_replay'), 'source_revision':source.REVISION,
           'python':platform.python_version(),'audit_rule_hashes':{name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('audit_final_selection.py','audit_base_eligibility.py','audit_refined_eligibility.py')},
           'base_policy_sha256':base_hash,'refinement_policy_sha256':hashlib.sha256(manifest.canonical(refinement)).hexdigest(),
-          'frame_seed':FINAL_FRAME_SEED if final else FRAME_SEED,'draw_seed':draw_seed,'assessed_source_shards':len(geometry),
-          'assessed_source_rows':len(records),'rows_per_shard':PER_SHARD,
+          'frame_seed':FINAL_FRAME_SEED if final else (PROSPECTIVE_FRAME_SEED if prospective else FRAME_SEED),'draw_seed':draw_seed,'assessed_source_shards':len(geometry),
+          'assessed_source_rows':len(records),'rows_per_shard':PROSPECTIVE_PER_SHARD if prospective else PER_SHARD,
           'source_disqualified_rows':len(records)-len(public),'source_qualification_sha256':hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest(),
           'frame_geometry_sha256':hashlib.sha256(manifest.canonical([[n,g.number,g.first_row,g.rows] for n,g in sorted(geometry.items())])).hexdigest(),
           'frame_pools':{k:len(v) for k,v in sorted(pools.items())}}
@@ -312,10 +379,12 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
                 by_row[e.row]={(p.start,p.end):i for i,p in enumerate(contexts[e.row][0])}
             actual_retained.append((e.row,by_row[e.row][(e.start,e.end)]))
         chosen['retained']=actual_retained
-        meta.update(policy_sha256=inventory['policy_sha256'],inventory_sha256=hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
-                    total_retained=inventory['sentences'],pre_occurrence_cap_policy_sha256=policy(pre_cap)[1])
+        meta.update(retained_population='FineWeb2 Japanese training occurrences including verified in-source supplements',
+                    external_stratum=external_population(final,settings,inventory),
+                    policy_sha256=inventory['policy_sha256'],inventory_sha256=hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
+                    total_fineweb2_retained=inventory['sentences'],pre_occurrence_cap_policy_sha256=policy(pre_cap)[1])
     else:
-        chosen['retained']=random_draw(pools['assessed_frame_retained'],retained_count,DRAW_SEED+11)
+        chosen['retained']=random_draw(pools['assessed_frame_retained'],retained_count,draw_seed+11)
     return meta,chosen,contexts
 
 
@@ -402,6 +471,7 @@ def main():
     p.add_argument('--stage-rules',type=Path,required=True,help='Archived qualified-stage scripts')
     p.add_argument('--model',type=Path,required=True,help='Immutable local campaign model assets')
     p.add_argument('--stage-python',type=Path,help='Interpreter containing the pinned qualified-stage dependency versions')
+    p.add_argument('--prospective',action='store_true',help='Draw a separate prospective frame, leaving final QA unopened')
     p.add_argument('--retained-count',type=int,default=120)
     p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted'))
     p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
@@ -411,8 +481,8 @@ def main():
     if bool(args.labels)!=bool(args.output):
         p.error('--labels and --output must be used together')
     config,_=policy(args.base)
-    records,geometry=fetch_frame(config,final=bool(args.final))
-    state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count)
+    records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective)
+    state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective)
     if args.show:
         show(state,args.show)
     if args.labels:

@@ -1,7 +1,11 @@
 import random
+import hashlib
+import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import audit_final_selection as audit
@@ -32,6 +36,41 @@ class FinalAuditTest(unittest.TestCase):
                 given=sorted(random.Random(91).sample(range(len(expected)),3))
                 self.assertEqual(inventory['sentences'],len(expected))
                 self.assertEqual(set(selected),{expected[i] for i in given})
+
+    def test_final_and_prospective_groups_are_disjoint_for_every_production_shard(self):
+        recipe={'frame_recipe':{'seed':2026111917,'stride':64}}
+        for shard in source.shards():
+            distinct={audit.frame_group(shard,recipe,**kwargs)[0] for kwargs in
+                      ({},{'prospective':True},{'final':True})}
+            self.assertEqual(len(distinct),3)
+
+    def test_short_shard_reuses_only_unreviewed_register_documents(self):
+        recipe={'frame_recipe':{'seed':2026111917,'stride':64}}
+        shard=source.shards()[-1]
+        group_id,rng=audit.frame_group(shard,recipe,prospective=True)
+        self.assertEqual(group_id,audit.register_group(shard)[0])
+        group=source.Group(group_id,shard.first_row,1000)
+        historical=audit.register_overlap(shard,group)
+        available=sorted(set(range(group.first_row,group.first_row+group.rows))-historical)
+        drawn=set(rng.sample(available,audit.PROSPECTIVE_PER_SHARD))
+        self.assertEqual(len(historical),24)
+        self.assertFalse(drawn & historical)
+
+    def test_external_stratum_has_a_separate_checked_content_digest_and_count(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory=Path(temp)
+            data={'records':['x']}
+            settings={'external_selection_sha256':hashlib.sha256(manifest.canonical(data)).hexdigest()}
+            (directory/'external-selection.json').write_text(json.dumps(data))
+            inventory={'sentences':5,'external_sentences':1,'external_sources':1,'total_sentences':6}
+            module=SimpleNamespace(verify=lambda obj,replay:{'sentences':1,'sources':1})
+            with patch.dict(sys.modules,{'external_selection':module}):
+                self.assertTrue(audit.external_population(directory,settings,inventory)['separate_review'])
+                with self.assertRaises(ValueError):
+                    audit.external_population(directory,settings,dict(inventory,total_sentences=7))
+                (directory/'external-selection.json').write_text('{}')
+                with self.assertRaises(ValueError):
+                    audit.external_population(directory,settings,inventory)
 
     def test_additional_privacy_holds_are_applied_only_when_in_the_archived_recipe(self):
         with patch('source_qualification.qualifies_source',return_value=True), \
