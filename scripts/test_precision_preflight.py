@@ -43,6 +43,10 @@ class ProductionPreflightTest(unittest.TestCase):
               patch.object(source, "shards", return_value=(shard,)),
               patch.object(audit.manifest, "ShardManifest", return_value=nullcontext(SimpleNamespace(db=db)))):
             historical = audit.prior_review_rows(None, self.settings)
+        from line_wrap_validation_frame import geometry, sampled_rows
+        for number, reserved in geometry():
+            if number == shard.number:
+                self.assertTrue(sampled_rows(number, reserved) <= historical)
         for n in check.selected_groups(shard, self.settings):
             group = source.Group(n, n * 1000, 1000)
             eligible = check.document_frame(shard.number, group)
