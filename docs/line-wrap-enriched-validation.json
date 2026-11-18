@@ -1,0 +1,117 @@
+{
+  "blind_seeds": [
+    20261119892,
+    20261119893
+  ],
+  "counts": {
+    "groups": 176,
+    "heading_or_label_documents": 1008,
+    "heading_or_label_occurrences": 1031,
+    "independent_turn_documents": 959,
+    "independent_turn_occurrences": 1110,
+    "other_case_or_connective_documents": 308,
+    "other_case_or_connective_occurrences": 312,
+    "rule_positive_documents": 68,
+    "rule_positive_occurrences": 69,
+    "saved_documents": 41660,
+    "saved_occurrences": 88215,
+    "source_documents": 176000,
+    "withheld_documents_with_candidate": 60
+  },
+  "draw_seed": 20261119891,
+  "frame_sha256": "0d75cf6d321b79eb2c904cfc17bd45a846eb81e9c9f3f4f5bdc343d73539d23b",
+  "panels": {
+    "heading_or_label": {
+      "agree_dependent": 1,
+      "agree_independent": 6,
+      "different_dependency_verdict": 0,
+      "documents": 7,
+      "first": {
+        "dependent_continuation": 1,
+        "independent_paragraph_or_sentence": 1,
+        "new_sentence_after_heading_or_label": 5
+      },
+      "second": {
+        "dependent_continuation": 1,
+        "independent_paragraph_or_sentence": 1,
+        "new_sentence_after_heading_or_label": 5
+      }
+    },
+    "independent_turn": {
+      "agree_dependent": 0,
+      "agree_independent": 5,
+      "different_dependency_verdict": 0,
+      "documents": 6,
+      "first": {
+        "independent_paragraph_or_sentence": 4,
+        "independent_turn": 2
+      },
+      "second": {
+        "broken_or_other_reason": 1,
+        "independent_paragraph_or_sentence": 4,
+        "new_sentence_after_heading_or_label": 1
+      }
+    },
+    "other_case_or_connective": {
+      "agree_dependent": 5,
+      "agree_independent": 2,
+      "different_dependency_verdict": 0,
+      "documents": 7,
+      "first": {
+        "dependent_continuation": 5,
+        "new_sentence_after_heading_or_label": 2
+      },
+      "second": {
+        "dependent_continuation": 5,
+        "new_sentence_after_heading_or_label": 2
+      }
+    },
+    "rule_positive": {
+      "agree_dependent": 33,
+      "agree_independent": 2,
+      "different_dependency_verdict": 1,
+      "documents": 36,
+      "first": {
+        "broken_or_other_reason": 1,
+        "dependent_continuation": 33,
+        "independent_paragraph_or_sentence": 2
+      },
+      "second": {
+        "dependent_continuation": 34,
+        "independent_paragraph_or_sentence": 2
+      }
+    }
+  },
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "rule_sha256": "fdc6786e97a887a3a2dfc8d954bf093ef5ef6090bb54951fc1fddbc0e5d54179",
+  "selected_support": {
+    "heading_or_label": {
+      "coarse_sites": 6,
+      "documents": 7,
+      "groups": 7,
+      "shards": 7,
+      "unknown_site": 0
+    },
+    "independent_turn": {
+      "coarse_sites": 6,
+      "documents": 6,
+      "groups": 6,
+      "shards": 6,
+      "unknown_site": 0
+    },
+    "other_case_or_connective": {
+      "coarse_sites": 7,
+      "documents": 7,
+      "groups": 7,
+      "shards": 7,
+      "unknown_site": 0
+    },
+    "rule_positive": {
+      "coarse_sites": 33,
+      "documents": 36,
+      "groups": 36,
+      "shards": 9,
+      "unknown_site": 0
+    }
+  }
+}

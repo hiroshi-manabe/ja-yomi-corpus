@@ -112,6 +112,7 @@ def reviewed_substitute_rows():
 def prior_review_rows(base, settings):
     from precision_preflight import selected_groups, document_frame
     from line_wrap_validation_frame import geometry, sampled_rows
+    from line_wrap_enriched_frame import reserved_by_shard
     validation = defaultdict(dict)
     for number, group in geometry():
         validation[number][group.number] = group
@@ -119,6 +120,7 @@ def prior_review_rows(base, settings):
     historical=bounded|register_prior_exclusions()|reviewed_substitute_rows()
     _,digest=policy(base)
     for shard in source.shards():
+        historical.update(reserved_by_shard().get(shard.number, ()))
         pre,pre_rng=frame_group(shard,settings)
         prospect,prospect_rng=frame_group(shard,settings,prospective=True)
         reg,_=register_group(shard)
@@ -154,7 +156,9 @@ def read_audit_shard(shard,settings,forbidden,*,final=False,prospective=False):
         group=reader.groups[group_id]
         excluded=forbidden|register_overlap(shard,group) if prospective else forbidden
         if final:
+            from line_wrap_enriched_frame import reserved_by_shard
             excluded=excluded|precision_smoke_rows(shard,group,settings,forbidden)|reviewed_substitute_rows()
+            excluded=excluded.union(reserved_by_shard().get(shard.number, ()))
         available=[r for r in range(group.first_row,group.first_row+group.rows) if r not in excluded]
         rows=set(gen.sample(available,min(amount,len(available))))
         records={r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}
@@ -318,7 +322,31 @@ def validate_precision_chain(refinement,precision,directory):
     return digest
 
 
-def disposition(span,qualified,capped,source_quality,precision_quality):
+def verified_line_wrap_exclusions(mask_dir, precision, precision_hash, final, proof):
+    """Check each saved veto against the actual precision and final inventories."""
+    import line_wrap_mask
+    inventory = manifest._inventory(precision, precision_hash, False)
+    if line_wrap_mask.verify(mask_dir, precision, precision_hash, inventory) != proof:
+        raise ValueError('Line-wrap evidence differs from the final policy')
+    _, final_hash = policy(final)
+    rejected = set()
+    for shard in source.shards():
+        mask = line_wrap_mask.open_shard(mask_dir, precision, shard, precision_hash)
+        with (manifest.ShardManifest(precision, shard, precision_hash, readonly=True) as before,
+              manifest.ShardManifest(final, shard, final_hash, readonly=True) as after):
+            for number in mask.nonempty_groups():
+                group, original = block(before, number)
+                removed = set(original).difference(mask.for_group(group, original))
+                final_group, selected = block(after, number)
+                if group != final_group or not removed or not removed.isdisjoint(selected):
+                    raise ValueError('A recorded boundary omission conflicts with the final selection')
+                rejected.update(removed)
+    if len(rejected) != proof['excluded']:
+        raise ValueError('Boundary omissions differ from the recorded total')
+    return rejected
+
+
+def disposition(span,qualified,capped,source_quality,precision_quality,line_wrap=False):
     if span not in qualified:
         return 'quality_excluded'
     if span not in capped:
@@ -327,11 +355,13 @@ def disposition(span,qualified,capped,source_quality,precision_quality):
         return 'downstream_quality_excluded'
     if precision_quality is not None and span not in precision_quality:
         return 'precision_quality_excluded'
+    if line_wrap:
+        return 'line_wrap_excluded'
     return 'identical_surface_omitted'
 
 
 def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120,prospective=False,
-           precision=None,precision_rules=None,precision_model=None,precision_python=None):
+           precision=None,precision_rules=None,precision_model=None,precision_python=None,line_wrap_masks=None):
     if final and prospective:
         raise ValueError("Use a separate final and prospective review")
     base_settings,base_hash=policy(base)
@@ -376,8 +406,15 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
                         input=json.dumps(payload).encode(),stdout=subprocess.PIPE,check=True)
     qualified_map={r:set(map(tuple,spans)) for r,spans in json.loads(proc.stdout)}
     inspected_supplements=set()
+    settings = policy(final)[0] if final else {}
+    boundary_proof = settings.get('pre_cap_line_wrap')
+    if bool(boundary_proof) != bool(line_wrap_masks) or (boundary_proof and not precision):
+        raise ValueError('The boundary-screened final selection requires its precision input and verified line-wrap masks')
+    boundary_omissions = set()
+    if boundary_proof:
+        import line_wrap_mask
+        boundary_omissions = verified_line_wrap_exclusions(line_wrap_masks, precision, precision_hash, final, boundary_proof)
     if final:
-        settings,_=policy(final)
         stage_settings,_=policy(pre_cap) if pre_cap else ({},None)
         if (settings.get('method')!='limit_identical_surfaces' or not pre_cap
                 or settings.get('base_policy')!=(precision_hash or policy(pre_cap)[1])
@@ -419,14 +456,21 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             source_quality=capped&qualified
             precision_quality=None
             kept=source_quality
+        removed_by_boundary = set()
+        if boundary_proof:
+            removed_by_boundary = {(e.start,e.end) for e in precision_entries.get(row,[]) if e in boundary_omissions}
         for i,p in enumerate(parts):
             span=(p.start,p.end)
+            if boundary_proof and (span in precision_quality or span in kept):
+                flagged = line_wrap_mask.flags(parts,hidden,i,text)
+                if flagged != (span in removed_by_boundary) or (flagged and span in kept):
+                    raise ValueError('Original line-wrap boundary differs from the recorded decision')
             if span in kept:
                 pools['assessed_frame_retained'].append((row,i))
             elif i in hidden:
                 continue
             else:
-                pools[disposition(span,qualified,capped,source_quality,precision_quality)].append((row,i))
+                pools[disposition(span,qualified,capped,source_quality,precision_quality,span in removed_by_boundary)].append((row,i))
     draw_seed=FINAL_DRAW_SEED if final else (PROSPECTIVE_DRAW_SEED if prospective else DRAW_SEED)
     chosen={name:random_draw(pools[name],n,draw_seed+offset) for offset,(name,n) in enumerate(
         [('quality_excluded',40 if prospective else 48),('document_cap_omitted',0 if prospective else 36),
@@ -459,28 +503,43 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
         meta.update(actual_retained_draw_seed=retained_seed,prior_source_rows=len(historical),
                     historical_overlaps_per_global_draw=overlap_counts)
 
-        data=load_spans({e.row for e in entries}-set(records))
-        data.update({e.row:records[e.row] for e in entries if e.row in records})
+        global_panels = {'retained': entries}
+        if boundary_proof:
+            boundary_seed = FINAL_DRAW_SEED + 21000
+            eligible = sorted((e for e in boundary_omissions if e.row not in historical),
+                              key=lambda e: (e.row, e.start, e.end))
+            global_panels['line_wrap_excluded'] = random_draw(eligible,24,boundary_seed)
+            meta['global_line_wrap_draw'] = {'total_omitted': len(boundary_omissions),
+                'eligible_after_prior_review': len(eligible), 'draw_seed': boundary_seed,
+                'proof_sha256': hashlib.sha256(manifest.canonical(boundary_proof)).hexdigest()}
+        requested = {e.row for panel in global_panels.values() for e in panel}
+        data=load_spans(requested-set(records))
+        data.update({r:records[r] for r in requested if r in records})
         retained_precision_held=set()
         if precision:
             screening=precision_replay(precision,precision_rules,precision_model,precision_python,data,{})
             retained_precision_held={row for row,(held,_) in screening.items() if held}
-        actual_retained=[]
         by_row={}
-        for e in entries:
-            rec=data[e.row]
-            e.recover(rec['text'])
-            if e.row not in contexts:
-                parts,hidden=evidence(rec)
-                if e.row in retained_precision_held:
-                    hidden.update(range(len(parts)))
-                elif not allowed_source(rec['text'],refinement):
-                    hidden |= {i for i,p in enumerate(parts) if (e.row,p.start,p.end) not in inspected_supplements}
-                contexts[e.row]=parts,hidden
-            if e.row not in by_row:
-                by_row[e.row]={(p.start,p.end):i for i,p in enumerate(contexts[e.row][0])}
-            actual_retained.append((e.row,by_row[e.row][(e.start,e.end)]))
-        chosen['retained']=actual_retained
+        for panel, members in global_panels.items():
+            chosen[panel] = []
+            for e in members:
+                rec=data[e.row]
+                e.recover(rec['text'])
+                if e.row not in by_row:
+                    parts,raw_hidden=evidence(rec)
+                    by_row[e.row]=(parts,raw_hidden,{(p.start,p.end):i for i,p in enumerate(parts)})
+                    if e.row not in contexts:
+                        hidden=set(raw_hidden)
+                        if e.row in retained_precision_held:
+                            hidden.update(range(len(parts)))
+                        elif not allowed_source(rec['text'],refinement):
+                            hidden |= {i for i,p in enumerate(parts) if (e.row,p.start,p.end) not in inspected_supplements}
+                        contexts[e.row]=parts,hidden
+                parts,raw_hidden,positions=by_row[e.row]
+                index=positions[e.start,e.end]
+                if boundary_proof and line_wrap_mask.flags(parts,raw_hidden,index,rec['text']) != (panel=='line_wrap_excluded'):
+                    raise ValueError('Global review center does not reproduce its original boundary decision')
+                chosen[panel].append((e.row,index))
         meta.update(retained_population='FineWeb2 Japanese training occurrences including verified in-source supplements',
                     external_stratum=external_population(final,settings,inventory),
                     policy_sha256=inventory['policy_sha256'],inventory_sha256=hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
@@ -584,10 +643,11 @@ def main():
     p.add_argument('--precision-rules',type=Path,help='Archived scripts for the second refinement')
     p.add_argument('--precision-model',type=Path,help='Optional pinned second-stage model assets')
     p.add_argument('--precision-python',type=Path,help='Interpreter for the second-stage archive')
+    p.add_argument('--line-wrap-masks',type=Path,help='Verified private omission masks for an assembly with the line-wrap screen')
     p.add_argument('--stage-python',type=Path,help='Interpreter containing the pinned qualified-stage dependency versions')
     p.add_argument('--prospective',action='store_true',help='Draw a separate prospective frame, leaving final QA unopened')
     p.add_argument('--retained-count',type=int,default=120)
-    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded'))
+    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded','line_wrap_excluded'))
     p.add_argument('--blind-review',action='store_true',help='Review mixed retained and rejected contexts in one paged local session')
     p.add_argument('--registers',action='store_true',help='After blind quality review, label the writing form and topics of the usable centers in memory')
     p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
@@ -606,7 +666,8 @@ def main():
     config,_=policy(args.base)
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
-                 precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python)
+                 precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python,
+                 line_wrap_masks=args.line_wrap_masks)
     if args.show:
         show(state,args.show)
     register_codes=None

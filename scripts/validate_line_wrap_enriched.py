@@ -66,6 +66,11 @@ def summarize_source(record, entries, settings, overlay, counts):
     result = {}
     for label, items in candidates.items():
         counts[f"{label}_occurrences"] += len(items)
+        if label == "rule_positive":
+            for _, index in items:
+                previous = parts[index - 1].text
+                if previous in ("こんにちは", "こんばんは"):
+                    counts[f"postreview_standalone_{previous}"] += 1
         counts[f"{label}_documents"] += 1
         e, i = min(items, key=lambda pair: frame.rank("occurrence", label, pair[0].row,
                                                       pair[0].start, pair[0].end))

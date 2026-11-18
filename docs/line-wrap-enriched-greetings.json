@@ -1,0 +1,19 @@
+{
+  "cleared_rule_occurrences": 69,
+  "forms": {
+    "こんにちは": {
+      "cleared_occurrences": 3,
+      "reviewed_documents": 2
+    },
+    "こんばんは": {
+      "cleared_occurrences": 0,
+      "reviewed_documents": 0
+    }
+  },
+  "frame_sha256": "0d75cf6d321b79eb2c904cfc17bd45a846eb81e9c9f3f4f5bdc343d73539d23b",
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "reviewed_rule_documents": 36,
+  "rule_sha256": "fdc6786e97a887a3a2dfc8d954bf093ef5ef6090bb54951fc1fddbc0e5d54179",
+  "saved_occurrences": 88215,
+  "source_documents": 176000
+}

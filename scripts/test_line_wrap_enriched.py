@@ -31,6 +31,14 @@ class EnrichedValidationTests(unittest.TestCase):
             i = bisect.bisect_left(reviewed, start)
             self.assertTrue(i == len(reviewed) or reviewed[i] >= start + size)
 
+    def test_actual_review_reservation_stays_in_this_frame_and_outside_final_rejections(self):
+        data = frame.reserved_by_shard()
+        self.assertEqual(sum(map(len, data.values())), 3424)
+        settings = {"frame_recipe": {"seed": 2026111917, "stride": 64}}
+        for n, g, start, size in frame.load_plan()["groups"]:
+            if data[n].intersection(range(start, start + size)):
+                self.assertNotEqual(g, audit.frame_group(source.shards()[n], settings, final=True)[0])
+
     def test_near_controls_are_visible_nonmatches_and_ignore_unrelated_paragraphs(self):
         self.assertEqual(study.arm("この荷物は", "届きました。", "\n"), "rule_positive")
         self.assertEqual(study.arm("入手するには", "資料を取り寄せます。", "\n"), "heading_or_label")

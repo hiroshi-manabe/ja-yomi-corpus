@@ -91,7 +91,10 @@ def decode_reservation(data, plan):
 
 @cache
 def reserved_by_shard():
-    return decode_reservation(json.loads(RESERVATION.read_bytes()), load_plan())
+    data = json.loads(RESERVATION.read_bytes())
+    if data["blocks_sha256"] != "b416227244e355d13b1b6039fd6a1395993c9ccb980b853ad404b588e2b36bea":
+        raise ValueError("Expected the neighborhoods from the two locked reviews")
+    return decode_reservation(data, load_plan())
 
 
 if __name__ == "__main__":
