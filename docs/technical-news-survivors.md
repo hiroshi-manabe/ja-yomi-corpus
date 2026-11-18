@@ -34,3 +34,5 @@ python -B scripts/technical_news_survivors.py "$POLISHED_DIR" "$PRECISION_DIR" "
 ```
 
 Use the pinned production selection environment. Add `--show` to inspect the same privacy-cleared original contexts locally. The result file holds only aggregate counts and the reviewed public source rows. [Saved counts and reviewed rows](technical-news-survivors.json) · [Search patterns and deterministic sampling](../scripts/technical_news_survivors.py)
+
+The complete inventory will also count eleven literal spellings in the selected centers, including 日本語入力, かな入力, ローマ字入力, プラグイン, 金融政策 and the three Raspberry Pi spellings. Each count includes the number of contributing documents and site support up to four. A spelling can occur across word boundaries. These corpus-wide counts test whether the early scarcity persists. The matched-control study keeps its originally declared marker set. [Complete coverage procedure](reference-spelling-survey.md)

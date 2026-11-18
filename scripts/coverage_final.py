@@ -32,6 +32,12 @@ FORM_PROBES = {**register_audit.FORMS,
 FORM_PROBES.update({f"topic_cue/{name}": pattern for name, pattern in register_audit.TOPICS.items()})
 FOCUS_TERMS = ("ムシャラフ", "野中広務", "山地災害", "河川情報", "警戒避難", "牛海綿状脳症", "交渉再開", "一九六一", "六倍")
 FORM_PROBES.update({f"long_form/{word}": re.compile(re.escape(word)) for word in FOCUS_TERMS})
+# The matched study uses its originally declared probes in both the pilot and full run.
+MATCHED_FORM_PROBES = FORM_PROBES
+FOLLOW_UP_SPELLINGS = ("日本語入力", "かな入力", "ローマ字入力", "漢字変換", "デスクトップ",
+                       "プラグイン", "アドオン", "金融政策", "ラズパイ", "ラズベリーパイ", "Raspberry Pi")
+FORM_PROBES = {**MATCHED_FORM_PROBES, **{
+    f"follow_up_spelling/{term}": re.compile(re.escape(term)) for term in FOLLOW_UP_SPELLINGS}}
 TRACKED_REFERENCE = ("pair/商品", "pair/紹介", "pair/記事", "pair/購入", "pair/客様", "pair/東京",
                      "pair/二十", "pair/日本", "pair/平成", "pair/整備", "katakana/サイト",
                      "katakana/サービス", "katakana/ブログ", "katakana/サイズ", "katakana/メートル")

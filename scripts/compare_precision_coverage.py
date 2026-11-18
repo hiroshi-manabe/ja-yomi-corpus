@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 from audit_final_selection import block, policy
-from coverage_final import FORM_PROBES, TRACKED_REFERENCE, forms, site_hash
+from coverage_final import MATCHED_FORM_PROBES, TRACKED_REFERENCE, forms, site_hash
 from precision_policy import PrecisionPolicy, rule_hashes
 from projected_parquet import ProjectedShardReader
 import selection_manifest as manifest
@@ -18,7 +18,7 @@ import source_snapshot as source
 SEED = 20261119730
 CONTROLS = 16
 REFERENCE = set(TRACKED_REFERENCE)
-MARKERS = sorted({*REFERENCE, *("probe/" + name for name in FORM_PROBES)})
+MARKERS = sorted({*REFERENCE, *("probe/" + name for name in MATCHED_FORM_PROBES)})
 
 
 def group_number(shard, settings):
@@ -106,7 +106,7 @@ def read_pages(old, new, privacy, shard, group):
                 except ValueError:
                     raise ValueError("A stored occurrence failed source verification") from None
                 labels = REFERENCE.intersection(forms(surface))
-                labels.update("probe/" + key for key, pattern in FORM_PROBES.items() if pattern.search(surface))
+                labels.update("probe/" + key for key, pattern in MATCHED_FORM_PROBES.items() if pattern.search(surface))
                 markers.append(labels)
             pages.append(Page(site_hash(record["url"]), markers, kept))
     if rows:
