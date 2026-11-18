@@ -25,7 +25,25 @@ For the released web pool, the approximate 95% intervals are 7.68–9.00 for mea
 | LLM-jp sparse punctuation, whole document | 10 | 592 (3.45%) |
 | HojiChar default sparse punctuation, whole document | 58 | 2,530 (14.73%) |
 
-Short, kanji-light writing remains common after the narrow rules. A useful next human check would sample flagged and unflagged fragments together with surrounding lines and distinguish headings, navigation, dialogue, and prose broken by layout. Check the two punctuation thresholds on the same passages before enabling automatic Skip. The flags quantify how many candidates a policy would affect. Their precision and the total amount of noise in the released material remain unmeasured. Keep ordinary cleaning separate from the project's privacy exclusion decision.
+Short, kanji-light writing remains common after the narrow rules. Some usable passages can go to Skip if their loss has little effect on the intended coverage. An uncertain line break in a common kind of prose can be skipped without asking a person to reconstruct it. To decide whether a rule is worth using, sample kept and skipped passages with their neighboring lines and count the useful examples lost in each genre. Check adult writing and other sparse categories separately. Retain the original and the Skip reason so a later selection version can recover an underrepresented category. Privacy exclusion still takes precedence.
+
+### How much useful coverage could a higher Skip rate cost?
+
+The paired test below uses the same 384 documents. Each percentage is the **fraction of the original column’s fragments that the rule skips**. The denominators are shown in the column headings. The groups can overlap. Each alternative starts from the same three narrow signals. The two whole-document rows include their overlap with the narrow rules only once.
+
+| Proposed Skip policy | All (17,173) | Mixed Latin/Japanese (2,265) | Japanese quotation marks (1,597) | Digit + counter or calendar unit (1,059) | Unpunctuated physical line break (5,733) | Whole documents lost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Three narrow signals | 1.17% | 1.46% | 0.69% | 0.38% | 2.39% | 0 |
+| Narrow + isolated labels, numbers and brackets | 1.32% | 1.46% | 0.69% | 0.38% | 2.84% | 0 |
+| Narrow + LLM-jp whole-document rule | 4.58% | 7.86% | 6.51% | 2.93% | 9.52% | 10 |
+| Narrow + HojiChar whole-document rule | 15.61% | 26.89% | 22.10% | 15.96% | 27.40% | 58 |
+| Narrow + every unpunctuated line break | 33.76% | 38.32% | 21.73% | 33.43% | 100.00% | 0 |
+
+The targeted extension skipped 26 additional fragments. One contained only brackets, 21 came from stand-alone numeric lines and four were exact whole-line labels (`無料` or `更新日`). The numeric rule accepts ASCII or full-width digits with at most one internal colon or decimal point. The bracket rule accepts only whitespace and characters from `[]【】()（）「」『』`. All 384 documents still contributed material. The extension kept as many mixed-script and digit-plus-unit fragments as the narrow rules alone.
+
+The LLM-jp variant is a candidate for a broader trial. The HojiChar variant retained 1,656 of 2,265 mixed-script fragments and 240 of the 289 documents that contained them. Mixed-script fragments went from 13.19% of the input to 11.43% of its retained material. A surviving fragment can contain useful technical vocabulary, an incidental Latin label, or both. Inspect a stratified sample before interpreting that loss as a change in technical coverage. A blanket Skip at unpunctuated line breaks also disproportionately reduced digit-bearing fragments (43.54% skipped against 33.76% overall).
+
+The mixed-script check requires an ASCII or full-width Latin letter plus kana or a kanji. The quotation check looks for any of `「」『』` and includes titles as well as dialogue. The digit-plus-unit check looks for Arabic digits immediately followed by one of `人本匹枚冊台回個歳年月日`. A line break counts only if the final fragment on that physical line lacks a recognized sentence mark and more nonblank text follows. These are observable properties. The prevalence of proper names, rendaku, dialogue, and adult writing needs separate evidence. Before freezing the corpus, compare both remaining counts and distinct supporting documents for those categories in the full inventory, then revisit tagged skips wherever coverage is thin.
 
 ## What the genre check can establish
 
