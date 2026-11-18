@@ -202,6 +202,13 @@ class ReleaseTest(unittest.TestCase):
             self.publish()
         self.assertFalse(self.calls)
 
+    def test_archive_binds_boundary_totals_to_the_accepted_policy(self):
+        receipt = release._read(self.final / 'assembly.json')
+        self.metadata(self.final, 'assembly.json', {**receipt, 'line_wrap_excluded': 1})
+        with self.assertRaisesRegex(ValueError, 'line-wrap'):
+            self.publish()
+        self.assertFalse(self.calls)
+
     def test_corrupt_object_and_wrong_index_digest_never_expose_partial_restore(self):
         receipt = self.publish()
         shard = next(self.remote.rglob('*.sqlite'))

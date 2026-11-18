@@ -331,8 +331,8 @@ def verified_line_wrap_exclusions(mask_dir, precision, precision_hash, final, pr
     _, final_hash = policy(final)
     rejected = set()
     for shard in source.shards():
-        mask = line_wrap_mask.open_shard(mask_dir, precision, shard, precision_hash)
-        with (manifest.ShardManifest(precision, shard, precision_hash, readonly=True) as before,
+        with (line_wrap_mask.open_shard(mask_dir, precision, shard, precision_hash) as mask,
+              manifest.ShardManifest(precision, shard, precision_hash, readonly=True) as before,
               manifest.ShardManifest(final, shard, final_hash, readonly=True) as after):
             for number in mask.nonempty_groups():
                 group, original = block(before, number)

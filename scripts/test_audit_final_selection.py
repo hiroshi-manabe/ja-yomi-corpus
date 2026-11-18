@@ -116,9 +116,37 @@ class FinalAuditTest(unittest.TestCase):
                 audit.validate_precision_chain(q4,q5,final)
         self.assertEqual(audit.disposition(1,{1},{1},{1},set()),'precision_quality_excluded')
         self.assertEqual(audit.disposition(1,{1},{1},{1},{1}),'identical_surface_omitted')
+        self.assertEqual(audit.disposition(1,{1},{1},{1},{1},True),'line_wrap_excluded')
+        self.assertEqual(audit.disposition(1,{1},{1},{1},set(),True),'precision_quality_excluded')
         self.assertEqual(audit.disposition(1,{1},set(),set(),set()),'document_cap_omitted')
         self.assertEqual(audit.disposition(1,set(),set(),set(),set()),'quality_excluded')
         self.assertEqual(audit.disposition(1,{1},{1},set(),set()),'downstream_quality_excluded')
+
+    def test_boundary_omissions_are_verified_against_both_actual_inventories(self):
+        shard = source.Shard(0, 0, 'fixture', 100, 1, 1, 8, '0'*64)
+        group = source.Group(0, 0, 1)
+        entry = manifest.Entry.from_text(0, 0, 2, '文。')
+        proof = {'excluded': 1}
+        mask = SimpleNamespace(nonempty_groups=lambda: [0], for_group=lambda group, items: [])
+        module = SimpleNamespace(verify=lambda *args: proof, open_shard=lambda *args: nullcontext(mask))
+        with (tempfile.TemporaryDirectory() as tmp, patch.dict(sys.modules, line_wrap_mask=module),
+              patch.object(source, 'shards', return_value=[shard])):
+            parent = Path(tmp)/'parent'
+            parent_id = manifest.initialize(parent, {'method': 'test'})
+            with manifest.ShardManifest(parent, shard, parent_id) as writer:
+                writer.write_group(group, [entry], visited_rows=1)
+            for label, selected in [('correct', []), ('incorrect', [entry])]:
+                final = Path(tmp)/label
+                final_id = manifest.initialize(final, {'method': label})
+                with manifest.ShardManifest(final, shard, final_id) as writer:
+                    writer.write_group(group, selected, visited_rows=1)
+                if selected:
+                    with self.assertRaisesRegex(ValueError, 'conflicts'):
+                        audit.verified_line_wrap_exclusions(tmp, parent, parent_id, final, proof)
+                else:
+                    self.assertEqual(audit.verified_line_wrap_exclusions(tmp, parent, parent_id, final, proof), {entry})
+                    with self.assertRaisesRegex(ValueError, 'final policy'):
+                        audit.verified_line_wrap_exclusions(tmp, parent, parent_id, final, {'excluded': 0})
 
     def test_second_stage_privacy_applies_even_to_sources_with_no_entries(self):
         from audit_precision_eligibility import replay
