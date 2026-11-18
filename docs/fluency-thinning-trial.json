@@ -1,0 +1,224 @@
+{
+  "base": {
+    "audited": 87,
+    "clean": 74,
+    "clear_defects": 12,
+    "clearly_defective_pct": 13.79,
+    "documents": 383,
+    "forms_lost": {
+      "kanji": {
+        "any": 0,
+        "at_least_three": 0
+      },
+      "katakana": {
+        "any": 0,
+        "at_least_three": 0
+      },
+      "pairs": {
+        "any": 0,
+        "at_least_three": 0
+      }
+    },
+    "informal": 21,
+    "sentences": 793,
+    "sites": 297,
+    "spam": 4,
+    "technical": 14,
+    "uncertain": 1
+  },
+  "control_seed": 20261119714,
+  "full_model": {
+    "actual": {
+      "audited": 69,
+      "clean": 62,
+      "clear_defects": 6,
+      "clearly_defective_pct": 8.7,
+      "documents": 345,
+      "forms_lost": {
+        "kanji": {
+          "any": 43,
+          "at_least_three": 0
+        },
+        "katakana": {
+          "any": 63,
+          "at_least_three": 2
+        },
+        "pairs": {
+          "any": 238,
+          "at_least_three": 0
+        }
+      },
+      "informal": 19,
+      "sentences": 722,
+      "sites": 267,
+      "spam": 0,
+      "technical": 12,
+      "uncertain": 1
+    },
+    "equal_volume_random_median": {
+      "audited": 79.0,
+      "clean": 67.0,
+      "clear_defects": 11.0,
+      "clearly_defective_pct": 13.92,
+      "documents": 345.0,
+      "forms_lost": {
+        "kanji": {
+          "any": 44.5,
+          "at_least_three": 0.0
+        },
+        "katakana": {
+          "any": 46.5,
+          "at_least_three": 0.0
+        },
+        "pairs": {
+          "any": 181.5,
+          "at_least_three": 0.0
+        }
+      },
+      "informal": 19.0,
+      "sentences": 722.0,
+      "sites": 270.0,
+      "spam": 4.0,
+      "technical": 13.0,
+      "uncertain": 1.0
+    }
+  },
+  "full_model_frequent_katakana_losses": [
+    "サービス",
+    "ファイル"
+  ],
+  "matched_draws": 100,
+  "number_by_mode": {
+    "keep_without_inference": 292,
+    "omitted_by_sampling": 62,
+    "score_protected": 12,
+    "score_random": 17
+  },
+  "omit_shortlist": {
+    "actual": {
+      "audited": 59,
+      "clean": 52,
+      "clear_defects": 6,
+      "clearly_defective_pct": 10.17,
+      "documents": 292,
+      "forms_lost": {
+        "kanji": {
+          "any": 137,
+          "at_least_three": 6
+        },
+        "katakana": {
+          "any": 155,
+          "at_least_three": 3
+        },
+        "pairs": {
+          "any": 634,
+          "at_least_three": 3
+        }
+      },
+      "informal": 18,
+      "sentences": 618,
+      "sites": 218,
+      "spam": 0,
+      "technical": 7,
+      "uncertain": 1
+    },
+    "equal_volume_random_median": {
+      "audited": 68.0,
+      "clean": 58.0,
+      "clear_defects": 10.0,
+      "clearly_defective_pct": 14.07,
+      "documents": 292.0,
+      "forms_lost": {
+        "kanji": {
+          "any": 116.5,
+          "at_least_three": 2.0
+        },
+        "katakana": {
+          "any": 116.0,
+          "at_least_three": 0.0
+        },
+        "pairs": {
+          "any": 461.5,
+          "at_least_three": 1.0
+        }
+      },
+      "informal": 16.0,
+      "sentences": 618.0,
+      "sites": 231.0,
+      "spam": 3.0,
+      "technical": 11.0,
+      "uncertain": 1.0
+    }
+  },
+  "reviewed_supplement_pages": {
+    "full_model_omitted": 4,
+    "group_counts": {
+      "keep_without_inference": 11,
+      "omitted_by_sampling": 5,
+      "score_protected": 5,
+      "score_random": 2
+    },
+    "omit_shortlist_omitted": 12,
+    "population": 23,
+    "sample_and_protect_omitted": 7
+  },
+  "sample_and_protect": {
+    "actual": {
+      "audited": 59,
+      "clean": 52,
+      "clear_defects": 6,
+      "clearly_defective_pct": 10.17,
+      "documents": 303,
+      "forms_lost": {
+        "kanji": {
+          "any": 113,
+          "at_least_three": 5
+        },
+        "katakana": {
+          "any": 135,
+          "at_least_three": 3
+        },
+        "pairs": {
+          "any": 538,
+          "at_least_three": 2
+        }
+      },
+      "informal": 18,
+      "sentences": 640,
+      "sites": 228,
+      "spam": 0,
+      "technical": 7,
+      "uncertain": 1
+    },
+    "equal_volume_random_median": {
+      "audited": 70.0,
+      "clean": 60.0,
+      "clear_defects": 10.0,
+      "clearly_defective_pct": 14.08,
+      "documents": 303.0,
+      "forms_lost": {
+        "kanji": {
+          "any": 97.0,
+          "at_least_three": 1.0
+        },
+        "katakana": {
+          "any": 99.0,
+          "at_least_three": 0.0
+        },
+        "pairs": {
+          "any": 389.5,
+          "at_least_three": 0.0
+        }
+      },
+      "informal": 16.0,
+      "sentences": 640.0,
+      "sites": 240.0,
+      "spam": 4.0,
+      "technical": 12.0,
+      "uncertain": 1.0
+    }
+  },
+  "scholarly_spelling_markers_file_sha256": "7aaa51a09d2e71d8b23b9a52c327e84ebb395a4ff5938603d2cbd05c2295ee8d",
+  "seed": 20261119713,
+  "stage_b_confirmed_flags": 18
+}
