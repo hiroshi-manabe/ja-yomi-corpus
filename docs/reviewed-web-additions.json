@@ -1,0 +1,55 @@
+{
+  "all_web_coarse_sites": 53,
+  "all_web_documents": 63,
+  "all_web_supplement_occurrences": 65,
+  "all_web_supplement_sha256": "52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733",
+  "expressive": {
+    "accepted": 42,
+    "coarse_sites": 34,
+    "confirmed_upstream_omissions": 42,
+    "documents": 40,
+    "forms": {
+      "hiragana_plus_length_mark_at_end": {
+        "coarse_sites": 15,
+        "sentences": 15
+      },
+      "hiragana_plus_small_vowel_at_end": {
+        "coarse_sites": 15,
+        "sentences": 18
+      },
+      "small_tsu_at_end": {
+        "coarse_sites": 9,
+        "sentences": 9
+      }
+    },
+    "source_groups": 27,
+    "upstream_plus_additions_per_document": {
+      "1": 4,
+      "2": 13,
+      "3": 9,
+      "4": 14
+    }
+  },
+  "independent_vowel_review": {
+    "accepted": 8,
+    "approved_sha256": "5f3b69543d3ee71e6a6e4f34faccbf223e61b333d5d86e60d532a754f0b95165",
+    "ordered_centers_sha256": "be30a873c14657f9a441f3b39d3957ea3a1da7157fec5c5935bc27f85173cdb8",
+    "reviewed": 8,
+    "reviewer": "independent assistant, original adjacent context visible, proposal reasons hidden",
+    "shuffle_seed": 20261119990,
+    "terminal_glyphs": {
+      "ぃ": 3,
+      "ぅ": 3,
+      "ぉ": 2
+    }
+  },
+  "precision_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "web_input_files": [
+    "genre-supplements.json",
+    "qualified-topic-supplements.json",
+    "spelling-supplements.json",
+    "expressive-ending-supplements.json",
+    "rare-terminal-vowel-candidates.json"
+  ]
+}
