@@ -556,20 +556,31 @@ def main():
     p.add_argument('--prospective',action='store_true',help='Draw a separate prospective frame, leaving final QA unopened')
     p.add_argument('--retained-count',type=int,default=120)
     p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted','precision_quality_excluded'))
+    p.add_argument('--blind-review',action='store_true',help='Review mixed retained and rejected contexts in one paged local session')
     p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
     p.add_argument('--labels',type=Path,help='JSON mapping each panel to its verdicts in randomized order')
     p.add_argument('--output',type=Path,help='Save labeled counts and privacy-screened occurrence fingerprints')
     args=p.parse_args()
-    if bool(args.labels)!=bool(args.output):
-        p.error('--labels and --output must be used together')
+    if args.blind_review and (args.labels or args.show or args.review):
+        p.error('--blind-review is a separate labeling mode')
+    if bool(args.labels or args.blind_review)!=bool(args.output):
+        p.error('Use --output with either --labels or --blind-review')
     config,_=policy(args.base)
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
                  precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python)
     if args.show:
         show(state,args.show)
-    if args.labels:
-        result=report(state,json.loads(args.labels.read_bytes()))
+    if args.blind_review:
+        from blind_selection_review import rate
+        labels=rate(state,show)
+        if labels is None:
+            raise SystemExit('Review cancelled before publication')
+    elif args.labels:
+        labels=json.loads(args.labels.read_bytes())
+    if args.output:
+        result=report(state,labels)
+        verify_report(state,result)
         manifest._publish(args.output,manifest.canonical(result)+b'\n')
     if args.review:
         reference=json.loads(args.review.read_bytes())
