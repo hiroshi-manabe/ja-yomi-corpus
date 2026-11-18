@@ -5,7 +5,9 @@ from contextlib import closing, nullcontext
 from pathlib import Path
 from unittest.mock import Mock
 
+import audit_literary_ratings as ratings
 import chapter_frame
+import hoshizora_rating_check
 import selection_manifest as manifest
 import source_snapshot as source
 
@@ -22,6 +24,35 @@ class ChapterFrameTest(unittest.TestCase):
                     'https://kakuyomu.jp/users/author','https://kakuyomu.jp/works/１２３/episodes/456',
                     'https://slib.net/123.epub','https://slib.net/a/123','https://slib.net.example/123'):
             self.assertIsNone(chapter_frame.production_chapter_kind(url))
+
+    def test_rating_attaches_to_a_work_and_distinguishes_weaker_evidence(self):
+        cases = (
+            ("小説\n短編\n恋愛\n成人向け", "hoshizora-work", {"plausible_work_adult_label", "recognizable_work_length_metadata"}),
+            ("この作品はＲ－１８です。", "kakuyomu-episode", {"plausible_work_adult_label"}),
+            ("作品一覧 年齢確認：全年齢 / 成人向け", "hoshizora-work", {"other_age_labels", "shared_or_mixed_adult_notice"}),
+            ("暴力描写有り・性描写有り", "kakuyomu-episode", {"sexual_content_notice", "publisher_style_sexual_notice"}),
+            ("R15指定の戦闘描写があります。", "kakuyomu-episode", {"r15_notice"}),
+            ("小説　短編　恋愛　全年齢対象", "hoshizora-work", {"other_age_labels", "recognizable_work_length_metadata"}),
+            ("長編の恋愛小説だった。", "kakuyomu-episode", set()),
+            ("性行為、欲情についての医学書を読んだ。", "kakuyomu-episode", {"potential_adult_narrative"}),
+        )
+        for text, kind, expected in cases:
+            with self.subTest(text=text):
+                self.assertEqual(ratings.signals(text, kind), expected)
+
+    def test_publisher_age_group_requires_matching_story_text_and_own_outline(self):
+        book = "夕立の後に道を選んで村のほうまで歩いていったら、途中の橋で友人にばったり出会った。"
+        page = ('<h1>橋の話</h1><nav>成人向け</nav><section data-text><p>' + book +
+                '</p></section><div class="workinfo-outline"><ul><li>小説</li><li>全年齢対象</li></ul></div>')
+        self.assertEqual(hoshizora_rating_check.match_work(page.encode(), "橋の話" + book),
+                         {"body_matched","title_and_body_matched","tag_小説","rating_全年齢対象"})
+        self.assertEqual(hoshizora_rating_check.match_work(page.encode(), "橋の話をお薦めします。"),
+                         {"no_body_match"})
+        current = ('<article class="contents-work"><header><h1>橋の話</h1></header><p>' + book +
+                   '</p></article><div class="data-outline"><h2>橋の話</h2><ul class="outline-tags">'
+                   '<li>小説</li><li>全年齢対象</li></ul></div>')
+        self.assertIn("rating_全年齢対象", hoshizora_rating_check.match_work(current.encode(), "橋の話" + book))
+
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
