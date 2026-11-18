@@ -1,0 +1,30 @@
+{
+  "anchor_blake2b128": "a26bb04f30fedfe353928ab5e449b7ee",
+  "format": "ja-yomi-tutoring-template-diagnostic-v1",
+  "heading_sha256": "eeadf0551b3203bcc7d541e1b3c54ab8098733e9daa166d5c7a095252f2cf6ad",
+  "hostname_sha256": "ac6205a5b8164e35f978f424392b8caf3ffc607f59e23bd73ad9036c9dba4d33",
+  "intro_normalized_sha256": "8f1e9c3902862e04dc8db57847c2bd0105e07c6a13433ec8704d629766d8c538",
+  "later_confirmed": {
+    "1f285b79021ce1d9a3a5885d9f577c2b3086289b3272d2c1fccab83382c7066a": {
+      "distinct_localities": 2,
+      "slots": 0,
+      "surface_digest": "eef7184ad6150c7613c189e6c86c5a8d"
+    },
+    "886e3b86cee37bbc2a2408a98eec4233d26aee3b8e9b3899abcf92e3b279f2d6": {
+      "distinct_localities": 2,
+      "slots": 0,
+      "surface_digest": "371138220504942a36609bc176547e17"
+    },
+    "b5f0e0532eb838bedaa9d7e68753442dc2d58f3f4f6e914c5fde94e3e65a4fe0": {
+      "distinct_localities": 2,
+      "slots": 0,
+      "surface_digest": "24b81f5930cb4185d750058626e32241"
+    },
+    "fc39b28fd2f9db30032df4e57e538b240f609aebf6b8e66503189b373d94377c": {
+      "distinct_localities": 2,
+      "slots": 0,
+      "surface_digest": "17040a11cfe1f7c6b5a3bbca8bf40515"
+    }
+  },
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
