@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import fluency_gate as fluency
-import precision_policy
+import correspondence_review
 import projected_lm
 import selection_manifest as manifest
 import source_snapshot as source
@@ -21,7 +21,7 @@ SHARDS = (0,3,5,8,11,14,17,19)
 
 def get_cases(directory, settings, shard):
     rng = random.Random(f"projection:{SEED}:{shard.number}")
-    with manifest.ShardManifest(directory,shard,precision_policy.fingerprint(settings),readonly=True) as saved:
+    with manifest.ShardManifest(directory,shard,hashlib.sha256(manifest.canonical(settings)).hexdigest(),readonly=True) as saved:
         saved.summary(frame=manifest.expected_frame(settings,shard))
         groups=[(g,entries) for g,entries,_ in saved.blocks() if entries]
     group,entries = rng.choice(groups)
@@ -39,7 +39,7 @@ def get_cases(directory, settings, shard):
             for e in wanted:
                 e.recover(doc["text"])
             lines=fluency.candidate_lines(doc["text"])
-            if lines and not precision_policy.correspondence_review.referrals(doc["text"]):
+            if lines and not correspondence_review.referrals(doc["text"]):
                 rank=hashlib.sha256(f"{SEED}:{r}".encode()).hexdigest()
                 pool.append((rank,lines))
     if by_row:
@@ -72,7 +72,7 @@ def evaluate(directory, model_directory):
         med=[float(np.median([float((v[i+1]-v[i]).mean()) for i in range(0,len(v),2)])) for v in outputs]
         max_median=max(max_median,abs(med[0]-med[1]))
         changed+=int(fluency.decision(med[0])!=fluency.decision(med[1]))
-    return {"source":source.REVISION,"input_policy":precision_policy.fingerprint(settings),"shards":SHARDS,
+    return {"source":source.REVISION,"input_policy":hashlib.sha256(manifest.canonical(settings)).hexdigest(),"shards":SHARDS,
             "seed":SEED, "full_original_input":True,"pages":len(cases),"decisions_changed":changed,
             "max_token_loss_difference":max_loss,"max_median_difference":max_median,
             "seconds_reference":round(times[0],3),"seconds_projected":round(times[1],3)}
