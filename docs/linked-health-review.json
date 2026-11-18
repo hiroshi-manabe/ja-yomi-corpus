@@ -1,0 +1,56 @@
+{
+  "seed": 20261119648,
+  "shards": 16,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "rule_sha256": "ac81422aae22bd865b43eb1625374b7d0c3a529cddab6173c223e1131ec66189",
+  "counts": {
+    "additional": 1,
+    "all/linked_function_or_treatment": 37,
+    "all/public_educational_or_fiction": 139,
+    "all/sport_and_ordinary_discomfort": 41,
+    "all/technical_or_questions": 95,
+    "already_held": 1,
+    "extra/linked_function_or_treatment": 1,
+    "extra/public_educational_or_fiction": 1,
+    "extra/sport_and_ordinary_discomfort": 0,
+    "extra/technical_or_questions": 0,
+    "qualified/linked_function_or_treatment": 6,
+    "qualified/public_educational_or_fiction": 39,
+    "qualified/sport_and_ordinary_discomfort": 13,
+    "qualified/technical_or_questions": 46,
+    "qualified_prior": 12511,
+    "source_documents": 16000
+  },
+  "draw": {
+    "linked_function_or_treatment": 5,
+    "positive_new": 1,
+    "positive_upstream_held": 1,
+    "public_educational_or_fiction": 5,
+    "sport_and_ordinary_discomfort": 5,
+    "technical_or_questions": 5
+  },
+  "verdicts": {
+    "linked_function_or_treatment": {
+      "F": 2,
+      "G": 3
+    },
+    "positive_new": {
+      "F": 1
+    },
+    "positive_upstream_held": {
+      "F": 1
+    },
+    "public_educational_or_fiction": {
+      "F": 2,
+      "G": 3
+    },
+    "sport_and_ordinary_discomfort": {
+      "G": 4,
+      "F": 1
+    },
+    "technical_or_questions": {
+      "F": 1,
+      "G": 4
+    }
+  }
+}

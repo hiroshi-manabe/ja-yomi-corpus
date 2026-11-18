@@ -31,11 +31,11 @@ FICTION = re.compile(r'小説|マンガ|漫画|文学|フィクション|映画|
 MEDICAL = re.compile(r'健康|病院|身体|症状|保健|体調|治療')
 
 
-def independent_groups():
+def independent_groups(seed=SEED, shard_count=SHARDS, excluded=()):
     catalog = source_snapshot.shards()
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     chosen = []
-    for n in rng.sample(range(len(catalog)),SHARDS):
+    for n in rng.sample(range(len(catalog)),shard_count):
         sh = catalog[n]
         # Omit the earlier all-shard survey block on each chosen shard.
         avoid = set(collect_selection.frame_groups(sh,collect_selection.SEED,1000000))
@@ -43,6 +43,7 @@ def independent_groups():
         # Holding out the entire production frame also excludes its separate
         # prospective/final audit draws, and makes this a generalization test.
         avoid.update(regular)
+        avoid.update(g for shard_number,g in excluded if shard_number==n)
         probe = rng.randrange(sh.groups)
         while probe in avoid:
             probe = rng.randrange(sh.groups)
