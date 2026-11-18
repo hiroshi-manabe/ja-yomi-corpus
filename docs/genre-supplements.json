@@ -6,42 +6,113 @@
       "start": 195,
       "end": 305,
       "digest": "3c203f6ccf51253767c4dd3dd50bd55d",
-      "reason": "A public research event introduces scholars discussing the history of sex education."
+      "reason": "A public research event introduces scholars discussing the history of sex education.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "71f398e224656dd3a01279b20c3f3266c0dbbbe94209ce8e8cac3fad9e96b3e6",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "f317439c8e2451781691aea232814cee477fd484adb8555c67f27fb0cb778b96",
+      "whole_source_purpose": "A bookshop advertises a public research discussion. Speaker profiles give professional roles, academic work and published books."
     },
     {
       "row": 186248649,
       "start": 1397,
       "end": 1437,
       "digest": "bdaf375232da9c8916df68a8abea2e46",
-      "reason": "A cultural essay relates romance entertainment to the terms ギャルゲー and エロゲー."
+      "reason": "A cultural essay relates romance entertainment to the terms ギャルゲー and エロゲー.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "0b438994145561a5c5890f59c2b30780d32eed1e4cf4eb6725b017a684ae5cd5",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "a0bc62a1b8e8407b5808fb8087c6f491f798fbf44e9dea0d0e8c1ce33c0a11dd",
+      "whole_source_purpose": "A published essay reviews a named manga and traces the portrayal of youth and romance across media. References to despair and friendships concern fictional protagonists, cultural tropes or comparisons."
     },
     {
       "row": 229251843,
       "start": 948,
       "end": 987,
       "digest": "ea41c9f53a1dbe63df86149a543f5949",
-      "reason": "A short science-fiction narrative describes an android responding to an international conflict and declaring independence."
+      "reason": "A short science-fiction narrative describes an android responding to an international conflict and declaring independence.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "9387391bdbfd23bff51c7961f8bb9da8f6c0db8f64fabb1320d57b489d077e3f",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "88f4b6c353c03833754604770ee01d9f15d8e5fdc15ea5ef5388c6fb77adaf6b",
+      "whole_source_purpose": "A fiction site presents a fan message and labeled story summaries. The selected passage belongs to an android story set in the future."
     },
     {
       "row": 316729743,
       "start": 1301,
       "end": 1325,
       "digest": "12d5f211ee2aad56e3e5d428325255ee",
-      "reason": "A character reflecting on a private conversation distinguishes not wanting to speak from not wanting the listener to hear."
+      "reason": "A character reflecting on a private conversation distinguishes not wanting to speak from not wanting the listener to hear.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "9d0c29e9fd1e811aa4c31517304310da8e75cbdb9d653e8699c8686109442eb7",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "350a18022a1fd68f7a626d45ed367e7cac52d47cc25395aeb035ad2fc70f1347",
+      "whole_source_purpose": "The page is a continuous narrated fictional scene with named characters, dialogue and a ballroom setting."
     },
     {
       "row": 201362521,
       "start": 426,
       "end": 441,
       "digest": "4c1c9aac03dee73c1b52aa2a6ab4c6e8",
-      "reason": "A repair technician comments conversationally on circuit-board size, using （笑） in a complete unpunctuated remark."
+      "reason": "A repair technician comments conversationally on circuit-board size, using （笑） in a complete unpunctuated remark.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "212d2b43baf824ebf3c63fadae3008da75602c00e116fa24946d8ce26f3f880e",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "60d8b790f781440687972fd1965a78b49f1d5b6d989e514a84b7a0bc0ce5e14e",
+      "whole_source_purpose": "A repair shop documents work on industrial measuring equipment. The customer is identified only by municipality and the account concerns hardware."
     },
     {
       "row": 367380324,
       "start": 1056,
       "end": 1096,
       "digest": "aca6f8e4556cda2dfcc8046c3d4a02eb",
-      "reason": "A published review contrasts a game’s prose, likened to erotic fiction, with the still illustrations."
+      "reason": "A published review contrasts a game’s prose, likened to erotic fiction, with the still illustrations.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "de1a5726d9f199fdca43ad9bdd8a99c0f593d5d63e3645eaaa30e160955fea82",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "82bbf921ff4be753a70e2e91abb9064cd538ef29a432bdf436b11ac208279312",
+      "whole_source_purpose": "A critic reviews an adult game, discusses fictional characters, art and gameplay, and lists public production credits. First-person comments express responses to the work."
+    },
+    {
+      "row": 382957546,
+      "start": 48,
+      "end": 142,
+      "digest": "506166088e647c9f03fc9d86211ddbbb",
+      "reason": "A transport ministry white paper explains how coastal protection, habitats and public access are reconciled.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "8b73c62b6c7217fc5b1440d08bf28ba023b151923f83e724e00a312f6b758607",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "555669770bd5c124d1ec5138768fd509d3bf3cd146d88f1864669dd890a10e01",
+      "whole_source_purpose": "The complete ministry chapter discusses coastal policy, habitats and debris management at the institutional level."
+    },
+    {
+      "row": 204661051,
+      "start": 82,
+      "end": 168,
+      "digest": "04b82ec05fb57b2eeb2689cfd79912d2",
+      "reason": "An education ministry white paper defines corporate patronage of the arts and explains its public recognition.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "dc5e205a510d00b47f8a25f31c28806adf23ccfd9495a34b989b5fcfa0ca5b13",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "6c6753459ca54f404e495b6b4332f1cc199593104895451f5dd913603c335bfc",
+      "whole_source_purpose": "The complete ministry chapter describes corporate support for the arts, tax treatment and aggregate donations."
+    },
+    {
+      "row": 132262170,
+      "start": 45,
+      "end": 90,
+      "digest": "3ce0658da843317aed3470df4a338197",
+      "reason": "An adult-fiction publisher presents a first-person opening about a visitor discovering an independent comic at a book fair. This nonexplicit passage is from the story synopsis.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "463fac1f62b86ab258ab070fca91e63244a7991b719c2ac77514406ae918ec4f",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "4cbe0feb7411cbf68db0d956971d10e814330b08bae39a7316658727c8d1b2d1",
+      "whole_source_purpose": "The publisher supplies a book synopsis. A fictional narrator recounts a comic-book fair encounter. The treatment motif belongs to the invented plot. The selected sentence is nonexplicit."
     }
-  ]
+  ],
+  "whole_source_review_rules": {
+    "privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "qualification_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "reviewer": "assistant contextual review"
+  }
 }

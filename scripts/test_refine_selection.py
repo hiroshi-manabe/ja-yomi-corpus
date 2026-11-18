@@ -24,6 +24,20 @@ class RefinedSelectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Source text differs'):
             refine.choose({'text':text, 'url':''}, [manifest.Entry(4, 0, 3, b'!' * 16)])
 
+    def test_qualified_and_semantic_omissions_never_keep_an_entry(self):
+        text = '子どもと波打ち際で遊びました。港を出る船を見送りました。'
+        parts = list(refine.passage_methods.source_fragments(text))
+        e = manifest.Entry.from_text(2, parts[0].start, parts[0].end, text)
+        rec = {'text':text, 'url':'https://diary.invalid'}
+        with patch('source_qualification.qualifies_source', return_value=False), \
+                patch.object(refine,'load_matcher',side_effect=AssertionError):
+            self.assertEqual(refine.choose(rec, [e], qualify=True, model_directory=Path('test')), [])
+        matcher = SimpleNamespace(matches=lambda value: value==text)
+        with patch('source_qualification.qualifies_source', return_value=True), \
+                patch.object(refine,'load_matcher',return_value=matcher):
+            self.assertEqual(refine.choose(rec, [e], qualify=True, model_directory=Path('test')), [])
+            self.assertEqual(refine.choose(rec, [e], qualify=True), [e])
+
     def test_refine_preserves_geometry_and_links_immutable_parent(self):
         shard = source.Shard(0, 0, 'x.parquet', 150, 4, 2, 7, 'e' * 64)
         groups = [source.Group(i, i*2, 2) for i in range(2)]

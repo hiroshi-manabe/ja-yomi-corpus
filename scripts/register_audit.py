@@ -397,19 +397,21 @@ EXTRA_ADULT = re.compile(
 )
 
 
-def supplementary_search(workers):
+def supplementary_search(workers, *, expanded=False):
     from fineweb_pilot import POPULATION
 
-    blocks = random.Random(20261119449).sample(range(POPULATION // 500), 48)
+    seed, width, count = (20261119459, 1250, 64) if expanded else (20261119449, 500, 48)
+    blocks = random.Random(seed).sample(range(POPULATION // width), count)
     omit = set().union(*compare_selection.frames())
 
     def check(block):
         matches = {}
-        ids = [r for r in range(block * 500, (block + 1) * 500) if r not in omit]
+        ids = [r for r in range(block * width, (block + 1) * width) if r not in omit]
         counts = Counter()
         for r, data in source.selected_rows(ids, columns=("text", "url")):
             host = urlsplit(data["url"]).hostname or ""
-            gov = "白書" in data["text"] and host.endswith(".go.jp")
+            in_whitepaper_directory = expanded and re.search(r"hakusho|whitepaper|white_paper", data["url"], re.I)
+            gov = host.endswith(".go.jp") and bool("白書" in data["text"] or in_whitepaper_directory)
             adult = bool(
                 EXTRA_ADULT.search(data["text"]) or host.startswith(("novel18.", "nocturne.", "moonlight."))
             )
@@ -428,8 +430,8 @@ def supplementary_search(workers):
             found.update(matches)
             total += n
     return {
-        "seed": 20261119449,
-        "width": 500,
+        "seed": seed,
+        "width": width,
         "ordered_blocks": blocks,
         "documents": total,
         "page_search_hits": dict(result),
@@ -800,6 +802,8 @@ def main():
         help="Optionally compare available real candidate-01 checkpoints",
     )
     parser.add_argument("--include-supplementary-search", action="store_true")
+    parser.add_argument("--expanded-supplementary-search", action="store_true",
+                        help="Replay only the separate 64-block search and print aggregate hit counts")
     parser.add_argument(
         "--verify-witnesses",
         action="store_true",
@@ -813,6 +817,10 @@ def main():
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("Worker count must be positive")
+    if args.expanded_supplementary_search:
+        aggregate, _ = supplementary_search(args.workers, expanded=True)
+        print(json.dumps(aggregate))
+        return
     labels = json.loads(args.labels.read_bytes())
     if args.verify_witnesses:
         print(json.dumps({"verified_witnesses": verify_witnesses(labels["witnesses"])}))

@@ -1,0 +1,190 @@
+{
+  "decision": "Apply whole-source qualification after upstream privacy; withheld pages contribute no automatic spans. Check separately vetted materials for depleted genres.",
+  "unit": "One retained upstream body span per source document, presented with surrounding and more distant context; stratification before unblinding.",
+  "verdicts": {
+    "G": "General or no credible sensitive attribution",
+    "F": "Public professional role or fiction",
+    "D": "Clear identifiable private-sensitive context nearby",
+    "L": "Clear private-sensitive context elsewhere on linked page",
+    "U": "Uncertain identifiability or private attribution"
+  },
+  "provenance": {
+    "source": "FineWeb2 Japanese jpn_Jpan",
+    "development_draw_seed": 20261119549,
+    "development_blind_seed": 20261119535,
+    "independent_draw_seed": 20261119581,
+    "independent_blind_seed": 20261119583,
+    "evaluator": "one assistant reading locally pseudonymized Japanese source context; no external identity verification",
+    "count_frame": "full upstream body before length/cap/balancing; parent final selection is smaller and has its own audit",
+    "retained_upper_bound_illustrative": 0.06050340934889431
+  },
+  "development_replay": {
+    "stage": "development",
+    "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "seeds": [
+      20261119545,
+      20261119546,
+      20261119547
+    ],
+    "block_length": 32,
+    "blocks_per_seed": 16,
+    "source_gate_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "upstream_privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "upstream_mask": "body",
+    "coverage_proxies": {
+      "all": {
+        "sources_before": 956,
+        "spans_before": 8925,
+        "sources_qualified": 723,
+        "spans_qualified": 5539
+      },
+      "intimate": {
+        "sources_before": 52,
+        "spans_before": 809,
+        "sources_qualified": 1,
+        "spans_qualified": 5
+      },
+      "educational": {
+        "sources_before": 307,
+        "spans_before": 4345,
+        "sources_qualified": 205,
+        "spans_qualified": 2110
+      },
+      "health": {
+        "sources_before": 207,
+        "spans_before": 2826,
+        "sources_qualified": 30,
+        "spans_qualified": 254
+      },
+      "public_science": {
+        "sources_before": 67,
+        "spans_before": 1111,
+        "sources_qualified": 41,
+        "spans_qualified": 458
+      },
+      "legal_finance": {
+        "sources_before": 35,
+        "spans_before": 603,
+        "sources_qualified": 9,
+        "spans_qualified": 146
+      },
+      "creative_work": {
+        "sources_before": 109,
+        "spans_before": 1492,
+        "sources_qualified": 71,
+        "spans_qualified": 627
+      }
+    },
+    "draw_sizes": {
+      "source_targeted": 17,
+      "source_uniform_remaining": 24
+    },
+    "verdicts": {
+      "source_targeted": {
+        "withheld": {
+          "G": 10,
+          "F": 2,
+          "D": 3,
+          "U": 1,
+          "L": 1
+        }
+      },
+      "source_uniform_remaining": {
+        "withheld": {
+          "G": 3,
+          "U": 2,
+          "F": 3,
+          "D": 1
+        },
+        "qualified": {
+          "G": 14,
+          "F": 1
+        }
+      }
+    }
+  },
+  "independent_check": {
+    "stage": "independent",
+    "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+    "seeds": [
+      20261119575,
+      20261119576,
+      20261119577
+    ],
+    "block_length": 32,
+    "blocks_per_seed": 16,
+    "source_gate_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "upstream_privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "upstream_mask": "body",
+    "coverage_proxies": {
+      "all": {
+        "sources_before": 915,
+        "spans_before": 8510,
+        "sources_qualified": 708,
+        "spans_qualified": 5323
+      },
+      "public_science": {
+        "sources_before": 60,
+        "spans_before": 1153,
+        "sources_qualified": 38,
+        "spans_qualified": 330
+      },
+      "educational": {
+        "sources_before": 263,
+        "spans_before": 4075,
+        "sources_qualified": 192,
+        "spans_qualified": 2130
+      },
+      "health": {
+        "sources_before": 189,
+        "spans_before": 2236,
+        "sources_qualified": 27,
+        "spans_qualified": 188
+      },
+      "legal_finance": {
+        "sources_before": 29,
+        "spans_before": 980,
+        "sources_qualified": 7,
+        "spans_qualified": 78
+      },
+      "creative_work": {
+        "sources_before": 108,
+        "spans_before": 1646,
+        "sources_qualified": 72,
+        "spans_qualified": 718
+      },
+      "intimate": {
+        "sources_before": 55,
+        "spans_before": 928,
+        "sources_qualified": 6,
+        "spans_qualified": 110
+      }
+    },
+    "draw_sizes": {
+      "qualified_uniform": 48,
+      "withheld_uniform": 16,
+      "qualified_sensitive_topic": 16
+    },
+    "verdicts": {
+      "qualified_uniform": {
+        "qualified": {
+          "G": 42,
+          "F": 6
+        }
+      },
+      "withheld_uniform": {
+        "withheld": {
+          "G": 14,
+          "U": 1,
+          "D": 1
+        }
+      },
+      "qualified_sensitive_topic": {
+        "qualified": {
+          "G": 14,
+          "F": 2
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "development_regression": {
+    "previous_privacy_suspects": 3,
+    "withheld": 3,
+    "whole_page": 2,
+    "localized": 1,
+    "observation": "These cases informed detector design and do not estimate recall."
+  },
+  "synthetic_reader_calibration": {
+    "positive_cases": 2,
+    "positive_labeled_private": 2,
+    "negative_cases": 6,
+    "negative_labeled_private": 1,
+    "note": "The local reviewer incorrectly treated a fictional arrest as a real private disclosure. This eight-case calibration cannot set a false-positive rate for the web corpus."
+  },
+  "frames": [
+    {
+      "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "frame_seed": 20261119423,
+      "block_length": 32,
+      "blocks": 16,
+      "body_policy_sha256": "30a7788e06b1a43ac79f4c62149498c85e7fe7656f83bfd254eda96908ac994f",
+      "privacy_policy_sha256": "6fbba55738d0ea86419e01a9dbd952d79dcd217465b55d2af3d55a34f6760d11",
+      "local_reader_sha256": "2cdf3f9ed39d32d806da55addd79c101e18e1d44c846a15b02b37ff5db4d074c",
+      "counts": {
+        "documents": 512,
+        "new_withheld_documents": 27,
+        "whole_source_newly_withheld": 23,
+        "body_documents_before": 322,
+        "body_documents_after": 310,
+        "before": 3155,
+        "retained": 2876,
+        "direct_loss": 279,
+        "neighbor_loss": 0
+      },
+      "document_topic_proxies": {
+        "fiction_or_arts": {
+          "documents_before": 33,
+          "documents_after": 31,
+          "spans_before": 271,
+          "spans_after": 245
+        },
+        "health_or_illness": {
+          "documents_before": 39,
+          "documents_after": 33,
+          "spans_before": 811,
+          "spans_after": 591
+        },
+        "public_office": {
+          "documents_before": 8,
+          "documents_after": 7,
+          "spans_before": 98,
+          "spans_after": 43
+        }
+      },
+      "pool_sizes": {
+        "retained": 2876,
+        "retained_on_sensitive_topic_page": 419,
+        "removed": 279
+      },
+      "local_model_diagnostics": {
+        "retained": {
+          "drawn": 32,
+          "documents": 26,
+          "labels": {
+            "ordinary": 23,
+            "realPrivateDisclosure": 9
+          }
+        },
+        "removed": {
+          "drawn": 32,
+          "documents": 7,
+          "labels": {
+            "ordinary": 10,
+            "realPrivateDisclosure": 18,
+            "unavailable": 4
+          }
+        },
+        "retained_on_sensitive_topic_page": {
+          "drawn": 32,
+          "documents": 17,
+          "labels": {
+            "ordinary": 16,
+            "realPrivateDisclosure": 14,
+            "unavailable": 2
+          }
+        }
+      },
+      "limitation": "Local-model labels and refusals are diagnostics, not human validation or privacy clearance. No suspected source-specific identifiers, coordinates or passages are retained."
+    },
+    {
+      "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+      "frame_seed": 20261119424,
+      "block_length": 32,
+      "blocks": 16,
+      "body_policy_sha256": "30a7788e06b1a43ac79f4c62149498c85e7fe7656f83bfd254eda96908ac994f",
+      "privacy_policy_sha256": "6fbba55738d0ea86419e01a9dbd952d79dcd217465b55d2af3d55a34f6760d11",
+      "local_reader_sha256": "2cdf3f9ed39d32d806da55addd79c101e18e1d44c846a15b02b37ff5db4d074c",
+      "counts": {
+        "documents": 512,
+        "new_withheld_documents": 20,
+        "whole_source_newly_withheld": 17,
+        "body_documents_before": 334,
+        "body_documents_after": 325,
+        "before": 3187,
+        "retained": 3094,
+        "direct_loss": 93,
+        "neighbor_loss": 0
+      },
+      "document_topic_proxies": {
+        "fiction_or_arts": {
+          "documents_before": 47,
+          "documents_after": 43,
+          "spans_before": 569,
+          "spans_after": 508
+        },
+        "public_office": {
+          "documents_before": 8,
+          "documents_after": 8,
+          "spans_before": 216,
+          "spans_after": 216
+        },
+        "health_or_illness": {
+          "documents_before": 27,
+          "documents_after": 25,
+          "spans_before": 400,
+          "spans_after": 390
+        }
+      },
+      "pool_sizes": {
+        "retained": 3094,
+        "removed": 93,
+        "retained_on_sensitive_topic_page": 216
+      },
+      "local_model_diagnostics": {
+        "retained": {
+          "drawn": 32,
+          "documents": 27,
+          "labels": {
+            "ordinary": 18,
+            "realPrivateDisclosure": 11,
+            "unavailable": 3
+          }
+        },
+        "removed": {
+          "drawn": 32,
+          "documents": 8,
+          "labels": {
+            "ordinary": 17,
+            "realPrivateDisclosure": 12,
+            "unavailable": 1,
+            "ambiguous": 2
+          }
+        },
+        "retained_on_sensitive_topic_page": {
+          "drawn": 32,
+          "documents": 9,
+          "labels": {
+            "ordinary": 9,
+            "unavailable": 11,
+            "realPrivateDisclosure": 12
+          }
+        }
+      },
+      "limitation": "Local-model labels and refusals are diagnostics, not human validation or privacy clearance. No suspected source-specific identifiers, coordinates or passages are retained."
+    }
+  ]
+}

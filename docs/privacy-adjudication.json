@@ -1,0 +1,260 @@
+{
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source": "FineWeb2 Japanese, jpn_Jpan",
+  "unit": "one retained body span with adjacent and distant source context; the last two stages used one span per distinct source",
+  "frame": {
+    "source_rows": 400138563,
+    "block_documents": 32,
+    "blocks_per_seed": 16,
+    "block_draw": "random.Random(seed).sample(range((400138563 + 31) // 32), 16)",
+    "development_reflag_seeds": [
+      20261119423,
+      20261119424
+    ],
+    "development_fresh_seed": 20261119541,
+    "validation_seed": 20261119542,
+    "document_stress_seeds": [
+      20261119543,
+      20261119544
+    ],
+    "final_source_stress_seeds": [
+      20261119545,
+      20261119546,
+      20261119547
+    ],
+    "final_source_draw_seed": 20261119549,
+    "blind_shuffle_seed": 20261119535
+  },
+  "verdicts": {
+    "G": "ordinary, generalized, or no credible sensitive attribution",
+    "F": "public role or clearly fictional",
+    "D": "clear private personally attributed sensitive disclosure in selected or adjacent fragments",
+    "L": "clear private sensitive account farther from selected fragments on linked source page",
+    "U": "unresolved private attribution or identifiability"
+  },
+  "reviewer": "contextual assistant judgment of pseudonymized Japanese source, no external identity verification",
+  "comparisons": "For before_after_on_validation, before means the original 6fbba557 policy and after means the pilot policy_sha256 for that stage. Counts cover body spans and distinct contributing sources. Review strata are not prevalence weights.",
+  "reviews": [
+    {
+      "policy_sha256": "6fbba55738d0ea86419e01a9dbd952d79dcd217465b55d2af3d55a34f6760d11",
+      "stage": "development",
+      "aggregate": {
+        "uniform": {
+          "reviewed": 32,
+          "documents": 28,
+          "verdicts": {
+            "G": 25,
+            "F": 5,
+            "L": 1,
+            "D": 1
+          }
+        },
+        "alleged": {
+          "reviewed": 28,
+          "documents": 19,
+          "verdicts": {
+            "F": 8,
+            "G": 15,
+            "L": 2,
+            "U": 2,
+            "D": 1
+          }
+        },
+        "cue": {
+          "reviewed": 12,
+          "documents": 10,
+          "verdicts": {
+            "G": 8,
+            "F": 3,
+            "U": 1
+          }
+        }
+      }
+    },
+    {
+      "policy_sha256": "9a911c9242b70f16f65c8b84ea5bbbe28c592b22b1c9c25035b77d2afb2e266d",
+      "stage": "validation",
+      "aggregate": {
+        "uniform": {
+          "reviewed": 32,
+          "documents": 29,
+          "verdicts": {
+            "G": 29,
+            "F": 3
+          }
+        },
+        "alleged": {
+          "reviewed": 22,
+          "documents": 5,
+          "verdicts": {
+            "G": 22
+          }
+        },
+        "cue": {
+          "reviewed": 10,
+          "documents": 7,
+          "verdicts": {
+            "G": 9,
+            "F": 1
+          }
+        }
+      },
+      "before_after_on_validation": {
+        "before": 3221,
+        "after": 3221,
+        "sources_before": 309,
+        "sources_after": 309
+      }
+    },
+    {
+      "policy_sha256": "9a911c9242b70f16f65c8b84ea5bbbe28c592b22b1c9c25035b77d2afb2e266d",
+      "stage": "document_stress",
+      "aggregate": {
+        "source_targeted": {
+          "reviewed": 7,
+          "documents": 7,
+          "verdicts": {
+            "U": 1,
+            "F": 1,
+            "G": 4,
+            "D": 1
+          }
+        },
+        "source_uniform_remaining": {
+          "reviewed": 24,
+          "documents": 24,
+          "verdicts": {
+            "G": 21,
+            "F": 3
+          }
+        }
+      },
+      "before_after_on_validation": {
+        "before": 6485,
+        "after": 6485,
+        "sources_before": 630,
+        "sources_after": 630
+      }
+    },
+    {
+      "policy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+      "stage": "final_source_stress",
+      "aggregate": {
+        "source_targeted": {
+          "reviewed": 17,
+          "documents": 17,
+          "verdicts": {
+            "G": 10,
+            "F": 2,
+            "D": 3,
+            "U": 1,
+            "L": 1
+          }
+        },
+        "source_uniform_remaining": {
+          "reviewed": 24,
+          "documents": 24,
+          "verdicts": {
+            "G": 17,
+            "F": 4,
+            "U": 2,
+            "D": 1
+          }
+        }
+      },
+      "before_after_on_validation": {
+        "before": 8954,
+        "after": 8925,
+        "sources_before": 958,
+        "sources_after": 956
+      }
+    }
+  ],
+  "first_repair_development_replay": [
+    {
+      "seed": 20261119423,
+      "baseline_comparison": {
+        "spans_before": 2876,
+        "spans_after": 2828,
+        "documents_before": 310,
+        "documents_after": 308
+      },
+      "generalized_patterns_on_original_draws": {
+        "forensic_and_attributed_case": {
+          "sources": 1,
+          "previous_receipts": 1,
+          "locally_withheld": 1,
+          "sources_with_any_remaining_body": 0
+        }
+      }
+    },
+    {
+      "seed": 20261119424,
+      "baseline_comparison": {
+        "spans_before": 3094,
+        "spans_after": 3083,
+        "documents_before": 325,
+        "documents_after": 323
+      },
+      "generalized_patterns_on_original_draws": {
+        "pseudonym_clinical_history": {
+          "sources": 1,
+          "previous_receipts": 3,
+          "locally_withheld": 3,
+          "sources_with_any_remaining_body": 0
+        },
+        "family_hospitalization": {
+          "sources": 1,
+          "previous_receipts": 1,
+          "locally_withheld": 1,
+          "sources_with_any_remaining_body": 0
+        }
+      }
+    },
+    {
+      "seed": 20261119541,
+      "baseline_comparison": {
+        "spans_before": 2865,
+        "spans_after": 2853,
+        "documents_before": 323,
+        "documents_after": 321
+      },
+      "generalized_patterns_on_original_draws": {
+        "reported_family_death": {
+          "sources": 1,
+          "previous_receipts": 1,
+          "locally_withheld": 1,
+          "sources_with_any_remaining_body": 0
+        },
+        "first_person_recurrent_condition": {
+          "sources": 1,
+          "previous_receipts": 1,
+          "locally_withheld": 1,
+          "sources_with_any_remaining_body": 0
+        }
+      }
+    }
+  ],
+  "second_repair_development_replay": [
+    [
+      20261119543,
+      {
+        "patient_fertility_procedure": {
+          "pages": 1,
+          "base_body_spans": 4,
+          "whole_page_withheld": true
+        }
+      }
+    ],
+    [
+      20261119544,
+      {
+        "clinic_testimonial": {
+          "pages": 1,
+          "base_body_spans": 4,
+          "whole_page_withheld": true
+        }
+      }
+    ]
+  ]
+}

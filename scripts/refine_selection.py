@@ -10,6 +10,7 @@ import unicodedata
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -23,7 +24,7 @@ import source_snapshot as source
 # Five documents from the same source put unrelated lenders and municipalities
 # in the same grammatical slots. Restrict this signal to that source and layout.
 LENDING_HOST_SHA256 = "1c6126989aa7b61d006f6597525ed7f5a64bd8ca210af5757c815652e14f13af"
-CREDIT_TERMS = re.compile(r"キャッ?シング|カードローン|即日融資|消費者金融|銀行系|ローン")
+CREDIT_TERMS = re.compile(r"キャッ?シング|カードローン|即日融資|金融|銀行系|ローン")
 QUOTE_LINE = re.compile(r"(?m)^\s*>")
 
 
@@ -39,17 +40,29 @@ def reviewed_campaign(url, parts, hidden):
             and sum(bool(CREDIT_TERMS.search(s)) for s in visible) >= 3)
 
 
-def choose(record, entries):
+@lru_cache(maxsize=1)
+def load_matcher(directory):
+    from campaign_matcher import CampaignMatcher
+    return CampaignMatcher(directory)
+
+
+def choose(record, entries, *, qualify=False, model_directory=None):
     """Return a subset of the base entries. No text or suspected private locations are logged."""
     text = record["text"]
     for entry in entries:
         entry.recover(text)
+    if qualify:
+        from source_qualification import qualifies_source
+        if not qualifies_source(text):
+            return []
     parts = list(passage_methods.source_fragments(text))
     positions = {(p.start, p.end) for p in parts}
     if any((e.start, e.end) not in positions for e in entries):
         raise ValueError("Original selection no longer matches fragment boundaries")
     hidden = privacy_context.withheld_fragment_indices(text, parts)
     if len(hidden) == len(parts) or reviewed_campaign(record["url"], parts, hidden):
+        return []
+    if model_directory is not None and load_matcher(model_directory).matches(text):
         return []
     if not hidden:
         return entries
@@ -61,7 +74,7 @@ def choose(record, entries):
     return [e for e in entries if (e.start, e.end) in allowed]
 
 
-def recipe(settings):
+def recipe(settings, *, qualify=False, model_directory=None):
     import body_coherence, body_recovery, body_selection, fineweb_pilot, keyword_risk
     import kanji_pair_pilot, privacy_screen, prose_passages, strict_selection
     if settings.get("method") != "guarded" or settings.get("templates") != "none":
@@ -73,15 +86,28 @@ def recipe(settings):
     hashes = {Path(m.__file__).name: hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest() for m in modules}
     if any(settings["rule_files_sha256"].get(k) != v for k, v in hashes.items()):
         raise ValueError("Base boundary or body rules changed; intersection would need a full replay")
-    return {"method": "refine_guarded", "source": source.REVISION, "frame_recipe": settings["frame_recipe"],
+    result = {"method": "refine_guarded", "source": source.REVISION, "frame_recipe": settings["frame_recipe"],
             "base_policy": hashlib.sha256(manifest.canonical(settings)).hexdigest(),
             "implementation_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "privacy_context_sha256": hashlib.sha256(Path(privacy_context.__file__).read_bytes()).hexdigest(),
             "python": platform.python_version(), "unicode": unicodedata.unidata_version,
             "requires_quality_review": True}
 
+    if qualify:
+        import source_qualification
+        result["source_qualification_sha256"] = hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest()
+    if model_directory is not None:
+        import campaign_matcher, semantic_prefilter, semantic_spam_study, spun_text
+        config = campaign_matcher.settings()
+        for file, digest in (("tokenizer.json", config["tokenizer_sha256"]), ("model_int8.onnx", config["model_sha256"])):
+            semantic_spam_study.checked(model_directory / file, digest)
+        modules = (campaign_matcher, semantic_prefilter, semantic_spam_study, spun_text)
+        config["rules_sha256"] = {Path(m.__file__).name:hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest() for m in modules}
+        result["semantic_campaigns"] = config
+    return result
 
-def checked_entries(reader, group, entries):
+
+def checked_entries(reader, group, entries, *, qualify=False, model_directory=None):
     by_row = defaultdict(list)
     for e in entries:
         by_row[e.row].append(e)
@@ -93,13 +119,13 @@ def checked_entries(reader, group, entries):
         visited += 1
         wanted = by_row.pop(row, None)
         if wanted:
-            result.extend(choose(record, wanted))
+            result.extend(choose(record, wanted, qualify=qualify, model_directory=model_directory))
     if by_row or visited != group.rows:
         raise ValueError("Source group incomplete during refinement")
     return result
 
 
-def refine_shard(base, out, settings, policy, shard):
+def refine_shard(base, out, settings, policy, shard, qualify=False, model_directory=None):
     base_digest = hashlib.sha256(manifest.canonical(settings)).hexdigest()
     frame = manifest.expected_frame(settings, shard)
     receipt_path = out / "provenance" / f"{shard.number:03d}.json"
@@ -119,7 +145,7 @@ def refine_shard(base, out, settings, policy, shard):
                     if phase == "outside_frame":
                         outside.append(group)
                     elif not dst.has_group(group, expected="assessed"):
-                        refined = checked_entries(reader, group, entries) if entries else []
+                        refined = checked_entries(reader, group, entries, qualify=qualify, model_directory=model_directory) if entries else []
                         dst.write_group(group, refined, visited_rows=group.rows)
             dst.mark_outside_frame(outside)
             result = {"base": origin, "refined": dst.summary(frame=frame)}
@@ -135,11 +161,11 @@ def ready(base, base_digest, shard):
         return handle.db.execute("SELECT COUNT(*) FROM groups").fetchone() == (shard.groups,)
 
 
-def refine(base, destination, *, workers=2, follow=False):
+def refine(base, destination, *, workers=2, follow=False, qualify=False, model_directory=None):
     if workers < 1 or base.resolve() == destination.resolve() or (destination / "freeze.json").exists():
         raise ValueError("Use a separate unfrozen destination and at least one worker")
     settings = json.loads((base / "policy.json").read_bytes())
-    setup = recipe(settings)
+    setup = recipe(settings, qualify=qualify, model_directory=model_directory)
     policy = manifest.initialize(destination, setup)
     manifest._publish(destination / "base-policy.json", manifest.canonical(settings) + b"\n")
     provenance = destination / "provenance"
@@ -150,7 +176,7 @@ def refine(base, destination, *, workers=2, follow=False):
         while waiting:
             available = [s for s in waiting if ready(base, setup["base_policy"], s)]
             if available:
-                args = [(base, destination, settings, policy, s) for s in available]
+                args = [(base, destination, settings, policy, s, qualify, model_directory) for s in available]
                 jobs = [pool.submit(refine_shard, *a) for a in args] if pool else ()
                 for i, s in enumerate(available):
                     result = jobs[i].result() if pool else refine_shard(*args[i])
@@ -178,8 +204,11 @@ def main():
     p.add_argument("destination", type=Path)
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--follow", action="store_true", help="Wait for each upstream shard to complete")
+    p.add_argument("--qualify-sources", action="store_true", help="Omit ambiguous personal sources from automatic selection")
+    p.add_argument("--semantic-model", type=Path, help="Directory with the pinned Japanese tokenizer and ONNX model")
     args = p.parse_args()
-    print(json.dumps(refine(args.base, args.destination, workers=args.workers, follow=args.follow)))
+    print(json.dumps(refine(args.base, args.destination, workers=args.workers, follow=args.follow,
+                            qualify=args.qualify_sources, model_directory=args.semantic_model)))
 
 
 if __name__ == "__main__":

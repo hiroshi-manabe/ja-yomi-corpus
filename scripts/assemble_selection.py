@@ -40,10 +40,24 @@ def _resolve_supplements(path, base, policy):
         return {}, {}
     from passage_methods import source_fragments
     from privacy_context import withheld_fragment_indices
+    base_settings = json.loads((base / 'policy.json').read_bytes())
+    qualified = 'source_qualification_sha256' in base_settings
+    if qualified:
+        import source_qualification
+        digest = hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest()
+        if base_settings['source_qualification_sha256'] != digest:
+            raise ValueError('Qualified source policy must be replayed at its original revision')
     evidence = json.loads(path.read_text())
     if evidence.get('revision') != source.REVISION:
         raise ValueError('Supplement source revision differs from the selection')
     by_row = defaultdict(list)
+    whole_page_reviewed = {}
+    if qualified:
+        expected = {"qualification_sha256":base_settings["source_qualification_sha256"],
+                    "privacy_sha256":base_settings["privacy_context_sha256"]}
+        rules = evidence.get("whole_source_review_rules", {})
+        if not all(rules.get(k) == v for k,v in expected.items()):
+            raise ValueError("Supplement review version differs from qualified selection")
     for item in evidence['entries']:
         if not str(item.get('reason', '')).strip():
             raise ValueError('Each addition needs a reviewed coverage reason')
@@ -51,6 +65,8 @@ def _resolve_supplements(path, base, policy):
         if len(entry.digest) != 16 or not (0 <= entry.row < source.POPULATION and 0 <= entry.start < entry.end):
             raise ValueError('Invalid supplemental span')
         by_row[entry.row].append(entry)
+        if item.get('whole_source_review') == 'accepted':
+            whole_page_reviewed[entry] = item
     if not by_row:
         raise ValueError('The supplement file contains no entries')
     located = defaultdict(list)
@@ -73,6 +89,15 @@ def _resolve_supplements(path, base, policy):
                     if row not in check:
                         continue
                     text = record['text']
+                    if qualified:
+                        automatic = source_qualification.qualifies_source(text)
+                        whole_digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+                        for entry in by_row[row]:
+                            review = whole_page_reviewed.get(entry, {})
+                            if (review.get("whole_source_sha256") != whole_digest or
+                                    review.get("automatic_source_qualified") is not automatic or
+                                    not str(review.get("whole_source_purpose", "")).strip()):
+                                raise ValueError('Supplement needs a verified whole-source review')
                     parts = list(source_fragments(text))
                     withheld = withheld_fragment_indices(text, parts)
                     available = {(p.start,p.end) for i,p in enumerate(parts) if i not in withheld}
