@@ -1,6 +1,6 @@
 # Reproduce the production sentence selection
 
-The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermined frame of 6,349 row groups spanning all 175 shards. The commands below reconstruct the candidate currently being processed. They replay the three upstream policies, check sentence boundaries at line breaks, add reviewed sources and limit repeated sentences to three contexts. The final occurrence count and release key belong to the accepted inventory.
+The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermined frame of 6,349 row groups spanning all 175 shards. The commands below reconstruct the candidate currently being processed. They replay the three upstream policies, check sentence boundaries at line breaks, remove a corroborated locality-based advertising template, add reviewed sources and limit repeated sentences to three contexts. The final occurrence count and release key belong to the accepted inventory.
 
 | Stage | Code revision | Expected policy SHA-256 |
 | --- | --- | --- |
@@ -21,9 +21,10 @@ guard="$work/code/5d67c86"
 polish="$work/code/f0b91db"
 precision="$work/code/47ee5f1"
 boundary="$work/code/ab55520"
-release="$work/code/ab4f9a9"
+campaign="$work/code/437eab3"
+release="$work/code/897a30f"
 matched="$work/code/5e923f0"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 ab4f9a9; do
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 897a30f; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -57,10 +58,11 @@ Each completed group is independently resumable. Repeating a stage with its orig
 
 ```bash
 base="$work/guarded"
-polished="$work/polished"
-precise="$work/precision"
+polished="$work/candidate-04-polished/candidates"
+precise="$work/candidate-05-precision/candidates"
 final="$work/assembled"
 masks="$work/line-wrap-masks"
+locality="$work/locality-mask-01/ledger"
 "$py" -B "$guard/scripts/collect_selection.py" select "$work/frame" --output "$base" \
   --method guarded --per-document 3 --sample-seed 2026111927 \
   --seed 2026111917 --stride 64 --templates none --workers 3
@@ -69,7 +71,10 @@ masks="$work/line-wrap-masks"
 "$py" -B "$precision/scripts/collect_precision.py" "$polished" "$precise" \
   --model-directory "$rinna" --workers 3
 "$py" -B "$boundary/scripts/line_wrap_mask.py" "$precise" "$masks" --workers 1
-"$py" -B "$release/scripts/assemble_selection.py" "$precise" "$final" --line-wrap-mask "$masks" \
+"$py" -B "$campaign/scripts/audit_tutoring_inventory.py" "$work" --shards 175 --include-reserved \
+  --directory "$locality"
+"$py" -B "$release/scripts/assemble_selection.py" "$precise" "$final" \
+  --line-wrap-mask "$masks" --locality-mask "$locality" \
   --max-identical 3 --seed 2026111947 --model-directory "$rinna" \
   --supplements "$precision/docs/genre-supplements.json" \
   --supplements "$precision/docs/qualified-topic-supplements.json" \
@@ -77,7 +82,9 @@ masks="$work/line-wrap-masks"
   --external-selection "$release/docs/external-selection-v4.json"
 ```
 
-For a quick setup check in a separate replay directory, add `--shards 0:1 --limit-per-shard 1` to the guarded command and run the first three stages. From a clean checkout, the guarded check assessed 1,000 source rows and selected 616 occurrences. The polished and precision commands wrote the policy fingerprints listed above and reported incomplete upstream inputs. Assembly uses the complete precision inventory and its line-wrap checks. The line-wrap profile has SHA-256 `2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89`. Assembly verifies all 23 in-source additions and four external passages against their original editions. The external companion has SHA-256 `9c6bfa082188538cd5024f4448ea68cf894132f214d7000f57023147c4353b8c`.
+For a quick setup check in a separate replay directory, add `--shards 0:1 --limit-per-shard 1` to the guarded command and run the first three stages. From a clean checkout, the guarded check assessed 1,000 source rows and selected 616 occurrences. The polished and precision commands wrote the policy fingerprints listed above and reported incomplete upstream inputs. The campaign verifier finds the polished and precision inventories at the two named paths under the working directory. On first use it reconstructs its index from the bundled postal labels and the pinned FineWeb2 source. The full scan includes the groups set aside for blind review and emits the private evidence used at assembly. [Campaign study and nine-shard replay](tutoring-reuse.md)
+
+Assembly uses the complete precision inventory and both sets of checks. A sentence flagged by both counts as one omission. The line-wrap profile has SHA-256 `2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89`. Assembly verifies all 23 in-source additions and four external passages against their original editions. The external companion has SHA-256 `9c6bfa082188538cd5024f4448ea68cf894132f214d7000f57023147c4353b8c`.
 
 ## Measure coverage and review the candidate
 
@@ -91,7 +98,8 @@ Set `YOMI_BCCWJ_CORE` to the licensed 2011 `core_SUW.zip`. The production archiv
 "$py" -B "$release/scripts/audit_final_selection.py" --base "$base" --base-rules "$guard/scripts" \
   --pre-cap "$polished" --stage-rules "$polish/scripts" --model "$ruri" --stage-python "$py" \
   --precision "$precise" --precision-rules "$precision/scripts" --precision-model "$rinna" \
-  --precision-python "$py" --final "$final" --line-wrap-masks "$masks" --blind-review --registers --output "$work/context-review.json"
+  --precision-python "$py" --final "$final" --line-wrap-masks "$masks" --locality-mask "$locality" \
+  --blind-review --registers --output "$work/context-review.json"
 ```
 
-The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. Earlier development and validation documents are reserved from the fresh draws. After assigning quality verdicts, the reviewer classifies the usable passages by writing form and subject. A separate contextual review covered all four external passages. Its evidence applies to the companion with the matching content digest. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Use that record to freeze, verify and restore the private release. [Six-shard review](precision-production-preflight.md) · [External context verdicts](external-context-review.json) · [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
+The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. Earlier development and validation documents are reserved from the fresh draws. The audit checks every corroborated campaign removal against the original source. It includes up to 36 fresh occurrences from that group and records how many were eligible for a new judgment. After assigning quality verdicts, the reviewer classifies the usable passages by writing form and subject. A separate contextual review covered all four external passages. Its evidence applies to the companion with the matching content digest. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Use that record to freeze, verify and restore the private release. [Six-shard review](precision-production-preflight.md) · [External context verdicts](external-context-review.json) · [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
