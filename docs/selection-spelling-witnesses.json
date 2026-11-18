@@ -1,0 +1,371 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "population": 400138563,
+  "model_sha256": "44cdd891f69ee5f5725408769dc86f9ee5e19c100e561e14b46569b96e2d453f",
+  "coordinates": "Zero-based global document row and half-open Unicode code-point offsets in the original text.",
+  "methods": "Spans, documents and source hostnames counted independently for each method. Candidate totals include all matching privacy-screened fragments, even where manual review would reject them. The assistant reviewed the listed witnesses in context. Every document participates in the geographic index for its frame.",
+  "primary": {
+    "seed": 20261120,
+    "width": 500,
+    "ordered_blocks": [
+      464973,
+      613332,
+      544353,
+      405364,
+      307924,
+      753734,
+      223268,
+      745958,
+      145821,
+      437778,
+      111290,
+      445002,
+      140428,
+      132398,
+      323828,
+      228096,
+      489702,
+      385249,
+      346704,
+      164346,
+      611237,
+      689238,
+      573607,
+      313404
+    ],
+    "partial_final_block_in_sampling_frame": true,
+    "excluded_overlapping_rows": 0,
+    "documents": 12000,
+    "template_index": {
+      "confirmed_families": 76,
+      "pending_families": 11523
+    },
+    "counts": {
+      "レイプ": {
+        "public_fragments": {
+          "spans": 43,
+          "documents": 33,
+          "hosts": 32
+        },
+        "strict": {
+          "spans": 34,
+          "documents": 26,
+          "hosts": 25
+        },
+        "consecutive": {
+          "spans": 17,
+          "documents": 15,
+          "hosts": 15
+        },
+        "local_ratio": {
+          "spans": 17,
+          "documents": 15,
+          "hosts": 15
+        },
+        "sandwich": {
+          "spans": 16,
+          "documents": 14,
+          "hosts": 14
+        },
+        "hybrid": {
+          "spans": 22,
+          "documents": 19,
+          "hosts": 19
+        },
+        "bounded": {
+          "spans": 22,
+          "documents": 19,
+          "hosts": 19
+        },
+        "fluency": {
+          "spans": 15,
+          "documents": 15,
+          "hosts": 15
+        }
+      },
+      "県名": {
+        "public_fragments": {
+          "spans": 40,
+          "documents": 26,
+          "hosts": 26
+        },
+        "strict": {
+          "spans": 21,
+          "documents": 16,
+          "hosts": 16
+        },
+        "consecutive": {
+          "spans": 7,
+          "documents": 7,
+          "hosts": 7
+        },
+        "local_ratio": {
+          "spans": 7,
+          "documents": 7,
+          "hosts": 7
+        },
+        "sandwich": {
+          "spans": 7,
+          "documents": 7,
+          "hosts": 7
+        },
+        "hybrid": {
+          "spans": 9,
+          "documents": 7,
+          "hosts": 7
+        },
+        "bounded": {
+          "spans": 9,
+          "documents": 7,
+          "hosts": 7
+        },
+        "fluency": {
+          "spans": 9,
+          "documents": 7,
+          "hosts": 7
+        }
+      },
+      "位商": {
+        "public_fragments": {
+          "spans": 80,
+          "documents": 70,
+          "hosts": 69
+        },
+        "strict": {
+          "spans": 33,
+          "documents": 31,
+          "hosts": 31
+        },
+        "consecutive": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "local_ratio": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "sandwich": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "hybrid": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "bounded": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "fluency": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        }
+      }
+    },
+    "prefecture_name_pair_occurrences_by_context": {
+      "public_fragments": {
+        "boundary_before_municipality_or_specialty": 38,
+        "reviewed_prefecture_names": 2
+      },
+      "strict": {
+        "boundary_before_municipality_or_specialty": 19,
+        "reviewed_prefecture_names": 2
+      },
+      "consecutive": {
+        "reviewed_prefecture_names": 2,
+        "boundary_before_municipality_or_specialty": 5
+      },
+      "local_ratio": {
+        "reviewed_prefecture_names": 2,
+        "boundary_before_municipality_or_specialty": 5
+      },
+      "sandwich": {
+        "reviewed_prefecture_names": 2,
+        "boundary_before_municipality_or_specialty": 5
+      },
+      "hybrid": {
+        "reviewed_prefecture_names": 2,
+        "boundary_before_municipality_or_specialty": 7
+      },
+      "bounded": {
+        "reviewed_prefecture_names": 2,
+        "boundary_before_municipality_or_specialty": 7
+      },
+      "fluency": {
+        "reviewed_prefecture_names": 2,
+        "boundary_before_municipality_or_specialty": 7
+      }
+    },
+    "ranking_hits_in_public_spans": {
+      "literal_occurrences": 80,
+      "occurrences_inside_shopping_banner": 80
+    },
+    "reviewed_host_lower_bounds": {
+      "レイプ": 2,
+      "県名": 2,
+      "位商": 0
+    },
+    "reviewed_witnesses": [
+      {
+        "term": "レイプ",
+        "coordinate": "55645287:2264-2312",
+        "host": "ciatr.jp",
+        "note": "Public film commentary identifying the song used in a fictional scene in A Clockwork Orange.",
+        "sha256_utf8": "3a0f391a58201eef1fb4b8318c18d4400aa98ea5856286cd80063c7a8c9efb85",
+        "methods": [
+          "strict",
+          "consecutive",
+          "local_ratio",
+          "sandwich",
+          "hybrid",
+          "bounded",
+          "fluency"
+        ]
+      },
+      {
+        "term": "レイプ",
+        "coordinate": "372979321:146-214",
+        "host": "jmovfmov.com",
+        "note": "Public film review describing the themes and directorial choices of Revenge.",
+        "sha256_utf8": "e7f62c0d4e7428e0133dc2355065e52a9bf57566146af1ac354a6292447e8b01",
+        "methods": [
+          "strict",
+          "consecutive",
+          "local_ratio",
+          "sandwich",
+          "hybrid",
+          "bounded",
+          "fluency"
+        ]
+      },
+      {
+        "term": "県名",
+        "coordinate": "70214003:1220-1277",
+        "host": "besunet.com",
+        "note": "The writer reflects on listing the names of several prefectures in speculation about earthquakes.",
+        "sha256_utf8": "31fc7bec9666936bd3646899a35a0deced1e2f3317185e8d327f63108fa1d18d",
+        "methods": [
+          "strict",
+          "consecutive",
+          "local_ratio",
+          "sandwich",
+          "hybrid",
+          "bounded",
+          "fluency"
+        ]
+      },
+      {
+        "term": "県名",
+        "coordinate": "376867091:452-477",
+        "host": "excel.jiten.org",
+        "note": "Spreadsheet instructions for filling a range of cells with prefecture names.",
+        "sha256_utf8": "df4bcda9124f28633128494ced35a0247bdaa4ec4ff4a3c228ae6e7511cfcc64",
+        "methods": [
+          "strict",
+          "consecutive",
+          "local_ratio",
+          "sandwich",
+          "hybrid",
+          "bounded",
+          "fluency"
+        ]
+      }
+    ]
+  },
+  "secondary_outside_shopping_banner": {
+    "seed": 20261119202,
+    "width": 3000,
+    "ordered_blocks": [
+      17116,
+      67103,
+      21827,
+      26381,
+      17362,
+      110497,
+      97499,
+      112491,
+      65861,
+      49245,
+      114172,
+      73724,
+      54052,
+      37269,
+      500,
+      128381,
+      24495,
+      19084,
+      75378,
+      16853,
+      94041,
+      83892,
+      89122,
+      56747
+    ],
+    "partial_final_block_in_sampling_frame": false,
+    "excluded_overlapping_rows": 0,
+    "documents": 72000,
+    "template_index": {
+      "confirmed_families": 595,
+      "pending_families": 71618
+    },
+    "documents_with_pair_outside_banner_before_screening": 0,
+    "counts": {
+      "位商": {
+        "public_fragments": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "strict": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "consecutive": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "local_ratio": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "sandwich": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "hybrid": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "bounded": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        },
+        "fluency": {
+          "spans": 0,
+          "documents": 0,
+          "hosts": 0
+        }
+      }
+    },
+    "ranking_hits_in_public_spans": {
+      "literal_occurrences": 0,
+      "occurrences_inside_shopping_banner": 0
+    },
+    "reviewed_host_lower_bounds": {
+      "位商": 0
+    },
+    "reviewed_witnesses": []
+  }
+}
