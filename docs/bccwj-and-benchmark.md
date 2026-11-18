@@ -13,9 +13,30 @@ The local 2011 `core_SUW.zip` contains a single 25-column short-unit table. A st
 | Yahoo! Chiebukuro Q&A (OC) | 938 | 6,376 | 833 |
 | Yahoo! blogs (OY) | 471 | 7,542 | 1,357 |
 
-To reproduce the counts, group by register and sample ID, begin a sentence at each `B` label, and test for at least one ASCII or full-width Arabic digit in the original-text field of its rows. The counts describe this copy under its own boundary conventions. They include sentence fragments that still need screening before benchmark admission. Source text and individual records stay out of Git.
+To reproduce the counts, group by register and sample ID, begin a sentence at each `B` label, and test for at least one ASCII or full-width Arabic digit in the original-text field of its rows. The counts describe this copy under its own boundary conventions. They include sentence fragments that still need screening before benchmark admission. In the original edition, Yahoo! Chiebukuro boundaries generally followed logical lines. Source text and individual records stay out of Git. [NINJAL sentence-boundary manual, §8.1](https://clrd.ninjal.ac.jp/bccwj/doc/manual/BCCWJ_Manual_08.pdf#page=1)
 
-For example, 3.8% of the book sentences contain Arabic digits, compared with 55.5% in the white papers. A change in the proportion of these registers could change how often numeric annotation cases appear even with identical reading rules. Count site or document diversity and word and document frequency within each register. Compare lemma, part of speech, written form, script, and length distributions in the core, the web input, and the frozen selection. Measure erotic writing and other underrepresented registers explicitly in the web sources. The six-register core gives comparison points. Target genre shares for a web corpus remain an editorial decision. [BCCWJ sampling design](https://clrd.ninjal.ac.jp/bccwj/basic-design.html) · [Register-specific word lists](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html)
+## Register balance before sentence selection
+
+The BCCWJ1 core was designed to train morphological analysis and provide shared texts for annotation. The original design allocated about 200,000 short-unit words each to white papers, books, magazines and newspapers, and 100,000 each to Yahoo! Q&A and blogs. The table shows the released counts. Each percentage is the register’s share of all counted short-unit words in that column. [Yamazaki 2009, §9.2 and Table 6](https://www.jstage.jst.go.jp/article/jjsai/24/5/24_623/_pdf#page=8) · [NINJAL paid-edition counts, 総語数](https://clrd.ninjal.ac.jp/bccwj/dvd-index.html)
+
+| Register | Local core words | Core | Full BCCWJ1 | Full BCCWJ1 within the core’s six registers |
+| --- | ---: | ---: | ---: | ---: |
+| Books, publishing sample (PB) | 204,050 | 18.58% | 27.22% | 47.83% |
+| Magazines (PM) | 202,268 | 18.41% | 4.24% | 7.44% |
+| Newspapers (PN) | 308,504 | 28.08% | 1.31% | 2.30% |
+| Government white papers (OW) | 197,011 | 17.93% | 4.65% | 8.18% |
+| Yahoo! Chiebukuro Q&A (OC) | 93,932 | 8.55% | 9.78% | 17.18% |
+| Yahoo! blogs (OY) | 92,746 | 8.44% | 9.72% | 17.08% |
+| Other seven registers, including library books | 0 | 0.00% | 43.09% | — |
+| **Words in denominator** | **1,098,511** | **1,098,511** | **104,911,464** | **59,700,840** |
+
+For the core, omit rows whose top-level part of speech is `空白`, `補助記号` or `記号`. The resulting counts match NINJAL’s six core rows exactly. For each full-corpus register, add its core and non-core entries in NINJAL’s table. The full corpus has multiple sampling populations. Its designers sampled white papers separately to cover government writing. Within that register, the full corpus spans 1976–2005, while all 62 local core samples carry the `OW6X` prefix for 2001–2005. [BCCWJ design, §§2.2.5–6](https://clrd.ninjal.ac.jp/bccwj/doc/manual/BCCWJ_Manual_02.pdf#page=4) · [White-paper sampling, §3.6.5](https://clrd.ninjal.ac.jp/bccwj/doc/manual/BCCWJ_Manual_03.pdf#page=9) · [Sample ID conventions, §6.2](https://repository.ninjal.ac.jp/records/2868)
+
+**White papers have more influence on a reading benchmark than their sentence count suggests.** They supply 3.13% of source samples (62/1,980), 10.04% of marked sentences (5,967/59,432), and 23.16% of kanji occurrences (162,480/701,419). A marked white-paper sentence averages 33.0 short-unit words, compared with 18.5 across the core. Arabic digits appear in 55.5% of white-paper sentences and 3.8% of book sentences. Newspapers and white papers together supply 46.02% of core words and 56.21% of kanji occurrences.
+
+For the kanji count, take the original-text field once per unique original start/end offset pair within each sample, then count Unicode unified and compatibility ideographs. This avoids repeating characters from normalized numbers. A kanji occurrence measures exposure only. For example, `日本` contributes two characters here and one correction unit in the project. The actual correction-unit shares can be counted once benchmark spans have been assigned.
+
+**Use the core for checked examples by register.** Before choosing web sentences, profile the eligible FineWeb2 Japanese material by register and subject, check the classifications on a random sample from across sites, and compare source diversity, sentence length, script, and vocabulary within each register. Count adult and erotic writing explicitly across registers. A book or blog label alone cannot establish whether it covers that subject. Use this inventory to choose the intended mix and any supplements. For the benchmark, distribute core examples across source samples, report results by register, and use a probability sample of the frozen web corpus to estimate its missed-error rate per correction unit. [BCCWJ sampling design](https://clrd.ninjal.ac.jp/bccwj/basic-design.html) · [Register-specific word lists](https://clrd.ninjal.ac.jp/bccwj/en/freq-list.html)
 
 ## Realign the enriched core to Sudachi B units
 
@@ -31,7 +52,7 @@ NINJAL's core has manually checked morphology. Project-specific spellings, trans
 
 ## Assemble about 10,000 benchmark sentences
 
-A starting allocation is **7,000** core sentences prefilled from the enriched copy, **2,000** randomly sampled from the frozen target corpus including supplements in their actual proportions, and **1,000** challenge cases. These are proposed counts, revisable after the conversion pilot and the source inventory. Record the outcomes separately and keep development items outside the scored holdout. Put documents, near duplicates and repeated templates on one side of a development/test split.
+A starting allocation is **7,000** core sentences prefilled from the enriched copy, **2,000** randomly sampled from the frozen target corpus including supplements in their actual proportions, and **1,000** challenge cases. These are proposed counts, revisable after the conversion pilot and the source inventory. Uniform sampling of 7,000 local sentence starts before screening would yield about 703 white-paper sentences on average. Choose the core allocation by register once the web inventory shows where checked examples add coverage. Record the outcomes separately and keep development items outside the scored holdout. Put documents, near duplicates and repeated templates on one side of a development/test split.
 
 Challenge cases should cover names, rendaku, numbers and counters, plain and grouped ruby, meaningful Latin text, emoticons, and the supplemented registers. Review the complete sentence for omitted targets. Record justified alternatives and genuinely unresolved readings. Blindly recheck some apparently routine imports to detect systematic conversion errors. Time imports, independent annotation and adjudication separately. A reviewer checking a model draft and a reviewer supplying an independent reading provide different evidence.
 
