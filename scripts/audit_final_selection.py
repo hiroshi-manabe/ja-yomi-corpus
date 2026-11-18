@@ -250,35 +250,65 @@ def frame_entries(directory,geometry,requested):
     return data
 
 
-def retained_frame(directory,count,seed):
-    _,digest=policy(directory)
-    inventory=manifest._inventory(directory,digest,False,workers=3)
-    total=sum(shard['sentences'] for shard in inventory['shards'])
-    if total!=inventory['sentences']:
+def fresh_retained_frame(directory, count, seed, excluded_rows):
+    """Draw uniformly from occurrences on eligible pages of the verified FineWeb2 inventory."""
+    _, digest = policy(directory)
+    inventory = manifest._inventory(directory, digest, False, workers=3)
+    if not isinstance(excluded_rows, (set, frozenset)):
+        excluded_rows = frozenset(excluded_rows)
+    historical = sorted(excluded_rows)
+    starts = []
+    groups = []
+    eligible = total = 0
+    for shard, summary in zip(source.shards(), inventory['shards'], strict=True):
+        shard_count = 0
+        with manifest.ShardManifest(directory, shard, digest, readonly=True) as stored:
+            nonempty = stored.db.execute(
+                'SELECT group_id, first_row, rows, selections FROM groups WHERE selections > 0 ORDER BY group_id'
+            )
+            for number, first, rows, selections in nonempty:
+                shard_count += selections
+                fresh = selections
+                pos = bisect.bisect_left(historical, first)
+                if pos < len(historical) and historical[pos] < first + rows:
+                    _, entries = block(stored, number)
+                    fresh -= sum(e.row in excluded_rows for e in entries)
+                if fresh:
+                    starts.append(eligible)
+                    groups.append((shard, number, fresh))
+                    eligible += fresh
+        if shard_count != summary['sentences']:
+            raise ValueError('Global retained draw used different shard counts')
+        total += shard_count
+    if total != inventory['sentences']:
         raise ValueError('FineWeb2 population differs from its occurrence inventory')
-    ranks=sorted(random.Random(seed).sample(range(total),min(count,total)))
-    offset=0
-    sampled=[]
-    for shard,summary in zip(source.shards(),inventory['shards']):
-        end=offset+summary['sentences']
-        hit=ranks[bisect.bisect_left(ranks,offset):bisect.bisect_left(ranks,end)]
-        if hit:
-            with manifest.ShardManifest(directory,shard,digest,readonly=True) as stored:
-                location=offset
-                for number,n in stored.db.execute('SELECT group_id,selections FROM groups WHERE selections>0 ORDER BY group_id'):
-                    pos=bisect.bisect_left(hit,location)
-                    group_hits=hit[pos:bisect.bisect_left(hit,location+n)]
-                    if group_hits:
-                        _,entries=block(stored,number)
-                        sampled.extend(entries[q-location] for q in group_hits)
-                    location+=n
-                if location!=end:
-                    raise ValueError('Global retained draw used different group counts')
-        offset=end
-    if len(sampled)!=len(ranks) or offset!=total:
-        raise ValueError('Global retained population or sample differs')
-    random.Random(seed+1).shuffle(sampled)
-    return inventory,sampled
+
+    # Every eligible occurrence owns exactly one rank, including multiple spans on a page.
+    ranks = sorted(random.Random(seed).sample(range(eligible), min(count, eligible)))
+    hits = defaultdict(lambda: defaultdict(list))
+    for rank in ranks:
+        index = bisect.bisect_right(starts, rank) - 1
+        shard, number, fresh = groups[index]
+        hits[shard][number, fresh].append(rank - starts[index])
+    sampled = []
+    for shard, group_hits in hits.items():
+        with manifest.ShardManifest(directory, shard, digest, readonly=True) as stored:
+            for (number, fresh), ordinals in group_hits.items():
+                _, entries = block(stored, number)
+                available = [e for e in entries if e.row not in excluded_rows]
+                if len(available) != fresh:
+                    raise ValueError('Eligible retained group changed during sampling')
+                sampled.extend(available[i] for i in ordinals)
+    random.Random(seed + 1).shuffle(sampled)
+    draw = {'total_occurrences': total, 'eligible_after_prior_review': eligible,
+            'excluded_by_prior_review': total - eligible, 'drawn': len(sampled), 'draw_seed': seed}
+    return inventory, sampled, draw
+
+
+def retained_frame(directory, count, seed):
+    """Return the original unrestricted draw for callers replaying earlier studies."""
+    inventory, sampled, _ = fresh_retained_frame(directory, count, seed, frozenset())
+    return inventory, sampled
 
 
 def random_draw(pool,amount,seed):
@@ -547,16 +577,10 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             meta["prior_raspberry_pi_reservation_sha256"] = raspberry_pi_review_reservation.SHA256
         if historical&records.keys():
             raise ValueError('Final rejected frame overlaps an earlier reviewed source row')
-        overlap_counts=[]
-        for attempt in range(64):
-            retained_seed=draw_seed+11+1000*attempt
-            inventory,entries=retained_frame(final,retained_count,retained_seed)
-            overlap_counts.append(sum(e.row in historical for e in entries))
-            if not overlap_counts[-1]: break
-        else:
-            raise ValueError('Could not obtain a retained draw disjoint from earlier review')
-        meta.update(actual_retained_draw_seed=retained_seed,prior_source_rows=len(historical),
-                    historical_overlaps_per_global_draw=overlap_counts)
+        retained_seed = draw_seed + 11
+        inventory, entries, retained_draw = fresh_retained_frame(final, retained_count, retained_seed, historical)
+        meta.update(actual_retained_draw_seed=retained_seed, prior_source_rows=len(historical),
+                    global_retained_draw=retained_draw)
 
         global_panels = {'retained': entries}
         if boundary_proof:

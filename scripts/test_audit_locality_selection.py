@@ -126,7 +126,9 @@ class LocalityAuditTest(unittest.TestCase):
             change(tutoring_reuse, "matched_spans", side_effect=lambda rec,_:{
                 (parts[r].start,parts[r].end):"localized_introduction" for r in (1,2,3) if rec["text"]==raw[r]})
             change(audit, "prior_review_rows", return_value=set())
-            change(audit, "retained_frame", return_value=(inv,[spans[4]]))
+            change(audit, "fresh_retained_frame", return_value=(inv, [spans[4]],
+                {"total_occurrences": 1, "eligible_after_prior_review": 1, "excluded_by_prior_review": 0,
+                 "drawn": 1, "draw_seed": audit.FINAL_DRAW_SEED + 11}))
             load = change(audit, "load_spans", side_effect=lambda rows: {r:records[r] for r in rows})
             state = audit.replay(base, temp, {29: records[29]}, geo, final=final, pre_cap=stage, stage_rules=temp,
                     model=temp, precision=precise, precision_rules=temp, line_wrap_masks=temp, locality_mask=temp)
@@ -134,6 +136,7 @@ class LocalityAuditTest(unittest.TestCase):
             self.assertEqual(chosen["line_wrap_excluded"], [(3, 1)])
             self.assertEqual(chosen["locality_excluded"], [(2, 0)])
             self.assertEqual(chosen["retained"], [(4, 0)])
+            self.assertEqual(meta["global_retained_draw"]["eligible_after_prior_review"], 1)
             self.assertEqual(meta["global_locality_draw"]["known_prior_campaign_occurrences"], 1)
             self.assertEqual(meta["global_locality_draw"]["already_removed_by_boundary"], 1)
             self.assertEqual(meta["global_locality_draw"]["drawn"], 1)
