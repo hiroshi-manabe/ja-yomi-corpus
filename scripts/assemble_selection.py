@@ -240,7 +240,7 @@ def _allowed(db, entries):
     return [e for e in entries if e.digest not in allowed or _coordinate(e) in allowed[e.digest]]
 
 
-def assemble(base, destination, *, limit, seed=SEED, supplements=None):
+def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=None):
     if limit < 1:
         raise ValueError('Retain at least one occurrence of each eligible surface')
     if base.resolve() == destination.resolve() or (destination / 'freeze.json').exists():
@@ -256,6 +256,12 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None):
               'base_policy':policy, 'base_inventory_sha256':hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
               'max_identical':limit, 'draw_seed':seed, 'requires_quality_review':True, 'requires_inventory_review':True,
               'implementation_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+    companion = None
+    if external is not None:
+        import external_selection
+        companion = json.loads(Path(external).read_bytes())
+        external_selection.verify(companion, replay=True)
+        recipe["external_selection_sha256"] = hashlib.sha256(manifest.canonical(companion)).hexdigest()
     if additions:
         import privacy_context
         recipe.update(supplemental_groups=dict(supplement_groups),
@@ -267,6 +273,8 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None):
             stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed)
             out_policy = manifest.initialize(destination, recipe)
             manifest._publish(destination / 'base-policy.json', manifest.canonical(settings) + b'\n')
+            if companion is not None:
+                manifest._publish(destination / 'external-selection.json', manifest.canonical(companion) + b"\n")
             if additions:
                 manifest._publish(destination / 'supplements.json', manifest.canonical(evidence) + b'\n')
             for shard in source.shards():
@@ -293,8 +301,9 @@ def main():
     parser.add_argument('--max-identical', type=int, required=True)
     parser.add_argument('--seed', type=int, default=SEED)
     parser.add_argument('--supplements', type=Path, action='append', help='Verified supplement set; repeat to combine sets')
+    parser.add_argument("--external-selection", type=Path, help="Approved independently published literary selection")
     args = parser.parse_args()
-    print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements)))
+    print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements, external=args.external_selection)))
 
 
 if __name__ == '__main__':

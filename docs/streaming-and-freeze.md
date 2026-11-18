@@ -79,3 +79,17 @@ python3 scripts/archive_release.py restore "$RELEASE_KEY" "$DESTINATION"
 ```
 
 Recovery verifies the index hash, every object's byte count and SHA-256, the complete shard inventory and the review. The destination appears after verification. It contains the final sentence coordinates, content fingerprints, policy, review and assembly or supplementation evidence. Ancestor settings, aggregate inventories and per-shard provenance are under `bases/<ancestor-policy>/`. Intermediate sentence coordinates and source documents are omitted. To additionally check the restored offsets against the pinned FineWeb2 revision, run `scripts/selection_manifest.py verify` with `--replay` as described above. Both archive commands accept `--wrangler /path/to/wrangler`.
+
+## Freeze web and literary selections together
+
+Run assembly after the polished FineWeb2 candidate has completed. The three FineWeb2 supplement files contain 23 reviewed sentences in the same source coordinate system. The Aozora selection contains one independently published sentence. Its own manifest identifies the edition, source bytes and sentence offsets. [Spelling search](reference-spelling-survey.md) · [Literary source and retrieval](external-literary-selection.md)
+
+```sh
+python3 scripts/assemble_selection.py "$POLISHED_DIR" "$FINAL_DIR" --max-identical 3 \
+  --supplements docs/genre-supplements.json \
+  --supplements docs/qualified-topic-supplements.json \
+  --supplements docs/spelling-supplements.json \
+  --external-selection docs/external-selection.json
+```
+
+Use the project's Python 3.11.13 environment with PyArrow and Requests for source replay. Each in-source addition must still have the approved original text, publisher, sentence boundaries and whole-source review. Assembly checks the Aozora archive against the catalogue and the original bytes. The policy includes a content digest for the entire Aozora selection, and the same file travels with the private release. The inventory records the FineWeb2 occurrence count in `sentences`, the Aozora count in `external_sentences`, and their sum in `total_sentences`. The quality review binds the combined inventory. A new, complete source replay rechecks both source families with `selection_manifest.py verify --replay`.

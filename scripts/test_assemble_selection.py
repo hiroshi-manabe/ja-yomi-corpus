@@ -132,6 +132,28 @@ class TestAssembly(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'withheld material'):
                     assemble._resolve_supplements(path, self.base, self.policy)
 
+    def test_external_source_is_included_in_frozen_total_and_verified_on_replay(self):
+        from unittest.mock import Mock
+        path = self.root/'external.json'
+        path.write_text('{"example":"one reviewed sentence"}')
+        verify_external = Mock(return_value={'sources':1, 'sentences':1})
+        with patch.dict('sys.modules', external_selection=SimpleNamespace(verify=verify_external)):
+            assembled = assemble.assemble(self.base,self.dest,limit=2,external=path)
+            self.assertEqual((assembled['sentences'], assembled['external_sentences'], assembled['total_sentences']),
+                             (2, 1, 3))
+            self.assertTrue(verify_external.call_args_list[0].kwargs['replay'])
+            policy = assembled['policy_sha256']
+            inventory = manifest._inventory(self.dest,policy,False)
+            review = {'policy_sha256':policy,'inventory_sha256':hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
+                      'decision':'accept', 'retained_review':'checked', 'rejected_review':'checked',
+                      'coverage_review':'all supplemental literary sources reviewed'}
+            frozen = manifest.freeze(self.dest,policy,review=review)
+            self.assertEqual(frozen,manifest.verify(self.dest,policy,replay=True))
+            self.assertTrue(verify_external.call_args.kwargs['replay'])
+            (self.dest/'external-selection.json').write_text('{}')
+            with self.assertRaisesRegex(ValueError,'External selection'):
+                manifest.verify(self.dest,policy)
+
     def test_wrong_source_digest_refused_before_persisting(self):
         e = self.extra[0]
         wrong = manifest.Entry(e.row,e.start,e.end,b'X'*16)

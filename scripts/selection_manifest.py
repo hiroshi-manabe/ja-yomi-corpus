@@ -318,6 +318,19 @@ def _required_additions(directory, settings):
     return required
 
 
+def _external_counts(directory, settings, web_sentences, *, replay=False):
+    digest = settings.get("external_selection_sha256")
+    if digest is None:
+        return {}
+    import external_selection
+    evidence = json.loads((directory / "external-selection.json").read_bytes())
+    if hashlib.sha256(canonical(evidence)).hexdigest() != digest:
+        raise ValueError("External selection differs from the approved policy")
+    result = external_selection.verify(evidence, replay=replay)
+    return {"external_sentences": result["sentences"], "external_sources": result["sources"],
+            "total_sentences": web_sentences + result["sentences"]}
+
+
 def _inventory(directory, policy_digest, replay, *, workers=1):
     from concurrent.futures import ThreadPoolExecutor
     from contextlib import nullcontext
@@ -345,17 +358,20 @@ def _inventory(directory, policy_digest, replay, *, workers=1):
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             reports = list(pool.map(check, source.shards()))
-    return {"format": FORMAT, "dataset": source.DATASET, "config": "jpn_Jpan", "split": "train",
+    inventory = {"format": FORMAT, "dataset": source.DATASET, "config": "jpn_Jpan", "split": "train",
             "revision": source.REVISION, "policy_sha256": policy_digest,
             "source_catalog_sha256": hashlib.sha256(source.CATALOG.read_bytes()).hexdigest(),
             **{key: sum(s[key] for s in reports) for key in
                ("rows", "groups", "assessed_rows", "assessed_groups", "outside_frame_rows", "outside_frame_groups", "sentences")},
             "shards": reports}
+    inventory.update(_external_counts(directory, settings, inventory["sentences"], replay=replay))
+    return inventory
 
 
 def candidate_status(directory):
     directory = Path(directory)
-    policy = hashlib.sha256(canonical(json.loads((directory / "policy.json").read_bytes()))).hexdigest()
+    settings = json.loads((directory / "policy.json").read_bytes())
+    policy = hashlib.sha256(canonical(settings)).hexdigest()
     result = {"policy_sha256": policy, "state": "frozen" if (directory / "freeze.json").exists() else "candidate",
               "complete_shards": 0, "assessed_groups": 0, "assessed_rows": 0, "outside_frame_groups": 0,
               "outside_frame_rows": 0, "sentences": 0}
@@ -372,6 +388,7 @@ def candidate_status(directory):
                 result[state + "_rows"] += rows
                 result["sentences"] += count
             result["complete_shards"] += int(groups == shard.groups)
+    result.update(_external_counts(directory, settings, result["sentences"]))
     return result
 
 
