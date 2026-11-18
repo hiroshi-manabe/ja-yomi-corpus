@@ -1,0 +1,428 @@
+"""Draw privacy-screened retained and rejected samples bound to a complete selection inventory."""
+
+import argparse
+import bisect
+import hashlib
+import json
+import platform
+import random
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import collect_selection
+import passage_methods
+import privacy_context
+import selection_manifest as manifest
+import source_snapshot as source
+import source_qualification
+
+FRAME_SEED = 20261119551
+DRAW_SEED = 20261119552
+FINAL_FRAME_SEED = 20261119601
+FINAL_DRAW_SEED = 20261119602
+PER_SHARD = 12
+RATE_LABELS = {'usable','spam','boundary','interface','non_sentence','malformed','encoding','uncertain','privacy'}
+
+
+def frame_group(shard, recipe, *, final=False):
+    groups = set(manifest.expected_frame(recipe,shard))
+    # Avoid the previously inspected 24-document register panel as well as the first underlying survey.
+    survey = set(collect_selection.frame_groups(shard,2026111917,1000000))
+    prior = random.Random(f'register-audit-v1:20261119431:{source.REVISION}:{shard.number}')
+    old_groups = sorted(set(collect_selection.frame_groups(shard,2026111917,64))-survey)
+    if old_groups:
+        groups.discard(prior.choice(old_groups))
+    available = sorted(groups-survey)
+    if not available:
+        raise ValueError('No independently sampled group in declared frame')
+    gen = random.Random(f'final-quality-v1:{FRAME_SEED}:{source.REVISION}:{shard.number}')
+    preflight=gen.choice(available)
+    if not final:
+        return preflight,gen
+    available.remove(preflight)
+    independent=random.Random(f'final-quality-v2:{FINAL_FRAME_SEED}:{source.REVISION}:{shard.number}')
+    return independent.choice(available),independent
+
+
+def bounded_tuning_rows():
+    from review_selection_sample import audit_frame
+    frames=((20261119421,16,24),(20261119431,16,24),(20261119441,16,24),
+            (20261119461,24,32),(20261119531,12,32),(20261119568,36,48))
+    from compare_selection import frames as comparison_frames
+    return set().union(*comparison_frames(),*(audit_frame(*f) for f in frames))
+
+
+def prior_review_rows(base, settings):
+    from compare_selection import frames
+    excluded=set().union(*frames())
+    historical=bounded_tuning_rows()|excluded
+    _,digest=policy(base)
+    for shard in source.shards():
+        pre,pre_rng=frame_group(shard,settings)
+        survey=set(collect_selection.frame_groups(shard,2026111917,1000000))
+        prod=set(collect_selection.frame_groups(shard,2026111917,64))
+        reg_rng=random.Random(f'register-audit-v1:20261119431:{source.REVISION}:{shard.number}')
+        reg=reg_rng.choice(sorted(prod-survey))
+        with manifest.ShardManifest(base,shard,digest,readonly=True) as source_manifest:
+            for n,gen,amount,omit in ((reg,reg_rng,24,excluded),(pre,pre_rng,PER_SHARD,set())):
+                first,count=source_manifest.db.execute('SELECT first_row,rows FROM groups WHERE group_id=?',(n,)).fetchone()
+                population=[r for r in range(first,first+count) if r not in omit]
+                historical.update(gen.sample(population,min(amount,len(population))))
+    return historical
+
+
+def fetch_frame(settings, workers=4, *, final=False):
+    forbidden=bounded_tuning_rows() if final else set()
+    def fetch(shard):
+        group_id,gen = frame_group(shard,settings,final=final)
+        with source.open_shard(shard,read_ahead=0) as reader:
+            group=reader.groups[group_id]
+            available = [r for r in range(group.first_row,group.first_row+group.rows) if r not in forbidden]
+            rows = set(gen.sample(available,min(PER_SHARD,len(available))))
+            records = {r:v for r,v in reader.rows(group_id,('text','url')) if r in rows}
+            if set(records)!=rows:
+                raise ValueError('Pinned source group yielded an incomplete audit frame')
+            return shard.number,group,records
+    docs,geometry={},{}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for number,group,items in pool.map(fetch,source.shards()):
+            docs.update(items)
+            geometry[number]=group
+    return docs,geometry
+
+
+def base_eligible(base,rules,records):
+    worker = Path(__file__).with_name('audit_base_eligibility.py')
+    proc = subprocess.run([sys.executable,'-B',str(worker),str(rules),str(base/'policy.json')],
+                          input=json.dumps([(r,v['text']) for r,v in sorted(records.items())]).encode(),
+                          stdout=subprocess.PIPE,check=True)
+    return {r:(set(map(tuple,eligible)),set(map(tuple,capped))) for r,eligible,capped in json.loads(proc.stdout)}
+
+
+def policy(directory):
+    settings=json.loads((directory/'policy.json').read_bytes())
+    return settings,hashlib.sha256(manifest.canonical(settings)).hexdigest()
+
+
+def block(handle, group_id):
+    import zlib
+    result=handle.db.execute('SELECT first_row,rows,disposition,selections,digest,spans FROM groups WHERE group_id=?',(group_id,)).fetchone()
+    if not result:
+        raise ValueError('Audit requires a completed source group')
+    first,rows,stage,count,digest,compressed=result
+    if stage!='assessed':
+        raise ValueError('An audit row is outside the assessed frame')
+    group=source.Group(group_id,first,rows)
+    raw=zlib.decompress(compressed)
+    if hashlib.sha256(raw).digest()!=digest:
+        raise ValueError('Audit found a damaged span block')
+    entries=list(manifest._ordered(group,manifest._decode(group,raw)))
+    if len(entries)!=count:
+        raise ValueError('Audit span count differs')
+    return group,entries
+
+
+def frame_entries(directory,geometry,requested):
+    _,digest=policy(directory)
+    data=defaultdict(list)
+    for shard in source.shards():
+        with manifest.ShardManifest(directory,shard,digest,readonly=True) as stored:
+            wanted=geometry[shard.number]
+            actual,entries=block(stored,wanted.number)
+            if actual!=wanted:
+                raise ValueError('Audit geometry does not match the original source')
+            for e in entries:
+                if e.row in requested:
+                    data[e.row].append(e)
+    return data
+
+
+def retained_frame(directory,count,seed):
+    _,digest=policy(directory)
+    inventory=manifest._inventory(directory,digest,False,workers=3)
+    total=inventory['sentences']
+    ranks=sorted(random.Random(seed).sample(range(total),min(count,total)))
+    offset=0
+    sampled=[]
+    for shard,summary in zip(source.shards(),inventory['shards']):
+        end=offset+summary['sentences']
+        hit=ranks[bisect.bisect_left(ranks,offset):bisect.bisect_left(ranks,end)]
+        if hit:
+            with manifest.ShardManifest(directory,shard,digest,readonly=True) as stored:
+                location=offset
+                for number,n in stored.db.execute('SELECT group_id,selections FROM groups WHERE selections>0 ORDER BY group_id'):
+                    pos=bisect.bisect_left(hit,location)
+                    group_hits=hit[pos:bisect.bisect_left(hit,location+n)]
+                    if group_hits:
+                        _,entries=block(stored,number)
+                        sampled.extend(entries[q-location] for q in group_hits)
+                    location+=n
+                if location!=end:
+                    raise ValueError('Global retained draw used different group counts')
+        offset=end
+    if len(sampled)!=len(ranks) or offset!=total:
+        raise ValueError('Global retained population or sample differs')
+    random.Random(seed+1).shuffle(sampled)
+    return inventory,sampled
+
+
+def random_draw(pool,amount,seed):
+    gen=random.Random(seed)
+    return gen.sample(pool,min(amount,len(pool)))
+
+
+def evidence(record):
+    parts=list(passage_methods.source_fragments(record['text']))
+    hidden=privacy_context.withheld_fragment_indices(record['text'],parts)
+    return parts,hidden
+
+
+def allowed_source(text,settings):
+    if not source_qualification.qualifies_source(text):
+        return False
+    if 'final_checks' in settings:
+        import personal_source_review
+        import youth_source_review
+        return not (youth_source_review.needs_youth_privacy_review(text)
+                    or personal_source_review.needs_personal_source_review(text))
+    return True
+
+
+def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=None,model=None,stage_python=None,retained_count=120):
+    base_settings,base_hash=policy(base)
+    if not pre_cap or not stage_rules or not model:
+        raise ValueError('The pinned pre-cap candidate, its archived scripts and model directory are required')
+    refinement=policy(pre_cap)[0]
+    for module,field in ((source_qualification,'source_qualification_sha256'),(privacy_context,'privacy_context_sha256')):
+        if hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()!=refinement.get(field):
+            raise ValueError('Current privacy screens differ from the actual candidate policy')
+    if set(records)==set() or len(geometry)!=len(source.shards()):
+        raise ValueError('Rejected sample must include every source shard')
+    if 'final_checks' in refinement:
+        declared=refinement['final_checks']['rules_sha256']
+        for name in ('youth_source_review.py','personal_source_review.py'):
+            if hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()!=declared.get(name):
+                raise ValueError('Final whole-source privacy overlay differs from the candidate')
+    public={r:v for r,v in records.items() if allowed_source(v['text'],refinement)}
+    plans=base_eligible(base,rules,public)
+    payload=[[r,public[r],sorted(plans[r][0])] for r in sorted(public)]
+    worker=Path(__file__).with_name('audit_refined_eligibility.py')
+    proc=subprocess.run([str(stage_python or sys.executable),'-B',str(worker),str(stage_rules),str(base/'policy.json'),str(pre_cap/'policy.json'),str(model)],
+                        input=json.dumps(payload).encode(),stdout=subprocess.PIPE,check=True)
+    qualified_map={r:set(map(tuple,spans)) for r,spans in json.loads(proc.stdout)}
+    staged=None
+    inspected_supplements=set()
+    if final:
+        settings,_=policy(final)
+        stage_settings,_=policy(pre_cap) if pre_cap else ({},None)
+        if (settings.get('method')!='limit_identical_surfaces' or not pre_cap
+                or settings.get('base_policy')!=policy(pre_cap)[1]
+                or settings.get('frame_recipe')!=base_settings.get('frame_recipe')
+                or stage_settings.get('base_policy')!=base_hash
+):
+            raise ValueError('Audit requires the matching source-quality and occurrence-cap manifests')
+        refinement=stage_settings
+        if 'supplement_sha256' in settings:
+            supplement=json.loads((final/'supplements.json').read_bytes())
+            if hashlib.sha256(manifest.canonical(supplement)).hexdigest()!=settings['supplement_sha256']:
+                raise ValueError('Supplement approvals differ')
+            inspected_supplements={(v['row'],v['start'],v['end']) for v in supplement['entries'] if v.get('whole_source_review')=='accepted'}
+        staged=frame_entries(pre_cap,geometry,set(public))
+    actual=frame_entries(final,geometry,set(public)) if final else None
+    before=frame_entries(base,geometry,set(public)) if final else None
+    pools=defaultdict(list)
+    contexts={}
+    for row,rec in sorted(public.items()):
+        text=rec['text']
+        parts,hidden=evidence(rec)
+        contexts[row]=parts,hidden
+        eligible,capped=plans[row]
+        qualified=qualified_map[row]
+        if final:
+            saved=before.get(row,[])
+            for e in saved: e.recover(text)
+            if {(e.start,e.end) for e in saved}!=capped:
+                raise ValueError('Pinned row does not replay the actual base document cap')
+            pre_entries=staged.get(row,[])
+            for e in pre_entries: e.recover(text)
+            before_occurrence_cap={(e.start,e.end) for e in pre_entries}
+            if not before_occurrence_cap<=capped:
+                raise ValueError('Quality stage reported a non-base selection before supplements')
+            final_entries=actual.get(row,[])
+            for e in final_entries: e.recover(text)
+            kept={(e.start,e.end) for e in final_entries}
+        else:
+            before_occurrence_cap=capped&qualified
+            kept=before_occurrence_cap
+        for i,p in enumerate(parts):
+            span=(p.start,p.end)
+            if span in kept:
+                pools['assessed_frame_retained'].append((row,i))
+            elif i in hidden:
+                continue
+            elif span not in qualified:
+                pools['quality_excluded'].append((row,i))
+            elif span not in capped:
+                pools['document_cap_omitted'].append((row,i))
+            else:
+                pool='identical_surface_omitted' if span in before_occurrence_cap else 'downstream_quality_excluded'
+                pools[pool].append((row,i))
+    draw_seed=FINAL_DRAW_SEED if final else DRAW_SEED
+    chosen={name:random_draw(pools[name],n,draw_seed+offset) for offset,(name,n) in enumerate(
+        [('quality_excluded',48),('document_cap_omitted',36),('downstream_quality_excluded',24),('identical_surface_omitted',24)])}
+    meta={'scope':'actual_complete_manifest' if final else 'preflight_policy_replay', 'source_revision':source.REVISION,
+          'python':platform.python_version(),'audit_rule_hashes':{name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('audit_final_selection.py','audit_base_eligibility.py','audit_refined_eligibility.py')},
+          'base_policy_sha256':base_hash,'refinement_policy_sha256':hashlib.sha256(manifest.canonical(refinement)).hexdigest(),
+          'frame_seed':FINAL_FRAME_SEED if final else FRAME_SEED,'draw_seed':draw_seed,'assessed_source_shards':len(geometry),
+          'assessed_source_rows':len(records),'rows_per_shard':PER_SHARD,
+          'source_disqualified_rows':len(records)-len(public),'source_qualification_sha256':hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest(),
+          'frame_geometry_sha256':hashlib.sha256(manifest.canonical([[n,g.number,g.first_row,g.rows] for n,g in sorted(geometry.items())])).hexdigest(),
+          'frame_pools':{k:len(v) for k,v in sorted(pools.items())}}
+    if final:
+        historical=prior_review_rows(base,base_settings)
+        if historical&records.keys():
+            raise ValueError('Final rejected frame overlaps an earlier reviewed source row')
+        overlap_counts=[]
+        for attempt in range(64):
+            retained_seed=draw_seed+11+1000*attempt
+            inventory,entries=retained_frame(final,retained_count,retained_seed)
+            overlap_counts.append(sum(e.row in historical for e in entries))
+            if not overlap_counts[-1]: break
+        else:
+            raise ValueError('Could not obtain a retained draw disjoint from earlier review')
+        meta.update(actual_retained_draw_seed=retained_seed,prior_source_rows=len(historical),
+                    historical_overlaps_per_global_draw=overlap_counts)
+
+        data=load_spans({e.row for e in entries}-set(records))
+        data.update({e.row:records[e.row] for e in entries if e.row in records})
+        actual_retained=[]
+        by_row={}
+        for e in entries:
+            rec=data[e.row]
+            e.recover(rec['text'])
+            if e.row not in contexts:
+                parts,hidden=evidence(rec)
+                if not allowed_source(rec['text'],refinement):
+                    hidden |= {i for i,p in enumerate(parts) if (e.row,p.start,p.end) not in inspected_supplements}
+                contexts[e.row]=parts,hidden
+            if e.row not in by_row:
+                by_row[e.row]={(p.start,p.end):i for i,p in enumerate(contexts[e.row][0])}
+            actual_retained.append((e.row,by_row[e.row][(e.start,e.end)]))
+        chosen['retained']=actual_retained
+        meta.update(policy_sha256=inventory['policy_sha256'],inventory_sha256=hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
+                    total_retained=inventory['sentences'],pre_occurrence_cap_policy_sha256=policy(pre_cap)[1])
+    else:
+        chosen['retained']=random_draw(pools['assessed_frame_retained'],retained_count,DRAW_SEED+11)
+    return meta,chosen,contexts
+
+
+def load_spans(rows):
+    seq=sorted(rows)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        return dict(item for group in pool.map(lambda ids:list(source.selected_rows(ids,('text','url'))),
+                    [seq[i:i+6] for i in range(0,len(seq),6)]) for item in group)
+
+
+def show(state,pool,start=0,stop=None):
+    _,chosen,contexts=state
+    for rank,(row,i) in enumerate(chosen[pool][start:stop],start+1):
+        parts,hidden=contexts[row]
+        if i in hidden:
+            print(rank,'[withheld by current privacy screen]')
+            continue
+        left=' '.join('[withheld]' if j in hidden else parts[j].text[-65:] for j in range(max(0,i-2),i))
+        right=' '.join('[withheld]' if j in hidden else parts[j].text[:65] for j in range(i+1,min(i+3,len(parts))))
+        print(rank,json.dumps([left,parts[i].text,right],ensure_ascii=False))
+
+
+def report(state,labels):
+    meta,chosen,contexts=state
+    if set(labels)!=set(chosen):
+        raise ValueError('Verdicts must cover each requested audit pool')
+    result=dict(meta)
+    result['panels']={}
+    for pool,positions in chosen.items():
+        verdicts=labels[pool]
+        if len(verdicts)!=len(positions) or not set(verdicts)<=RATE_LABELS:
+            raise ValueError('Every drawn occurrence must have one recognized verdict')
+        receipts=[]
+        for (row,i),verdict in zip(positions,verdicts):
+            parts,hidden=contexts[row]
+            if i in hidden and verdict!='privacy':
+                raise ValueError('Currently withheld center must receive the privacy disposition')
+            receipt={'verdict':verdict}
+            if verdict!='privacy':
+                p=parts[i]
+                e=manifest.Entry(row,p.start,p.end,manifest.text_digest(p.text))
+                receipt['sha256']=hashlib.sha256(e.sentence_id.encode()).hexdigest()
+            receipts.append(receipt)
+        # Publishing even the ranks of the remaining centers would identify a withheld
+        # occurrence by subtraction from this deterministic sample. Suppress this whole panel.
+        blind='privacy' in verdicts
+        draw_commitment=hashlib.sha256(manifest.canonical(positions)).hexdigest()
+        result['panels'][pool]={'drawn':len(positions),'distinct_documents':len({r for r,i in positions}),
+                                'whole_draw_sha256':draw_commitment,
+                                'verdict_counts':dict(Counter(verdicts)),'aggregate_only':blind,
+                                'receipts':[] if blind else receipts}
+    return result
+
+
+def verify_report(state, reference):
+    meta,chosen,_=state
+    # A newer auditor may reproduce an earlier reviewed panel. The original code
+    # hashes remain in the report; source policy, population and all draw commitments must match.
+    fixed={k:v for k,v in meta.items() if k!='audit_rule_hashes'}
+    if fixed!={k:v for k,v in reference.items() if k not in ('panels','audit_rule_hashes')} or set(reference['panels'])!=set(chosen):
+        raise ValueError('Source population or pool definitions changed')
+    for name,positions in chosen.items():
+        panel=reference['panels'][name]
+        if (panel['whole_draw_sha256']!=hashlib.sha256(manifest.canonical(positions)).hexdigest()
+                or panel['drawn']!=len(positions) or panel['distinct_documents']!=len({r for r,i in positions})
+                or sum(panel['verdict_counts'].values())!=len(positions) or not set(panel['verdict_counts'])<=RATE_LABELS):
+            raise ValueError('Recorded count differs from its source frame')
+        if panel['aggregate_only']:
+            if panel['receipts'] or not panel['verdict_counts'].get('privacy',0):
+                raise ValueError('A privacy panel must keep only aggregate verdicts')
+        else:
+            labels=[r['verdict'] for r in panel['receipts']]
+            one=(meta,{name:positions},state[2])
+            if report(one,{name:labels})['panels'][name]!=panel:
+                raise ValueError('Recorded occurrence fingerprints differ from the drawn source spans')
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--base',type=Path,required=True)
+    p.add_argument('--base-rules',type=Path,required=True)
+    p.add_argument('--final',type=Path,help='Require a complete final inventory; otherwise preflight only')
+    p.add_argument('--pre-cap',type=Path,required=True,help='Exact complete input to the final occurrence cap')
+    p.add_argument('--stage-rules',type=Path,required=True,help='Archived qualified-stage scripts')
+    p.add_argument('--model',type=Path,required=True,help='Immutable local campaign model assets')
+    p.add_argument('--stage-python',type=Path,help='Interpreter containing the pinned qualified-stage dependency versions')
+    p.add_argument('--retained-count',type=int,default=120)
+    p.add_argument('--show',choices=('retained','quality_excluded','document_cap_omitted','downstream_quality_excluded','identical_surface_omitted'))
+    p.add_argument('--review',type=Path,help='Replay a reviewed result including its inventory and every visible receipt')
+    p.add_argument('--labels',type=Path,help='JSON mapping each panel to its verdicts in randomized order')
+    p.add_argument('--output',type=Path,help='Save labeled counts and privacy-screened occurrence fingerprints')
+    args=p.parse_args()
+    if bool(args.labels)!=bool(args.output):
+        p.error('--labels and --output must be used together')
+    config,_=policy(args.base)
+    records,geometry=fetch_frame(config,final=bool(args.final))
+    state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count)
+    if args.show:
+        show(state,args.show)
+    if args.labels:
+        result=report(state,json.loads(args.labels.read_bytes()))
+        manifest._publish(args.output,manifest.canonical(result)+b'\n')
+    if args.review:
+        reference=json.loads(args.review.read_bytes())
+        verify_report(state,reference)
+    print(json.dumps(state[0]))
+
+
+if __name__=='__main__':
+    main()
