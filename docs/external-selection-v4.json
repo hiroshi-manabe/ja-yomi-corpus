@@ -1,0 +1,201 @@
+{
+  "format": "ja-yomi-external-selection-v4",
+  "aozora": {
+    "format": "ja-yomi-aozora-selection-v1",
+    "mirror": "tknf/aozorabunko",
+    "catalog": "index_pages/list_person_all_extended_utf8.zip",
+    "revision": "e15e8593ab4a17ff97c42f6bd795f9c5ef4b0e5b",
+    "catalog_sha256": "e1862029f8673fe54f592e9142271ac431fddd99469dfea39a9062716983a6f7",
+    "works": [
+      {
+        "work_id": "000090",
+        "author_id": "000879",
+        "zip_name": "90_ruby_1292.zip",
+        "zip_sha256": "72d0d7dc6bd19b81f2fcf3353e791e36f176ac764802f18818f64f59cb46a21e",
+        "member": "koshoku.txt",
+        "member_sha256": "a3c33d5a9c6a70fdfd0426167679c47cb3aa4d08ba369003cc3c737f520fdca6",
+        "bibliography": {
+          "作品名": "好色",
+          "初出": "「改造」1921（大正10）年10月",
+          "分類番号": "NDC 913",
+          "文字遣い種別": "新字旧仮名",
+          "作品著作権フラグ": "なし",
+          "人物著作権フラグ": "なし",
+          "姓": "芥川",
+          "名": "竜之介",
+          "役割フラグ": "著者",
+          "没年月日": "1927-07-24",
+          "底本名1": "現代日本文学大系　43　芥川龍之介集",
+          "底本出版社名1": "筑摩書房",
+          "入力に使用した版1": "1968（昭和43）年8月25日初版第1刷",
+          "入力者": "j.utiyama",
+          "校正者": "かとうかおり",
+          "公開日": "1999-01-19",
+          "テキストファイル最終更新日": "2004-03-01",
+          "テキストファイル符号化方式": "ShiftJIS"
+        },
+        "review": {
+          "whole_work_privacy": "accepted-historical-fiction",
+          "posting_and_reference": "aozora-work-90-and-kci-ART001520103",
+          "genre": "historical-Japanese-literary-fiction-of-adult-desire",
+          "passage": "nonexplicit-narration-in-3-rainy-night",
+          "judgment": "source-and-passage-reviewed-2026-11-19",
+          "rights": "public-domain-in-Japan",
+          "bibliography_attribution": "Aozora Bunko (selected catalogue fields, CC BY 4.0)"
+        },
+        "spans": [
+          {
+            "start": 7305,
+            "end": 7338,
+            "byte_start": 14270,
+            "byte_end": 14336,
+            "digest": "56e6ecd325bdc53f0d6b126fbec4c284",
+            "paragraph_sha256": "2364b5c03b5c708d1fe996bb487296adf766251c9a84046eda1d79fcbf0f40da"
+          }
+        ]
+      },
+      {
+        "work_id": "003254",
+        "author_id": "000311",
+        "zip_name": "3254_ruby_10899.zip",
+        "zip_sha256": "51d931232e5a2777eb2fb01fa46adb5eee623d12dba08d3c4fcd171e348016b0",
+        "member": "watashitachino_kensetsu.txt",
+        "member_sha256": "88aaaa99cae96c909e3f2bfe00e61adc29a0f4ef5ecbd02374715d265c3cbcf7",
+        "bibliography": {
+          "作品名": "私たちの建設",
+          "初出": "「私たちの建設」実業之日本社、1946（昭和21）年4月",
+          "分類番号": "NDC 367",
+          "文字遣い種別": "新字新仮名",
+          "作品著作権フラグ": "なし",
+          "人物著作権フラグ": "なし",
+          "姓": "宮本",
+          "名": "百合子",
+          "役割フラグ": "著者",
+          "没年月日": "1951-01-21",
+          "底本名1": "宮本百合子全集　第十五巻",
+          "底本出版社名1": "新日本出版社",
+          "入力に使用した版1": "1986（昭和61）年3月20日第4刷",
+          "入力者": "柴田卓治",
+          "校正者": "米田進",
+          "公開日": "2003-09-14",
+          "テキストファイル最終更新日": "2003-06-04",
+          "テキストファイル符号化方式": "ShiftJIS"
+        },
+        "review": {
+          "whole_work_privacy": "accepted-published-public-policy-and-economic-history",
+          "genre": "postwar-Japanese-nonfiction",
+          "purpose": "actual-kanji-numeral-six-and-counter-bai",
+          "judgment": "source-and-passage-reviewed-2026-11-19",
+          "rights": "public-domain-in-Japan",
+          "bibliography_attribution": "Aozora Bunko (selected catalogue fields, CC BY 4.0)"
+        },
+        "spans": [
+          {
+            "start": 51942,
+            "end": 51965,
+            "byte_start": 103300,
+            "byte_end": 103346,
+            "digest": "6940a73995543dd92fbdb0a89de1a9bb",
+            "paragraph_sha256": "f445b574abf54e8ff9b2910d0f2e06aa497d59b4963db6948eef56c8a57d7c28"
+          }
+        ]
+      }
+    ]
+  },
+  "hoshizora": {
+    "work_id": "90053",
+    "author_id": "21058",
+    "author": "熊三蔵",
+    "title": "初恋ごっこ",
+    "source": "hoshizora-bunko",
+    "first_published": "2019-02-15",
+    "work_updated": "2019-03-18",
+    "archive_timestamp": "20191214071111",
+    "original_bytes": 90824,
+    "html_sha256": "27bf18ef6c3b7001310f8561b8a856a11735533502e8a5c3c6f5e5ab95a4b322",
+    "cdx_sha1_base32": "UXXF2OP7VW7EHVGE3ZSELJGQJIKTW2GR",
+    "rights": "CC0-1.0",
+    "review": {
+      "dated": "2026-11-19",
+      "authorship": "work byline and linked author catalogue agree",
+      "genre": "contemporary-Japanese-adult-romance-fiction",
+      "characters": "two reunited fictional classmates, both explicitly 51",
+      "whole_work_privacy": "accepted, six chapters of fiction",
+      "passage": "chapter one, nonexplicit teasing during a run",
+      "edition": "original archived UTF-8 HTML, matched to publisher EPUB"
+    },
+    "span": {
+      "chapter": 1,
+      "start": 7251,
+      "end": 7288,
+      "byte_start": 13413,
+      "byte_end": 13524,
+      "digest": "9bfafd115ccab541c552e802267bfcd3",
+      "paragraph_sha256": "addbe8e2405873d50855d1d117206e6688026efc8d1995bc330ffbcc13c74652"
+    },
+    "publisher_epub_confirmation": {
+      "epub_sha256": "9c2e471a719b52e895812d3de11df9ee259504a033e6b7451a60dc615a8d9fd4",
+      "member": "OEBPS/chapter1.xhtml",
+      "member_sha256": "eae304866427b3d439c329d1dae423fd08617638e714fd2d2a9946fd7c340f4b",
+      "start": 3149,
+      "end": 3186,
+      "byte_start": 8389,
+      "byte_end": 8500,
+      "paragraph_sha256": "7d47b9d03414c9a4ff239fcc963f0c5c043265dbdcc859a3e987cc79bc1a5b7b"
+    }
+  },
+  "hoshizora_cc_by": {
+    "title": "月の影踏み地を歩く",
+    "author": "琴里和水",
+    "author_id": "9075",
+    "work_id": "22323",
+    "work_url": "https://slib.net/22323",
+    "first_published": "2013-09-08",
+    "work_updated": "2013-09-18",
+    "rights": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "capture_url": "https://web.archive.org/web/20160714114333id_/http://slib.net:80/22323",
+    "original_bytes": 537804,
+    "html_sha256": "1a7d72df4b12202f243cccd5ce250f9ea8ca86a98abb38d6625cf9df02c17e27",
+    "cdx_sha1_base32": "UD2QOFQ765WUUWXU3BCVFW54DRVYUK4N",
+    "canonical_chapter_prose_sha256": "a04e40d061effbc67cd7d65f870d544c5bf3e16d0f87efd5eb53093518a651f2",
+    "span": {
+      "chapter": 11,
+      "start": 167195,
+      "end": 167220,
+      "byte_start": 433633,
+      "byte_end": 433708,
+      "paragraph_sha256": "076ea379ac9646ac17b16c8f1e8757ccb331ebd2fe0f20bdba6251637f631882",
+      "digest": "e10bdbd9a7828730e6dc95ecd156cfe8"
+    },
+    "epub": {
+      "url": "https://slib.net/22323.epub",
+      "epub_sha256": "4bc06ce8faab19eb25c706197594d352bdd9c503c48436af7c22e9042d4149c8",
+      "member": "OEBPS/chapter11.xhtml",
+      "member_sha256": "04f266437e58a3a95042e3b4bddf1b51e31440b73c55023f910f6782dd7edf50",
+      "start": 14886,
+      "end": 14911,
+      "byte_start": 36278,
+      "byte_end": 36353,
+      "paragraph_sha256": "33395037d1665ca43bf0162200484746445e800db6e87a2daf8c28128df098b6"
+    },
+    "independent_chapter_url": "https://blove.jp/novel/5523/28965/",
+    "independent_chapter_body_sha256": "76a148d885d7e99ae93972f63a4bc7c24feb5873bb28487bf53416307333544d",
+    "attribution": {
+      "title": "月の影踏み地を歩く",
+      "author": "琴里和水",
+      "source_url": "https://slib.net/22323",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "原文の表記を保って一文を抜粋。付随する読みは本コーパスによる注記。"
+    },
+    "review": {
+      "genre": "Japanese science-fiction romance between men, with a sexual relationship central to the plot",
+      "scene_summary": "Chapter 11. The middle-aged narrator reflects on his love for his long-lived partner and their different lives.",
+      "characters": "The narrator is identified as middle-aged and his partner as physically adult. Chapter 6 distinguishes adult life stage from responsibility for a household.",
+      "editorial_note": "The work includes a coercive encounter interpreted differently by the two leads. The selected line expresses affection without describing sexual activity.",
+      "rights_evidence": "Explicit work-level CC BY 4.0 license in the archived Hoshizora edition. Original prose only.",
+      "reviewed": "2026-11-19"
+    }
+  }
+}

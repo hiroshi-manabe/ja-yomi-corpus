@@ -5,11 +5,13 @@ import hashlib
 import io
 import json
 import unittest
+import urllib.error
 import zipfile
 from unittest.mock import patch
 
 import external_selection as external
 import hoshizora_selection as slib
+import verify_independent_fiction_option as cc_by
 
 
 def packed(name, data):
@@ -142,6 +144,74 @@ class CombinedSelectionTest(unittest.TestCase):
             slib._check_html(pin(page.replace('和美も同じ51歳', '年齢不明')), work)
         with self.assertRaisesRegex(ValueError, 'outside the reviewed chapter'):
             slib._check_html(pin(page.replace('id="chapter1"', 'id="chapter2"')), work)
+
+
+
+class LicensedLiterarySelectionTest(unittest.TestCase):
+    def setUp(self):
+        self.v3 = json.loads(external.DEFAULT.with_name('external-selection-v3.json').read_bytes())
+        self.v4 = json.loads(external.DEFAULT.with_name('external-selection-v4.json').read_bytes())
+        self.work = self.v4['hoshizora_cc_by']
+
+    def test_keeps_v3_and_registers_one_occurrence_from_a_second_author_on_the_same_site(self):
+        self.assertEqual(self.v4['aozora'], self.v3['aozora'])
+        self.assertEqual(self.v4['hoshizora'], self.v3['hoshizora'])
+        self.assertNotEqual(self.work['author_id'], self.v3['hoshizora']['author_id'])
+        self.assertEqual(external.verify(self.v3), {'sources': 3, 'sentences': 3})
+        self.assertEqual(external.verify(self.v4), {'sources': 4, 'sentences': 4})
+
+    def test_manifest_rejects_changed_credit_span_or_missing_older_work(self):
+        for path in [('attribution', 'changes'), ('attribution', 'license_url'), ('span', 'start')]:
+            altered = copy.deepcopy(self.v4)
+            altered['hoshizora_cc_by'][path[0]][path[1]] = ''
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, 'Unreviewed'):
+                external.verify(altered)
+        altered = copy.deepcopy(self.v4)
+        altered['aozora']['works'].pop()
+        with self.assertRaisesRegex(ValueError, 'Unreviewed'):
+            external.verify(altered)
+
+    def test_resolution_carries_the_credit_and_change_notice(self):
+        center = '愛しても、愛しても、あなたを私のものには出来ない。'
+        with patch.object(external, '_replay', return_value=[{}, {}]), \
+                patch.object(slib, 'resolve', return_value={}), \
+                patch.object(cc_by, 'archived_publication', return_value=b''), \
+                patch.object(cc_by, 'verify_archive', return_value=([], center)):
+            row = external.resolve(self.v4)[-1]
+        self.assertEqual(row['surface'], center)
+        self.assertEqual(row['source_url'], 'https://slib.net/22323')
+        self.assertEqual(row['attribution'], self.work['attribution'])
+        self.assertIn('読み', row['attribution']['changes'])
+        self.assertEqual(row['attribution']['license_url'], 'https://creativecommons.org/licenses/by/4.0/')
+
+    def test_dated_payload_reused_and_transient_rate_limit_respected(self):
+        address = 'https://example.test/capture'
+        transient = urllib.error.HTTPError(address, 429, 'Busy', {'Retry-After': '12'}, None)
+        with patch.object(slib.urllib.request, 'urlopen', side_effect=[transient, io.BytesIO(b'novel')]) as fetch, \
+                patch.object(slib.time, 'sleep') as sleep:
+            self.addCleanup(slib.archived_publication.cache_clear)
+            self.assertEqual(slib.archived_publication(address, 50), b'novel')
+            self.assertEqual(slib.archived_publication(address, 50), b'novel')
+            self.assertEqual(fetch.call_count, 2)
+            sleep.assert_called_once_with(12)
+        long_wait = urllib.error.HTTPError(address, 429, 'Busy', {'Retry-After': '3600'}, None)
+        with patch.object(slib.urllib.request, 'urlopen', side_effect=long_wait) as fetch, \
+                patch.object(slib.time, 'sleep') as sleep:
+            with self.assertRaises(urllib.error.HTTPError):
+                slib.fetch_publication(address, 50)
+            fetch.assert_called_once()
+            sleep.assert_not_called()
+
+    def test_independent_witness_requires_both_the_chapter_and_the_entire_line(self):
+        lines = ['前の文。', '　愛しても、愛しても、あなたを私のものには出来ない。', '後の文。']
+        center = lines[1].strip()
+        work = {'independent_chapter_body_sha256': cc_by.sha('\n'.join(lines).encode())}
+        body = ('<li class="fs-novel-section">' + ''.join(f'<p>{x}</p>' for x in lines) + '</li>').encode()
+        cc_by.check_independent(work, body, center)
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            cc_by.check_independent(work, body.replace('前の文'.encode(), '違う文'.encode()), center)
+        with self.assertRaisesRegex(ValueError, 'complete line'):
+            cc_by.check_independent(work, body, '誰かの違う文。')
 
 
 if __name__ == '__main__':

@@ -1,4 +1,4 @@
-"""Verify the separate, source-relative selection of reviewed Aozora literary prose."""
+"""Verify reviewed external literary passages at their original source coordinates."""
 
 import argparse
 import csv
@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 import hoshizora_selection
+import verify_independent_fiction_option as hoshizora_cc_by
 from selection_manifest import canonical, _publish
 
 
@@ -118,21 +119,33 @@ def _verify_aozora(data, *, replay=False):
     return {'sources': len(ids), 'sentences': count}
 
 
+COMBINED = 'ja-yomi-external-selection-v2'
+WITH_CC_BY = 'ja-yomi-external-selection-v4'
+V4_COMPANION_SHA256 = '9c6bfa082188538cd5024f4448ea68cf894132f214d7000f57023147c4353b8c'
+
+
 def _combined(data):
-    return isinstance(data, dict) and data.get('format') == 'ja-yomi-external-selection-v2'
+    return isinstance(data, dict) and data.get('format') in (COMBINED, WITH_CC_BY)
 
 
 def verify(data, *, replay=False):
     """Check registered reviews offline. Replay also checks each complete original source."""
     if not _combined(data):
         return _verify_aozora(data, replay=replay)
-    if (set(data) != {'format', 'aozora', 'hoshizora'}
-            or _sha(canonical(data['hoshizora'])) != hoshizora_selection.REVIEW_SHA256):
+    keys = {'format', 'aozora', 'hoshizora'}
+    with_cc_by = data['format'] == WITH_CC_BY
+    if with_cc_by:
+        keys.add('hoshizora_cc_by')
+    if (set(data) != keys or _sha(canonical(data['hoshizora'])) != hoshizora_selection.REVIEW_SHA256
+            or (with_cc_by and _sha(canonical(data)) != V4_COMPANION_SHA256)):
         raise ValueError('Unreviewed external companion or Hoshizora selection')
     counts = _verify_aozora(data['aozora'], replay=replay)
     if replay:
         hoshizora_selection.resolve(data['hoshizora'])
-    return {'sources': counts['sources'] + 1, 'sentences': counts['sentences'] + 1}
+        if with_cc_by:
+            hoshizora_cc_by.resolve(data['hoshizora_cc_by'])
+    extra = 2 if with_cc_by else 1
+    return {'sources': counts['sources'] + extra, 'sentences': counts['sentences'] + extra}
 
 
 def merge_aozora(data, addition):
@@ -150,9 +163,12 @@ def merge_aozora(data, addition):
 def resolve(data):
     """Recover accepted surfaces for annotation after verifying their full source and context."""
     verify(data)
-    if _combined(data):
-        return [*_replay(data['aozora'], _download), hoshizora_selection.resolve(data['hoshizora'])]
-    return _replay(data, _download)
+    if not _combined(data):
+        return _replay(data, _download)
+    rows = [*_replay(data['aozora'], _download), hoshizora_selection.resolve(data['hoshizora'])]
+    if data['format'] == WITH_CC_BY:
+        rows.append(hoshizora_cc_by.resolve(data['hoshizora_cc_by']))
+    return rows
 
 
 def main():
@@ -160,7 +176,7 @@ def main():
     parser.add_argument('manifest', type=Path, nargs='?', default=DEFAULT)
     parser.add_argument('--replay', action='store_true', help='Fetch and verify pinned public source and catalogue')
     parser.add_argument('--show', action='store_true', help='Replay and display accepted sentences for annotation')
-    parser.add_argument('--check-publisher', action='store_true', help='Also compare the dated Hoshizora EPUB edition')
+    parser.add_argument('--check-publisher', action='store_true', help='Check the publisher EPUB and available independent chapter evidence')
     parser.add_argument('--add-aozora', type=Path, help='Merge a separately reviewed Aozora receipt from the same snapshot')
     parser.add_argument('--write-merged', type=Path, help='Write the combined receipt to a new path')
     args = parser.parse_args()
@@ -174,6 +190,8 @@ def main():
         if not _combined(data):
             parser.error('--check-publisher needs the combined external manifest')
         hoshizora_selection.check_publisher(data['hoshizora'])
+        if data['format'] == WITH_CC_BY:
+            hoshizora_cc_by.check_publisher(data['hoshizora_cc_by'])
     result = verify(data, replay=args.replay and not args.show)
     rows = resolve(data) if args.show else []
     if args.write_merged:

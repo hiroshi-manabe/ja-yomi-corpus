@@ -159,6 +159,22 @@ class TestAssembly(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'External selection'):
                 manifest.verify(self.dest,policy)
 
+    def test_real_v4_credit_survives_assembly_and_external_inventory(self):
+        import external_selection as external
+        path = external.DEFAULT.with_name('external-selection-v4.json')
+        with patch.object(external, '_replay'), patch.object(external.hoshizora_selection, 'resolve'), \
+                patch.object(external.hoshizora_cc_by, 'resolve') as resolve_cc_by:
+            result = assemble.assemble(self.base, self.dest, limit=2, external=path)
+        resolve_cc_by.assert_called_once()
+        companion = json.loads((self.dest / 'external-selection.json').read_bytes())
+        self.assertEqual(companion, json.loads(path.read_bytes()))
+        with self.subTest('source credit in distributable companion'):
+            self.assertIn('読み', companion['hoshizora_cc_by']['attribution']['changes'])
+        self.assertEqual((result['external_sources'], result['external_sentences'], result['total_sentences']),
+                         (4, 4, result['sentences'] + 4))
+        self.assertEqual(json.loads((self.dest / 'policy.json').read_bytes())['external_selection_sha256'],
+                         external.V4_COMPANION_SHA256)
+
     def test_wrong_source_digest_refused_before_persisting(self):
         e = self.extra[0]
         wrong = manifest.Entry(e.row,e.start,e.end,b'X'*16)

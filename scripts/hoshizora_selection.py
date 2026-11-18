@@ -4,8 +4,12 @@ import base64
 import hashlib
 import io
 import re
+import time
+import urllib.error
 import urllib.request
 import zipfile
+from email.utils import parsedate_to_datetime
+from functools import lru_cache
 
 
 REVIEW_SHA256 = '163ea798341f339b4cd8c670f1267bcfdb3eb836ed708ae2ea3f106bd2da19ee'
@@ -15,13 +19,40 @@ def _sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def _fetch(address, limit):
+def fetch_publication(address, limit):
     request = urllib.request.Request(address, headers={'User-Agent': 'Mozilla/5.0 (ja-yomi-corpus source replay)'})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        raw = response.read(limit + 1)
-    if len(raw) > limit:
-        raise ValueError('Unexpected source size in Hoshizora replay')
-    return raw
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                raw = response.read(limit + 1)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or attempt == 2:
+                raise
+            retry_after = error.headers.get('Retry-After')
+            if not retry_after:
+                delay = 60
+            elif retry_after.isdigit():
+                delay = int(retry_after)
+            else:
+                try:
+                    delay = max(0, parsedate_to_datetime(retry_after).timestamp() - time.time())
+                except (ValueError, OverflowError, TypeError):
+                    delay = 60
+            if delay > 120:
+                raise
+            error.close()
+            time.sleep(delay)
+            continue
+        if len(raw) > limit:
+            raise ValueError('Unexpected source size in publication replay')
+        return raw
+
+
+# A combined publisher check followed by reference resolution uses the same
+# dated bytes. Current EPUBs and cross-publications are fetched independently.
+archived_publication = lru_cache(maxsize=2)(fetch_publication)
+# Retain the entry point used by the original in-source literary-rating diagnostic.
+_fetch = fetch_publication
 
 
 def _occurrence(raw, span, digest):
@@ -70,7 +101,7 @@ def _check_html(raw, work):
 def resolve(work):
     origin = f"https://slib.net/{work['work_id']}"
     capture = f"https://web.archive.org/web/{work['archive_timestamp']}id_/{origin}"
-    surface = _check_html(_fetch(capture, 200_000), work)
+    surface = _check_html(archived_publication(capture, 200_000), work)
     span = work['span']
     return {'origin': 'hoshizora-bunko', 'work_id': work['work_id'], 'source_url': origin, 'start': span['start'],
             'end': span['end'], 'digest': span['digest'], 'surface': surface}
@@ -79,7 +110,7 @@ def resolve(work):
 def check_publisher(work):
     """Cross-check the dated EPUB edition separately from replaying the permanent archival capture."""
     edition = work['publisher_epub_confirmation']
-    packed = _fetch(f"https://slib.net/{work['work_id']}.epub", 1_000_000)
+    packed = fetch_publication(f"https://slib.net/{work['work_id']}.epub", 1_000_000)
     if _sha(packed) != edition['epub_sha256']:
         raise ValueError('The publisher EPUB no longer matches the edition checked at selection')
     with zipfile.ZipFile(io.BytesIO(packed)) as archive:
