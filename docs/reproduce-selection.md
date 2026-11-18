@@ -1,6 +1,6 @@
 # Reproduce the production sentence selection
 
-The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermined frame of 6,349 row groups spanning all 175 shards. The commands below reconstruct the candidate configured in the controller pinned to `f1908634569e59986ced364517c5652d092c4655`. They replay the three upstream policies, check sentence boundaries at line breaks, remove a corroborated locality-based advertising template, add reviewed sources and limit repeated sentences to three contexts. The complete guarded and polished inventories contain 4,665,040 and 3,497,082 sentence occurrences respectively. The assembled inventory supplies the final count. Private publication after review and freeze produces the release key. [Upstream census](guarded-polished-frame.json)
+The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermined frame of 6,349 row groups spanning all 175 shards. The commands below reconstruct the candidate configured in the controller pinned to `f74a10365d7cdfbdaef4983a11bd8700b29cf926`. They replay the three upstream policies, check sentence boundaries at line breaks, remove a corroborated locality-based advertising template, add reviewed sources and limit repeated sentences to three contexts. The complete guarded and polished inventories contain 4,665,040 and 3,497,082 sentence occurrences respectively. The assembled inventory supplies the final count. Private publication after review and freeze produces the release key. [Upstream census](guarded-polished-frame.json)
 
 | Stage | Code revision | Expected policy SHA-256 |
 | --- | --- | --- |
@@ -22,10 +22,10 @@ polish="$work/code/f0b91db"
 precision="$work/code/47ee5f1"
 boundary="$work/code/ab55520"
 campaign="$work/code/437eab3"
-release="$work/code/f190863"
+release="$work/code/f74a103"
 chapters="$work/code/c775fe3"
 matched="$work/code/5e923f0"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f190863 c775fe3; do
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 c775fe3; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -38,8 +38,8 @@ uv pip install --python "$py" 'pyarrow==18.1.0' 'requests==2.34.2' 'numpy==1.26.
 Fetch the four model assets. Together the four verified assets use 85,117,717 bytes. The runners check their recorded hashes. The polished stage also recovers six reference documents from the pinned FineWeb2 snapshot to initialize its campaign detector. [Ruri model export](https://huggingface.co/onnx-community/ruri-v3-30m-ONNX/tree/1b41a27f31213fc55a9c4653c067770e39406408/onnx) · [Ruri tokenizer](https://huggingface.co/cl-nagoya/ruri-v3-30m/tree/24899e5de370b56d179604a007c0d727bf144504) · [Rinna model export and tokenizer](https://huggingface.co/saldra/rinna-japanese-gpt2-xsmall-onnx/tree/4180cde312d4f516e375e069320c8d163985d991)
 
 ```bash
-ruri="$work/models/ruri"
-rinna="$work/models/rinna"
+ruri="$work/models/ruri-v3-30m"
+rinna="$work/models/rinna-gpt2-xsmall-int8"
 mkdir -p "$ruri" "$rinna"
 hub=https://huggingface.co
 rinna_url="$hub/saldra/rinna-japanese-gpt2-xsmall-onnx/resolve/4180cde312d4f516e375e069320c8d163985d991"
@@ -81,12 +81,19 @@ locality="$work/locality-mask-01/ledger"
   --supplements "$release/docs/qualified-topic-supplements.json" \
   --supplements "$release/docs/spelling-supplements.json" \
   --supplements "$release/docs/expressive-ending-supplements.json" \
+  --supplements "$release/docs/rare-terminal-vowel-candidates.json" \
   --external-selection "$release/docs/external-selection-v4.json"
 ```
 
 For a quick setup check in a separate replay directory, add `--shards 0:1 --limit-per-shard 1` to the guarded command and run the first three stages. From a clean checkout, the guarded check assessed 1,000 source rows and selected 616 occurrences. The polished and precision commands wrote the policy fingerprints listed above and reported incomplete upstream inputs. The campaign verifier finds the polished and precision inventories at the two named paths under the working directory. On first use it reconstructs its index from the bundled postal labels and the pinned FineWeb2 source. The full scan includes the groups set aside for blind review and emits the private evidence used at assembly. [Campaign study and nine-shard replay](tutoring-reuse.md)
 
-Assembly uses the complete precision inventory and both sets of checks. A sentence flagged by both counts as one omission. The line-wrap profile has SHA-256 `2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89`. The four web files merge into **57 reviewed occurrences** with canonical SHA-256 `ec63c77e9150c506f221e685a2b764d8c378ada62c64a42823e849815e4ef784`. Use the selected 34-ending file (SHA-256 `ff4bf2f19388cc7d7b7880b348c2a3cbd725f7b1161fb2899b077d467b14789a`). Its source review covered 36 proposals. Thirteen of the 33 affected pages can contribute a fourth sentence after the targeted additions and before the global identical-surface cap. The four-work external companion has SHA-256 `9c6bfa082188538cd5024f4448ea68cf894132f214d7000f57023147c4353b8c`. The assembler independently verifies the web spans and the four external editions. [Supplement decision and fingerprints](expressive-ending-decision.json) · [Checked source and cap counts](expressive-ending-assembly-check.json)
+Assembly uses the complete precision inventory and both sets of checks. A sentence flagged by both counts as one omission. The line-wrap profile has SHA-256 `2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89`. The five web files merge into **65 reviewed occurrences from 63 documents on 53 sites**, with canonical SHA-256 `52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733`. The first three contribute 23. The fourth contributes 34 of 36 previously proposed expressive endings. All eight independently reviewed entries from `rare-terminal-vowel-candidates.json` are selected in their own fifth file (SHA-256 `5f3b69543d3ee71e6a6e4f34faccbf223e61b333d5d86e60d532a754f0b95165`). The 42 expressive additions come from 40 documents on 34 sites. Before the global identical-surface cap, fourteen of these pages can contribute a fourth sentence. The four-work external companion has SHA-256 `9c6bfa082188538cd5024f4448ea68cf894132f214d7000f57023147c4353b8c`. Assembly independently verifies the web spans and four external editions. [Current input files, counts and fingerprints](reviewed-web-additions.json) · [Earlier 34 decisions](expressive-ending-selection.md) · [Eight rare-vowel checks](rare-terminal-vowel-replay.json)
+
+To reproduce the supplement check independently, the following command rebuilds the merged input, recovers the 42 expressive centers from the pinned source, checks their absence from the precision inventory, and reports the resulting document counts. The printed JSON can be compared with the committed record. It uses the precision inventory and model directory established above. [Replay program](../scripts/verify_selected_supplements.py)
+
+```bash
+"$py" -B "$release/scripts/verify_selected_supplements.py" "$work"
+```
 
 ## Measure coverage and review the candidate
 
@@ -120,6 +127,6 @@ final_audit --blind-review --registers --output "$work/context-review.json"
 final_audit --review "$work/context-review.json"
 ```
 
-Lexical coverage replays every assembled center and counts the original spellings. The 34 vetted additions alone support nine clipped っ endings, fifteen length marks and ten small vowels, with a distinct site for each occurrence within a category. The four-stage site comparison uses one predetermined group per shard, covering 175,000 original pages. It records aggregate concentration with anonymous site ranks, plus counts of distinct hostnames within FC2 and Hatena Blog. The chapter comparison covers the regular 6,349-group frame and uses the same baseline and final recognizer. Its URL matches identify possible literary pages. Contextual review establishes their subject. [Complete upstream site comparison](site-concentration.md) · [Conversational spelling study](colloquial-spelling-audit.md) · [Chapter-frame coverage](literary-production-frame.md)
+Lexical coverage replays every assembled center and counts the original spellings. The 42 expressive additions alone support nine clipped っ endings on nine sites, fifteen length marks on fifteen sites and eighteen small vowels on fifteen sites. The four-stage site comparison uses one predetermined group per shard, covering 175,000 original pages. It records aggregate concentration with anonymous site ranks, plus counts of distinct hostnames within FC2 and Hatena Blog. The chapter comparison covers the regular 6,349-group frame and uses the same baseline and final recognizer. Its URL matches identify possible literary pages. Contextual review establishes their subject. [Rare-vowel review](rare-terminal-vowels.md) · [Complete upstream site comparison](site-concentration.md) · [Conversational spelling study](colloquial-spelling-audit.md) · [Chapter-frame coverage](literary-production-frame.md)
 
 The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. Earlier development and validation documents are reserved from the fresh draws. The audit checks every corroborated campaign removal against the original source. It includes up to 36 fresh occurrences from that group and records how many were eligible for a new judgment. After assigning quality verdicts, the reviewer classifies the usable passages by writing form and subject. A separate contextual review covered all four external passages. Its evidence applies to the companion with the matching content digest. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Embed the completed audit and coverage reports in the acceptance record so their findings and aggregate verdicts survive private archive recovery. The packer accepts the contextual, lexical, external and optional matched-coverage reports. If site concentration or literary-platform counts inform the decision, include their aggregate findings in the decision JSON together with the ordered group or baseline digest from each report. The private release preserves the entire decision. [Package and recover the review](portable-review-evidence.md) · [Six-shard review](precision-production-preflight.md) · [External context verdicts](external-context-review.json) · [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
