@@ -14,7 +14,7 @@ The [random FineWeb2 Japanese pilot](docs/fineweb2-random-pilot.md) compares the
 
 ## Build the benchmark
 
-Use the BCCWJ core for checked examples by register. White papers and newspapers together account for 46.02% of its short-unit words. Set the target mix from the web-source inventory and the project’s coverage goals. The owner has a kana-enriched copy elsewhere and will supply it later. Import its readings against **Sudachi B-mode boundaries**, preserving the original text and evidence. Check ambiguous mappings and add independently reviewed target-web and challenge material. The benchmark editor supports per-kanji selection, group edits where warranted, and a blind recheck of the whole sentence. [Register balance, BCCWJ conversion and benchmark design](docs/bccwj-and-benchmark.md#register-balance-before-sentence-selection)
+Use the BCCWJ core for checked examples by register. White papers and newspapers together account for 46.02% of its short-unit words. Set the target mix from the web-source inventory and the project’s coverage goals. The local kana-enriched BCCWJ 1.1 table has been verified. Import its readings against **Sudachi B-mode boundaries** using its own surfaces and offsets. Check ambiguous mappings and add independently reviewed target-web and challenge material. The benchmark editor supports per-kanji selection, group edits where warranted, and a blind recheck of the whole sentence. [Register balance](docs/bccwj-and-benchmark.md#register-balance-before-sentence-selection) · [Verified reading source and conversion plan](docs/bccwj-and-benchmark.md#realign-the-enriched-core-to-sudachi-b-units)
 
 ## Evaluate semi-automatic annotation
 
