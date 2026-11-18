@@ -9,6 +9,12 @@ Both runs use the 175 original shards of the pinned Japanese training split. The
 
 The survey produced **4,005,443 candidate spans**. The larger candidate is undergoing collection and quality review. It uses the same frame seed, `2026111917`, and uses `2026111927` for the within-document draw. Both configurations use `--templates none`. In the paired geographic test, one of the two additional removals was genuine institutional reporting. Limiting how many sentences a long page can contribute had a larger measured effect on exposure to confirmed keyword spam. Some individual written forms also became rarer under that cap. [Geographic comparison](passage-comparison.md) · [Effect of the cap](document-cap-pilot.md) · [Independent keyword and coverage comparisons](keyword-risk-pilot.json)
 
+## What the survey revealed
+
+A uniform draw of 32 of the 4,005,443 saved spans used seed `2026111931`. All 32 resolved to their exact text and digest in the upstream snapshot. One reviewer read each selection with adjacent fragments. Five clear quality problems remained: a price-list bullet with a word broken by a space, a celebrity-news heading, a clause continuing a remark across a punctuation boundary, damaged wording in an affiliate pitch, and a parliamentary turn identifier attached to otherwise readable speech. Four further selections were borderline because of formatting or boilerplate. Two needed privacy assessment of the surrounding account. None of those two passages is reproduced here. The other 21 included technical explanation, conversation, travel and product writing. This is an audit of the original uncapped passage survey. It does not measure the larger candidate's quality.
+
+The complete survey manifest bundle was uploaded to private R2 and downloaded again. Its 81,435,560 bytes have SHA-256 `6ca7bc36fdfb2493645fc36f78466899fd2f1a6ffa42c16a7b5567fbeb3e32dc`. In the project bucket the object key is `surveys/5396b9fa015d67278fdb3a1d993cf3b62e0f52ebca5a66b3da2d206eeee1356c/6ca7bc36fdfb2493645fc36f78466899fd2f1a6ffa42c16a7b5567fbeb3e32dc/survey-candidates.tar.gz`. It contains candidate coordinates and policy metadata. No candidate has been approved for release.
+
 ## Replay the larger candidate
 
 Use the recorded code revision and Python 3.11. Supply paths to private working directories. The input is the upstream pinned source. Re-running the command with the same output directory resumes its committed group decisions.
