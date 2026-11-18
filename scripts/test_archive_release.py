@@ -147,6 +147,14 @@ class ReleaseTest(unittest.TestCase):
     def test_combined_companion_round_trip_and_binding(self):
         self.check_companion(external_selection.DEFAULT.with_name('external-selection-v2.json'), 2)
 
+    def test_public_attribution_survives_four_work_release_round_trip(self):
+        path = external_selection.DEFAULT.with_name('external-selection-v4.json')
+        self.check_companion(path, 4)
+        attribution = release._read(path)['hoshizora_cc_by']['attribution']
+        self.assertEqual(attribution['source_url'], 'https://slib.net/22323')
+        self.assertEqual(attribution['license_url'], 'https://creativecommons.org/licenses/by/4.0/')
+        self.assertTrue(attribution['changes'])
+
     def test_merged_essay_companion_round_trip_and_binding(self):
         two = release._read(external_selection.DEFAULT.with_name('external-selection-v2.json'))
         essay = release._read(external_selection.DEFAULT.with_name('aozora-sixfold-supplement.json'))
@@ -210,6 +218,16 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(IOError, 'read-back'):
             release.restore(receipt['key'], destination, wrangler='fake')
         self.assertFalse(destination.exists())
+
+    def test_public_license_links_are_limited_to_verified_external_metadata(self):
+        credit = {'edition': [{'url': 'https://example.test/work', 'license': 'https://example.test/license'}]}
+        with self.assertRaisesRegex(ValueError, 'source content'):
+            release._validate_metadata(credit)
+        with self.assertRaisesRegex(ValueError, 'URL'):
+            release._validate_metadata({'note': ['https://example.test/source']})
+        release._validate_metadata(credit, verified_external=True)
+        with self.assertRaisesRegex(ValueError, 'source content'):
+            release._validate_metadata({'edition': [{'raw_text': 'body'}]}, verified_external=True)
 
     def test_metadata_allowlist_blocks_source_or_path_injection(self):
         (self.final / 'notes.json').write_text('{"text": "UNRELEASED"}')

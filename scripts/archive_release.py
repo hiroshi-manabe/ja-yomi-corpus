@@ -33,16 +33,18 @@ def _read(path):
     return json.loads(path.read_bytes())
 
 
-def _validate_metadata(value):
+def _validate_metadata(value, *, verified_external=False):
     if isinstance(value, dict):
         for key, item in value.items():
-            if key.lower() in {'text', 'raw', 'raw_text', 'sentence_text', 'source_text', 'context', 'url', 'urls'}:
+            field = key.lower()
+            if field in {'text', 'raw', 'raw_text', 'sentence_text', 'source_text', 'context'} or (
+                    field in {'url', 'urls'} and not verified_external):
                 raise ValueError(f'Unexpected source content field in release metadata: {key}')
-            _validate_metadata(item)
+            _validate_metadata(item, verified_external=verified_external)
     elif isinstance(value, list):
         for item in value:
-            _validate_metadata(item)
-    elif isinstance(value, str) and re.search(r'https?://', value, re.I):
+            _validate_metadata(item, verified_external=verified_external)
+    elif isinstance(value, str) and not verified_external and re.search(r'https?://', value, re.I):
         raise ValueError('A source URL is not allowed in release metadata')
 
 
@@ -121,8 +123,10 @@ def _check_metadata(policy, metadata, base, is_final):
             if (inventory.get('external_sources') != counts['sources'] or inventory.get('external_sentences') != counts['sentences']
                     or inventory.get('total_sentences') != inventory['sentences'] + counts['sentences']):
                 raise ValueError('External selection and final inventory counts disagree')
-    for value in metadata.values():
-        _validate_metadata(value)
+    for name, value in metadata.items():
+        # The companion above is bound to the final policy and its individually
+        # reviewed works. Their public source and license links travel with the release.
+        _validate_metadata(value, verified_external=is_final and name == 'external-selection.json')
 
 
 def _collect(final, bases):
