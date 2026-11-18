@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from contextlib import closing, nullcontext
 from pathlib import Path
+from unittest.mock import Mock
 
 import chapter_frame
 import selection_manifest as manifest
@@ -29,6 +30,7 @@ class ChapterFrameTest(unittest.TestCase):
         self.reads = []
         self.policy = manifest.initialize(self.directory, {"fixture": "chapter-selection"})
         document = "空は青い。海も青い。"
+
         def span(row, start=0, end=5):
             return manifest.Entry.from_text(row, start, end, document)
 
@@ -89,6 +91,30 @@ class ChapterFrameTest(unittest.TestCase):
         self.assertEqual(self.reads, [])
         self.assertEqual(result, {"groups_reopened": 0, "raw_documents": {},
                                   "retained_documents": {}, "retained_sentences": {}})
+
+    def test_truncated_and_misordered_url_rows_cannot_form_a_baseline(self):
+        for row_numbers in ((100,), (101, 100)):
+            with self.subTest(sequence=row_numbers):
+                self.rows = lambda number, columns: ((r, {"url": self.urls[0]}) for r in row_numbers)
+                with self.assertRaises(ValueError):
+                    chapter_frame.baseline_shard(self.shard, [0], opener=self.opener)
+
+    def test_checkpoint_reuses_success_but_rejects_damage_and_changed_inputs(self):
+        path = self.directory / "checkpoint.json"
+        identity = {"plan": "frame-1", "shard": self.shard.number}
+        with self.assertRaises(OSError):
+            chapter_frame._checkpoint(path, identity, Mock(side_effect=OSError("test interruption")))
+        self.assertFalse(path.exists())
+        compute = Mock(return_value=self.baseline())
+        expected = chapter_frame._checkpoint(path, identity, compute)
+        self.assertEqual(chapter_frame._checkpoint(path, identity, compute), expected)
+        compute.assert_called_once()
+        with self.assertRaises(ValueError):
+            chapter_frame._checkpoint(path, {"plan": "frame-2", "shard": self.shard.number}, compute)
+        path.write_bytes(path.read_bytes().replace(b'"documents":6', b'"documents":5'))
+        with self.assertRaises(ValueError):
+            chapter_frame._checkpoint(path, identity, compute)
+        compute.assert_called_once()
 
 
 if __name__ == "__main__":

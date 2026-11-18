@@ -1,0 +1,27 @@
+{
+  "frame_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "groups": 44,
+  "matching_documents": {
+    "estar": 1,
+    "hameln": 3
+  },
+  "matching_groups": 4,
+  "ordered_baseline_sha256": "5d7dcfdb644dce5ada7a2f3763876f4c88d54966c6ed440f1e27ab8fec51fdd8",
+  "ordered_shard_logical_sha256": "2566810a8b1748b6d4883be285651eeba9115fb762a388f3c2a7aa1501eceb08",
+  "plan_sha256": "707678b87e100799d55fd9e8092133427714a02eeaf6b84f4519c5b36f416bf4",
+  "retained_documents": {
+    "estar": 1,
+    "hameln": 1
+  },
+  "retained_sentences": {
+    "estar": 3,
+    "hameln": 2
+  },
+  "scope": "Within the original 6,349 production groups; independently added outside-frame groups and external works are separate.",
+  "selection_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "shards": [
+    0
+  ],
+  "source_documents": 44000,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
