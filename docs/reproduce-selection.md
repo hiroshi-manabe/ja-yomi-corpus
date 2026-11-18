@@ -79,7 +79,7 @@ For a quick setup check in a separate replay directory, add `--shards 0:1 --limi
 
 ## Measure coverage and review the candidate
 
-Set `YOMI_BCCWJ_CORE` to the path of your licensed `core_SUW.zip`. The web survey and its supplements can be replayed without the licensed reference. The comparison uses the BCCWJ core, with white papers and newspapers each weighted by one half.
+Set `YOMI_BCCWJ_CORE` to the licensed 2011 `core_SUW.zip`. The production archive has SHA-256 `3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51`. Its uncompressed `core_SUW.txt` is 193,283,551 bytes with SHA-256 `c684ba32de6ce87989fc7826ef9a9caaf5d2ffe2bda335af079f319d1ad9de3b`. The comparison gives white papers and newspapers half weight. The web survey and its supplements can be replayed independently of the licensed reference.
 
 ```bash
 "$py" -B "$coverage/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
