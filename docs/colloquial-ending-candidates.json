@@ -1,0 +1,127 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "entries": [
+    {
+      "row": 3560329,
+      "start": 901,
+      "end": 935,
+      "digest": "dc3c97f5f077fe073ab264d822b2a905",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "9df765920bc768c45dcb8934f36f826962aa0f2110f75d7035057157372349b6",
+      "source_site_sha256": "ad5a9acecc5e8ea829b018402c58d3b270d77c586e090697e5e42e5de188a24c",
+      "automatic_source_qualified": true,
+      "reason": "A manga reviewer addresses a fictional character about finally recognizing her insincerity, ending in かー followed by an exclamation mark.",
+      "whole_source_purpose": "A recap and review of a published fictional romance discusses the characters' decisions. The center is the reviewer's reaction in the review section.",
+      "spoken_ending": "hiragana_plus_length_mark_at_end"
+    },
+    {
+      "row": 3560802,
+      "start": 454,
+      "end": 509,
+      "digest": "65f38b68fdc8f5a10de3284e67c9e550",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "81abc186a19aedf76266ad1bcb90dea720b3138c2ac9dd2e2ad03525625b7ed8",
+      "source_site_sha256": "b72cd05aee84d73ccad96b0407de687f96f3f27028407364fd798e134fbe960b",
+      "automatic_source_qualified": true,
+      "reason": "A keyboard reviewer finds a keypad softer than a mechanical one and objects with the negative ending ねぇ before an exclamation mark.",
+      "whole_source_purpose": "An ordinary blog post includes a meal, first impressions and settings for a seven-key USB keyboard, and a reaction to a television fantasy series. The center is in the keyboard section.",
+      "spoken_ending": "hiragana_plus_small_vowel_at_end"
+    },
+    {
+      "row": 5334257,
+      "start": 401,
+      "end": 426,
+      "digest": "ee385a48daf31e495a7636cc57c6d512",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "4e45901be00325611b83c7e19a9118f93c727f4e16d1f78a7d4bf8aaa53d5547",
+      "source_site_sha256": "ca7ca31e6e08fc83cb257bd325be6ff3fa3c2310f9a18ab184a0f8836ebce289",
+      "automatic_source_qualified": true,
+      "reason": "A blogger recalls the importance previously attached to a home-organization notebook. The complete recollection ends in なぁ。",
+      "whole_source_purpose": "An ordinary personal blog discusses drafting updates about a home-organization notebook and setting realistic writing goals.",
+      "spoken_ending": "hiragana_plus_small_vowel_at_end"
+    },
+    {
+      "row": 7285262,
+      "start": 223,
+      "end": 243,
+      "digest": "ef549dfd89bb6930d07a02804f308a42",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "02e7adc8641ac3d091e2da8ade69d0a2e21bf9a82c083ac63c95cfde7619cac4",
+      "source_site_sha256": "82bbf921ff4be753a70e2e91abb9064cd538ef29a432bdf436b11ac208279312",
+      "automatic_source_qualified": true,
+      "reason": "An independent film review exclaims that the film was entertaining, stretching the final hiragana with ー before its exclamation marks.",
+      "whole_source_purpose": "An essay reviews the staging, costumes and direction of a public film and compares it with a remake. The center comments on a scene.",
+      "spoken_ending": "hiragana_plus_length_mark_at_end"
+    },
+    {
+      "row": 7285262,
+      "start": 1226,
+      "end": 1244,
+      "digest": "5888489bd6d75cd9aa21bc85b03d65a6",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "02e7adc8641ac3d091e2da8ade69d0a2e21bf9a82c083ac63c95cfde7619cac4",
+      "source_site_sha256": "82bbf921ff4be753a70e2e91abb9064cd538ef29a432bdf436b11ac208279312",
+      "automatic_source_qualified": true,
+      "reason": "A viewer reacts to the way thread is cut in a film with a full rhetorical question. A hesitant ellipsis precedes final っ and the full stop.",
+      "whole_source_purpose": "An essay reviews the staging, costumes and direction of a public film and compares it with a remake. The center comments on a scene.",
+      "spoken_ending": "small_tsu_at_end"
+    },
+    {
+      "row": 7285651,
+      "start": 1502,
+      "end": 1518,
+      "digest": "9cd378b57b5d56030ad063e1fb39c167",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "ef3b5054d3e8b300186bed1b129df4ef14582e9ae02d234b4fb19c1cb3168419",
+      "source_site_sha256": "19b62dad87b47d673685ade9db16c87e62dfa6fea89d10b43288e6b3d22e9da6",
+      "automatic_source_qualified": true,
+      "reason": "A motorcycle hobbyist's complete reply about a tire scratch ends in よ～。",
+      "whole_source_purpose": "A technical post and its public comments discuss a homemade wheel balancer, wheel weights and tire repair.",
+      "spoken_ending": "hiragana_plus_length_mark_at_end"
+    },
+    {
+      "row": 7404753,
+      "start": 500,
+      "end": 522,
+      "digest": "5cef500fc8752a349767a53321927a91",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "997d6e4f8d5f4d835d722167376f55d6b831ee7e1d674c834191d5a624befe6a",
+      "source_site_sha256": "668fe72e3084f960b7577eebea35b9f19045f0a5fbe4d597fcac3949a95aca22",
+      "automatic_source_qualified": true,
+      "reason": "A travel writer uses a full exclamatory sentence to imagine going back to the Bakumatsu period. Its final hiragana is っ before an exclamation mark.",
+      "whole_source_purpose": "A public travel narrative follows a Nagasaki tram and a walk through two historic districts. The impressions and historical allusion concern the trip.",
+      "spoken_ending": "small_tsu_at_end"
+    },
+    {
+      "row": 10726405,
+      "start": 2400,
+      "end": 2412,
+      "digest": "91739343f43e567d09cb695ea0262c2e",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "391d7e938cb233ecd243d482b1391604acf1a77797aed3c9a97b8ce1f6e47704",
+      "source_site_sha256": "69ae47cad4ec4b637bcea315bd307281a98a95e68d1c872d82d1975b16d4c3fa",
+      "automatic_source_qualified": true,
+      "reason": "In a fictional inner monologue a character tells herself not to remember, ending in っ before an exclamation mark.",
+      "whole_source_purpose": "A fantasy story follows fictional characters choosing clothes in a London shop. The center is a complete thought amid several independently punctuated sentences.",
+      "spoken_ending": "small_tsu_at_end"
+    },
+    {
+      "row": 17556921,
+      "start": 2120,
+      "end": 2166,
+      "digest": "8053b507a357ff8b58958262c7490b5a",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "2ca79c58d8ac4f868a58ce5c15f3481173016af4b165aadfa881cc4eec8af15b",
+      "source_site_sha256": "82bbf921ff4be753a70e2e91abb9064cd538ef29a432bdf436b11ac208279312",
+      "spoken_ending": "hiragana_plus_small_vowel_at_end",
+      "automatic_source_qualified": true,
+      "reason": "The writer wonders whether international firms would lead to a housing shortage like those in two Swiss cities. The speculative question ends in かなぁ。",
+      "whole_source_purpose": "A collection of public blog essays about Switzerland and Japan covers a trade show, urban policy, consumer products and local events. The selected paragraph discusses housing and competition among cities."
+    }
+  ],
+  "whole_source_review_rules": {
+    "privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "qualification_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "reviewer": "assistant contextual review"
+  }
+}

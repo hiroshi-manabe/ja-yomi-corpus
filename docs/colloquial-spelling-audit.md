@@ -28,3 +28,23 @@ The two disjoint cohorts contain 11,104 previously reserved source documents. Th
 The final uniform quality panel has 120 FineWeb2 occurrences. If the proportions in these two development cohorts carried over, it would average roughly 2.3 parenthesized-laughter marks and 0.7 question/exclamation marks immediately before closing quotes. These figures make no prediction about the actual sealed draw. The reviewed counts and source meanings distinguish common informal writing from the three terminal spellings for which this sample provides no retained witness. The final contextual review separately codes usable dialogue and informal writing. [Final register review](context-register-review.md)
 
 To repeat the counts, pass the private state directory and use `--frame primary` or `--frame additional` with `--output FILE`. The optional `--show` displays only previously reserved, privacy-screened contexts in the terminal. [Diagnostic](../scripts/audit_colloquial_spellings.py)
+
+## Reviewed alternatives for the three missing endings
+
+Nine optional FineWeb2 sentences give three examples of each ending, each from three distinct coarse sites. Together they come from eight pages on seven coarse sites. One film review supplies two different forms. A separate blog shares the same hosting domain. The writer's marked sound is the last spoken character in every case, followed by punctuation. [Candidate coordinates and review record](colloquial-ending-candidates.json) · [Source replay counts](colloquial-ending-candidate-replay.json)
+
+| Ending | What the source actually says |
+|---|---|
+| Hiragana っ | A Nagasaki traveler imagines a jump into the Bakumatsu period, a fictional character tells herself to forget something, and a film reviewer questions a character’s action. |
+| Hiragana followed by ー or ～ | A motorcycle hobbyist replies about a tire scratch, a manga reviewer addresses a fictional character, and a film reviewer stretches the last syllable of an enthusiastic verdict. |
+| Hiragana followed by a small vowel | A keyboard reviewer objects to the feel of a keypad, a blogger recalls keeping a notebook, and a writer wonders about urban housing shortages. These examples cover ぇ and ぁ. |
+
+The search used the previously reserved 6,912-document cohort. I read each proposed sentence in its original paragraph and reviewed the full page for its purpose and any sensitive personal material. The replay checks the pinned source and original fragment, the public-source and privacy screens, q5 precision checks, line-wrap and locality checks, and the surface/site digests. All nine were absent from the existing q5 coordinates and from the 23 earlier web additions. A further short-listed sentence about blogging failed the precision check and was dropped. This is targeted coverage of forms already observed to be missing. It cannot estimate how often these spellings occur in good Japanese web prose.
+
+With the private selection state and its existing model, the following command reproduces the aggregate receipt. The proposal is separate from the running selection and can be considered at assembly after independent contextual review. [Replay utility](../scripts/verify_colloquial_supplements.py)
+
+```sh
+state="$HOME/Library/Application Support/ja-yomi-corpus"
+"$state/runtime/selection-py311/bin/python" -B scripts/verify_colloquial_supplements.py \
+    "$state" docs/colloquial-ending-candidates.json
+```

@@ -1,0 +1,20 @@
+{
+  "already_selected_q5": 0,
+  "assembly_verified": 9,
+  "coarse_sites": 7,
+  "documents": 8,
+  "earlier_supplements_compared": 23,
+  "evidence_sha256": "91f13f96f288bbb5393d829bb58ae4a1b85bced35ac93ece5eb320fdd611b123",
+  "forms": {
+    "hiragana_plus_length_mark_at_end": 3,
+    "hiragana_plus_small_vowel_at_end": 3,
+    "small_tsu_at_end": 3
+  },
+  "q5_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "sites_per_form": {
+    "hiragana_plus_length_mark_at_end": 3,
+    "hiragana_plus_small_vowel_at_end": 3,
+    "small_tsu_at_end": 3
+  },
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
