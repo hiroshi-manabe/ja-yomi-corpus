@@ -245,11 +245,14 @@ class ShardManifest:
                 raise ValueError("Selections in an outside-frame group or unknown group disposition")
             yield (group, entries, digest, disposition) if with_disposition else (group, entries, digest)
 
-    def summary(self, reader=None, *, frame=None):
+    def summary(self, reader=None, *, frame=None, required=()):
+        remaining = set(required)
         expected_row = self.shard.first_row
         groups = selections = assessed_groups = assessed_rows = 0
         logical_hash = hashlib.sha256(self.header)
         for group, entries, digest, disposition in self.blocks(with_disposition=True):
+            if remaining:
+                remaining.difference_update(entries)
             assessed = disposition == "assessed"
             if frame is not None and (group.number in frame) != assessed:
                 raise ValueError("Group disposition differs from the declared sampling frame")
@@ -274,6 +277,8 @@ class ShardManifest:
             groups += 1
             selections += len(entries)
             expected_row += group.rows
+        if remaining:
+            raise ValueError("A reviewed addition is missing from the assembled inventory")
         if groups != self.shard.groups or expected_row != self.shard.first_row + self.shard.rows:
             raise ValueError(f"Incomplete source coverage in {self.path.name}")
         return {"number": self.shard.number, "rows": self.shard.rows, "groups": groups, "sentences": selections,
@@ -282,22 +287,64 @@ class ShardManifest:
                 "logical_sha256": logical_hash.hexdigest()}
 
 
-def _inventory(directory, policy_digest, replay):
+def expected_frame(settings, shard):
+    if "frame_recipe" not in settings:
+        return None
+    from collect_selection import frame_groups
+    plan = settings["frame_recipe"]
+    regular = set(frame_groups(shard, plan["seed"], plan["stride"]))
+    extra = settings.get("supplemental_groups", {}).get(str(shard.number), [])
+    if not all(0 <= n < shard.groups for n in extra):
+        raise ValueError("Supplement group outside the source shard")
+    return regular.union(extra)
+
+
+def _required_additions(directory, settings):
+    from bisect import bisect_right
+    from collections import defaultdict
+    required = defaultdict(list)
+    if "supplement_sha256" in settings:
+        approved = json.loads((directory / "supplements.json").read_bytes())
+        if (hashlib.sha256(canonical(approved)).hexdigest() != settings["supplement_sha256"]
+                or approved["revision"] != source.REVISION):
+            raise ValueError("Supplement evidence differs from its policy")
+        catalog = source.shards()
+        ends = [s.first_row + s.rows for s in catalog]
+        for item in approved["entries"]:
+            entry = Entry(item["row"], item["start"], item["end"], bytes.fromhex(item["digest"]))
+            if not 0 <= entry.row < ends[-1]:
+                raise ValueError("Supplement row outside the source catalog")
+            required[catalog[bisect_right(ends, entry.row)].number].append(entry)
+    return required
+
+
+def _inventory(directory, policy_digest, replay, *, workers=1):
+    from concurrent.futures import ThreadPoolExecutor
     from contextlib import nullcontext
     directory = Path(directory)
     settings = json.loads((directory / "policy.json").read_text(encoding="utf-8"))
     if hashlib.sha256(canonical(settings)).hexdigest() != policy_digest:
         raise ValueError("Selection recipe fingerprint mismatch")
-    reports = []
-    for shard in source.shards():
+    required = _required_additions(directory, settings)
+
+    def check(shard):
+        frame = expected_frame(settings, shard)
+        sparse = frame is not None and len(frame) * 2 < shard.groups
         with ShardManifest(directory, shard, policy_digest, readonly=True) as m:
-            with (source.open_shard(shard) if replay else nullcontext(None)) as reader:
-                frame = None
-                if "frame_recipe" in settings:
-                    from collect_selection import frame_groups
-                    plan = settings["frame_recipe"]
-                    frame = set(frame_groups(shard, plan["seed"], plan["stride"]))
-                reports.append(m.summary(reader, frame=frame))
+            if replay:
+                handle = source.open_shard(shard, read_ahead=0) if sparse else source.open_shard(shard)
+            else:
+                handle = nullcontext(None)
+            with handle as reader:
+                return m.summary(reader, frame=frame, required=required[shard.number])
+
+    if workers < 1:
+        raise ValueError("Verify workers must be positive")
+    if workers == 1:
+        reports = [check(shard) for shard in source.shards()]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            reports = list(pool.map(check, source.shards()))
     return {"format": FORMAT, "dataset": source.DATASET, "config": "jpn_Jpan", "split": "train",
             "revision": source.REVISION, "policy_sha256": policy_digest,
             "source_catalog_sha256": hashlib.sha256(source.CATALOG.read_bytes()).hexdigest(),
@@ -360,12 +407,12 @@ def freeze(directory, policy_digest, *, review=None):
     return result
 
 
-def verify(directory, policy_digest, *, replay=False):
+def verify(directory, policy_digest, *, replay=False, workers=1):
     """Use replay=True to resolve every selected sentence against the original remote text."""
     directory = Path(directory)
     declared = json.loads((directory / "freeze.json").read_bytes())
     report = json.loads((directory / "quality-review.json").read_bytes()) if "review_sha256" in declared else None
-    actual = _inventory(directory, policy_digest, replay)
+    actual = _inventory(directory, policy_digest, replay, workers=workers)
     actual.update(_review_binding(directory, policy_digest, report, publish=False))
     if actual != declared:
         raise ValueError("Frozen inventory verification failed")
@@ -386,6 +433,7 @@ def main():
         if name == "freeze":
             cmd.add_argument("--review", type=Path, help="Completed audit for this exact candidate policy")
         if name == "verify":
+            cmd.add_argument("--workers", type=int, default=1)
             cmd.add_argument("--replay", action="store_true")
     args = parser.parse_args()
     if args.action == "init":
@@ -395,7 +443,7 @@ def main():
     else:
         result = (freeze(args.directory, args.policy_digest,
                          review=json.loads(args.review.read_bytes()) if args.review else None) if args.action == "freeze"
-                  else verify(args.directory, args.policy_digest, replay=args.replay))
+                  else verify(args.directory, args.policy_digest, replay=args.replay, workers=args.workers))
         print(json.dumps({k: result[k] for k in ("rows", "sentences", "policy_sha256")}))
 
 

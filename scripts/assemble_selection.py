@@ -1,0 +1,228 @@
+"""Assemble a candidate with bounded verbatim repetition and vetted FineWeb2 supplements."""
+
+import argparse
+import hashlib
+import itertools
+import json
+import sqlite3
+import struct
+import tempfile
+from collections import defaultdict
+from contextlib import ExitStack, closing
+from pathlib import Path
+
+import selection_manifest as manifest
+import source_snapshot as source
+
+
+PACK = struct.Struct('>16sQQQ')
+SEED = 2026111947
+
+
+def _coordinate(entry):
+    return (entry.row, entry.start, entry.end)
+
+
+def _combine(entries, extra):
+    """Merge two ordered, nonoverlapping selections; shared positions must agree."""
+    if not extra:
+        return entries
+    merged = {}
+    for e in itertools.chain(entries, extra):
+        if merged.setdefault(_coordinate(e), e) != e:
+            raise ValueError('Conflicting digests at a supplement coordinate')
+    return [merged[c] for c in sorted(merged)]
+
+
+def _resolve_supplements(path, base, policy):
+    """Replay approved additions and ensure every source row in each extra group is accounted for."""
+    if path is None:
+        return {}, {}
+    from passage_methods import source_fragments
+    from privacy_context import withheld_fragment_indices
+    evidence = json.loads(path.read_text())
+    if evidence.get('revision') != source.REVISION:
+        raise ValueError('Supplement source revision differs from the selection')
+    by_row = defaultdict(list)
+    for item in evidence['entries']:
+        if not str(item.get('reason', '')).strip():
+            raise ValueError('Each addition needs a reviewed coverage reason')
+        entry = manifest.Entry(item['row'], item['start'], item['end'], bytes.fromhex(item['digest']))
+        if len(entry.digest) != 16 or not (0 <= entry.row < source.POPULATION and 0 <= entry.start < entry.end):
+            raise ValueError('Invalid supplemental span')
+        by_row[entry.row].append(entry)
+    if not by_row:
+        raise ValueError('The supplement file contains no entries')
+    located = defaultdict(list)
+    for shard in source.shards():
+        wanted = sorted(r for r in by_row if shard.first_row <= r < shard.first_row + shard.rows)
+        if not wanted:
+            continue
+        with source.open_shard(shard, read_ahead=0) as reader, manifest.ShardManifest(base, shard, policy, readonly=True) as original:
+            for n, rows in itertools.groupby(wanted, lambda r: reader.group_for_row(r).number):
+                group = reader.groups[n]
+                check = set(rows)
+                recorded = original.db.execute('SELECT first_row,rows FROM groups WHERE group_id=?', (n,)).fetchone()
+                if recorded != (group.first_row, group.rows):
+                    raise ValueError('Supplement group disagrees with source geometry')
+                visited = 0
+                for row, record in reader.rows(n, columns=('text',)):
+                    if row != group.first_row + visited:
+                        raise ValueError('Supplement group has a missing or unordered row')
+                    visited += 1
+                    if row not in check:
+                        continue
+                    text = record['text']
+                    parts = list(source_fragments(text))
+                    withheld = withheld_fragment_indices(text, parts)
+                    available = {(p.start,p.end) for i,p in enumerate(parts) if i not in withheld}
+                    for e in by_row[row]:
+                        if (e.start,e.end) not in available:
+                            raise ValueError('A reviewed addition failed the current privacy or boundary screen')
+                        e.recover(text)
+                        located[shard.number,n].append(e)
+                if visited != group.rows:
+                    raise ValueError('Incomplete supplemental source group')
+    if sum(len(v) for v in located.values()) != sum(map(len, by_row.values())):
+        raise ValueError('Some additions could not be verified')
+    for key, entries in located.items():
+        if len(entries) != len(set(entries)):
+            raise ValueError('Supplement contains a duplicate coordinate')
+        located[key] = sorted(entries, key=_coordinate)
+    return located, evidence
+
+
+def _select_contexts(rows, pinned, limit, seed):
+    """Prefer different documents among equal strings, then additional contexts if space remains."""
+    if len(pinned) > limit:
+        raise ValueError('More approved supplemental contexts than the verbatim limit')
+    chosen = set(pinned)
+    docs = {r for r, _, _ in chosen}
+    prefix = f'{source.REVISION}:{seed}:'.encode('ascii')
+
+    def rank(c):
+        return hashlib.sha256(prefix + struct.pack('>QQQ', *c)).digest(), c
+
+    ordered = sorted(rows, key=rank)
+    # Each source document ranks by its own hash, independent of how many times it repeats this sentence.
+    doc_order = sorted({c[0] for c in rows} - docs,
+                       key=lambda r: (hashlib.sha256(prefix + struct.pack('>Q', r)).digest(), r))
+    best_by_doc = {}
+    for c in ordered:
+        best_by_doc.setdefault(c[0], c)
+    for row in doc_order[:limit - len(chosen)]:
+        chosen.add(best_by_doc[row])
+    for c in ordered:
+        if len(chosen) == limit:
+            break
+        chosen.add(c)
+    return chosen
+
+
+def _index_repetitions(base, policy, additions, scratch, db, limit, seed):
+    # A bucket contains coordinates and digests only. Its size does not depend on available RAM.
+    paths = [scratch / f'{i:02x}.bin' for i in range(256)]
+    protected = defaultdict(set)
+    for entries in additions.values():
+        for e in entries:
+            protected[e.digest].add(_coordinate(e))
+    with ExitStack() as files:
+        handles = {}
+        for s in source.shards():
+            with manifest.ShardManifest(base, s, policy, readonly=True) as m:
+                for group, entries, _ in m.blocks():
+                    extra = additions.get((s.number, group.number), ())
+                    for e in manifest._ordered(group, _combine(entries, extra)):
+                        bucket = e.digest[0]
+                        if bucket not in handles:
+                            handles[bucket] = files.enter_context(paths[bucket].open('wb'))
+                        handles[bucket].write(PACK.pack(e.digest, *_coordinate(e)))
+    db.execute('CREATE TABLE retained (digest BLOB PRIMARY KEY, coordinates TEXT NOT NULL) WITHOUT ROWID')
+    unique = limited = omitted = 0
+    for path in paths:
+        if not path.exists():
+            continue
+        records = sorted(PACK.iter_unpack(path.read_bytes()))
+        path.unlink()
+        with db:
+            for digest, occurrences in itertools.groupby(records, lambda r:r[0]):
+                coordinates = [r[1:] for r in occurrences]
+                unique += 1
+                if len(coordinates) <= limit:
+                    continue
+                retained = _select_contexts(coordinates, protected.get(digest, set()), limit, seed)
+                db.execute('INSERT INTO retained VALUES (?,?)', (digest, json.dumps(sorted(retained))))
+                limited += 1
+                omitted += len(coordinates) - len(retained)
+    return {'distinct_surfaces':unique, 'surfaces_limited':limited, 'copies_omitted':omitted}
+
+
+def _allowed(db, entries):
+    digests = list({e.digest for e in entries})
+    allowed = {}
+    for i in range(0,len(digests),500):
+        batch = digests[i:i+500]
+        marks = ','.join('?' for _ in batch)
+        for digest, coords in db.execute(f'SELECT digest,coordinates FROM retained WHERE digest IN ({marks})', batch):
+            allowed[digest] = {tuple(c) for c in json.loads(coords)}
+    return [e for e in entries if e.digest not in allowed or _coordinate(e) in allowed[e.digest]]
+
+
+def assemble(base, destination, *, limit, seed=SEED, supplements=None):
+    if limit < 1:
+        raise ValueError('Retain at least one occurrence of each eligible surface')
+    if base.resolve() == destination.resolve() or (destination / 'freeze.json').exists():
+        raise ValueError('Use a separate unfrozen output directory')
+    settings = json.loads((base / 'policy.json').read_bytes())
+    policy = hashlib.sha256(manifest.canonical(settings)).hexdigest()
+    inventory = manifest._inventory(base, policy, False)
+    additions, evidence = _resolve_supplements(supplements, base, policy)
+    supplement_groups = defaultdict(list)
+    for shard, group in sorted(additions):
+        supplement_groups[str(shard)].append(group)
+    recipe = {'method':'limit_identical_surfaces', 'source':source.REVISION, 'frame_recipe':settings['frame_recipe'],
+              'base_policy':policy, 'base_inventory_sha256':hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
+              'max_identical':limit, 'draw_seed':seed, 'requires_quality_review':True,
+              'implementation_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+    if additions:
+        import privacy_context
+        recipe.update(supplemental_groups=dict(supplement_groups),
+                      supplement_sha256=hashlib.sha256(manifest.canonical(evidence)).hexdigest(),
+                      supplemental_privacy_sha256=hashlib.sha256(Path(privacy_context.__file__).read_bytes()).hexdigest())
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix='.span-counts-') as scratch:
+        with closing(sqlite3.connect(Path(scratch)/'repetitions.sqlite')) as db:
+            stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed)
+            out_policy = manifest.initialize(destination, recipe)
+            if additions:
+                manifest._publish(destination / 'supplements.json', manifest.canonical(evidence) + b'\n')
+            for shard in source.shards():
+                with manifest.ShardManifest(base, shard, policy, readonly=True) as src, manifest.ShardManifest(destination, shard, out_policy) as dst:
+                    outside = []
+                    for group, entries, _, phase in src.blocks(with_disposition=True):
+                        extra = additions.get((shard.number,group.number), ())
+                        if phase == 'outside_frame' and not extra:
+                            outside.append(group)
+                        elif not dst.has_group(group, expected='assessed'):
+                            merged = _combine(entries, extra)
+                            dst.write_group(group, _allowed(db, merged), visited_rows=group.rows)
+                    dst.mark_outside_frame(outside)
+    result = manifest.candidate_status(destination)
+    result.update(stats, base_selections=inventory['sentences'], supplemental_entries=sum(map(len, additions.values())))
+    manifest._publish(destination / 'assembly.json', manifest.canonical(result) + b'\n')
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('base', type=Path)
+    parser.add_argument('destination', type=Path)
+    parser.add_argument('--max-identical', type=int, required=True)
+    parser.add_argument('--seed', type=int, default=SEED)
+    parser.add_argument('--supplements', type=Path)
+    args = parser.parse_args()
+    print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements)))
+
+
+if __name__ == '__main__':
+    main()

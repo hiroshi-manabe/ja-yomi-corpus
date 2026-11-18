@@ -13,7 +13,6 @@ from pathlib import Path
 import archive_checkpoint
 import selection_manifest as manifest
 import source_snapshot as source
-from collect_selection import frame_groups
 
 
 BUCKET = 'ja-yomi-corpus'
@@ -100,7 +99,7 @@ def archive_completed(directory, *, limit=None, wrangler=None):
             if not original.path.exists() or _group_count(original.path) < shard.groups:
                 continue
             with original:
-                frame = set(frame_groups(shard, plan['seed'], plan['stride']))
+                frame = manifest.expected_frame(settings, shard)
                 summary = original.summary(frame=frame)
                 identity = {'policy_sha256': policy, 'shard': shard.number, 'logical_sha256': summary['logical_sha256']}
                 shard_prefix = f"{prefix}/shard-{shard.number:03d}/{summary['logical_sha256']}"
