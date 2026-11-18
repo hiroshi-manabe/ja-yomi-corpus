@@ -1,0 +1,89 @@
+{
+  "candidate_counts": {
+    "affected_pages": 5,
+    "direct": 5,
+    "direct_case_or_connective": 4,
+    "direct_concessive": 1,
+    "extra_lost_if_used_as_barrier": 0
+  },
+  "diagnostic": {
+    "flagged_by_existing_recovery_lookbehind": false,
+    "flagged_by_polish": false,
+    "flagged_by_trailing_edge_rule": false,
+    "guarded_routes": [
+      "recovery_informal"
+    ],
+    "included_in_transition_review": true,
+    "transition": "concessive"
+  },
+  "draw_seed": 20261119871,
+  "frame_counts": {
+    "older_pilots": {
+      "case_or_connective": 1,
+      "closed_turn": 1,
+      "other_unpunctuated": 6,
+      "same_line": 30,
+      "source_documents": 120,
+      "terminal": 37
+    },
+    "six_shard_preflight": {
+      "case_or_connective": 3,
+      "closed_turn": 2,
+      "concessive": 1,
+      "other_unpunctuated": 16,
+      "same_line": 131,
+      "source_documents": 768,
+      "start_or_withheld": 4,
+      "terminal": 220
+    }
+  },
+  "panels": {
+    "blank_line": {
+      "distinct_documents": 0,
+      "judgments": {},
+      "reviewed": 0
+    },
+    "case_or_connective": {
+      "distinct_documents": 4,
+      "judgments": {
+        "dependent_continuation": 4
+      },
+      "reviewed": 4
+    },
+    "closed_turn": {
+      "distinct_documents": 2,
+      "judgments": {
+        "independent_paragraph_or_sentence": 1,
+        "independent_turn": 2
+      },
+      "reviewed": 3
+    },
+    "concessive": {
+      "distinct_documents": 1,
+      "judgments": {
+        "dependent_continuation": 1
+      },
+      "reviewed": 1
+    },
+    "other_unpunctuated": {
+      "distinct_documents": 20,
+      "judgments": {
+        "broken_or_other_reason": 1,
+        "dependent_continuation": 5,
+        "independent_paragraph_or_sentence": 5,
+        "new_sentence_after_heading_or_label": 10,
+        "uncertain": 1
+      },
+      "reviewed": 22
+    },
+    "terminal": {
+      "distinct_documents": 8,
+      "judgments": {
+        "independent_paragraph_or_sentence": 8
+      },
+      "reviewed": 8
+    }
+  },
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
