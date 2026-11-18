@@ -1,0 +1,114 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "entries": [
+    {
+      "row": 260625457,
+      "start": 506,
+      "end": 578,
+      "digest": "89ee70c9360c587e1fffb98c8fad8d1f",
+      "reason": "A country profile uses ムシャラフ in reference to a Pakistani president.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "98025b0a895aaa149c482481c10284be111562fa788b4771d39f73285f7af0b1",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "8b34d1cf5d828da56cfd62b28726c2d6d0a8a91b2e610d861fff8bbb332087a8",
+      "whole_source_purpose": "A short geography and history profile ends with an author's rhetorical question listing public associations with Pakistan.",
+      "coverage_form": "ムシャラフ"
+    },
+    {
+      "row": 399151863,
+      "start": 1118,
+      "end": 1204,
+      "digest": "be9e2946d76b4dd37259ed4369a7823c",
+      "reason": "A political column identifies cabinet secretary 野中広務 in a discussion of public diplomatic statements.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "5881e8dfc7497644436942abe79782771b96d9846bb6018644e7f18baf10641a",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "d515ac8f2696affb0b81cae0f6377c7edd9f7621c7ac1e3159450cd32b434e66",
+      "whole_source_purpose": "The editorial considers Japan–South Korea diplomacy, historical disputes, governments, and public political figures. Unnamed groups are discussed collectively.",
+      "coverage_form": "野中広務"
+    },
+    {
+      "row": 5798872,
+      "start": 282,
+      "end": 331,
+      "digest": "3ca57572d064248cb561ce9c093366f5",
+      "reason": "A regional forestry office explains how designated forests are used to prevent 山地災害.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "200abf44a5cade32cce1fcde5281e93995d622304f3da737fb4e534d4aa1aa37",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "ca889e62ebf4a0f91bb15c42b77eb29e7f657366ce342cc5b5e0b78b57b167ea",
+      "whole_source_purpose": "A prefectural forestry department describes regional forest resources and public responsibilities for conservation and forestry.",
+      "coverage_form": "山地災害"
+    },
+    {
+      "row": 373056273,
+      "start": 532,
+      "end": 644,
+      "digest": "c365fe2a5c1d540e729cf04ab1a8e0dc",
+      "reason": "A ministry report explains the role of a 河川情報センター in circulating river measurements.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "cdd77b1967182291d81ff6b83096697f0f65c6e134da7c5ad9a0be93621f5106",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "555669770bd5c124d1ec5138768fd509d3bf3cd146d88f1864669dd890a10e01",
+      "whole_source_purpose": "The chapter covers public weather monitoring, river information, geophysical observations and institutional disaster preparedness.",
+      "coverage_form": "河川情報"
+    },
+    {
+      "row": 234364665,
+      "start": 224,
+      "end": 332,
+      "digest": "572b8dfa94f465f5091fc8a7d08142bb",
+      "reason": "An explanatory real-estate article uses 警戒避難体制 while defining a landslide hazard zone.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "979f034b4f5a1b2058b080eb3706022028d2a5e2d160d7f601aefdc2f39adcc8",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "160ba86a2b267091c6e62e184fa023d1da4deb2852808d5baee8460e1ac9190d",
+      "whole_source_purpose": "The company explains hazard designations and general duties in property transactions. Its portfolio is mentioned only in aggregate.",
+      "coverage_form": "警戒避難"
+    },
+    {
+      "row": 392826675,
+      "start": 449,
+      "end": 528,
+      "digest": "f15609b6ea93e492160a50ba2d59dada",
+      "reason": "An agricultural-policy statement names 牛海綿状脳症 in a discussion of the economic consequences of livestock disease.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "c288c3a969e655d1335683c94acbc77216dd7474f9129f62e97f1f5dee860db9",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "ab6494efb7ea3f492ac9d3475a18db79206582063c5ef1eb26bba746fa1bcb94",
+      "whole_source_purpose": "The party outlines sector-wide agricultural policy, disease response, and support for producers in general.",
+      "coverage_form": "牛海綿状脳症"
+    },
+    {
+      "row": 354441958,
+      "start": 21,
+      "end": 83,
+      "digest": "de0a6823bb0b444610a9c9bcc15f0311",
+      "reason": "A news report uses 和平交渉再開 in a complete account of a diplomatic meeting.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "61c7ef4927c4c86022e4c8e9923598abf6f656f295a8eed408096dd3898bc363",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "1c936f4a6ae7db82dbca27a0ef88edbff7e04c289c37001ac095768a9b7d5d64",
+      "whole_source_purpose": "The short broadcast article reports on a meeting of two heads of government and quotes their public diplomatic positions.",
+      "coverage_form": "交渉再開"
+    },
+    {
+      "row": 27474722,
+      "start": 132,
+      "end": 171,
+      "digest": "fcbdbebd9452ec29938ec6f2d0eae241",
+      "reason": "An economics article writes the year 1961 as 一九六一年 while comparing Spanish consumer prices.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "eebd95393352cc70c11b6766737684c5682340893813a4f50642f38f4f62396d",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "cc880cf0de78c60a0fcf2787187e775b78c1c1c176ebf76b370bb1b91f279a8a",
+      "whole_source_purpose": "The published excerpt compares aggregate European economic indicators, ending in a standard subscription notice.",
+      "coverage_form": "一九六一"
+    }
+  ],
+  "whole_source_review_rules": {
+    "privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "qualification_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "reviewer": "assistant contextual review"
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "seed": 20261119621,
+  "counts": {
+    "documents": 350000,
+    "public/ムシャラフ": 1,
+    "public/一九六一": 1,
+    "public/交渉再開": 3,
+    "public/六倍": 2,
+    "public/山地災害": 2,
+    "public/河川情報": 2,
+    "public/牛海綿状脳症": 2,
+    "public/警戒避難": 3,
+    "public/野中広務": 1,
+    "raw/ムシャラフ": 1,
+    "raw/一九六一": 2,
+    "raw/交渉再開": 7,
+    "raw/六倍": 5,
+    "raw/山地災害": 3,
+    "raw/河川情報": 4,
+    "raw/牛海綿状脳症": 7,
+    "raw/警戒避難": 3,
+    "raw/野中広務": 8
+  },
+  "public_compact_candidates": {
+    "ムシャラフ": 1,
+    "野中広務": 1,
+    "山地災害": 2,
+    "河川情報": 1,
+    "警戒避難": 3,
+    "牛海綿状脳症": 1,
+    "交渉再開": 2,
+    "一九六一": 1,
+    "六倍": 0
+  },
+  "scan_sha256": "90b61e43d21091827b5a74b3aa52e251e53843f0670b016d4dbc2c298b55b1d3",
+  "vetting": {
+    "verified_witnesses": 8,
+    "distinct_publisher_sites": 8,
+    "all_gates_verified": true,
+    "sampled_status": {
+      "candidate-03-qualified": {
+        "outside_sampling_frame": 8
+      },
+      "candidate-04-polished": {
+        "outside_sampling_frame": 8
+      }
+    },
+    "by_vetted_form": {
+      "ムシャラフ": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "野中広務": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "山地災害": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "河川情報": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "警戒避難": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "牛海綿状脳症": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "交渉再開": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      },
+      "一九六一": {
+        "candidate-03-qualified": "outside_sampling_frame",
+        "candidate-04-polished": "outside_sampling_frame"
+      }
+    }
+  },
+  "core_context_overlap": {
+    "bccwj_2011_core_zip_sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51",
+    "core_samples": 1980,
+    "normalization": "NFKC, remove whitespace, up to 15 normalized characters to each side of exact form within approved sentence",
+    "counts": {
+      "河川情報": {
+        "core_sources_containing_term": 5,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "警戒避難": {
+        "core_sources_containing_term": 5,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "山地災害": {
+        "core_sources_containing_term": 4,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "ムシャラフ": {
+        "core_sources_containing_term": 5,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "交渉再開": {
+        "core_sources_containing_term": 5,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "一九六一": {
+        "core_sources_containing_term": 2,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "野中広務": {
+        "core_sources_containing_term": 7,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      },
+      "牛海綿状脳症": {
+        "core_sources_containing_term": 6,
+        "shared_entire_sentence": 0,
+        "shared_nearby_phrase": 0
+      }
+    }
+  },
+  "candidate_04_overlay_fingerprint": "c17bf9013cb88b86c005e82c3cd20e63134932d23e1672a58ae89409419b557b",
+  "source_count_interpretation": "175 shards, 350 row groups, one group of each pair overlapping the prior broad survey. The counts are per document per form. Actual absence refers only to these approved source occurrences.",
+  "approved_spans_sha256": "f8051346f3cd42b26b02ae2ab79ef34818a006cd3ae92072476383a4375aeb37"
+}
