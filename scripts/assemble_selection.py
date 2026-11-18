@@ -194,6 +194,7 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None):
         with closing(sqlite3.connect(Path(scratch)/'repetitions.sqlite')) as db:
             stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed)
             out_policy = manifest.initialize(destination, recipe)
+            manifest._publish(destination / 'base-policy.json', manifest.canonical(settings) + b'\n')
             if additions:
                 manifest._publish(destination / 'supplements.json', manifest.canonical(evidence) + b'\n')
             for shard in source.shards():

@@ -51,6 +51,18 @@ class PrivacyContextTests(unittest.TestCase):
             _, hidden = check(text)
             self.assertFalse(hidden, text)
 
+    def test_actual_fertility_treatment_or_patient_testimonials(self):
+        for text in ("おはようございます。今日は採卵をしてきました。検査の結果は次回に分かるそうです。",
+                     "私は今回、卵巣刺激をしています。翌日は仕事を休みます。",
+                     "患 者 さ ん の 声。治療を受けて学校に通えるようになりました。高校生の男子です。"):
+            n, hidden = check(text)
+            self.assertEqual(hidden, set(range(n)), text)
+        for text in ("体外受精では採卵を行います。患者さんが受けられる治療の概要を説明します。",
+                     "診療についてのよくあるご質問です。治療を受けた場合の一般的な注意事項をご案内します。",
+                     "小説の主人公は採卵をしてきました。架空の物語です。"):
+            _, hidden = check(text)
+            self.assertFalse(hidden, text)
+
     def test_general_medical_sexual_culture_and_official_accounts(self):
         for text in (
                 "医療統計を確認します。薬の処方について一般的に使われる指針です。",

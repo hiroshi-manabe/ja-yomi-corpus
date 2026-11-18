@@ -94,6 +94,16 @@ ATTRIBUTED_CASE = re.compile(r"体験談|寄稿|お話を(?:伺|聞)|投稿を(?
                              r"提供(?:して|いただ)|相談を(?:寄せ|いただ)")
 PET = re.compile(r"愛犬|愛猫|飼い犬|飼い猫|獣医|動物病院|犬の|猫の")
 
+FERTILITY_PROCEDURE = re.compile(r"採卵|採精|胚移植|移植胚|受精卵|胚盤胞|卵巣刺激|排卵誘発|顕微授精|顕微受精|体外受精|人工授精")
+PERSONAL_PROCEDURE = re.compile(r"(?:採卵|採精|移植|受精|卵巣刺激|排卵誘発)(?:を|に)?.{0,12}"
+                                r"(?:してきた|してきま|しました|している|していま|受けてき|受けました|してもら|に臨み)|"
+                                r"採れた(?:卵|個数)|採卵できた|採卵結果|凍結できた|胚移植後.{0,10}日目")
+TESTIMONIAL = re.compile(r"(?:患者(?:さま|様|さん|の皆様)?|治療を受けた(?:方|人)|通院された方)(?:の|からの)"
+                         r"(?:声|感想|体験談|メッセージ)|患者体験談")
+PATIENT_VOICE = re.compile(r"(?:治療|施術|診療|手術|処方)(?:を)?(?:受けた|受けて|してもら|されて)|"
+                           r"(?:私|僕|俺)(?:は|が|の|も).{0,30}(?:病気|体調|症状|患って|治療|通院)|"
+                           r"(?:痛み|症状|検査結果).{0,15}(?:なくな|改善し|良くな|正常に)")
+
 
 def _named(s):
     return any(not GENERIC_NAME.search(m.group()) for m in NAME.finditer(s))
@@ -113,6 +123,20 @@ def withheld_fragment_indices(source, fragments):
     if not fragments:
         return baseline
     text = [unicodedata.normalize("NFKC", p.text) for p in fragments]
+    # Named clinics sometimes publish case accounts under a grade, age, sex or
+    # nickname. A page advertising the patient's actual report differs from a
+    # clinic's generic FAQ or its description of procedures.
+    if (any(TESTIMONIAL.search("".join(s.split())) for s in text)
+            and any(PATIENT_VOICE.search(s) for s in text)):
+        return all_ids
+    for i, s in enumerate(text):
+        if not FERTILITY_PROCEDURE.search(s):
+            continue
+        window = " ".join(text[max(0,i-2):i+3])
+        actual = PERSONAL_PROCEDURE.search(s)
+        if (actual and (SELF.search(window) or re.search(r"今周期|今日|今朝|私たち|結果|実際に|初めて", window))
+                and not FICTION.search(window) and not GENERIC.search(s)):
+            return all_ids
     profile = any(PROFILE.search(s) for s in text)
     has_name = any(_named(s) for s in text)
     # Full birth date plus an education history can disclose a private
