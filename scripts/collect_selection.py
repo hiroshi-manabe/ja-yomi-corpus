@@ -21,6 +21,7 @@ import source_snapshot as source
 import template_index
 
 
+BODY_METHODS = ("guarded", "length35", "length50", "length80")
 STRIDE = 64
 SEED = 2026111917
 SAMPLE_SEED = 2026111927
@@ -292,8 +293,13 @@ def select_shard(root, destination, shard, identity, policy_digest, method, targ
     read_groups = documents = received = 0
     targets = set(target_numbers)
     with index as idx, manifest.ShardManifest(destination, shard, policy_digest) as output:
+        if method in BODY_METHODS:
+            import body_length
         def choose(row, record):
-            parts, masks = evaluate_row(record, idx, fluency_model=model)
+            if method in BODY_METHODS:
+                parts, masks = body_length.evaluate_document(record["text"], is_template=idx.is_template if idx else None)
+            else:
+                parts, masks = evaluate_row(record, idx, fluency_model=model)
             spans = [(parts[i].start, parts[i].end) for i in sorted(masks[method])]
             return _cap_spans(row, spans, per_document, sample_seed)
 
@@ -340,7 +346,13 @@ def _selection_recipe(root, identity, method, templates, model_path, frame, per_
         algo_files.append(template_index)
         result["geographic_recipe"] = json.loads((root / "frame.json").read_bytes())
         result["witness_index"] = json.loads((root / "witness-complete.json").read_bytes())
-    if method == "keyword_screened":
+    if method in BODY_METHODS:
+        import body_coherence, body_length, body_recovery, body_selection, privacy_context
+        import platform, unicodedata
+        algo_files.extend((body_coherence, body_length, body_recovery, body_selection, privacy_context))
+        result["python"] = platform.python_version()
+        result["unicode"] = unicodedata.unidata_version
+    if method == "keyword_screened" or method in BODY_METHODS:
         import keyword_risk
         algo_files.append(keyword_risk)
     if model_path:
@@ -447,7 +459,7 @@ def main():
             cmd.add_argument("--per-document", type=int, help="Maximum selected sentences per document (default unlimited)")
             cmd.add_argument("--sample-seed", type=int, default=SAMPLE_SEED,
                              help=f"Seed for sampling eligible spans with --per-document (default {SAMPLE_SEED})")
-            cmd.add_argument("--method", choices=("strict", "consecutive", "local_ratio", "sandwich", "hybrid", "bounded", "keyword_screened", "fluency"),
+            cmd.add_argument("--method", choices=("strict", "consecutive", "local_ratio", "sandwich", "hybrid", "bounded", "keyword_screened", "fluency", *BODY_METHODS),
                              required=True)
             cmd.add_argument("--output", type=Path, required=True, help="Separate versioned selection directory")
     state = subs.add_parser("status")
