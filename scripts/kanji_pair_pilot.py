@@ -61,27 +61,32 @@ class PairProfile:
                 "exact_two_runs": self.exact[pair], "max_document_occurrences": self.max_document[pair]}
 
 
+def passes_targeted_filter(fragment, line, marks):
+    return (not marks and not BRACKETS_ONLY.fullmatch(fragment)
+            and not NUMERIC_LINE.fullmatch(line) and line not in {"無料", "更新日"})
+
+
 def profile_web(records):
     raw, targeted = PairProfile(), PairProfile()
     for _, row in records:
         original, retained = [], []
         for fragment, line, marks in pilot.flagged_candidates(row["text"]):
             original.append(fragment)
-            if (not marks and not BRACKETS_ONLY.fullmatch(fragment)
-                    and not NUMERIC_LINE.fullmatch(line) and line not in {"無料", "更新日"}):
+            if passes_targeted_filter(fragment, line, marks):
                 retained.append(fragment)
         raw.add_document(original)
         targeted.add_document(retained)
     return raw, targeted
 
 
-def reconstruct_sample(rows):
+def reconstruct_sample(rows, *, start_column=2, text_column=23):
+    """Rebuild one original or normalized text span per unique offset pair."""
     spans = {}
     for row in rows:
         if len(row) != 25:
             raise ValueError("Expected the 25-column core_SUW.txt used for the balance study")
-        span = int(row[2]), int(row[3])
-        if spans.setdefault(span, row[23]) != row[23]:
+        span = int(row[start_column]), int(row[start_column + 1])
+        if spans.setdefault(span, row[text_column]) != row[text_column]:
             raise ValueError("Conflicting surfaces at the same source offsets")
     pieces = []
     end = None
