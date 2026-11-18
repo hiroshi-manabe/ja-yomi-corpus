@@ -91,18 +91,10 @@ def fetch_document(offset):
     return row["row"]
 
 
-def summarize_document(original):
-    lengths = Counter()
-    kept_lengths = Counter()
-    raw = Counter()
-    kept = Counter()
-    flags = Counter()
-    raw_text = original["text"]
-    for limit in (100, 250):
-        if raw_text.count("。") < len(raw_text) / limit:
-            flags[f"sparse_{limit}"] = 1
+def flagged_candidates(text):
+    """Yield each fragment with its source line and narrow cleaning signals."""
     seen = set()
-    for line in re.split(r"\r\n|[\r\n]", raw_text):
+    for line in re.split(r"\r\n|[\r\n]", text):
         line = line.strip()
         if not line:
             continue
@@ -116,21 +108,35 @@ def summarize_document(original):
                 marks.append("ui_label")
             if URL_LINE.fullmatch(line):
                 marks.append("url_line")
-            counts = {
-                "fragments": 1, "characters": len(fragment),
-                "kanji": sum(map(is_kanji, fragment)),
-                "digits": int(bool(DIGIT.search(fragment))),
-                "latin": int(bool(LATIN.search(fragment))),
-                "no_end_mark": int(not STOP_AT_END.search(fragment)),
-            }
-            raw.update(counts)
-            lengths[len(fragment)] += 1
-            if marks:
-                flags.update(marks)
-                flags["any"] += 1
-            else:
-                kept.update(counts)
-                kept_lengths[len(fragment)] += 1
+            yield fragment, line, marks
+
+
+def summarize_document(original):
+    lengths = Counter()
+    kept_lengths = Counter()
+    raw = Counter()
+    kept = Counter()
+    flags = Counter()
+    raw_text = original["text"]
+    for limit in (100, 250):
+        if raw_text.count("。") < len(raw_text) / limit:
+            flags[f"sparse_{limit}"] = 1
+    for fragment, _, marks in flagged_candidates(raw_text):
+        counts = {
+            "fragments": 1, "characters": len(fragment),
+            "kanji": sum(map(is_kanji, fragment)),
+            "digits": int(bool(DIGIT.search(fragment))),
+            "latin": int(bool(LATIN.search(fragment))),
+            "no_end_mark": int(not STOP_AT_END.search(fragment)),
+        }
+        raw.update(counts)
+        lengths[len(fragment)] += 1
+        if marks:
+            flags.update(marks)
+            flags["any"] += 1
+        else:
+            kept.update(counts)
+            kept_lengths[len(fragment)] += 1
     # Only numeric summaries and a hostname for a distinct-count diagnostic leave this function.
     return raw, kept, flags, lengths, kept_lengths, urlsplit(original["url"]).hostname
 
