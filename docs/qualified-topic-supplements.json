@@ -1,0 +1,88 @@
+{
+  "revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "entries": [
+    {
+      "row": 80102276,
+      "start": 131,
+      "end": 158,
+      "digest": "df2230bd8c1dedf7cdfd743d829cc26a",
+      "reason": "A general account of menstrual cycles uses the reproductive-medicine term 妊孕能.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "5893f84f5f137406a19e06f1f39cdac3da25dac776ca403b66c56122c8f58b2c",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "4a961db2d1d1040c239842f8a83a51cfa17e4223e94a0e5f6c9359eaa17e3c03",
+      "whole_source_purpose": "The article discusses reproductive function, pregnancy complications and population-level studies. It presents no individual case.",
+      "coverage": "reproductive health"
+    },
+    {
+      "row": 371274504,
+      "start": 373,
+      "end": 450,
+      "digest": "ec464b851a9472f64fec4c5180a950fb",
+      "reason": "A summary of a divorce survey distinguishes several meanings of incompatibility, preserving vocabulary about family relationships.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "25eca4b57774b6eeaddfcdc58e9b28438ed20256a5da00723a3072274d4feea3",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "1daf00a28c7904e360f902c8faa3e525dd6da36f5c69bd1d25dd7b66ee286dd0",
+      "whole_source_purpose": "The page reports aggregate survey categories and sample survey questions. It does not identify any respondent.",
+      "coverage": "intimate family relationships"
+    },
+    {
+      "row": 61342492,
+      "start": 597,
+      "end": 659,
+      "digest": "5f4dea577d3de205c81fae590b26eaa9",
+      "reason": "A civil-service examination lesson explains harmonization of public and private rules for handling personal information.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "85864f506e7c6b0b584b600042fc8766aa877f4ad2f9f001e40beff18ef5e6b7",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "40a2cf7aed8bd774532b4043ce7b558edaa103a53eeb5cca39836b4fe4819c91",
+      "whole_source_purpose": "An exam-preparation school discusses administrative law and public bodies. Practice questions, answers and enrollment information concern no individual examinee.",
+      "coverage": "administrative law"
+    },
+    {
+      "row": 260737208,
+      "start": 973,
+      "end": 1011,
+      "digest": "c624ba5c28495f6f5531593451eb630a",
+      "reason": "A financial explainer describes the relationship between loan limits and debt consolidation without attributing debt to an individual.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "c5c444ec704fb2ff46ce7e91eb223a80d70c85a5cb50f7a59fa2c865cae53e8d",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "81dd8683c72015cd2c0706bf4ba62446913db75e61a39ec42469eae9c5a6efef",
+      "whole_source_purpose": "The page describes a public lending product, an explicitly hypothetical company, general eligibility and institutional contact information.",
+      "coverage": "consumer finance"
+    },
+    {
+      "row": 122054674,
+      "start": 792,
+      "end": 824,
+      "digest": "3ed7567e9eae8ec37c59810693a84190",
+      "reason": "A medical column defines complications in ordinary Japanese while retaining a specialized clinical term.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "b70321ab6314eae1e97d404da1d2f214855171ad0eaaec994c99d79e9f24b222",
+      "automatic_source_qualified": true,
+      "source_site_sha256": "5000eb3ecaaa0dbe2d070dfc2fe655f13f59e41ca35ea4fc7135e495653cd143",
+      "whole_source_purpose": "The publisher describes the benefits and harms of screening using an explicitly hypothetical patient and aggregate national findings.",
+      "coverage": "medical guidance"
+    },
+    {
+      "row": 15495282,
+      "start": 153,
+      "end": 214,
+      "digest": "6d9955498bae447ddea233bea7f23e54",
+      "reason": "A municipal vaccination notice explains possible outcomes of persistent viral infection in general terms.",
+      "whole_source_review": "accepted",
+      "whole_source_sha256": "a39f00b3e617d0f2205ad83febce268ec0040108a281916306d6430aa91cd382",
+      "automatic_source_qualified": false,
+      "source_site_sha256": "a285da7efc0864f51db85401ad5b7d8914bbe35b2c07a10bfe20ae86cbb1b34e",
+      "whole_source_purpose": "The municipal page gives population-wide pediatric vaccination information and the public office contact. It includes no actual patient history.",
+      "coverage": "medical guidance"
+    }
+  ],
+  "whole_source_review_rules": {
+    "privacy_sha256": "7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4",
+    "qualification_sha256": "67f8dd7578e51e252c8455f12f5a9bea3808bd5c075b93cc25cf95432a98399d",
+    "reviewer": "assistant contextual review"
+  }
+}

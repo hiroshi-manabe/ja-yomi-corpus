@@ -375,7 +375,7 @@ def candidate_status(directory):
     return result
 
 
-def _review_binding(directory, policy_digest, report, *, publish):
+def _review_binding(directory, policy_digest, report, *, inventory, publish):
     settings = json.loads((directory / "policy.json").read_bytes())
     if report is None:
         if settings.get("requires_quality_review"):
@@ -387,6 +387,10 @@ def _review_binding(directory, policy_digest, report, *, publish):
     for field in ("retained_review", "rejected_review", "coverage_review"):
         if not report.get(field):
             raise ValueError(f"Missing quality review field {field}")
+    if settings.get("requires_inventory_review"):
+        actual = hashlib.sha256(canonical(inventory)).hexdigest()
+        if report.get("inventory_sha256") != actual:
+            raise ValueError("Quality review identifies a different occurrence inventory")
     data = canonical(report)
     if publish:
         _publish(directory / "quality-review.json", data + b"\n")
@@ -396,12 +400,12 @@ def _review_binding(directory, policy_digest, report, *, publish):
 def freeze(directory, policy_digest, *, review=None):
     """Explicitly freeze a fully accounted, reviewed, nonempty selection."""
     directory = Path(directory)
-    binding = _review_binding(directory, policy_digest, review, publish=False)
     result = _inventory(directory, policy_digest, False)
+    binding = _review_binding(directory, policy_digest, review, inventory=result, publish=False)
     if not result["sentences"]:
         raise ValueError("Cannot freeze an empty corpus")
     if binding:
-        _review_binding(directory, policy_digest, review, publish=True)
+        _review_binding(directory, policy_digest, review, inventory=result, publish=True)
     result.update(binding)
     _publish(directory / "freeze.json", canonical(result) + b"\n")
     return result
@@ -413,7 +417,7 @@ def verify(directory, policy_digest, *, replay=False, workers=1):
     declared = json.loads((directory / "freeze.json").read_bytes())
     report = json.loads((directory / "quality-review.json").read_bytes()) if "review_sha256" in declared else None
     actual = _inventory(directory, policy_digest, replay, workers=workers)
-    actual.update(_review_binding(directory, policy_digest, report, publish=False))
+    actual.update(_review_binding(directory, policy_digest, report, inventory=actual, publish=False))
     if actual != declared:
         raise ValueError("Frozen inventory verification failed")
     return declared

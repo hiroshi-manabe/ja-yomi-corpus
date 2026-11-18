@@ -34,6 +34,31 @@ def _combine(entries, extra):
     return [merged[c] for c in sorted(merged)]
 
 
+def load_supplements(paths):
+    """Union independently approved sets and keep a fingerprint of every input."""
+    paths = [paths] if isinstance(paths, Path) else list(paths)
+    if not paths:
+        raise ValueError("No supplement files supplied")
+    inputs = [json.loads(path.read_bytes()) for path in paths]
+    if len(inputs) == 1:
+        return inputs[0]
+    revision = inputs[0]["revision"]
+    rules = inputs[0].get("whole_source_review_rules")
+    unique = {}
+    for evidence in inputs:
+        if evidence["revision"] != revision or evidence.get("whole_source_review_rules") != rules:
+            raise ValueError("Supplement sets have different source or review rules")
+        for item in evidence["entries"]:
+            key = (item["row"], item["start"], item["end"])
+            if unique.setdefault(key, item) != item:
+                raise ValueError("Conflicting evidence for the same supplemental span")
+    merged = {"revision":revision, "entries":[unique[k] for k in sorted(unique)],
+              "input_sha256":sorted({hashlib.sha256(manifest.canonical(v)).hexdigest() for v in inputs})}
+    if rules is not None:
+        merged["whole_source_review_rules"] = rules
+    return merged
+
+
 def _resolve_supplements(path, base, policy):
     """Replay approved additions and ensure every source row in each extra group is accounted for."""
     if path is None:
@@ -47,7 +72,7 @@ def _resolve_supplements(path, base, policy):
         digest = hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest()
         if base_settings['source_qualification_sha256'] != digest:
             raise ValueError('Qualified source policy must be replayed at its original revision')
-    evidence = json.loads(path.read_text())
+    evidence = load_supplements(path)
     if evidence.get('revision') != source.REVISION:
         raise ValueError('Supplement source revision differs from the selection')
     by_row = defaultdict(list)
@@ -207,7 +232,7 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None):
         supplement_groups[str(shard)].append(group)
     recipe = {'method':'limit_identical_surfaces', 'source':source.REVISION, 'frame_recipe':settings['frame_recipe'],
               'base_policy':policy, 'base_inventory_sha256':hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
-              'max_identical':limit, 'draw_seed':seed, 'requires_quality_review':True,
+              'max_identical':limit, 'draw_seed':seed, 'requires_quality_review':True, 'requires_inventory_review':True,
               'implementation_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     if additions:
         import privacy_context
@@ -245,7 +270,7 @@ def main():
     parser.add_argument('destination', type=Path)
     parser.add_argument('--max-identical', type=int, required=True)
     parser.add_argument('--seed', type=int, default=SEED)
-    parser.add_argument('--supplements', type=Path)
+    parser.add_argument('--supplements', type=Path, action='append', help='Verified supplement set; repeat to combine sets')
     args = parser.parse_args()
     print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements)))
 

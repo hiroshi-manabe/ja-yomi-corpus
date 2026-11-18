@@ -60,6 +60,22 @@ class RegisterAuditTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     audit.verify_witnesses([entry])
 
+    def test_review_binds_entire_document_outside_selected_span(self):
+        first = "雲が流れていく。"
+        text = first + "空が青く見える。"
+        witness = dict(row=1, start=0, end=len(first), digest=audit.text_digest(first).hex(),
+                       whole_source_review="accepted", whole_source_purpose="Weather description",
+                       whole_source_sha256=hashlib.sha256(text.encode()).hexdigest(),
+                       source_site_sha256=hashlib.sha256(b"example.jp").hexdigest(), automatic_source_qualified=True)
+        for full in (text, text + "明日は雨だ。"):
+            record = (1, {"text": full, "url": "https://example.jp/item"})
+            with patch.object(audit.source, "selected_rows", return_value=[record]):
+                if full == text:
+                    self.assertEqual(audit.verify_witnesses([witness], whole_source=True), 1)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Whole-source"):
+                        audit.verify_witnesses([witness], whole_source=True)
+
 
 if __name__ == "__main__":
     unittest.main()

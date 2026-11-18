@@ -763,7 +763,7 @@ def check_candidate(directory, groups, docs):
     }
 
 
-def verify_witnesses(entries):
+def verify_witnesses(entries, *, whole_source=False):
     from passage_methods import source_fragments
     from privacy_context import withheld_fragment_indices
 
@@ -775,13 +775,25 @@ def verify_witnesses(entries):
         parts = list(source_fragments(data["text"]))
         hidden = withheld_fragment_indices(data["text"], parts)
         coords = {(p.start, p.end): j for j, p in enumerate(parts)}
+        site = name_of_site(urlsplit(data["url"]).hostname)
+        if whole_source:
+            import source_qualification
+            document_sha = hashlib.sha256(data["text"].encode()).hexdigest()
+            site_sha = hashlib.sha256(site.encode()).hexdigest()
+            qualified = source_qualification.qualifies_source(data["text"])
         for witness in by_row[row]:
+            if whole_source and (
+                hidden or witness["whole_source_review"] != "accepted" or not witness["whole_source_purpose"].strip()
+                or document_sha != witness["whole_source_sha256"] or site_sha != witness["source_site_sha256"]
+                or qualified is not witness["automatic_source_qualified"]
+            ):
+                raise ValueError("Whole-source review or gate outcome differs")
             j = coords.get((witness["start"], witness["end"]))
             if (
                 j is None
                 or j in hidden
                 or text_digest(parts[j].text).hex() != witness["digest"]
-                or name_of_site(urlsplit(data["url"]).hostname) != witness["source_site"]
+                or (not whole_source and site != witness["source_site"])
             ):
                 raise ValueError("Witness failed the source, site or privacy recheck")
             verified += 1
@@ -790,10 +802,23 @@ def verify_witnesses(entries):
     return verified
 
 
+def verify_supplements(data):
+    import privacy_context
+    import source_qualification
+    rules = data["whole_source_review_rules"]
+    if (data["revision"] != source.REVISION
+            or rules["privacy_sha256"] != hashlib.sha256(Path(privacy_context.__file__).read_bytes()).hexdigest()
+            or rules["qualification_sha256"] != hashlib.sha256(Path(source_qualification.__file__).read_bytes()).hexdigest()):
+        raise ValueError("Supplement review rules or source revision differ")
+    return verify_witnesses(data["entries"], whole_source=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bccwj-core", type=Path)
-    parser.add_argument("--labels", type=Path, required=True)
+    parser.add_argument("--labels", type=Path)
+    parser.add_argument("--verify-supplements", type=Path, metavar="JSON",
+                        help="Replay approved source-wide supplement reviews and both automatic screens")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
@@ -821,6 +846,11 @@ def main():
         aggregate, _ = supplementary_search(args.workers, expanded=True)
         print(json.dumps(aggregate))
         return
+    if args.verify_supplements:
+        print(json.dumps({"verified_supplements": verify_supplements(json.loads(args.verify_supplements.read_bytes()))}))
+        return
+    if not args.labels:
+        parser.error("--labels is required for register labels or witness verification")
     labels = json.loads(args.labels.read_bytes())
     if args.verify_witnesses:
         print(json.dumps({"verified_witnesses": verify_witnesses(labels["witnesses"])}))

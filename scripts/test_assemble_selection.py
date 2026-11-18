@@ -78,11 +78,30 @@ class TestAssembly(unittest.TestCase):
             assemble.assemble(self.base,self.dest,limit=1,supplements=path)
         policy = result['policy_sha256']
         accepted = {k:'checked' for k in ('retained_review','rejected_review','coverage_review')}
-        frozen = manifest.freeze(self.dest,policy,review={**accepted,'decision':'accept','policy_sha256':policy})
+        review = {**accepted,'decision':'accept','policy_sha256':policy}
+        with self.assertRaisesRegex(ValueError,'different occurrence inventory'):
+            manifest.freeze(self.dest,policy,review={**review, 'inventory_sha256':'0'*64})
+        self.assertFalse((self.dest/'quality-review.json').exists())
+        digest = hashlib.sha256(manifest.canonical(manifest._inventory(self.dest,policy,False))).hexdigest()
+        frozen = manifest.freeze(self.dest,policy,review={**review,'inventory_sha256':digest})
         self.assertEqual(frozen,manifest.verify(self.dest,policy,replay=True,workers=2))
         (self.dest/'supplements.json').write_text('{}')
         with self.assertRaisesRegex(ValueError,'Supplement evidence'):
             manifest.verify(self.dest,policy)
+
+    def test_merge_independent_supplements_order_independently(self):
+        first = self.root/"first.json"
+        first.write_bytes(self.approved(self.extra[:1]).read_bytes())
+        second = self.approved(self.extra[1:])
+        combined = assemble.load_supplements([first,second])
+        self.assertEqual(combined, assemble.load_supplements([second,first]))
+        self.assertEqual(len(combined["entries"]), 2)
+        self.assertEqual(len(combined["input_sha256"]), 2)
+        conflicting = json.loads(first.read_bytes())
+        conflicting["entries"][0]["digest"] = 'a' * 32
+        second.write_text(json.dumps(conflicting))
+        with self.assertRaisesRegex(ValueError, 'Conflicting evidence'):
+            assemble.load_supplements([first,second])
 
     def test_wrong_source_digest_refused_before_persisting(self):
         e = self.extra[0]
