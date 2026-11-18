@@ -90,3 +90,12 @@ This precision policy has fingerprint `b65df807d14dd4d41db997a87cb410fc665e5edb2
 python -B scripts/collect_precision.py "$POLISHED_DIR" "$PRECISION_DIR" \
   --model-directory "$FLUENCY_MODEL_DIR" --follow --workers 3
 ```
+
+For a new collector process on the tested M2, the optional launcher lets CPU threads sleep between operations. Give it the archived precision scripts directory followed by the usual collector arguments. An isolated startup produced a byte-identical policy file with the fingerprint above.
+
+```sh
+python -B scripts/collect_precision_nospin.py "$ARCHIVED_PRECISION_SCRIPTS" \
+  "$POLISHED_DIR" "$PRECISION_DIR" --model-directory "$FLUENCY_MODEL_DIR" --follow --workers 3
+```
+
+In a two-worker comparison using the archived collector, eight reviewed public pages produced 960 identical token losses, identical medians and the same three rejections in every round. With both thread pools sleeping, warm model throughput rose from 1.82 to 2.18 pages per second and CPU time fell from 0.685 to 0.483 seconds per page. This timing excludes network access and model initialization. To repeat the comparison, run `scripts/benchmark_precision_nospin.py` with the archived scripts directory, precision policy JSON and language-model directory. [Three rounds per setting](projected-cpu-trial.json)

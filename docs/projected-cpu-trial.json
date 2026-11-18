@@ -1,0 +1,42 @@
+{
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "pages_per_round": 8,
+  "workers": 2,
+  "sequence_batch_size": 3,
+  "losses_per_round": 960,
+  "flags_per_round": 3,
+  "exact_parity": true,
+  "rounds": [
+    {
+      "mode": "default",
+      "wall_seconds": 4.587414583016653,
+      "worker_cpu_seconds": 5.215954999999999
+    },
+    {
+      "mode": "sleep",
+      "wall_seconds": 3.396570124954451,
+      "worker_cpu_seconds": 3.904547
+    },
+    {
+      "mode": "sleep",
+      "wall_seconds": 4.041581708996091,
+      "worker_cpu_seconds": 3.8926979999999993
+    },
+    {
+      "mode": "default",
+      "wall_seconds": 4.6673141670180485,
+      "worker_cpu_seconds": 5.799313999999999
+    },
+    {
+      "mode": "default",
+      "wall_seconds": 3.9224370840238407,
+      "worker_cpu_seconds": 5.432799000000001
+    },
+    {
+      "mode": "sleep",
+      "wall_seconds": 3.5504188329796307,
+      "worker_cpu_seconds": 3.8034350000000003
+    }
+  ]
+}
