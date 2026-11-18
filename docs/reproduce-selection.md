@@ -23,8 +23,9 @@ precision="$work/code/47ee5f1"
 boundary="$work/code/ab55520"
 campaign="$work/code/437eab3"
 release="$work/code/897a30f"
+evidence="$work/code/9a68fc3"
 matched="$work/code/5e923f0"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 897a30f; do
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 897a30f 9a68fc3; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -91,15 +92,20 @@ Assembly uses the complete precision inventory and both sets of checks. A senten
 Set `YOMI_BCCWJ_CORE` to the licensed 2011 `core_SUW.zip`. The production archive has SHA-256 `3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51`. Its uncompressed `core_SUW.txt` is 193,283,551 bytes with SHA-256 `c684ba32de6ce87989fc7826ef9a9caaf5d2ffe2bda335af079f319d1ad9de3b`. The comparison gives white papers and newspapers half weight. The web survey and its supplements can be replayed independently of the licensed reference.
 
 ```bash
-"$py" -B "$release/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
+"$py" -B "$evidence/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
   --workers 7 --coalesce --checkpoints "$work/coverage-checkpoints" --output "$work/coverage.json"
 "$py" -B "$matched/scripts/compare_precision_coverage.py" "$polished" "$precise" \
   --output "$work/matched-coverage.json"
-"$py" -B "$release/scripts/audit_final_selection.py" --base "$base" --base-rules "$guard/scripts" \
+"$py" -B "$evidence/scripts/site_concentration.py" \
+  --selection guarded "$base" --selection polished "$polished" --selection precision "$precise" \
+  --selection assembled "$final" --host-detail fc2.com --host-detail hatenablog.com --output "$work/sites-final.json"
+"$py" -B "$evidence/scripts/audit_final_selection.py" --base "$base" --base-rules "$guard/scripts" \
   --pre-cap "$polished" --stage-rules "$polish/scripts" --model "$ruri" --stage-python "$py" \
   --precision "$precise" --precision-rules "$precision/scripts" --precision-model "$rinna" \
   --precision-python "$py" --final "$final" --line-wrap-masks "$masks" --locality-mask "$locality" \
   --blind-review --registers --output "$work/context-review.json"
 ```
 
-The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. Earlier development and validation documents are reserved from the fresh draws. The audit checks every corroborated campaign removal against the original source. It includes up to 36 fresh occurrences from that group and records how many were eligible for a new judgment. After assigning quality verdicts, the reviewer classifies the usable passages by writing form and subject. A separate contextual review covered all four external passages. Its evidence applies to the companion with the matching content digest. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Use that record to freeze, verify and restore the private release. [Six-shard review](precision-production-preflight.md) · [External context verdicts](external-context-review.json) · [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
+The coverage measurement counts sentence-final っ, length marks and small vowels in the original spelling, alongside the other probes. The site comparison follows the same source pages through all four web stages in one predetermined group per shard. For the two most prolific platforms in the early sample, it counts distinct hostnames within each platform. [Conversational spelling study](colloquial-spelling-audit.md) · [Site shares on 12,000 pages](site-concentration.md)
+
+The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. Earlier development and validation documents are reserved from the fresh draws. The audit checks every corroborated campaign removal against the original source. It includes up to 36 fresh occurrences from that group and records how many were eligible for a new judgment. After assigning quality verdicts, the reviewer classifies the usable passages by writing form and subject. A separate contextual review covered all four external passages. Its evidence applies to the companion with the matching content digest. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Embed the completed audit and coverage reports in the acceptance record so their findings and aggregate verdicts survive private archive recovery. [Package and recover the review](portable-review-evidence.md) [Six-shard review](precision-production-preflight.md) · [External context verdicts](external-context-review.json) · [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
