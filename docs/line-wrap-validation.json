@@ -1,0 +1,115 @@
+{
+  "blind_order_seeds": [
+    20261119884,
+    20261119885
+  ],
+  "counts": {
+    "assessed_rows": 6912,
+    "no_visible_predecessor": 17,
+    "saved_occurrences": 3740,
+    "visible_pairs": 3723
+  },
+  "draw_seed": 20261119883,
+  "frame_sha256": "70e6309128e5b1b0e03ee3d83b62a03bb094bd565ae6da6dd7e88b8b6f364d13",
+  "panels": {
+    "heading_or_label": {
+      "agree_dependent": 0,
+      "agree_independent": 5,
+      "different_dependency_verdict": 0,
+      "documents": 6,
+      "first": {
+        "broken_or_other_reason": 1,
+        "independent_paragraph_or_sentence": 1,
+        "new_sentence_after_heading_or_label": 4
+      },
+      "second": {
+        "broken_or_other_reason": 1,
+        "independent_paragraph_or_sentence": 1,
+        "new_sentence_after_heading_or_label": 4
+      }
+    },
+    "independent_turn": {
+      "agree_dependent": 0,
+      "agree_independent": 4,
+      "different_dependency_verdict": 0,
+      "documents": 6,
+      "first": {
+        "independent_turn": 3,
+        "new_sentence_after_heading_or_label": 3
+      },
+      "second": {
+        "broken_or_other_reason": 2,
+        "independent_turn": 2,
+        "new_sentence_after_heading_or_label": 2
+      }
+    },
+    "other_unpunctuated": {
+      "agree_dependent": 1,
+      "agree_independent": 4,
+      "different_dependency_verdict": 0,
+      "documents": 6,
+      "first": {
+        "broken_or_other_reason": 1,
+        "dependent_continuation": 1,
+        "independent_paragraph_or_sentence": 2,
+        "independent_turn": 1,
+        "new_sentence_after_heading_or_label": 1
+      },
+      "second": {
+        "broken_or_other_reason": 1,
+        "dependent_continuation": 1,
+        "independent_paragraph_or_sentence": 2,
+        "independent_turn": 1,
+        "new_sentence_after_heading_or_label": 1
+      }
+    },
+    "paragraph": {
+      "agree_dependent": 0,
+      "agree_independent": 6,
+      "different_dependency_verdict": 0,
+      "documents": 6,
+      "first": {
+        "independent_paragraph_or_sentence": 6
+      },
+      "second": {
+        "independent_paragraph_or_sentence": 6
+      }
+    },
+    "rule_positive": {
+      "agree_dependent": 2,
+      "agree_independent": 0,
+      "different_dependency_verdict": 0,
+      "documents": 2,
+      "first": {
+        "dependent_continuation": 2
+      },
+      "second": {
+        "dependent_continuation": 2
+      }
+    }
+  },
+  "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "population": {
+    "heading_or_label": {
+      "documents": 38,
+      "occurrences": 38
+    },
+    "independent_turn": {
+      "documents": 40,
+      "occurrences": 50
+    },
+    "other_unpunctuated": {
+      "documents": 122,
+      "occurrences": 139
+    },
+    "paragraph": {
+      "documents": 1220,
+      "occurrences": 2013
+    },
+    "rule_positive": {
+      "documents": 2,
+      "occurrences": 2
+    }
+  },
+  "rule_sha256": "fdc6786e97a887a3a2dfc8d954bf093ef5ef6090bb54951fc1fddbc0e5d54179"
+}
