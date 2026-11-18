@@ -1,15 +1,18 @@
 # Published fiction platforms in the production selection
 
-We compared the original URL column with the saved precision-stage sentence inventory in shard 0. Its 44 declared groups comprise 44,000 documents. Thirteen URLs matched mapped publishers. Seven of these pages contributed 18 sentence occurrences before the final cap on duplicate surfaces. [Verified source and selection counts](literary-production-shard-000.json)
+The complete production frame contained **1,822 documents with recognized literary reader, work or publisher URLs** across 1,239 of its 6,349 groups. All 175 shards participated, covering 6,347,929 original source documents. Kakuyomu supplied 1,156 matching documents and Hoshizora Bunko 147. No URL in this frame matched the Novel18 patterns or the mapped specialist domains. Literary works on general platforms can cover any subject or age rating. [Full-frame counts and source identity](literary-production-baseline.json)
 
-| Recognized URL | Source pages | Pages contributing to the precision selection | Selected sentence occurrences |
-| --- | ---: | ---: | ---: |
-| Hameln reader | 3 | 1 | 2 |
-| Everystar reader (エブリスタ) | 1 | 1 | 3 |
-| Kakuyomu episode (カクヨム) | 7 | 5 | 13 |
-| Hoshizora Bunko work (星空文庫) | 2 | 0 | 0 |
+| Recognized URL | Full-frame source documents | Source documents in first six shards | Documents retained in those six | Retained sentence occurrences |
+| --- | ---: | ---: | ---: | ---: |
+| Kakuyomu episode (カクヨム) | 1,156 | 28 | 16 | 43 |
+| Hameln reader | 305 | 8 | 3 | 8 |
+| Everystar reader (エブリスタ) | 203 | 4 | 3 | 9 |
+| Hoshizora Bunko work (星空文庫) | 147 | 7 | 3 | 7 |
+| AlphaPolis episode | 11 | 1 | 0 | 0 |
+| All other mapped paths or domains | 0 | 0 | 0 | 0 |
+| **Total** | **1,822** | **48** | **25** | **67** |
 
-Counting the numeric work identifiers in these same URLs gave seven distinct Kakuyomu works in the source and five in the precision selection. The two Hoshizora pages were also distinct works. This check establishes title diversity within the platform. It leaves author identity and genre open.
+The last three columns compare the same 264,000 documents on the first six completed precision-stage shards. Those 264 groups preceded the global limit on repeated surfaces. The complete assembled inventory will give the final counts. A document is one original FineWeb2 row. Repeated captures of a work may count more than once. The URL counts cannot determine how many retained sentences are narrative body text or are intended for adults. [Six-shard comparison](literary-precision-six-shards.json) · [First-shard cross-check](literary-production-shard-000.json)
 
 The Kakuyomu publisher page has an episode heading and body under `/works/{number}/episodes/{number}`. Its work landing page has a separate path. Hoshizora publishes a work under a single numeric path, with its author, synopsis and body on the same page. The added URL patterns identify these page types independently of genre and age rating. The earlier 350,000-document study retains its original classifier. [Kakuyomu episode](https://kakuyomu.jp/works/2912051602642898150/episodes/2912051602642920173) · [Hoshizora work](https://slib.net/90053) · [Earlier chapter search](literary-chapter-search.md)
 

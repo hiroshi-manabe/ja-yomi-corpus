@@ -1,0 +1,39 @@
+{
+  "frame_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "groups": 264,
+  "matching_documents": {
+    "alphapolis": 1,
+    "estar": 4,
+    "hameln": 8,
+    "hoshizora-work": 7,
+    "kakuyomu-episode": 28
+  },
+  "matching_groups": 38,
+  "ordered_baseline_sha256": "1cc976363203bd9b19ca8967231e72f8aff726b1a77ce1629e15c6c0684abed9",
+  "ordered_shard_logical_sha256": "e8828ec3cab2f61dd9d56d77bdb63fa048d79448c3864a05acda066583fa9749",
+  "plan_sha256": "57520944113954fb6d6a2fae364740e7078a3fcf52f301f07be43bedcfcaef7b",
+  "retained_documents": {
+    "estar": 3,
+    "hameln": 3,
+    "hoshizora-work": 3,
+    "kakuyomu-episode": 16
+  },
+  "retained_sentences": {
+    "estar": 9,
+    "hameln": 8,
+    "hoshizora-work": 7,
+    "kakuyomu-episode": 43
+  },
+  "scope": "Within the original 6,349 production groups; independently added outside-frame groups and external works are separate.",
+  "selection_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "shards": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "source_documents": 264000,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}

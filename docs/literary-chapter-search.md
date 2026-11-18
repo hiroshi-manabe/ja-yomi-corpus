@@ -24,4 +24,4 @@ uv run --python 3.11.13 --with pyarrow==18.1.0 --with requests==2.34.2 \
   python -B scripts/search_fiction_chapters.py
 ```
 
-The full production-frame study compares the URL baseline with actual retained sentence occurrences. With the two additional, independently verified publisher patterns, a completed precision-shard check found 18 retained occurrences on seven recognized fiction-platform pages. [Production frame and verified first-shard reconciliation](literary-production-frame.md)
+The expanded publisher rules found 1,822 matching documents in the complete 6,347,929-document production frame. The first six completed precision shards supplied 67 retained occurrences across 25 matching documents. The dedicated adult-platform and specialist-domain patterns had no hits in the complete frame; a general literary platform can still carry adult fiction. [Production counts and separate retained comparison](literary-production-frame.md)
