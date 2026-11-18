@@ -15,6 +15,23 @@ import source_snapshot as source
 
 
 class FinalAuditTest(unittest.TestCase):
+    def test_final_review_reserves_entire_pages_from_the_bound_supplement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            entries = [{'row': 17, 'start': 0, 'end': 4}, {'row': 17, 'start': 10, 'end': 13},
+                       {'row': 28, 'start': 5, 'end': 8}]
+            approved = {'revision': source.REVISION, 'entries': entries}
+            settings = {'source': source.REVISION, 'supplement_sha256': hashlib.sha256(manifest.canonical(approved)).hexdigest()}
+            path = directory/'supplements.json'
+            path.write_text(json.dumps(approved))
+            self.assertEqual(audit.additional_final_reservations(settings, audit.supplemental_approvals(directory, settings)),
+                             {17, 28})
+            entries[0]['row'] = 18
+            path.write_text(json.dumps(approved))
+            with self.assertRaises(ValueError):
+                audit.supplemental_approvals(directory, settings)
+            self.assertEqual(audit.supplemental_approvals(None, {}), [])
+
     def test_uniform_ranks_use_every_occurrence_and_an_incomplete_shard_cannot_bind(self):
         with tempfile.TemporaryDirectory() as temp:
             dest=Path(temp)

@@ -149,11 +149,23 @@ def prior_review_rows(base, settings):
     return historical
 
 
-def additional_final_reservations(settings):
+def supplemental_approvals(directory, settings):
+    if 'supplement_sha256' not in settings:
+        return []
+    approved = json.loads((directory/'supplements.json').read_bytes())
+    if (hashlib.sha256(manifest.canonical(approved)).hexdigest() != settings['supplement_sha256']
+            or approved['revision'] != settings['source']):
+        raise ValueError('Supplement approvals differ from the assembled selection')
+    return approved['entries']
+
+
+def additional_final_reservations(settings, approvals=()):
+    # An earlier whole-page reading also disqualifies other sentences from the same page.
+    rows = {entry['row'] for entry in approvals}
     if not settings.get("pre_cap_locality"):
-        return set()
+        return rows
     import tutoring_reuse
-    rows = tutoring_reuse.reserved_rows()
+    rows.update(tutoring_reuse.reserved_rows())
     if settings.get("pre_cap_line_wrap"):
         import raspberry_pi_review_reservation
         rows.update(raspberry_pi_review_reservation.reserved_rows())
@@ -421,8 +433,10 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
     proc=subprocess.run([str(stage_python or sys.executable),'-B',str(worker),str(stage_rules),str(base/'policy.json'),str(pre_cap/'policy.json'),str(model)],
                         input=json.dumps(payload).encode(),stdout=subprocess.PIPE,check=True)
     qualified_map={r:set(map(tuple,spans)) for r,spans in json.loads(proc.stdout)}
-    inspected_supplements=set()
     settings = policy(final)[0] if final else {}
+    approvals = supplemental_approvals(final, settings)
+    inspected_supplements = {(v['row'],v['start'],v['end']) for v in approvals
+                             if v.get('whole_source_review') == 'accepted'}
     boundary_proof = settings.get('pre_cap_line_wrap')
     locality_proof = settings.get('pre_cap_locality')
     if bool(boundary_proof) != bool(line_wrap_masks) or (boundary_proof and not precision):
@@ -454,11 +468,6 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
 ):
             raise ValueError('Audit requires the matching source-quality and occurrence-cap manifests')
         refinement=stage_settings
-        if 'supplement_sha256' in settings:
-            supplement=json.loads((final/'supplements.json').read_bytes())
-            if hashlib.sha256(manifest.canonical(supplement)).hexdigest()!=settings['supplement_sha256']:
-                raise ValueError('Supplement approvals differ')
-            inspected_supplements={(v['row'],v['start'],v['end']) for v in supplement['entries'] if v.get('whole_source_review')=='accepted'}
     actual=frame_entries(final,geometry,set(public)) if final else None
     before=frame_entries(base,geometry,set(public)) if final else None
     pools=defaultdict(list)
@@ -529,7 +538,10 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             Path(__file__).with_name('audit_precision_eligibility.py').read_bytes()).hexdigest()
     if final:
         historical=prior_review_rows(base,base_settings)
-        historical.update(additional_final_reservations(settings))
+        historical.update(additional_final_reservations(settings, approvals))
+        if approvals:
+            meta['prior_supplement_review'] = {'supplement_sha256': settings['supplement_sha256'],
+                                               'distinct_documents': len({item['row'] for item in approvals})}
         if locality_proof and boundary_proof:
             import raspberry_pi_review_reservation
             meta["prior_raspberry_pi_reservation_sha256"] = raspberry_pi_review_reservation.SHA256
@@ -597,7 +609,7 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
                     if matched != (e in locality_omissions) or (panel=='locality_excluded' and not matched) or (panel=='retained' and matched):
                         raise ValueError('Global review center does not reproduce the original locality decision')
                 chosen[panel].append((e.row,index))
-        meta.update(retained_population='FineWeb2 Japanese training occurrences including verified in-source supplements',
+        meta.update(retained_population='FineWeb2 Japanese training occurrences on pages outside prior contextual review',
                     external_stratum=external_population(final,settings,inventory),
                     policy_sha256=inventory['policy_sha256'],inventory_sha256=hashlib.sha256(manifest.canonical(inventory)).hexdigest(),
                     total_fineweb2_retained=inventory['sentences'],pre_occurrence_cap_policy_sha256=precision_hash or policy(pre_cap)[1])
@@ -730,7 +742,7 @@ def main():
     if args.locality_mask:
         if json.loads((args.locality_mask/'proof.json').read_bytes()) != final_settings['pre_cap_locality']:
             p.error('The locality ledger does not match the supplied final policy')
-    extra_reservations = additional_final_reservations(final_settings)
+    extra_reservations = additional_final_reservations(final_settings, supplemental_approvals(args.final, final_settings))
     records,geometry=fetch_frame(config,final=bool(args.final),prospective=args.prospective,additional_exclusions=extra_reservations)
     state=replay(args.base,args.base_rules,records,geometry,final=args.final,pre_cap=args.pre_cap,stage_rules=args.stage_rules,model=args.model,stage_python=args.stage_python,retained_count=args.retained_count,prospective=args.prospective,precision=args.precision,
                  precision_rules=args.precision_rules,precision_model=args.precision_model,precision_python=args.precision_python,
