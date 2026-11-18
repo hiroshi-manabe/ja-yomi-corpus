@@ -1,0 +1,66 @@
+{
+  "by_publisher": {
+    "alphapolis": {
+      "confirmed_documents": 0,
+      "confirmed_sentence_id_sha256": {},
+      "counts": {
+        "current_fetch/available": 3,
+        "current_occurrence/absent": 2,
+        "current_occurrence/outside_body": 1,
+        "current_occurrence/short": 1,
+        "current_outside/comment": 1,
+        "current_structure/no_marked_body": 3,
+        "public_documents": 3,
+        "public_occurrences": 4
+      }
+    },
+    "estar": {
+      "confirmed_documents": 7,
+      "confirmed_sentence_id_sha256": {
+        "29979ed993d4645b8d1e915d6c772b5706ad515b814e7dfe9d9a87c29e51f6f6": [
+          "current"
+        ],
+        "3d50ae1bfae04da3bd787e3e97ca75750e3ecf9295a4d80e1abc4095c8b6930b": [
+          "current"
+        ],
+        "43f17ff2b3c05cf3cbac51ccb59fbcb67a1dd56e9030c031c3a21206134b7561": [
+          "current"
+        ],
+        "44d31b0650b7fc164f14d6be5a86c9f1d30b978441ea841946fdf58d9070c811": [
+          "current"
+        ],
+        "79bcf8cf6a6424be8f84b97eac63cf924f97de38dfc823008a5351e48531ba99": [
+          "current"
+        ],
+        "c99260142dc595e59c7027ab649c32475675dc483947718389c61313f31c1a2e": [
+          "current"
+        ],
+        "ce43caf4e4e46f05e6dd06e783c0ed8c0a95aa41f1a6a43c47477d5b9bd20291": [
+          "current"
+        ],
+        "ddd194a9a030b14b6b41bd41ac09881c847c0fb27ea3f8394b0a6f5335a9633e": [
+          "current"
+        ]
+      },
+      "counts": {
+        "current_fetch/available": 8,
+        "current_fetch/http_403": 4,
+        "current_occurrence/body": 8,
+        "current_occurrence/short": 2,
+        "current_structure/marked": 8,
+        "public_documents": 12,
+        "public_occurrences": 17
+      }
+    }
+  },
+  "kinds": [
+    "alphapolis",
+    "estar"
+  ],
+  "ordered_polished_sample_sha256": "d130e5690f6f68ab9800e0ac9f4cd2181174fb43cc07a19d403b2b2136f10d03",
+  "ordered_public_fetches_sha256": "e5fa5fd9359e2742810bee95ea1a22c1f70aa76af1ae77a979058f649af39db7",
+  "polished_policy": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "publisher_check_utc_date": "2026-11-18",
+  "sample_seed": 20261119967,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}

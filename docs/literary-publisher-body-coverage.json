@@ -1,0 +1,112 @@
+{
+  "baseline_sha256": "48caf0b18ce12360d96f8f446fe5a7275a5abd94ff737c131db1e52fe4384cdd",
+  "body_panel": {
+    "by_publisher": {
+      "alphapolis": {
+        "current_occurrences/absent": 2,
+        "current_occurrences/outside_body": 1,
+        "current_occurrences/short": 1,
+        "current_structure/no_marked_body": 3,
+        "exact_historical_documents": 1,
+        "historical_attempted_documents": 2,
+        "historical_documents_with_body_match": 0,
+        "historical_occurrences/outside_body": 1,
+        "historical_occurrences/short": 1,
+        "historical_structure/no_marked_body": 1,
+        "outside_region/unmarked": 1,
+        "public_documents": 3,
+        "public_occurrences": 4,
+        "publisher_fetch/available": 3,
+        "sampled_documents": 3,
+        "sampled_occurrences": 4,
+        "verified_viewer": 3
+      },
+      "estar": {
+        "current_occurrences/outside_body": 8,
+        "current_occurrences/short": 2,
+        "current_structure/no_marked_body": 8,
+        "historical_attempted_documents": 2,
+        "outside_region/unmarked": 8,
+        "public_documents": 12,
+        "public_occurrences": 17,
+        "publisher_fetch/available": 8,
+        "publisher_fetch/http_403": 4,
+        "sampled_documents": 12,
+        "sampled_occurrences": 17,
+        "verified_parquet": 5,
+        "verified_viewer": 7
+      },
+      "hameln": {
+        "historical_attempted_documents": 2,
+        "public_documents": 12,
+        "public_occurrences": 36,
+        "publisher_fetch/http_403": 12,
+        "sampled_documents": 12,
+        "sampled_occurrences": 36,
+        "verified_parquet": 2,
+        "verified_viewer": 10
+      },
+      "kakuyomu-episode": {
+        "historical_attempted_documents": 2,
+        "public_documents": 12,
+        "public_occurrences": 35,
+        "publisher_fetch/http_403": 12,
+        "sampled_documents": 12,
+        "sampled_occurrences": 35,
+        "verified_parquet": 1,
+        "verified_viewer": 11
+      }
+    },
+    "ordered_polished_sample_sha256": "6f990611776827cff673cfbd04410e42c9e9cd85ef2923daf19c3bdcdf75cd4c",
+    "ordered_public_fetches_sha256": "34f366857af9692b2e345c1b38b86ff92b842cd80b783940d68a97d731ef4429",
+    "publisher_check_utc_date": "2026-11-18"
+  },
+  "groups": {
+    "recognized": 1239,
+    "scanned": 6349,
+    "sealed_hit": 44,
+    "sealed_source_documents": 175000,
+    "source_documents": 6347929,
+    "url_and_metadata_bytes": 1638312612
+  },
+  "inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+  "polished_policy": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "sample_limit_per_publisher": 12,
+  "sample_seed": 20261119967,
+  "separate_previously_reviewed_narration": {
+    "confirmed_occurrences": 1,
+    "other_polished_occurrences_on_source": 2,
+    "positive_sentence_id_sha256": [
+      "40dd83bb3d6677bc0cfc79002f613c052ae467bd03ab629372d10a731fc7ec39"
+    ],
+    "publisher": "kakuyomu-episode"
+  },
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "unsealed_polished_occurrences": 3402114,
+  "url_counts": {
+    "alphapolis": {
+      "full_frame_documents": 11,
+      "polished_documents": 3,
+      "polished_occurrences": 4,
+      "unsealed_documents": 11
+    },
+    "estar": {
+      "full_frame_documents": 203,
+      "polished_documents": 76,
+      "polished_occurrences": 156,
+      "unsealed_documents": 190
+    },
+    "hameln": {
+      "full_frame_documents": 305,
+      "polished_documents": 129,
+      "polished_occurrences": 371,
+      "unsealed_documents": 289
+    },
+    "kakuyomu-episode": {
+      "full_frame_documents": 1156,
+      "polished_documents": 634,
+      "polished_occurrences": 1714,
+      "unsealed_documents": 1120
+    }
+  }
+}
