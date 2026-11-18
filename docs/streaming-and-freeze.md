@@ -39,7 +39,7 @@ Source text stays in memory during processing. The reader checks exact HTTP rang
 
 ## Review, freeze and replay
 
-Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. For an assembled candidate, copy both `policy_sha256` and `inventory_sha256` from the final audit report. Include `retained_review`, `rejected_review` and `coverage_review` with findings or references to the evidence. Findings embedded in the review travel with the release. Set `decision` to `accept` only after the findings support using the candidate. Keep examples of excluded private disclosures out of the review file.
+Review a sample of retained sentences and plausible rejected sentences with context. Evaluate coverage of the relevant genres and spellings against the source and adjusted BCCWJ reference. Record the findings and unresolved limitations in an aggregate review JSON. For an assembled candidate, copy both `policy_sha256` and `inventory_sha256` from the final audit report. Include `retained_review`, `rejected_review` and `coverage_review` with the findings. Embedding the reviewed reports also preserves their panel verdicts, register counts and scope after loss of the working directory. See the [portable review evidence recipe](portable-review-evidence.md). Set `decision` to `accept` only after the findings support using the candidate. Keep examples of excluded private disclosures out of the review file.
 
 ```sh
 python3 -B scripts/selection_manifest.py freeze "$CANDIDATE_DIR" "$POLICY_DIGEST" --review "$QA_JSON"

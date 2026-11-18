@@ -10,8 +10,11 @@ Sources failing the whole-document privacy qualification contribute aggregate co
 | --- | --- |
 | Quality excluded | The original body rules or the later refinement exclude this public occurrence. |
 | Document cap omitted | The occurrence passed the body and refinement checks but was absent from the original per-document cap. Its counterfactual outcome under subsequent stages is unknown. |
-| Downstream quality excluded | The capped, qualified occurrence was absent from the actual input to the identical-surface cap. |
-| Identical surface omitted | The occurrence was saved immediately before the identical-surface cap and absent from the final saved selection. |
+| Downstream quality excluded | The capped occurrence failed the polished source or sentence checks. |
+| Precision quality excluded | The occurrence survived polishing, then failed the precision checks. |
+| Line wrap excluded | The saved precision occurrence was removed by the verified original-neighbor boundary rule. |
+| Locality excluded | The occurrence survived the boundary rule, then matched the corroborated campaign. |
+| Identical surface omitted | The occurrence survived the earlier checks and lost its place under the global repetition limit. |
 
 The preflight uses the same independently chosen source documents and original-rule replay. It samples provisional retained occurrences only within this small frame. A final audit requires the finished saved selection and its actual input. The report stores aggregate counts and fingerprinted nonprivate verdicts. If a draw contains a privacy referral, that entire panel retains only aggregate verdict counts. Publishing the other ranks could identify a withheld sentence by subtraction. Independent replay checks a single hash of the whole ordered draw, the source frame and the aggregate size for these panels. It cannot reconstruct their individual verdicts. Other panels also support source verification of every fingerprint.
 
@@ -71,3 +74,5 @@ The audit independently opens every gross locality omission in its real q5 block
 The established boundary panel still draws up to 24 occurrences. A separate blinded locality panel draws up to 36 from the **fresh net omissions** and covers every such occurrence when there are at most 36. The report separates the nine previously reviewed campaign documents, other historical or conservatively reserved documents, boundary overlap, and the newly rated cases. A zero-sized fresh pool has zero new verdicts. The program binds a privacy-preserving reservation around prior campaign documents to the exact audit run. A release containing the locality rule excludes those neighborhoods from its other final panels, too. Earlier releases keep their original draws.
 
 For acceptance, read `global_locality_draw` together with `panels.locality_excluded`. The former counts campaign evidence, overlap, prior exposure and the fresh population; only the latter contains new contextual quality judgments. Run the same command with `--review "$work/context-review.json"` in place of `--blind-review --registers --output "$work/context-review.json"` to verify the reviewed result. Publication and restore verify the public policy and aggregate reconciliation, including gross locality matches, overlap, net removals and repetition loss. Only the final accepted coordinates are archived. [Audit implementation](../scripts/audit_locality_selection.py)
+
+To retain the actual reviewed JSON values with an explicit acceptance, use the [portable evidence and recovery recipe](portable-review-evidence.md).

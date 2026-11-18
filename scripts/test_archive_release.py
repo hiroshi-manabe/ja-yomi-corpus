@@ -209,16 +209,15 @@ class ReleaseTest(unittest.TestCase):
             self.publish()
         self.assertFalse(self.calls)
 
-    def test_corroborated_locality_totals_survive_restore_and_reject_false_net_omissions(self):
+    def locality_proof(self, original):
         import locality_mask
 
-        original = manifest._inventory(self.refined, self.refined_policy, False)
         shards = [{
             "number": i, "logical_sha256": row["logical_sha256"], "scanned_occurrences": 1,
             "localized_introduction": 1 - i, "repeated_later_promotion": 0,
             "matched_occurrences": 1 - i, "entries_sha256": "c" * 64 if not i else locality_mask.digest([])
         } for i, row in enumerate(original["shards"])]
-        proof = {
+        return {
             "format": locality_mask.FORMAT, "source": source.REVISION, "policy": self.refined_policy,
             "shards": 2, "inventory_sha256": release._id(original), "registry_sha256": locality_mask.REGISTRY_SHA,
             "postal_zip_sha256": locality_mask.ZIP_SHA, "surface_index_sha256": locality_mask.INDEX_SHA,
@@ -229,6 +228,11 @@ class ReleaseTest(unittest.TestCase):
             "entries_sha256": release._id([r["entries_sha256"] for r in shards]),
             "shard_summaries": shards, "includes_reserved_groups": True,
         }
+
+    def test_corroborated_locality_totals_survive_restore_and_reject_false_net_omissions(self):
+        import locality_mask
+        original = manifest._inventory(self.refined, self.refined_policy, False)
+        proof = self.locality_proof(original)
         final = self.root / "campaign-final"
         settings = {"method": "limit_identical_surfaces", "source": source.REVISION, "frame_recipe": self.frame,
                     "base_policy": self.refined_policy, "base_inventory_sha256": release._id(original),
@@ -269,6 +273,114 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "assembly counts"):
                 release.publish(final, [self.refined, self.base], wrangler="fake")
             self.assertFalse(self.calls)
+
+    def test_four_work_two_filter_review_survives_workspace_loss(self):
+        import copy
+        from collections import Counter
+        from contextlib import nullcontext
+        import coverage_final
+        from types import SimpleNamespace
+        import audit_final_selection as audit
+        import line_wrap_mask
+        import locality_mask
+        import review_evidence
+
+        base = manifest._inventory(self.refined, self.refined_policy, False)
+        locality = self.locality_proof(base)
+        profile = line_wrap_mask.profile()
+        boundary = {'format': line_wrap_mask.FORMAT, 'source': source.REVISION, 'policy_sha256': self.refined_policy,
+                    'inventory_sha256': release._id(base), 'rule_sha256': profile['rule_sha256'], 'profile': profile,
+                    'profile_sha256': release._id(profile), 'upstream': 2, 'excluded': 1, 'remaining': 1, 'groups': 2,
+                    'shards': [{'shard': n, 'groups': 1, 'upstream': 1, 'excluded': 1-n, 'remaining': n,
+                                'root_sha256': 'b'*64, 'shard_sha256': r['logical_sha256']}
+                               for n,r in enumerate(base['shards'])]}
+        companion = release._read(external_selection.DEFAULT.with_name('external-selection-v4.json'))
+        literary = release._read(external_selection.DEFAULT.with_name('external-context-review.json'))
+        directory = self.root/'both-filters'
+        settings = {'method':'limit_identical_surfaces', 'source':source.REVISION, 'frame_recipe':self.frame,
+                    'base_policy':self.refined_policy, 'base_inventory_sha256':release._id(base),
+                    'pre_cap_line_wrap':boundary, 'pre_cap_locality':locality, 'pre_cap_locality_overlap_by_shard':[1,0],
+                    'requires_quality_review':True, 'requires_inventory_review':True,
+                    'external_selection_sha256':release._id(companion)}
+        policy = manifest.initialize(directory, settings)
+        self.metadata(directory, 'external-selection.json', companion)
+        for shard in self.shards:
+            data = [manifest.Entry.from_text(2,0,3,'雪だ。')] if shard.number else []
+            with manifest.ShardManifest(directory,shard,policy) as db:
+                db.write_group(source.Group(0,shard.first_row,2),data,visited_rows=2)
+        inventory = manifest._inventory(directory,policy,False)
+        self.metadata(directory, 'base-policy.json', release._read(self.refined/'policy.json'))
+        assembly = {'policy_sha256':policy, 'sentences':1, 'complete_shards':2, 'base_selections':2,
+                    'supplemental_entries':0, 'copies_omitted':0, 'eligible_with_supplements':1,
+                    'line_wrap_excluded':1, 'q5_after_line_wrap':1, 'pre_cap_line_wrap_sha256':release._id(boundary),
+                    'locality_gross_excluded':1, 'locality_boundary_overlap':1, 'locality_excluded':0,
+                    'q5_after_pre_cap_filters':1, 'pre_cap_locality_sha256':release._id(locality)}
+        self.metadata(directory,'assembly.json',assembly)
+
+        decisions = {**self.review, 'policy_sha256':policy, 'inventory_sha256':release._id(inventory),
+                     'reviewers':[{'kind':'test fixture', 'role':'assigned synthetic labels'}]}
+        chosen = {'retained':[(2,0)], 'quality_excluded':[(3,0)], 'line_wrap_excluded':[(0,0)], 'locality_excluded':[],
+                  'document_cap_omitted':[], 'downstream_quality_excluded':[], 'identical_surface_omitted':[]}
+        meta = {'scope':'actual_complete_manifest', 'total_fineweb2_retained':1, 'policy_sha256':policy,
+                'inventory_sha256':release._id(inventory), 'audit_rule_hashes':{'fixture':'b'*64},
+                'external_stratum':audit.external_population(directory,settings,inventory),
+                'global_line_wrap_draw':{'proof_sha256':release._id(boundary)},
+                'global_locality_draw':{'proof_sha256':release._id(locality)}}
+        contexts = {r:([SimpleNamespace(text='雪だ。', start=0, end=3)], {0} if r==3 else set()) for r in (0,2,3)}
+        state = (meta,chosen,contexts)
+        labels = {k:[] for k in chosen}
+        labels.update(retained=['usable'], quality_excluded=['privacy'], line_wrap_excluded=['boundary'])
+        registers = {k:[None]*len(v) for k,v in labels.items()}
+        registers['retained'] = ['U']
+        context = audit.report(state,labels,registers=registers)
+        audit.verify_report(state,context)
+        def web_source(shard, **kwargs):
+            group = source.Group(0,shard.first_row,2)
+            def rows(number,columns):
+                return [(r,{'text':'雪だ。','url':'https://example.test/weather'}) for r in range(group.first_row,group.first_row+2)]
+            return nullcontext(SimpleNamespace(groups=[group],rows=rows))
+        # Isolate network access to the publisher's four source files. The publication
+        # and restore still validate the complete reviewed v4 companion offline.
+        external_counts = (Counter(),Counter(),{}, {'selection_sha256':release._id(companion),
+                           'sentences_replayed':4,'contributing_works':4,'publisher_sites':['aozora.gr.jp','slib.net']})
+        with patch.object(source,'open_shard',side_effect=web_source), patch.object(coverage_final,'external_counts',return_value=external_counts):
+            coverage = coverage_final.assess(directory,{'frequent':{'kanji/雪':[1,1]}},workers=1)
+        reports = dict(zip(review_evidence.FILES,(context,coverage,literary),strict=True))
+        with self.assertRaisesRegex(ValueError,'explicit decision'):
+            review_evidence.pack(directory,{**decisions, 'decision':'hold'},reports)
+        bad = copy.deepcopy(reports)
+        bad['context-review.json']['panels']['quality_excluded']['receipts'] = [{'verdict':'privacy'}]
+        with self.assertRaisesRegex(ValueError,'privacy panel'):
+            review_evidence.pack(directory,decisions,bad)
+        bad = copy.deepcopy(reports)
+        bad['coverage.json']['ordered_logical_hashes_sha256'] = '0'*64
+        with self.assertRaisesRegex(ValueError,'Coverage report'):
+            review_evidence.pack(directory,decisions,bad)
+        paths = self.root/'reports'
+        paths.mkdir()
+        self.metadata(paths,'decision.json',decisions)
+        for name, report in reports.items():
+            self.metadata(paths,name,report)
+        args = ['review_evidence.py','pack',str(directory),str(paths/'decision.json'),str(paths/'accepted.json'),
+                '--context-review',str(paths/'context-review.json'),'--coverage',str(paths/'coverage.json'),
+                '--external-review',str(paths/'external-context-review.json')]
+        with patch('sys.argv',args):
+            review_evidence.main()
+        frozen = manifest.freeze(directory,policy,review=release._read(paths/'accepted.json'))
+        with patch.object(locality_mask,'PRECISION',self.refined_policy), patch.object(line_wrap_mask,'Q5',self.refined_policy):
+            receipt = release.publish(directory,[self.refined,self.base],wrangler='fake')
+            for folder in (directory,self.refined,self.base,paths):
+                shutil.rmtree(folder)
+            restored = self.root/'recovered-evidence'
+            self.assertEqual(release.restore(receipt['key'],restored,wrangler='fake')['total_sentences'],5)
+        self.assertEqual(manifest.verify(restored,policy),frozen)
+        export = self.root/'extracted'
+        with patch('sys.argv',['review_evidence.py','extract',str(restored),str(export)]):
+            review_evidence.main()
+        self.assertEqual({p.name:release._read(p) for p in export.iterdir()},reports)
+        audit.verify_report(state,release._read(export/'context-review.json'))
+        self.assertEqual(release._read(restored/'quality-review.json')['reviewers'],decisions['reviewers'])
+        self.assertNotIn('雪だ。', (restored/'quality-review.json').read_text())
 
     def test_corrupt_object_and_wrong_index_digest_never_expose_partial_restore(self):
         receipt = self.publish()
