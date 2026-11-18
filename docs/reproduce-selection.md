@@ -20,8 +20,10 @@ mkdir -p "$work"
 guard="$work/code/5d67c86"
 polish="$work/code/f0b91db"
 precision="$work/code/47ee5f1"
-audit="$work/code/be12baf"
-for revision in 5d67c86 f0b91db 47ee5f1 be12baf; do
+coverage="$work/code/be12baf"
+matched="$work/code/5e923f0"
+audit="$work/code/fe030e5"
+for revision in 5d67c86 f0b91db 47ee5f1 be12baf 5e923f0 fe030e5; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -80,9 +82,9 @@ For a quick setup check in a separate replay directory, add `--shards 0:1 --limi
 Set `YOMI_BCCWJ_CORE` to the path of your licensed `core_SUW.zip`. The web survey and its supplements can be replayed without the licensed reference. The comparison uses the BCCWJ core, with white papers and newspapers each weighted by one half.
 
 ```bash
-"$py" -B "$audit/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
+"$py" -B "$coverage/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
   --workers 7 --coalesce --checkpoints "$work/coverage-checkpoints" --output "$work/coverage.json"
-"$py" -B "$audit/scripts/compare_precision_coverage.py" "$polished" "$precise" \
+"$py" -B "$matched/scripts/compare_precision_coverage.py" "$polished" "$precise" \
   --output "$work/matched-coverage.json"
 "$py" -B "$audit/scripts/audit_final_selection.py" --base "$base" --base-rules "$guard/scripts" \
   --pre-cap "$polished" --stage-rules "$polish/scripts" --model "$ruri" --stage-python "$py" \
@@ -90,4 +92,4 @@ Set `YOMI_BCCWJ_CORE` to the path of your licensed `core_SUW.zip`. The web surve
   --precision-python "$py" --final "$final" --blind-review --output "$work/context-review.json"
 ```
 
-The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. The three source-reviewed external passages form a separate exhaustive review. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Use that record to freeze, verify and restore the private release. [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
+The blinded web review mixes the fresh global retained draw with several distinct kinds of rejected occurrence. It reserves all 768 documents from the earlier six-shard review to keep the final draw independent. The three source-reviewed external passages form a separate exhaustive review. The accepted review records the exact policy and inventory digests, quality findings, coverage and remaining gaps. Use that record to freeze, verify and restore the private release. [Six-shard review](precision-production-preflight.md) · [Final audit and review scope](final-selection-audit.md) · [Chapter-page coverage on the production frame](literary-production-frame.md) · [Freeze and R2 recovery](streaming-and-freeze.md#review-freeze-and-replay)
