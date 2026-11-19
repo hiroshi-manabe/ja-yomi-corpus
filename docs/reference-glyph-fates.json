@@ -1,0 +1,96 @@
+{
+  "baseline_sha256": "677b8ae689c290f1a8e26a4498460c7560ce686cdd9027188903919b4743658d",
+  "counterfactual_replace_only_摑_with_掴_before_q2_cap": {
+    "changed_pages": 9,
+    "changed_targets_in_any_eligible_fragment": 0,
+    "original_span_ineligible_to_ineligible": 9,
+    "unchanged_all_fragment_boundaries": 9,
+    "unchanged_entire_precap_eligibility": 9
+  },
+  "distinct_matching_documents": 25,
+  "explicit_surface_patterns": {
+    "one_of_two_reference_given_name_spellings": [
+      "武鉉",
+      "世鉉"
+    ],
+    "specified_okurigana": "摑(?:ま|み|む|め|も|ん)",
+    "specified_vessel_expression": [
+      "鉄瓶の鉉",
+      "鉄瓶用の鉉",
+      "土瓶の鉉",
+      "鍋の鉉",
+      "鉉（つる）",
+      "鉉(つる)"
+    ]
+  },
+  "glyphs": {
+    "摑": {
+      "q2_occurrence_fates": {
+        "all_fragments_privacy_masked": 0,
+        "eligible_omitted_by_cap": 0,
+        "fragment_ineligible": 9,
+        "local_privacy_masked": 0,
+        "outside_any_fragment": 0,
+        "selected": 0
+      },
+      "q2_page_fates": {
+        "all_fragments_privacy_masked": 0,
+        "eligible_omitted_by_cap": 0,
+        "fragment_ineligible": 9,
+        "local_privacy_masked": 0,
+        "outside_any_fragment": 0,
+        "selected": 0
+      },
+      "raw_occurrences": 9,
+      "raw_pages": 9,
+      "replayed_q5_occurrences": 0,
+      "saved_q4_occurrences": 0,
+      "surface_shape_occurrences": {
+        "specified_okurigana": 9
+      }
+    },
+    "鉉": {
+      "q2_occurrence_fates": {
+        "all_fragments_privacy_masked": 4,
+        "eligible_omitted_by_cap": 1,
+        "fragment_ineligible": 19,
+        "local_privacy_masked": 0,
+        "outside_any_fragment": 0,
+        "selected": 1
+      },
+      "q2_page_fates": {
+        "all_fragments_privacy_masked": 4,
+        "eligible_omitted_by_cap": 1,
+        "fragment_ineligible": 11,
+        "local_privacy_masked": 0,
+        "outside_any_fragment": 0,
+        "selected": 1
+      },
+      "raw_occurrences": 25,
+      "raw_pages": 16,
+      "replayed_q5_occurrences": 1,
+      "saved_q4_occurrences": 1,
+      "surface_shape_occurrences": {
+        "one_of_two_reference_given_name_spellings": 15,
+        "other": 10
+      }
+    }
+  },
+  "group_seed": 20261119730,
+  "groups": 175,
+  "notes": [
+    "Privacy labels describe masked fragments under archived Q2, without adjudicating a disclosure.",
+    "Page counts in different fates can overlap. Raw occurrences have one fate each.",
+    "Shape labels count only specified surface strings and do not infer readings.",
+    "Precision is a direct policy replay on all Q4 spans of the sole glyph-positive Q4 page."
+  ],
+  "ordered_groups_and_decisions_sha256": "9fb667477912cd993eae1b12fcbb31d16b3ab66e2b442bac55bae9730e256257",
+  "policies": {
+    "guarded": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+    "polished": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "precision": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6"
+  },
+  "sole_polished_glyph_surface_shape": "one_of_two_reference_given_name_spellings",
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_documents": 175000
+}
