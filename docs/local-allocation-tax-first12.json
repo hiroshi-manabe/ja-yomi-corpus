@@ -1,0 +1,103 @@
+{
+  "checked_shards": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "core_sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51",
+  "exact_first12": {
+    "地方交付税": {
+      "documents": 2,
+      "occurrences": 2,
+      "sites_capped_at_four": 2
+    }
+  },
+  "expanded_plan": "5ea2afbe408f226553be1746476b62c3ddfff8721cee5c3ccb052921768fed9f",
+  "first12_contributing_documents": 126404,
+  "first12_selected_centers": 267747,
+  "lower_bounds_first12_from_positive_shards": {
+    "セルライブラリ": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    },
+    "セル・ライブラリ": {
+      "documents": 1,
+      "occurrences": 1,
+      "sites_capped_at_four": 1
+    },
+    "データベース監査": {
+      "documents": 1,
+      "occurrences": 1,
+      "sites_capped_at_four": 1
+    },
+    "半導体": {
+      "documents": 8,
+      "occurrences": 9,
+      "sites_capped_at_four": 4
+    },
+    "文字コード": {
+      "documents": 3,
+      "occurrences": 3,
+      "sites_capped_at_four": 2
+    },
+    "映画祭": {
+      "documents": 6,
+      "occurrences": 7,
+      "sites_capped_at_four": 4
+    },
+    "時代考証": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    },
+    "脚本": {
+      "documents": 9,
+      "occurrences": 9,
+      "sites_capped_at_four": 4
+    },
+    "選挙権": {
+      "documents": 0,
+      "occurrences": 0,
+      "sites_capped_at_four": 0
+    }
+  },
+  "ordered_first12_logical_sha256": "a2ffb180526a584cd97654e738a7bf72ca8c26c5cb38203f0be91fb8f8f75bc7",
+  "positive_pair_shards": [
+    1,
+    4,
+    8
+  ],
+  "positive_shards_contributing_documents": 31331,
+  "positive_shards_coverage_report_sha256": "fe440cc3d4660d129c27cca96d72f1a55136f6ccfa9f06f1f18cb22e263eeda1",
+  "positive_shards_selected_centers": 66188,
+  "precision_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "prior_plan": "90d22e9c7ded437c8d4df106251b8be2eb7c2ac060858199133dfda968ef647e",
+  "reference_minimum_samples": 5,
+  "required_pair": "pair/付税",
+  "required_pair_occurrences_by_shard": [
+    0,
+    3,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    2,
+    0,
+    0,
+    0
+  ],
+  "required_pair_reference_samples": 6,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
