@@ -15,6 +15,28 @@ Sample support is unweighted. Occurrences receive weight 0.5 in newspapers and w
 
 NFC and NFKC preserve 摑 and 掴 as different code points, and both preserve 鉉. Collapsing graphic variants or counting by lemma would hide the distinction between exposure to the written character and exposure to the verb. A zero in this twelve-shard census applies only to the exact character in a selected center.
 
+## Where the characters occur in the original web sample
+
+We compared one predetermined group in each of the 175 FineWeb2 Japanese shards. This gives **175,000 original pages**, 128,167 sentences after the first selection and its per-page limit, and 95,557 after polishing. We checked each saved sentence against the original page. Each table entry counts pages or sentences containing the exact glyph at least once. [Counts, site support and source commitments](reference-glyph-stages.json)
+
+| Glyph | Original pages | After first selection, sentences | After polishing, sentences |
+|---|---:|---:|---:|
+| 摑 | 9 | 0 | 0 |
+| 掴 | 2,288 | 74 | 58 |
+| 鉉 | 16 | 1 | 1 |
+
+All nine source pages containing 摑 came from different sites. The 16 pages containing 鉉 came from 13 sites. The one 鉉 sentence still present after polishing is outside the first 42 shards. In the same predetermined groups within those 42 shards, precision retained 15 sentences containing 掴 on 13 sites. Neither 摑 nor 鉉 reached that stage in those groups. The final coverage census checks both rare glyphs across the entire assembled selection.
+
+To reproduce the table with the selection Python environment, run `scripts/reference_glyph_stages.py "$state" --precision-shards 42 --output "$work/reference-glyph-stages.json"` using that interpreter. The program replays all 175 source groups and verifies their first-stage decisions against the completed site comparison. Its output holds aggregate counts and fingerprints. [Comparison program](../scripts/reference_glyph_stages.py) · [Earlier source and site counts](site-concentration-guarded-all-shards.json)
+
+## Independently attested uses
+
+Sports reporting provides a contemporary example of the original spelling 摑んだ in a complete sentence about a pitcher's opportunity after a transfer. The terminal verb uses literal U+6451. A number of occurrences of 掴 elsewhere would establish coverage of that alternative and still leave the status of 摑 open. [酒井俊作, Number Web, 1 July 2025](https://number.bunshun.jp/articles/-/866255?page=3)
+
+For 鉉, a Morioka ironworks explains how to forge a kettle handle and supplies the reading つる. A separate Agency for Cultural Affairs record on Nambu iron kettles uses the same noun and reading in its account of how kettles developed from tea cauldrons. The second sentence in the description contains the literal characters `鉉【つる】`. Its 103 code points, including the original annotations and sentence terminator, have UTF-8 SHA-256 `623596d6081977115a9913fe76f398b32f0be7a9a2e4d806566c5dcc4d800511`. The page repeats the description for its two views. This gives one editorial occurrence from the agency. [Ironworks, step 10](https://www.nanbukozan.co.jp/about/) · [文化庁『国指定文化財等データベース』「南部茶の湯釜南部鉄瓶」](https://kunishitei.bunka.go.jp/heritage/detail/313/229)
+
+The agency identifies this text as reusable with attribution. If the completed selection lacks the common-noun use, this sentence is a possible supplement. Credit the agency and record, link the source and disclose any changes to the reading notation. The three publisher examples are recorded here as research references. [Database terms for text](https://kunishitei.bunka.go.jp/top/policy) · [Ministry terms on attribution and edits](https://www.mext.go.jp/b_menu/1351168.htm)
+
 ## Reproducing the counts offline
 
 Use the licensed 2011 core table and the first twelve existing precision coverage checkpoints. The [core table and archive hashes](reproduce-selection.md) and the [shard commitments, policy and original coverage plan](local-allocation-tax-first12.json) identify the inputs.

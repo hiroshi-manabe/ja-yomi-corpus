@@ -1,0 +1,185 @@
+{
+  "full_matched_frame": {
+    "guarded": {
+      "documents": 59261,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 60,
+          "matching_documents": 74,
+          "matching_units": 74,
+          "occurrences": 76
+        },
+        "摑": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        },
+        "鉉": {
+          "distinct_known_sites": 1,
+          "matching_documents": 1,
+          "matching_units": 1,
+          "occurrences": 1
+        }
+      },
+      "units": 128167
+    },
+    "original_pages": {
+      "documents": 175000,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 1717,
+          "matching_documents": 2288,
+          "matching_units": 2288,
+          "occurrences": 3034
+        },
+        "摑": {
+          "distinct_known_sites": 9,
+          "matching_documents": 9,
+          "matching_units": 9,
+          "occurrences": 9
+        },
+        "鉉": {
+          "distinct_known_sites": 13,
+          "matching_documents": 16,
+          "matching_units": 16,
+          "occurrences": 25
+        }
+      },
+      "units": 175000
+    },
+    "polished": {
+      "documents": 45632,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 49,
+          "matching_documents": 58,
+          "matching_units": 58,
+          "occurrences": 60
+        },
+        "摑": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        },
+        "鉉": {
+          "distinct_known_sites": 1,
+          "matching_documents": 1,
+          "matching_units": 1,
+          "occurrences": 1
+        }
+      },
+      "units": 95557
+    }
+  },
+  "group_seed": 20261119730,
+  "ordered_groups_and_decisions_sha256": "9fb667477912cd993eae1b12fcbb31d16b3ab66e2b442bac55bae9730e256257",
+  "policies": {
+    "guarded": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+    "polished": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "precision": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6"
+  },
+  "precision_prefix_shards": 42,
+  "same_prefix_including_precision": {
+    "guarded": {
+      "documents": 14896,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 18,
+          "matching_documents": 21,
+          "matching_units": 21,
+          "occurrences": 21
+        },
+        "摑": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        },
+        "鉉": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        }
+      },
+      "units": 32556
+    },
+    "original_pages": {
+      "documents": 42000,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 493,
+          "matching_documents": 583,
+          "matching_units": 583,
+          "occurrences": 757
+        },
+        "摑": {
+          "distinct_known_sites": 2,
+          "matching_documents": 2,
+          "matching_units": 2,
+          "occurrences": 2
+        },
+        "鉉": {
+          "distinct_known_sites": 3,
+          "matching_documents": 3,
+          "matching_units": 3,
+          "occurrences": 8
+        }
+      },
+      "units": 42000
+    },
+    "polished": {
+      "documents": 11504,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 14,
+          "matching_documents": 16,
+          "matching_units": 16,
+          "occurrences": 16
+        },
+        "摑": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        },
+        "鉉": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        }
+      },
+      "units": 24281
+    },
+    "precision": {
+      "documents": 10231,
+      "forms": {
+        "掴": {
+          "distinct_known_sites": 13,
+          "matching_documents": 15,
+          "matching_units": 15,
+          "occurrences": 15
+        },
+        "摑": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        },
+        "鉉": {
+          "distinct_known_sites": 0,
+          "matching_documents": 0,
+          "matching_units": 0,
+          "occurrences": 0
+        }
+      },
+      "units": 21595
+    }
+  },
+  "shards": 175,
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "units": "full pages at source and selected sentence occurrences at each subsequent stage"
+}

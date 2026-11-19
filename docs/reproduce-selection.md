@@ -122,6 +122,8 @@ The final story-passage check uses only the local inventory. It counts how many 
 
 The coverage pass also counts ten narrower expressions chosen after the contextual review of precision losses. They cover local finance and elections, character encoding and chip design, and film or literary criticism. Compare each spelling’s sentence, document and site support in the web and combined inventories. `セル・ライブラリ` and `セルライブラリ` have separate counts. These figures can identify terms needing investigation. The selections and the earlier equal-volume comparison retain their original rules. [Context and scope of the exploratory check](matched-precision-coverage.md)
 
+The reference vocabulary also tracks the single kanji 摑 and 鉉. Both were absent in the first twelve precision shards. For each, the final web and combined summaries give its occurrence, document and site counts under `reference_forms_in_fewer_than_four_sites` if support is below four sites. Absence from that list for a verified reference form means it reached at least four sites. A character count alone cannot distinguish 鉉 in a personal name from the common noun for a kettle handle. [Exact source spellings, reference uses and verified alternatives](reference-glyph-gaps.md)
+
 After assembly and coverage checks, use the same source and mask arguments for the blind review and for replaying its saved verdicts. The two invocations below open the final review and verify the recorded ratings respectively. A canceled review can be repeated before writing the report.
 
 ```bash
