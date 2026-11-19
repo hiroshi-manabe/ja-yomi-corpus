@@ -31,6 +31,8 @@ All nine instances of 摑 had verb endings and occurred in fragments that failed
 
 Of the 25 original 鉉 occurrences, 19 were in fragments that failed the initial prose checks, four were on pages where all fragments were hidden by the privacy screen, one passed those checks and lost its place at the per-page cap, and one survived. The survivor is part of one of the two exact given-name forms seen in BCCWJ. Replaying the pinned precision policy on its original page retained the occurrence. That replay establishes the policy decision for this page. The final inventory and the craft use are separate coverage questions. [Per-occurrence reasons and paired spelling test](reference-glyph-fates.json) · [Replay implementation](../scripts/reference_glyph_fates.py)
 
+We also recovered the 65 approved web additions from their 63 original pages, checking each whole-page and sentence digest, and the four passages from the pinned external editions. All 69 sentences had zero occurrences of 摑 or 鉉. With this set of additions, any coverage of either glyph comes from the regular FineWeb2 selection. [Reviewed web inputs](reviewed-web-additions.json) · [External editions](external-selection-v4.json)
+
 From the project checkout, use the interpreter and working directory from the production recipe. The program replays all 175 source groups and verifies their first-stage decisions against the completed site comparison. Its output holds aggregate counts and fingerprints. [Comparison program](../scripts/reference_glyph_stages.py) · [Earlier source and site counts](site-concentration-guarded-all-shards.json)
 
 ```sh
