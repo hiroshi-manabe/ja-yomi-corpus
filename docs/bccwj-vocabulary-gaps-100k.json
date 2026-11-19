@@ -1,0 +1,2296 @@
+{
+  "format": "bccwj-content-vocabulary-gaps-v1",
+  "reference_sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51",
+  "prior_comparison_sha256": "a16af82a2a5ec0f4cbdefbd1b56d2a4c0b7584a718ee87d39513bc0f468f7098",
+  "mecab": {
+    "executable_version": "mecab of 0.996",
+    "name": "IPADIC",
+    "charset": "utf8",
+    "dictionary_words": 392126,
+    "files_sha256": {
+      "sys.dic": "13201c3e68ebc330dde1ad59d71b2f902bfb89d8b81d37f1fec701ae0c772538",
+      "unk.dic": "0fe65cbed6237cd0ef8a5eeab67015586a554484b86f1168cfa3edc041f4627a",
+      "matrix.bin": "ee44d7350cdcb680ebd699f83e121be1dc63310f8832d55bcb537a068177611a",
+      "char.bin": "81bba502ae48fa005a374819f15e44452eb68086a8b323ec20a044d514400832",
+      "dicrc": "add6bb131a75e69478961ea59712541ace3779f7c5daa4da80d281f097c9d4d1"
+    }
+  },
+  "unicode": "14.0.0",
+  "main_minimum_excerpt_support": 20,
+  "sensitivity_minimum_excerpt_support": [
+    10,
+    20,
+    30,
+    50,
+    100
+  ],
+  "rank_definition": "Descending half-weight OW/PN core token frequency; ties by (POS, proper flag, exact lemma).",
+  "category_definition": "Proper-noun tags first. Among other keys, NFKC-changing spellings, decimals, URL-like tokens and single Latin letters are tagged format_sensitive. These flags do not establish that a token is spurious.",
+  "witness_definition": "Exact-key zeros keep their POS and proper flag. NFKC token comparisons merge exact Unicode NFKC spellings without case folding. Literal counts are distinct numbered sentences containing that substring, including embedded matches.",
+  "core": {
+    "documents": 1980,
+    "sentences": 59432,
+    "content_tokens": 472056,
+    "weighted_content_tokens": 357261.0,
+    "surface_fallback_tokens": 12730,
+    "content_types": 41917,
+    "by_register": {
+      "OC": {
+        "excerpts": 938,
+        "content_tokens": 36161,
+        "weighted": 1
+      },
+      "OW": {
+        "excerpts": 62,
+        "content_tokens": 89614,
+        "weighted": 0.5
+      },
+      "OY": {
+        "excerpts": 471,
+        "content_tokens": 39100,
+        "weighted": 1
+      },
+      "PB": {
+        "excerpts": 83,
+        "content_tokens": 80019,
+        "weighted": 1
+      },
+      "PM": {
+        "excerpts": 86,
+        "content_tokens": 87186,
+        "weighted": 1
+      },
+      "PN": {
+        "excerpts": 340,
+        "content_tokens": 139976,
+        "weighted": 0.5
+      }
+    },
+    "distinct_types_by_minimum_excerpt_support": {
+      "10": 4992,
+      "20": 2570,
+      "30": 1693,
+      "50": 888,
+      "100": 288
+    },
+    "distinct_types_with_50_weighted_tokens": 1216
+  },
+  "web": {
+    "numbered_file_sha256": "7a6509e6c5dc008856052ab58b0b1aad013d9e1347f30c20a070c6dc9e5928c8",
+    "sentences": 100000,
+    "surface_fallback_tokens": 36211,
+    "vs_full_core": {
+      "reference_types": 41917,
+      "sample_types": 60078,
+      "matched_types": 26450,
+      "sample_tokens": 911666,
+      "reference_type_coverage": 0.631009,
+      "reference_token_coverage": 0.932141,
+      "sample_tokens_seen_in_reference": 0.926938,
+      "top_types_hit": {
+        "100": 100,
+        "500": 497,
+        "1000": 995,
+        "5000": 4882
+      }
+    },
+    "by_reference_excerpt_support": {
+      "10": {
+        "reference_types": 4992,
+        "observed": 4960,
+        "unobserved": 32,
+        "by_category": {
+          "ordinary": {
+            "types": 4695,
+            "unobserved": 15
+          },
+          "proper_name": {
+            "types": 258,
+            "unobserved": 12
+          },
+          "format_sensitive": {
+            "types": 39,
+            "unobserved": 5
+          }
+        },
+        "zero_keys_with_nfkc_standalone_witness": 7,
+        "zero_keys_with_exact_literal_witness": 4,
+        "zero_keys_with_nfkc_literal_witness": 13
+      },
+      "20": {
+        "reference_types": 2570,
+        "observed": 2562,
+        "unobserved": 8,
+        "by_category": {
+          "ordinary": {
+            "types": 2454,
+            "unobserved": 1
+          },
+          "proper_name": {
+            "types": 89,
+            "unobserved": 4
+          },
+          "format_sensitive": {
+            "types": 27,
+            "unobserved": 3
+          }
+        },
+        "zero_keys_with_nfkc_standalone_witness": 4,
+        "zero_keys_with_exact_literal_witness": 1,
+        "zero_keys_with_nfkc_literal_witness": 7
+      },
+      "30": {
+        "reference_types": 1693,
+        "observed": 1689,
+        "unobserved": 4,
+        "by_category": {
+          "ordinary": {
+            "types": 1630,
+            "unobserved": 1
+          },
+          "proper_name": {
+            "types": 44,
+            "unobserved": 2
+          },
+          "format_sensitive": {
+            "types": 19,
+            "unobserved": 1
+          }
+        },
+        "zero_keys_with_nfkc_standalone_witness": 2,
+        "zero_keys_with_exact_literal_witness": 1,
+        "zero_keys_with_nfkc_literal_witness": 3
+      },
+      "50": {
+        "reference_types": 888,
+        "observed": 886,
+        "unobserved": 2,
+        "by_category": {
+          "ordinary": {
+            "types": 857,
+            "unobserved": 0
+          },
+          "proper_name": {
+            "types": 16,
+            "unobserved": 1
+          },
+          "format_sensitive": {
+            "types": 15,
+            "unobserved": 1
+          }
+        },
+        "zero_keys_with_nfkc_standalone_witness": 2,
+        "zero_keys_with_exact_literal_witness": 0,
+        "zero_keys_with_nfkc_literal_witness": 2
+      },
+      "100": {
+        "reference_types": 288,
+        "observed": 288,
+        "unobserved": 0,
+        "by_category": {
+          "ordinary": {
+            "types": 282,
+            "unobserved": 0
+          },
+          "proper_name": {
+            "types": 6,
+            "unobserved": 0
+          },
+          "format_sensitive": {
+            "types": 0,
+            "unobserved": 0
+          }
+        },
+        "zero_keys_with_nfkc_standalone_witness": 0,
+        "zero_keys_with_exact_literal_witness": 0,
+        "zero_keys_with_nfkc_literal_witness": 0
+      }
+    },
+    "weighted_frequency_50_regardless_of_excerpt_support": {
+      "reference_types": 1216,
+      "observed": 1208,
+      "unobserved": 8,
+      "unobserved_below_primary_excerpt_threshold": 5,
+      "unobserved_below_sensitivity_excerpt_threshold": 5,
+      "unobserved_keys": [
+        {
+          "lemma": "ｈｔｔｐ",
+          "pos": "名詞",
+          "proper_noun": true,
+          "category": "proper_name",
+          "format_flags": [
+            "nfkc_changes_spelling",
+            "resembles_url_component"
+          ],
+          "weighted_core_frequency_rank": 280,
+          "core_content_tokens": 154,
+          "core_weighted_tokens": 143.5,
+          "core_excerpts": 99,
+          "largest_single_excerpt_weighted_tokens": 7.0,
+          "largest_single_excerpt_share": 0.04878,
+          "largest_registers": [
+            "OY"
+          ],
+          "largest_register_share": 0.480836,
+          "core_by_register": {
+            "OC": {
+              "tokens": 24,
+              "excerpts": 21
+            },
+            "OW": {
+              "tokens": 8,
+              "excerpts": 6
+            },
+            "OY": {
+              "tokens": 69,
+              "excerpts": 46
+            },
+            "PB": {
+              "tokens": 1,
+              "excerpts": 1
+            },
+            "PM": {
+              "tokens": 39,
+              "excerpts": 15
+            },
+            "PN": {
+              "tokens": 13,
+              "excerpts": 10
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 366.19,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 1,
+          "web_nfkc_same_pos_tokens": 2,
+          "web_nfkc_any_pos_tokens": 2,
+          "web_nfkc_same_key_forms": [
+            {
+              "lemma": "http",
+              "tokens": 1
+            }
+          ],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 2
+        },
+        {
+          "lemma": "容疑",
+          "pos": "名詞",
+          "proper_noun": false,
+          "category": "ordinary",
+          "format_flags": [],
+          "weighted_core_frequency_rank": 377,
+          "core_content_tokens": 215,
+          "core_weighted_tokens": 119.0,
+          "core_excerpts": 39,
+          "largest_single_excerpt_weighted_tokens": 15.0,
+          "largest_single_excerpt_share": 0.12605,
+          "largest_registers": [
+            "PN"
+          ],
+          "largest_register_share": 0.798319,
+          "core_by_register": {
+            "OC": {
+              "tokens": 2,
+              "excerpts": 1
+            },
+            "OW": {
+              "tokens": 2,
+              "excerpts": 2
+            },
+            "PB": {
+              "tokens": 1,
+              "excerpts": 1
+            },
+            "PM": {
+              "tokens": 20,
+              "excerpts": 3
+            },
+            "PN": {
+              "tokens": 190,
+              "excerpts": 32
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 303.67,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 0,
+          "web_nfkc_same_pos_tokens": 0,
+          "web_nfkc_any_pos_tokens": 0,
+          "web_nfkc_same_key_forms": [],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 0
+        },
+        {
+          "lemma": "ｊｐ",
+          "pos": "名詞",
+          "proper_noun": false,
+          "category": "format_sensitive",
+          "format_flags": [
+            "nfkc_changes_spelling",
+            "resembles_url_component"
+          ],
+          "weighted_core_frequency_rank": 419,
+          "core_content_tokens": 118,
+          "core_weighted_tokens": 111.0,
+          "core_excerpts": 83,
+          "largest_single_excerpt_weighted_tokens": 4.0,
+          "largest_single_excerpt_share": 0.036036,
+          "largest_registers": [
+            "OY"
+          ],
+          "largest_register_share": 0.477477,
+          "core_by_register": {
+            "OC": {
+              "tokens": 27,
+              "excerpts": 21
+            },
+            "OW": {
+              "tokens": 4,
+              "excerpts": 3
+            },
+            "OY": {
+              "tokens": 53,
+              "excerpts": 36
+            },
+            "PB": {
+              "tokens": 2,
+              "excerpts": 1
+            },
+            "PM": {
+              "tokens": 22,
+              "excerpts": 12
+            },
+            "PN": {
+              "tokens": 10,
+              "excerpts": 10
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 283.25,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 1,
+          "web_nfkc_same_pos_tokens": 1,
+          "web_nfkc_any_pos_tokens": 1,
+          "web_nfkc_same_key_forms": [
+            {
+              "lemma": "jp",
+              "tokens": 1
+            }
+          ],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 2
+        },
+        {
+          "lemma": "ひびく",
+          "pos": "動詞",
+          "proper_noun": false,
+          "category": "ordinary",
+          "format_flags": [],
+          "weighted_core_frequency_rank": 845,
+          "core_content_tokens": 68,
+          "core_weighted_tokens": 68.0,
+          "core_excerpts": 2,
+          "largest_single_excerpt_weighted_tokens": 65.0,
+          "largest_single_excerpt_share": 0.955882,
+          "largest_registers": [
+            "PM"
+          ],
+          "largest_register_share": 0.955882,
+          "core_by_register": {
+            "PB": {
+              "tokens": 3,
+              "excerpts": 1
+            },
+            "PM": {
+              "tokens": 65,
+              "excerpts": 1
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 173.52,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 0,
+          "web_nfkc_same_pos_tokens": 0,
+          "web_nfkc_any_pos_tokens": 0,
+          "web_nfkc_same_key_forms": [],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 0
+        },
+        {
+          "lemma": "正夫",
+          "pos": "名詞",
+          "proper_noun": true,
+          "category": "proper_name",
+          "format_flags": [],
+          "weighted_core_frequency_rank": 916,
+          "core_content_tokens": 64,
+          "core_weighted_tokens": 64.0,
+          "core_excerpts": 2,
+          "largest_single_excerpt_weighted_tokens": 62.0,
+          "largest_single_excerpt_share": 0.96875,
+          "largest_registers": [
+            "PB"
+          ],
+          "largest_register_share": 0.96875,
+          "core_by_register": {
+            "PB": {
+              "tokens": 62,
+              "excerpts": 1
+            },
+            "PM": {
+              "tokens": 2,
+              "excerpts": 1
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 163.32,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 0,
+          "web_nfkc_same_pos_tokens": 0,
+          "web_nfkc_any_pos_tokens": 0,
+          "web_nfkc_same_key_forms": [],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 0
+        },
+        {
+          "lemma": "瞳子",
+          "pos": "名詞",
+          "proper_noun": true,
+          "category": "proper_name",
+          "format_flags": [],
+          "weighted_core_frequency_rank": 1117,
+          "core_content_tokens": 54,
+          "core_weighted_tokens": 54.0,
+          "core_excerpts": 1,
+          "largest_single_excerpt_weighted_tokens": 54.0,
+          "largest_single_excerpt_share": 1.0,
+          "largest_registers": [
+            "PM"
+          ],
+          "largest_register_share": 1.0,
+          "core_by_register": {
+            "PM": {
+              "tokens": 54,
+              "excerpts": 1
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 137.8,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 0,
+          "web_nfkc_same_pos_tokens": 0,
+          "web_nfkc_any_pos_tokens": 0,
+          "web_nfkc_same_key_forms": [],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 0
+        },
+        {
+          "lemma": "志津",
+          "pos": "名詞",
+          "proper_noun": true,
+          "category": "proper_name",
+          "format_flags": [],
+          "weighted_core_frequency_rank": 1136,
+          "core_content_tokens": 53,
+          "core_weighted_tokens": 53.0,
+          "core_excerpts": 3,
+          "largest_single_excerpt_weighted_tokens": 32.0,
+          "largest_single_excerpt_share": 0.603774,
+          "largest_registers": [
+            "PB"
+          ],
+          "largest_register_share": 1.0,
+          "core_by_register": {
+            "PB": {
+              "tokens": 53,
+              "excerpts": 3
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 135.25,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 0,
+          "web_nfkc_same_pos_tokens": 0,
+          "web_nfkc_any_pos_tokens": 0,
+          "web_nfkc_same_key_forms": [],
+          "web_literal_exact_sentences": 1,
+          "web_literal_nfkc_sentences": 1
+        },
+        {
+          "lemma": "少年院",
+          "pos": "名詞",
+          "proper_noun": false,
+          "category": "ordinary",
+          "format_flags": [],
+          "weighted_core_frequency_rank": 1157,
+          "core_content_tokens": 104,
+          "core_weighted_tokens": 52.0,
+          "core_excerpts": 4,
+          "largest_single_excerpt_weighted_tokens": 32.5,
+          "largest_single_excerpt_share": 0.625,
+          "largest_registers": [
+            "OW"
+          ],
+          "largest_register_share": 0.990385,
+          "core_by_register": {
+            "OW": {
+              "tokens": 103,
+              "excerpts": 3
+            },
+            "PN": {
+              "tokens": 1,
+              "excerpts": 1
+            }
+          },
+          "expected_web_tokens_at_weighted_core_rate": 132.69,
+          "web_exact_key_tokens": 0,
+          "web_nfkc_same_pos_and_proper_tokens": 0,
+          "web_nfkc_same_pos_tokens": 0,
+          "web_nfkc_any_pos_tokens": 0,
+          "web_nfkc_same_key_forms": [],
+          "web_literal_exact_sentences": 0,
+          "web_literal_nfkc_sentences": 0
+        }
+      ]
+    },
+    "unobserved_keys_with_at_least_10_core_excerpts": [
+      {
+        "lemma": "ｈｔｔｐ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 280,
+        "core_content_tokens": 154,
+        "core_weighted_tokens": 143.5,
+        "core_excerpts": 99,
+        "largest_single_excerpt_weighted_tokens": 7.0,
+        "largest_single_excerpt_share": 0.04878,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 0.480836,
+        "core_by_register": {
+          "OC": {
+            "tokens": 24,
+            "excerpts": 21
+          },
+          "OW": {
+            "tokens": 8,
+            "excerpts": 6
+          },
+          "OY": {
+            "tokens": 69,
+            "excerpts": 46
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 39,
+            "excerpts": 15
+          },
+          "PN": {
+            "tokens": 13,
+            "excerpts": 10
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 366.19,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 1,
+        "web_nfkc_same_pos_tokens": 2,
+        "web_nfkc_any_pos_tokens": 2,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "http",
+            "tokens": 1
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 2
+      },
+      {
+        "lemma": "容疑",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 377,
+        "core_content_tokens": 215,
+        "core_weighted_tokens": 119.0,
+        "core_excerpts": 39,
+        "largest_single_excerpt_weighted_tokens": 15.0,
+        "largest_single_excerpt_share": 0.12605,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.798319,
+        "core_by_register": {
+          "OC": {
+            "tokens": 2,
+            "excerpts": 1
+          },
+          "OW": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 20,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 190,
+            "excerpts": 32
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 303.67,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ｊｐ",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "format_sensitive",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 419,
+        "core_content_tokens": 118,
+        "core_weighted_tokens": 111.0,
+        "core_excerpts": 83,
+        "largest_single_excerpt_weighted_tokens": 4.0,
+        "largest_single_excerpt_share": 0.036036,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 0.477477,
+        "core_by_register": {
+          "OC": {
+            "tokens": 27,
+            "excerpts": 21
+          },
+          "OW": {
+            "tokens": 4,
+            "excerpts": 3
+          },
+          "OY": {
+            "tokens": 53,
+            "excerpts": 36
+          },
+          "PB": {
+            "tokens": 2,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 22,
+            "excerpts": 12
+          },
+          "PN": {
+            "tokens": 10,
+            "excerpts": 10
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 283.25,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 1,
+        "web_nfkc_same_pos_tokens": 1,
+        "web_nfkc_any_pos_tokens": 1,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "jp",
+            "tokens": 1
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 2
+      },
+      {
+        "lemma": "ｙａｈｏｏ",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "format_sensitive",
+        "format_flags": [
+          "nfkc_changes_spelling"
+        ],
+        "weighted_core_frequency_rank": 1737,
+        "core_content_tokens": 37,
+        "core_weighted_tokens": 37.0,
+        "core_excerpts": 27,
+        "largest_single_excerpt_weighted_tokens": 3.0,
+        "largest_single_excerpt_share": 0.081081,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 0.540541,
+        "core_by_register": {
+          "OC": {
+            "tokens": 17,
+            "excerpts": 14
+          },
+          "OY": {
+            "tokens": 20,
+            "excerpts": 13
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 94.42,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 1,
+        "web_nfkc_any_pos_tokens": 1,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 1
+      },
+      {
+        "lemma": "ｈｔｍｌ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 1874,
+        "core_content_tokens": 35,
+        "core_weighted_tokens": 34.5,
+        "core_excerpts": 26,
+        "largest_single_excerpt_weighted_tokens": 3.0,
+        "largest_single_excerpt_share": 0.086957,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 0.84058,
+        "core_by_register": {
+          "OC": {
+            "tokens": 4,
+            "excerpts": 4
+          },
+          "OW": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OY": {
+            "tokens": 29,
+            "excerpts": 20
+          },
+          "PM": {
+            "tokens": 1,
+            "excerpts": 1
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 88.04,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 1,
+        "web_nfkc_same_pos_tokens": 1,
+        "web_nfkc_any_pos_tokens": 1,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "html",
+            "tokens": 1
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 1
+      },
+      {
+        "lemma": "ｊｐ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 2109,
+        "core_content_tokens": 36,
+        "core_weighted_tokens": 31.0,
+        "core_excerpts": 26,
+        "largest_single_excerpt_weighted_tokens": 4.0,
+        "largest_single_excerpt_share": 0.129032,
+        "largest_registers": [
+          "PM"
+        ],
+        "largest_register_share": 0.451613,
+        "core_by_register": {
+          "OC": {
+            "tokens": 9,
+            "excerpts": 8
+          },
+          "OY": {
+            "tokens": 3,
+            "excerpts": 3
+          },
+          "PM": {
+            "tokens": 14,
+            "excerpts": 6
+          },
+          "PN": {
+            "tokens": 10,
+            "excerpts": 9
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 79.11,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 1,
+        "web_nfkc_any_pos_tokens": 1,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 2
+      },
+      {
+        "lemma": "共同",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 2658,
+        "core_content_tokens": 50,
+        "core_weighted_tokens": 25.0,
+        "core_excerpts": 32,
+        "largest_single_excerpt_weighted_tokens": 2.0,
+        "largest_single_excerpt_share": 0.08,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.96,
+        "core_by_register": {
+          "OW": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "PN": {
+            "tokens": 48,
+            "excerpts": 30
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 63.8,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 80,
+        "web_nfkc_any_pos_tokens": 80,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 77,
+        "web_literal_nfkc_sentences": 77
+      },
+      {
+        "lemma": "ｃｏｍ",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "format_sensitive",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 2760,
+        "core_content_tokens": 28,
+        "core_weighted_tokens": 24.0,
+        "core_excerpts": 26,
+        "largest_single_excerpt_weighted_tokens": 2.0,
+        "largest_single_excerpt_share": 0.083333,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 0.541667,
+        "core_by_register": {
+          "OC": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OY": {
+            "tokens": 13,
+            "excerpts": 13
+          },
+          "PM": {
+            "tokens": 6,
+            "excerpts": 5
+          },
+          "PN": {
+            "tokens": 8,
+            "excerpts": 7
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 61.24,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 5,
+        "web_nfkc_same_pos_tokens": 6,
+        "web_nfkc_any_pos_tokens": 6,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "com",
+            "tokens": 5
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 28
+      },
+      {
+        "lemma": "助教授",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 3270,
+        "core_content_tokens": 25,
+        "core_weighted_tokens": 19.5,
+        "core_excerpts": 15,
+        "largest_single_excerpt_weighted_tokens": 5.0,
+        "largest_single_excerpt_share": 0.25641,
+        "largest_registers": [
+          "PM"
+        ],
+        "largest_register_share": 0.717949,
+        "core_by_register": {
+          "PM": {
+            "tokens": 14,
+            "excerpts": 6
+          },
+          "PN": {
+            "tokens": 11,
+            "excerpts": 9
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 49.76,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "退院",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 3300,
+        "core_content_tokens": 30,
+        "core_weighted_tokens": 19.5,
+        "core_excerpts": 16,
+        "largest_single_excerpt_weighted_tokens": 3.5,
+        "largest_single_excerpt_share": 0.179487,
+        "largest_registers": [
+          "OW"
+        ],
+        "largest_register_share": 0.384615,
+        "core_by_register": {
+          "OC": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OW": {
+            "tokens": 15,
+            "excerpts": 4
+          },
+          "PB": {
+            "tokens": 4,
+            "excerpts": 3
+          },
+          "PM": {
+            "tokens": 4,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 6,
+            "excerpts": 5
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 49.76,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "日本ハム",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 3474,
+        "core_content_tokens": 35,
+        "core_weighted_tokens": 18.5,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 8.0,
+        "largest_single_excerpt_share": 0.432432,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.891892,
+        "core_by_register": {
+          "OC": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 33,
+            "excerpts": 8
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 47.21,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ｂｌｏｇｓ",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "format_sensitive",
+        "format_flags": [
+          "nfkc_changes_spelling"
+        ],
+        "weighted_core_frequency_rank": 3770,
+        "core_content_tokens": 17,
+        "core_weighted_tokens": 17.0,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 3.0,
+        "largest_single_excerpt_share": 0.176471,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 1.0,
+        "core_by_register": {
+          "OY": {
+            "tokens": 17,
+            "excerpts": 10
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 43.38,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "官房",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 4059,
+        "core_content_tokens": 27,
+        "core_weighted_tokens": 15.5,
+        "core_excerpts": 16,
+        "largest_single_excerpt_weighted_tokens": 3.5,
+        "largest_single_excerpt_share": 0.225806,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.580645,
+        "core_by_register": {
+          "OC": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OW": {
+            "tokens": 5,
+            "excerpts": 4
+          },
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 2,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 18,
+            "excerpts": 9
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 39.55,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ｎｅ",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "format_sensitive",
+        "format_flags": [
+          "nfkc_changes_spelling"
+        ],
+        "weighted_core_frequency_rank": 4105,
+        "core_content_tokens": 17,
+        "core_weighted_tokens": 15.5,
+        "core_excerpts": 14,
+        "largest_single_excerpt_weighted_tokens": 2.0,
+        "largest_single_excerpt_share": 0.129032,
+        "largest_registers": [
+          "OY"
+        ],
+        "largest_register_share": 0.516129,
+        "core_by_register": {
+          "OC": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "OY": {
+            "tokens": 8,
+            "excerpts": 8
+          },
+          "PM": {
+            "tokens": 4,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 3,
+            "excerpts": 1
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 39.55,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 1,
+        "web_literal_nfkc_sentences": 253
+      },
+      {
+        "lemma": "Ｙａｈｏｏ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling"
+        ],
+        "weighted_core_frequency_rank": 4248,
+        "core_content_tokens": 15,
+        "core_weighted_tokens": 15.0,
+        "core_excerpts": 11,
+        "largest_single_excerpt_weighted_tokens": 2.0,
+        "largest_single_excerpt_share": 0.133333,
+        "largest_registers": [
+          "OC"
+        ],
+        "largest_register_share": 0.6,
+        "core_by_register": {
+          "OC": {
+            "tokens": 9,
+            "excerpts": 7
+          },
+          "OY": {
+            "tokens": 6,
+            "excerpts": 4
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 38.28,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 7,
+        "web_nfkc_same_pos_tokens": 9,
+        "web_nfkc_any_pos_tokens": 9,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "Yahoo",
+            "tokens": 7
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 8
+      },
+      {
+        "lemma": "党首",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 4540,
+        "core_content_tokens": 26,
+        "core_weighted_tokens": 13.5,
+        "core_excerpts": 14,
+        "largest_single_excerpt_weighted_tokens": 2.5,
+        "largest_single_excerpt_share": 0.185185,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.888889,
+        "core_by_register": {
+          "OW": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 24,
+            "excerpts": 12
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 34.45,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "農水省",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 4613,
+        "core_content_tokens": 26,
+        "core_weighted_tokens": 13.5,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 6.0,
+        "largest_single_excerpt_share": 0.444444,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.925926,
+        "core_by_register": {
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 25,
+            "excerpts": 9
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 34.45,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "カテ",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 4655,
+        "core_content_tokens": 13,
+        "core_weighted_tokens": 13.0,
+        "core_excerpts": 12,
+        "largest_single_excerpt_weighted_tokens": 2.0,
+        "largest_single_excerpt_share": 0.153846,
+        "largest_registers": [
+          "OC"
+        ],
+        "largest_register_share": 1.0,
+        "core_by_register": {
+          "OC": {
+            "tokens": 13,
+            "excerpts": 12
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 33.17,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 63,
+        "web_literal_nfkc_sentences": 63
+      },
+      {
+        "lemma": "公安",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 5350,
+        "core_content_tokens": 18,
+        "core_weighted_tokens": 11.0,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 3.0,
+        "largest_single_excerpt_share": 0.272727,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.545455,
+        "core_by_register": {
+          "OW": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "PM": {
+            "tokens": 4,
+            "excerpts": 2
+          },
+          "PN": {
+            "tokens": 12,
+            "excerpts": 6
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 28.07,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ＷＴＯ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling"
+        ],
+        "weighted_core_frequency_rank": 5483,
+        "core_content_tokens": 22,
+        "core_weighted_tokens": 11.0,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 3.0,
+        "largest_single_excerpt_share": 0.272727,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.727273,
+        "core_by_register": {
+          "OW": {
+            "tokens": 6,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 16,
+            "excerpts": 7
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 28.07,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ｈｔｍ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 5485,
+        "core_content_tokens": 12,
+        "core_weighted_tokens": 11.0,
+        "core_excerpts": 11,
+        "largest_single_excerpt_weighted_tokens": 2.0,
+        "largest_single_excerpt_share": 0.181818,
+        "largest_registers": [
+          "OC"
+        ],
+        "largest_register_share": 0.454545,
+        "core_by_register": {
+          "OC": {
+            "tokens": 5,
+            "excerpts": 4
+          },
+          "OW": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OY": {
+            "tokens": 3,
+            "excerpts": 3
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 1,
+            "excerpts": 1
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 28.07,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 2,
+        "web_nfkc_same_pos_tokens": 2,
+        "web_nfkc_any_pos_tokens": 2,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "htm",
+            "tokens": 2
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 2
+      },
+      {
+        "lemma": "公判",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 5574,
+        "core_content_tokens": 19,
+        "core_weighted_tokens": 10.5,
+        "core_excerpts": 13,
+        "largest_single_excerpt_weighted_tokens": 1.5,
+        "largest_single_excerpt_share": 0.142857,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.761905,
+        "core_by_register": {
+          "OW": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 16,
+            "excerpts": 10
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 26.79,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "教委",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 5608,
+        "core_content_tokens": 21,
+        "core_weighted_tokens": 10.5,
+        "core_excerpts": 12,
+        "largest_single_excerpt_weighted_tokens": 2.5,
+        "largest_single_excerpt_share": 0.238095,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 1.0,
+        "core_by_register": {
+          "PN": {
+            "tokens": 21,
+            "excerpts": 12
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 26.79,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ファクス",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 6018,
+        "core_content_tokens": 17,
+        "core_weighted_tokens": 9.5,
+        "core_excerpts": 15,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.105263,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.789474,
+        "core_by_register": {
+          "PM": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "PN": {
+            "tokens": 15,
+            "excerpts": 13
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 24.24,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "安保理",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 6166,
+        "core_content_tokens": 19,
+        "core_weighted_tokens": 9.5,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 2.5,
+        "largest_single_excerpt_share": 0.263158,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.736842,
+        "core_by_register": {
+          "OW": {
+            "tokens": 5,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 14,
+            "excerpts": 7
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 24.24,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "講ずる",
+        "pos": "動詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 6224,
+        "core_content_tokens": 16,
+        "core_weighted_tokens": 9.0,
+        "core_excerpts": 14,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.111111,
+        "largest_registers": [
+          "OW"
+        ],
+        "largest_register_share": 0.777778,
+        "core_by_register": {
+          "OW": {
+            "tokens": 14,
+            "excerpts": 12
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 1,
+            "excerpts": 1
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 22.97,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "ｃｏｍ",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [
+          "nfkc_changes_spelling",
+          "resembles_url_component"
+        ],
+        "weighted_core_frequency_rank": 6466,
+        "core_content_tokens": 11,
+        "core_weighted_tokens": 9.0,
+        "core_excerpts": 11,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.111111,
+        "largest_registers": [
+          "PM"
+        ],
+        "largest_register_share": 0.555556,
+        "core_by_register": {
+          "OY": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "PM": {
+            "tokens": 5,
+            "excerpts": 5
+          },
+          "PN": {
+            "tokens": 4,
+            "excerpts": 4
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 22.97,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 1,
+        "web_nfkc_same_pos_tokens": 6,
+        "web_nfkc_any_pos_tokens": 6,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "com",
+            "tokens": 1
+          }
+        ],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 28
+      },
+      {
+        "lemma": "今春",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 6853,
+        "core_content_tokens": 15,
+        "core_weighted_tokens": 8.0,
+        "core_excerpts": 14,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.125,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.875,
+        "core_by_register": {
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 14,
+            "excerpts": 13
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 20.41,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "死傷",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 6941,
+        "core_content_tokens": 15,
+        "core_weighted_tokens": 8.0,
+        "core_excerpts": 12,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.125,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.625,
+        "core_by_register": {
+          "OW": {
+            "tokens": 4,
+            "excerpts": 3
+          },
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 10,
+            "excerpts": 8
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 20.41,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "白書",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 6970,
+        "core_content_tokens": 15,
+        "core_weighted_tokens": 8.0,
+        "core_excerpts": 12,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.125,
+        "largest_registers": [
+          "OW"
+        ],
+        "largest_register_share": 0.5,
+        "core_by_register": {
+          "OW": {
+            "tokens": 8,
+            "excerpts": 7
+          },
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 6,
+            "excerpts": 4
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 20.41,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "実",
+        "pos": "名詞",
+        "proper_noun": true,
+        "category": "proper_name",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 8882,
+        "core_content_tokens": 11,
+        "core_weighted_tokens": 6.0,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 1.0,
+        "largest_single_excerpt_share": 0.166667,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.833333,
+        "core_by_register": {
+          "PM": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 10,
+            "excerpts": 9
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 15.31,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 68,
+        "web_nfkc_any_pos_tokens": 68,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 3655,
+        "web_literal_nfkc_sentences": 3655
+      },
+      {
+        "lemma": "署員",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 10037,
+        "core_content_tokens": 10,
+        "core_weighted_tokens": 5.0,
+        "core_excerpts": 10,
+        "largest_single_excerpt_weighted_tokens": 0.5,
+        "largest_single_excerpt_share": 0.1,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 1.0,
+        "core_by_register": {
+          "PN": {
+            "tokens": 10,
+            "excerpts": 10
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 12.76,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      }
+    ],
+    "predeclared_followup_terms": [
+      {
+        "lemma": "文学",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 390,
+        "core_content_tokens": 125,
+        "core_weighted_tokens": 116.5,
+        "core_excerpts": 23,
+        "largest_single_excerpt_weighted_tokens": 63.0,
+        "largest_single_excerpt_share": 0.540773,
+        "largest_registers": [
+          "PM"
+        ],
+        "largest_register_share": 0.858369,
+        "core_by_register": {
+          "OY": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PB": {
+            "tokens": 7,
+            "excerpts": 6
+          },
+          "PM": {
+            "tokens": 100,
+            "excerpts": 6
+          },
+          "PN": {
+            "tokens": 17,
+            "excerpts": 10
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 297.29,
+        "web_exact_key_tokens": 27,
+        "web_nfkc_same_pos_and_proper_tokens": 27,
+        "web_nfkc_same_pos_tokens": 27,
+        "web_nfkc_any_pos_tokens": 27,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "文学",
+            "tokens": 27
+          }
+        ],
+        "web_literal_exact_sentences": 32,
+        "web_literal_nfkc_sentences": 32
+      },
+      {
+        "lemma": "入院",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 661,
+        "core_content_tokens": 130,
+        "core_weighted_tokens": 81.0,
+        "core_excerpts": 31,
+        "largest_single_excerpt_weighted_tokens": 25.0,
+        "largest_single_excerpt_share": 0.308642,
+        "largest_registers": [
+          "OW"
+        ],
+        "largest_register_share": 0.345679,
+        "core_by_register": {
+          "OC": {
+            "tokens": 8,
+            "excerpts": 4
+          },
+          "OW": {
+            "tokens": 56,
+            "excerpts": 4
+          },
+          "OY": {
+            "tokens": 5,
+            "excerpts": 3
+          },
+          "PB": {
+            "tokens": 14,
+            "excerpts": 5
+          },
+          "PM": {
+            "tokens": 5,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 42,
+            "excerpts": 14
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 206.7,
+        "web_exact_key_tokens": 16,
+        "web_nfkc_same_pos_and_proper_tokens": 16,
+        "web_nfkc_same_pos_tokens": 16,
+        "web_nfkc_any_pos_tokens": 16,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "入院",
+            "tokens": 16
+          }
+        ],
+        "web_literal_exact_sentences": 15,
+        "web_literal_nfkc_sentences": 15
+      },
+      {
+        "lemma": "逮捕",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 501,
+        "core_content_tokens": 156,
+        "core_weighted_tokens": 98.0,
+        "core_excerpts": 45,
+        "largest_single_excerpt_weighted_tokens": 16.0,
+        "largest_single_excerpt_share": 0.163265,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.530612,
+        "core_by_register": {
+          "OC": {
+            "tokens": 5,
+            "excerpts": 3
+          },
+          "OW": {
+            "tokens": 12,
+            "excerpts": 3
+          },
+          "PB": {
+            "tokens": 5,
+            "excerpts": 2
+          },
+          "PM": {
+            "tokens": 30,
+            "excerpts": 5
+          },
+          "PN": {
+            "tokens": 104,
+            "excerpts": 32
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 250.08,
+        "web_exact_key_tokens": 1,
+        "web_nfkc_same_pos_and_proper_tokens": 1,
+        "web_nfkc_same_pos_tokens": 1,
+        "web_nfkc_any_pos_tokens": 1,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "逮捕",
+            "tokens": 1
+          }
+        ],
+        "web_literal_exact_sentences": 1,
+        "web_literal_nfkc_sentences": 1
+      },
+      {
+        "lemma": "容疑",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 377,
+        "core_content_tokens": 215,
+        "core_weighted_tokens": 119.0,
+        "core_excerpts": 39,
+        "largest_single_excerpt_weighted_tokens": 15.0,
+        "largest_single_excerpt_share": 0.12605,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.798319,
+        "core_by_register": {
+          "OC": {
+            "tokens": 2,
+            "excerpts": 1
+          },
+          "OW": {
+            "tokens": 2,
+            "excerpts": 2
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 20,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 190,
+            "excerpts": 32
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 303.67,
+        "web_exact_key_tokens": 0,
+        "web_nfkc_same_pos_and_proper_tokens": 0,
+        "web_nfkc_same_pos_tokens": 0,
+        "web_nfkc_any_pos_tokens": 0,
+        "web_nfkc_same_key_forms": [],
+        "web_literal_exact_sentences": 0,
+        "web_literal_nfkc_sentences": 0
+      },
+      {
+        "lemma": "合意",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 981,
+        "core_content_tokens": 109,
+        "core_weighted_tokens": 60.5,
+        "core_excerpts": 46,
+        "largest_single_excerpt_weighted_tokens": 8.0,
+        "largest_single_excerpt_share": 0.132231,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.438017,
+        "core_by_register": {
+          "OC": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OW": {
+            "tokens": 44,
+            "excerpts": 14
+          },
+          "PB": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PM": {
+            "tokens": 10,
+            "excerpts": 3
+          },
+          "PN": {
+            "tokens": 53,
+            "excerpts": 27
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 154.39,
+        "web_exact_key_tokens": 31,
+        "web_nfkc_same_pos_and_proper_tokens": 31,
+        "web_nfkc_same_pos_tokens": 31,
+        "web_nfkc_any_pos_tokens": 31,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "合意",
+            "tokens": 31
+          }
+        ],
+        "web_literal_exact_sentences": 32,
+        "web_literal_nfkc_sentences": 32
+      },
+      {
+        "lemma": "判決",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 1083,
+        "core_content_tokens": 88,
+        "core_weighted_tokens": 55.5,
+        "core_excerpts": 22,
+        "largest_single_excerpt_weighted_tokens": 12.0,
+        "largest_single_excerpt_share": 0.216216,
+        "largest_registers": [
+          "PN"
+        ],
+        "largest_register_share": 0.567568,
+        "core_by_register": {
+          "OW": {
+            "tokens": 2,
+            "excerpts": 1
+          },
+          "OY": {
+            "tokens": 2,
+            "excerpts": 1
+          },
+          "PB": {
+            "tokens": 20,
+            "excerpts": 2
+          },
+          "PM": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "PN": {
+            "tokens": 63,
+            "excerpts": 17
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 141.63,
+        "web_exact_key_tokens": 12,
+        "web_nfkc_same_pos_and_proper_tokens": 12,
+        "web_nfkc_same_pos_tokens": 12,
+        "web_nfkc_any_pos_tokens": 12,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "判決",
+            "tokens": 12
+          }
+        ],
+        "web_literal_exact_sentences": 8,
+        "web_literal_nfkc_sentences": 8
+      },
+      {
+        "lemma": "整備",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 51,
+        "core_content_tokens": 670,
+        "core_weighted_tokens": 345.5,
+        "core_excerpts": 96,
+        "largest_single_excerpt_weighted_tokens": 49.0,
+        "largest_single_excerpt_share": 0.141823,
+        "largest_registers": [
+          "OW"
+        ],
+        "largest_register_share": 0.875543,
+        "core_by_register": {
+          "OC": {
+            "tokens": 1,
+            "excerpts": 1
+          },
+          "OW": {
+            "tokens": 605,
+            "excerpts": 50
+          },
+          "OY": {
+            "tokens": 5,
+            "excerpts": 5
+          },
+          "PB": {
+            "tokens": 6,
+            "excerpts": 3
+          },
+          "PM": {
+            "tokens": 9,
+            "excerpts": 7
+          },
+          "PN": {
+            "tokens": 44,
+            "excerpts": 30
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 881.65,
+        "web_exact_key_tokens": 158,
+        "web_nfkc_same_pos_and_proper_tokens": 158,
+        "web_nfkc_same_pos_tokens": 158,
+        "web_nfkc_any_pos_tokens": 158,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "整備",
+            "tokens": 158
+          }
+        ],
+        "web_literal_exact_sentences": 152,
+        "web_literal_nfkc_sentences": 152
+      },
+      {
+        "lemma": "障害",
+        "pos": "名詞",
+        "proper_noun": false,
+        "category": "ordinary",
+        "format_flags": [],
+        "weighted_core_frequency_rank": 72,
+        "core_content_tokens": 552,
+        "core_weighted_tokens": 303.5,
+        "core_excerpts": 71,
+        "largest_single_excerpt_weighted_tokens": 85.5,
+        "largest_single_excerpt_share": 0.281713,
+        "largest_registers": [
+          "OW"
+        ],
+        "largest_register_share": 0.672158,
+        "core_by_register": {
+          "OC": {
+            "tokens": 5,
+            "excerpts": 3
+          },
+          "OW": {
+            "tokens": 408,
+            "excerpts": 12
+          },
+          "OY": {
+            "tokens": 7,
+            "excerpts": 5
+          },
+          "PB": {
+            "tokens": 23,
+            "excerpts": 9
+          },
+          "PM": {
+            "tokens": 20,
+            "excerpts": 5
+          },
+          "PN": {
+            "tokens": 89,
+            "excerpts": 37
+          }
+        },
+        "expected_web_tokens_at_weighted_core_rate": 774.48,
+        "web_exact_key_tokens": 68,
+        "web_nfkc_same_pos_and_proper_tokens": 68,
+        "web_nfkc_same_pos_tokens": 68,
+        "web_nfkc_any_pos_tokens": 68,
+        "web_nfkc_same_key_forms": [
+          {
+            "lemma": "障害",
+            "tokens": 68
+          }
+        ],
+        "web_literal_exact_sentences": 51,
+        "web_literal_nfkc_sentences": 51
+      }
+    ]
+  }
+}

@@ -2,6 +2,8 @@
 
 The reference is the 2011 BCCWJ core, comprising 1,980 excerpts in six registers. Newspaper and government white-paper occurrences receive half weight. The other four registers receive full weight. [Reference and weighting](bccwj-and-benchmark.md)
 
+The subsequent [100,000-sentence study](bccwj-vocabulary-gaps-100k.md) checks words that occurred in many separate BCCWJ excerpts and had zero matches in a fresh web sample.
+
 ## Whole words in the retained sentences
 
 We used the same local MeCab 0.996 and UTF-8 IPADIC dictionary on the reconstructed BCCWJ text and two FineWeb2 selections. We counted content nouns, independent verbs and adjectives, and adverbs. A word is identified by its written base form, part of speech, and proper-noun status. Unknown words use the surface form. Inflections can therefore count together, while different spellings can remain separate. The comparison does not determine which pronunciation occurs.
@@ -32,6 +34,8 @@ A separate check covered 267,747 precision-selected sentences from 126,404 sourc
 | Whole katakana runs | 896 / 902 | 99.3% | 99.61% |
 
 The pairs can cross word boundaries. These measurements describe exposure to the original spelling before final duplicate removal. The two missing characters were 摑 and 鉉. BCCWJ uses 摑 in spellings of verbs that also occur in kana or with other kanji. [Glyph evidence](reference-glyph-gaps.md) · [Coverage measurement](../scripts/coverage_final.py)
+
+The stored pair counts in these twelve shards also give three occurrences of 容疑. The subsequent [100,000-sentence draw](bccwj-vocabulary-gaps-100k.md) had none.
 
 Comparing the same source groups in shards 0–2 isolates the effect of the final precision pass. It reduced 75,788 selected sentences to 66,657. Of the weighted reference occurrences in the table’s vocabulary, coverage changed from 97.65% to 97.16% for kanji pairs and from 98.87% to 98.41% for katakana runs. The lost forms in those shards included 閣僚 and パトロール. A small loss by total frequency can matter for a specific word.
 

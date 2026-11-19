@@ -6,7 +6,7 @@ The current deliverables are a local filter for Japanese web text and a represen
 
 - **Filter a document batch.** Supply Japanese documents as UTF-8 JSONL. The command returns the selected sentences with their source offsets and reports the number dropped at each stage. [Filter and input format](docs/select-documents.md)
 - **Read the representative sample.** Each reviewed example has the original Japanese, its neighboring fragments, the filter’s decision and a separate quality judgment. The reader retrieves only the relevant source groups and runs without model weights. [Sample, findings and reading instructions](docs/representative-filter-sample.md)
-- **Check vocabulary coverage.** Compare the retained sentences with the BCCWJ core by content word and by written form. The word comparison includes BCCWJ samples of the same size as a baseline. [Vocabulary coverage](docs/bccwj-word-coverage.md)
+- **Check vocabulary coverage.** See which BCCWJ words were missing from 100,000 retained sentences, and which apparent gaps have a spelling or tokenization explanation. The earlier comparisons include BCCWJ samples of the same size as a baseline. [100,000-sentence gap study](docs/bccwj-vocabulary-gaps-100k.md) · [Earlier vocabulary comparisons](docs/bccwj-word-coverage.md)
 
 ## Selection experiments
 

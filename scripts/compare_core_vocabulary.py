@@ -73,6 +73,7 @@ class Tokenizer:
         self.directory = directory
         self.ids = {}
         self.keys = []
+        self.known_base_counts = None  # Optional per-occurrence counts for dictionary base forms.
 
     def tokenize(self, lines):
         if any(any(c in text for c in "\r\n\0") for text in lines):
@@ -105,6 +106,8 @@ class Tokenizer:
                 token = len(self.keys)
                 self.ids[key] = token
                 self.keys.append(key)
+            if self.known_base_counts is not None and not fallback:
+                self.known_base_counts[token] += 1
             current.append(token)
         if len(sentences) != len(lines) or current or proc.stderr:
             raise ValueError("MeCab did not process one complete output per source sentence")
