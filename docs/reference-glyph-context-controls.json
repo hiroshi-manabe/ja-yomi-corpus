@@ -1,0 +1,161 @@
+{
+  "explicit_handle_expressions": [
+    "鉄瓶の鉉",
+    "鉄瓶用の鉉",
+    "土瓶の鉉",
+    "鍋の鉉",
+    "鉉（つる）",
+    "鉉(つる)",
+    "鉉【つる】",
+    "鉉（ツル）",
+    "鉉(ツル)",
+    "鉉【ツル】"
+  ],
+  "explicit_name_spellings": [
+    "武鉉",
+    "世鉉"
+  ],
+  "minimum_reference_samples": 5,
+  "notes": [
+    "A glyph occurrence has one pattern category. Document and site support can overlap among categories.",
+    "A vessel cue can refer to something else in the same selected center. Unclassified occurrences may have a vessel or name use."
+  ],
+  "q4_first_three": {
+    "coverage_plan": "08b6d5e33925a6e235530590600e9e5f576b79e6449825075cf59a321cb070e4",
+    "documents": 35789,
+    "glyphs": {
+      "摑": {
+        "any": {
+          "documents": 0,
+          "occurrences": 0,
+          "sites_capped_at_four": 0
+        },
+        "contexts": {
+          "specified_okurigana": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "unclassified": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          }
+        }
+      },
+      "鉉": {
+        "any": {
+          "documents": 1,
+          "occurrences": 1,
+          "sites_capped_at_four": 1
+        },
+        "contexts": {
+          "explicit_handle_expression": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "reference_given_name_spelling": {
+            "documents": 1,
+            "occurrences": 1,
+            "sites_capped_at_four": 1
+          },
+          "same_center_vessel_cue": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "unclassified": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          }
+        }
+      }
+    },
+    "ordered_logical_hashes_sha256": "b18c29988104a1616b693e843487d9eb67aab4fdc2846e86bdedd384ca50182c",
+    "policy": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "positive_shards_replayed": [
+      2
+    ],
+    "sentences": 75788,
+    "shards_checked": 3,
+    "verified_zero_shards_skipped": 2
+  },
+  "q4_glyph_occurrence_outcome_at_q5": {
+    "q5_fluency_flag": 1
+  },
+  "q5_first_twelve": {
+    "coverage_plan": "90d22e9c7ded437c8d4df106251b8be2eb7c2ac060858199133dfda968ef647e",
+    "documents": 126404,
+    "glyphs": {
+      "摑": {
+        "any": {
+          "documents": 0,
+          "occurrences": 0,
+          "sites_capped_at_four": 0
+        },
+        "contexts": {
+          "specified_okurigana": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "unclassified": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          }
+        }
+      },
+      "鉉": {
+        "any": {
+          "documents": 0,
+          "occurrences": 0,
+          "sites_capped_at_four": 0
+        },
+        "contexts": {
+          "explicit_handle_expression": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "reference_given_name_spelling": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "same_center_vessel_cue": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          },
+          "unclassified": {
+            "documents": 0,
+            "occurrences": 0,
+            "sites_capped_at_four": 0
+          }
+        }
+      }
+    },
+    "ordered_logical_hashes_sha256": "a2ffb180526a584cd97654e738a7bf72ca8c26c5cb38203f0be91fb8f8f75bc7",
+    "policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+    "positive_shards_replayed": [],
+    "sentences": 267747,
+    "shards_checked": 12,
+    "verified_zero_shards_skipped": 12
+  },
+  "same_center_vessel_cues": [
+    "鉄瓶",
+    "土瓶",
+    "薬缶",
+    "やかん",
+    "ヤカン",
+    "茶釜",
+    "釜",
+    "鍋"
+  ],
+  "scope": "two_checked_partial_inventories",
+  "source": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "specified_okurigana": "摑(?:ま|み|む|め|も|ん)"
+}
