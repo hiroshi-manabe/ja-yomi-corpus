@@ -10,7 +10,7 @@ import struct
 import tempfile
 from collections import defaultdict
 from contextlib import ExitStack, closing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import selection_manifest as manifest
@@ -23,6 +23,8 @@ SEED = 2026111947
 # Preserve that selection identity for existing outputs and unconditional replays.
 LEGACY_IMPLEMENTATION_SHA256 = 'ee1098c90ebc179a328fb819386096deeb6b937c0fbd5f7b486cf6773629831b'
 BOUNDARY_IMPLEMENTATION_SHA256 = '95e0bea62f820d4ae426b86ad59fb3d281c0f1ee10be518794141ae9cf069f0f'
+LOCALITY_IMPLEMENTATION_SHA256 = '60c263a7720a0e767a5557b93bc2560d49d990f6d879020b404bb773f217a08f'
+REVIEWED_PRECISION_SHA256 = 'b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6'
 
 
 def _coordinate(entry):
@@ -217,6 +219,45 @@ def _fingerprint(value):
     return hashlib.sha256(manifest.canonical(value)).hexdigest()
 
 
+def _reviewed_targets(evidence, policy):
+    """Index exact occurrence commitments by surface, validating the public evidence."""
+    def hex_digest(value, length):
+        return isinstance(value, str) and re.fullmatch(f'[0-9a-f]{{{length}}}', value) is not None
+
+    if (not isinstance(evidence, dict)
+            or set(evidence) != {'format', 'source_revision', 'precision_policy_sha256', 'review_frame_sha256', 'entries'}
+            or evidence['format'] != 'ja-yomi-reviewed-occurrence-omissions-v1'
+            or evidence['source_revision'] != source.REVISION
+            or not evidence['precision_policy_sha256'] == policy == REVIEWED_PRECISION_SHA256
+            or not hex_digest(evidence['review_frame_sha256'], 64)
+            or not isinstance(evidence['entries'], list) or not evidence['entries']):
+        raise ValueError('Invalid reviewed omission evidence or precision ancestry')
+    targets = defaultdict(set)
+    seen = set()
+    for item in evidence['entries']:
+        if (not isinstance(item, dict) or set(item) != {'surface_blake2b128', 'sentence_id_sha256', 'reason'}
+                or item['reason'] != 'malformed' or not hex_digest(item['surface_blake2b128'], 32)
+                or not hex_digest(item['sentence_id_sha256'], 64) or item['sentence_id_sha256'] in seen):
+            raise ValueError('Invalid or duplicate reviewed occurrence commitment')
+        seen.add(item['sentence_id_sha256'])
+        targets[bytes.fromhex(item['surface_blake2b128'])].add(item['sentence_id_sha256'])
+    return dict(targets)
+
+
+def _omit_reviewed(entries, targets, seen, shard):
+    removed = set()
+    for entry in entries:
+        ids = targets.get(entry.digest)
+        if ids:
+            identity = hashlib.sha256(entry.sentence_id.encode('utf-8')).hexdigest()
+            if identity in ids:
+                if identity in seen:
+                    raise ValueError('A reviewed omission matched multiple precision occurrences')
+                seen[identity] = shard
+                removed.add(entry)
+    return [entry for entry in entries if entry not in removed] if removed else entries
+
+
 def _check_boundary_proof(settings, base_inventory):
     import line_wrap_mask as masks
     proof = settings['pre_cap_line_wrap']
@@ -269,19 +310,25 @@ def _check_locality_proof(settings, base_inventory):
 
 
 def verify_pre_cap_binding(settings, base_inventory, *, final_inventory=None, assembly=None):
-    """Offline check of the two independently optional rules and their exact intersection."""
+    """Check the ordered pre-cap exclusions against the original and final inventories."""
     boundary_fields = {'pre_cap_line_wrap_sha256', 'line_wrap_excluded', 'q5_after_line_wrap'}
     locality_fields = {'pre_cap_locality_sha256', 'locality_gross_excluded', 'locality_boundary_overlap',
                        'locality_excluded', 'q5_after_pre_cap_filters'}
     boundary = settings.get('pre_cap_line_wrap')
     locality = settings.get('pre_cap_locality')
+    reviewed = settings.get('reviewed_omissions')
+    reviewed_fields = {'reviewed_omissions_sha256', 'reviewed_occurrences_excluded', 'q5_after_reviewed_omissions'}
+    reviewed_policy_fields = {'reviewed_omissions', 'reviewed_omissions_sha256', 'reviewed_omissions_by_shard'}
+    if reviewed is None and (reviewed_policy_fields.intersection(settings)
+                             or (assembly is not None and reviewed_fields.intersection(assembly))):
+        raise ValueError('Unexpected reviewed omission totals without evidence')
     if boundary is None and ('pre_cap_line_wrap' in settings
                              or (assembly is not None and boundary_fields.intersection(assembly))):
         raise ValueError('Unexpected line-wrap totals without a matching policy')
     if locality is None and ('pre_cap_locality' in settings or 'pre_cap_locality_overlap_by_shard' in settings
                              or (assembly is not None and locality_fields.intersection(assembly))):
         raise ValueError('Unexpected locality evidence without a matching policy')
-    if boundary is None and locality is None:
+    if boundary is None and locality is None and reviewed is None:
         if assembly is not None and 'eligible_with_supplements' in assembly:
             raise ValueError('Unexpected pre-cap total without a matching policy')
         return
@@ -291,6 +338,19 @@ def verify_pre_cap_binding(settings, base_inventory, *, final_inventory=None, as
     if locality is not None:
         _check_locality_proof(settings, base_inventory)
     inputs = base_inventory['shards']
+    reviewed_counts = [0] * len(inputs)
+    if reviewed is not None:
+        _reviewed_targets(reviewed, settings.get('base_policy'))
+        reviewed_counts = settings.get('reviewed_omissions_by_shard')
+        if (settings.get('method') != 'limit_identical_surfaces'
+                or not settings.get('source') == base_inventory.get('revision') == source.REVISION
+                or settings['base_policy'] != base_inventory.get('policy_sha256')
+                or settings.get('base_inventory_sha256') != _fingerprint(base_inventory)
+                or settings.get('reviewed_omissions_sha256') != _fingerprint(reviewed)
+                or type(reviewed_counts) is not list or len(reviewed_counts) != len(inputs)
+                or any(type(value) is not int or value < 0 for value in reviewed_counts)
+                or sum(reviewed_counts) != len(reviewed['entries'])):
+            raise ValueError('Reviewed omission fingerprint, ancestry or shard counts differ')
     overlap_by_shard = settings.get('pre_cap_locality_overlap_by_shard') if locality is not None else [0] * len(inputs)
     if type(overlap_by_shard) is not list or len(overlap_by_shard) != len(inputs):
         raise ValueError('One overlap count is required in original Q5 shard order')
@@ -301,7 +361,10 @@ def verify_pre_cap_binding(settings, base_inventory, *, final_inventory=None, as
         overlap = overlap_by_shard[n]
         if type(overlap) is not int or not max(0, wrapped + matched - q5['sentences']) <= overlap <= min(wrapped, matched):
             raise ValueError('Impossible overlap between pre-cap exclusions in a Q5 shard')
-        remaining.append(q5['sentences'] - wrapped - matched + overlap)
+        eligible_in_shard = q5['sentences'] - wrapped - matched + overlap
+        if reviewed is not None and (q5['number'] != n or reviewed_counts[n] > eligible_in_shard):
+            raise ValueError('Reviewed omissions exceed available precision occurrences')
+        remaining.append(eligible_in_shard - reviewed_counts[n])
     survivors = sum(remaining)
     policy_sha = _fingerprint(settings)
     positive_shard_growth = 0
@@ -330,9 +393,13 @@ def verify_pre_cap_binding(settings, base_inventory, *, final_inventory=None, as
         gross = locality['matched_occurrences']
         overlap = sum(overlap_by_shard)
         counts.update(locality_gross_excluded=gross, locality_boundary_overlap=overlap,
-                      locality_excluded=gross-overlap, q5_after_pre_cap_filters=survivors)
+                      locality_excluded=gross-overlap, q5_after_pre_cap_filters=survivors + sum(reviewed_counts))
         if assembly.get('pre_cap_locality_sha256') != _fingerprint(locality):
             raise ValueError('Assembly cites a different locality proof')
+    if reviewed is not None:
+        counts.update(reviewed_occurrences_excluded=sum(reviewed_counts), q5_after_reviewed_omissions=survivors)
+        if assembly.get('reviewed_omissions_sha256') != settings['reviewed_omissions_sha256']:
+            raise ValueError('Assembly cites different reviewed omission evidence')
     count_keys = set(counts) | {'eligible_with_supplements', 'supplemental_entries', 'copies_omitted', 'sentences'}
     if any(type(assembly.get(k)) is not int or assembly[k] < 0 for k in count_keys):
         raise ValueError('Missing or invalid pre-cap assembly count')
@@ -357,10 +424,17 @@ class PreCapFilters:
     boundary: dict | None
     locality_directory: Path | None
     locality: dict | None
+    reviewed_targets: dict | None = None
 
 
-def _assembly_groups(base, policy, shard, additions, filters, overlaps):
-    """Give both masks the original Q5 group. Apply boundary then net locality before additions."""
+@dataclass
+class FilterMatches:
+    locality_overlaps: list = field(default_factory=list)
+    reviewed_shards: dict = field(default_factory=dict)
+
+
+def _assembly_groups(base, policy, shard, additions, filters, matches):
+    """Apply verified masks in Q5 order, then exact reviewed occurrences, then approved additions."""
     with ExitStack() as stack:
         original = stack.enter_context(manifest.ShardManifest(base, shard, policy, readonly=True))
         boundary = locality = None
@@ -392,6 +466,8 @@ def _assembly_groups(base, policy, shard, additions, filters, overlaps):
                     after = [e for e in kept if e not in hits]
                     overlap += len(hits) - (len(kept) - len(after))
                     kept = after
+            if filters.reviewed_targets:
+                kept = _omit_reviewed(kept, filters.reviewed_targets, matches.reviewed_shards, shard.number)
             extra = additions.get((shard.number, group.number), ())
             if extra and len(kept) != len(entries):
                 dropped = {_coordinate(e) for e in entries} - {_coordinate(e) for e in kept}
@@ -406,10 +482,10 @@ def _assembly_groups(base, policy, shard, additions, filters, overlaps):
         if locality is not None:
             if (upstream, matched) != (locality.receipt['scanned_occurrences'], locality.receipt['matched_occurrences']):
                 raise ValueError('Observed locality totals disagree with the verified shard receipt')
-            overlaps.append(overlap)
+            matches.locality_overlaps.append(overlap)
 
 
-def _index_repetitions(base, policy, additions, scratch, db, limit, seed, filters, overlaps):
+def _index_repetitions(base, policy, additions, scratch, db, limit, seed, filters, matches):
     # A bucket contains coordinates and digests only. Its size does not depend on available RAM.
     paths = [scratch / f'{i:02x}.bin' for i in range(256)]
     protected = defaultdict(set)
@@ -419,12 +495,14 @@ def _index_repetitions(base, policy, additions, scratch, db, limit, seed, filter
     with ExitStack() as files:
         handles = {}
         for s in source.shards():
-            for group, entries, _ in _assembly_groups(base, policy, s, additions, filters, overlaps):
+            for group, entries, _ in _assembly_groups(base, policy, s, additions, filters, matches):
                 for e in manifest._ordered(group, entries):
                     bucket = e.digest[0]
                     if bucket not in handles:
                         handles[bucket] = files.enter_context(paths[bucket].open('wb'))
                     handles[bucket].write(PACK.pack(e.digest, *_coordinate(e)))
+    if filters.reviewed_targets and set(matches.reviewed_shards) != set().union(*filters.reviewed_targets.values()):
+        raise ValueError('A reviewed occurrence was missing from Q5 or already excluded by a pre-cap mask')
     db.execute('CREATE TABLE retained (digest BLOB PRIMARY KEY, coordinates TEXT NOT NULL) WITHOUT ROWID')
     unique = limited = omitted = indexed = 0
     for path in paths:
@@ -449,12 +527,12 @@ def _index_repetitions(base, policy, additions, scratch, db, limit, seed, filter
                      line_wrap_excluded=filters.boundary['excluded'], q5_after_line_wrap=filters.boundary['remaining'])
     if filters.locality is not None:
         gross = filters.locality['matched_occurrences']
-        overlap = sum(overlaps)
+        overlap = sum(matches.locality_overlaps)
         after_boundary = stats.get('q5_after_line_wrap', filters.locality['scanned'])
         stats.update(pre_cap_locality_sha256=_fingerprint(filters.locality), locality_gross_excluded=gross,
                      locality_boundary_overlap=overlap, locality_excluded=gross-overlap,
                      q5_after_pre_cap_filters=after_boundary-gross+overlap)
-    if filters.boundary is not None or filters.locality is not None:
+    if filters.boundary is not None or filters.locality is not None or filters.reviewed_targets:
         stats['eligible_with_supplements'] = indexed
     return stats
 
@@ -471,7 +549,7 @@ def _allowed(db, entries):
 
 
 def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=None, model_directory=None,
-             line_wrap_mask=None, locality_mask=None):
+             line_wrap_mask=None, locality_mask=None, reviewed_omissions=None):
     if limit < 1:
         raise ValueError('Retain at least one occurrence of each eligible surface')
     if base.resolve() == destination.resolve() or (destination / 'freeze.json').exists():
@@ -491,9 +569,14 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
         import locality_mask as local_masks
         import tutoring_reuse
         locality_proof = local_masks.verify(locality_mask, base, policy, inventory)
-        implementation = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        implementation = LOCALITY_IMPLEMENTATION_SHA256
         locality_rules = tutoring_reuse.load_registry()
-    filters = PreCapFilters(line_wrap_mask, proof, locality_mask, locality_proof)
+    reviewed = targets = None
+    if reviewed_omissions is not None:
+        reviewed = json.loads(Path(reviewed_omissions).read_bytes())
+        targets = _reviewed_targets(reviewed, policy)
+        implementation = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    filters = PreCapFilters(line_wrap_mask, proof, locality_mask, locality_proof, targets)
     additions, evidence = _resolve_supplements(supplements, base, policy, model_directory=model_directory,
                                               boundary_flags=boundary_flags, locality_rules=locality_rules)
     supplement_groups = defaultdict(list)
@@ -509,6 +592,9 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
     if locality_proof is not None:
         recipe['pre_cap_locality'] = locality_proof
         _check_locality_proof(recipe, inventory)
+    if reviewed is not None:
+        recipe.update(reviewed_omissions=reviewed, reviewed_omissions_sha256=_fingerprint(reviewed))
+    has_pre_cap_exclusions = proof is not None or locality_proof is not None or reviewed is not None
     companion = None
     if external is not None:
         import external_selection
@@ -523,10 +609,20 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
     destination.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix='.span-counts-') as scratch:
         with closing(sqlite3.connect(Path(scratch)/'repetitions.sqlite')) as db:
-            overlaps = []
-            stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed, filters, overlaps)
+            matches = FilterMatches()
+            stats = _index_repetitions(base, policy, additions, Path(scratch), db, limit, seed, filters, matches)
             if locality_proof is not None:
-                recipe['pre_cap_locality_overlap_by_shard'] = overlaps
+                recipe['pre_cap_locality_overlap_by_shard'] = matches.locality_overlaps
+            if reviewed is not None:
+                by_shard = [0] * len(inventory['shards'])
+                for shard_number in matches.reviewed_shards.values():
+                    by_shard[shard_number] += 1
+                recipe['reviewed_omissions_by_shard'] = by_shard
+                after_masks = stats.get('q5_after_pre_cap_filters', stats.get('q5_after_line_wrap', inventory['sentences']))
+                stats.update(reviewed_omissions_sha256=recipe['reviewed_omissions_sha256'],
+                             reviewed_occurrences_excluded=len(matches.reviewed_shards),
+                             q5_after_reviewed_omissions=after_masks - len(matches.reviewed_shards))
+            if locality_proof is not None or reviewed is not None:
                 verify_pre_cap_binding(recipe, inventory)
             out_policy = manifest.initialize(destination, recipe)
             manifest._publish(destination / 'base-policy.json', manifest.canonical(settings) + b'\n')
@@ -534,18 +630,18 @@ def assemble(base, destination, *, limit, seed=SEED, supplements=None, external=
                 manifest._publish(destination / 'external-selection.json', manifest.canonical(companion) + b"\n")
             if additions:
                 manifest._publish(destination / 'supplements.json', manifest.canonical(evidence) + b'\n')
-            replay_overlaps = []
+            replay = FilterMatches()
             for shard in source.shards():
                 with manifest.ShardManifest(destination, shard, out_policy) as dst:
                     outside = []
-                    for group, entries, phase in _assembly_groups(base, policy, shard, additions, filters, replay_overlaps):
+                    for group, entries, phase in _assembly_groups(base, policy, shard, additions, filters, replay):
                         if phase == 'outside_frame' and not entries:
                             outside.append(group)
-                        elif proof is not None or locality_proof is not None or not dst.has_group(group, expected='assessed'):
+                        elif has_pre_cap_exclusions or not dst.has_group(group, expected='assessed'):
                             dst.write_group(group, _allowed(db, entries), visited_rows=group.rows)
                     dst.mark_outside_frame(outside)
-            if replay_overlaps != overlaps:
-                raise ValueError('Pre-cap overlap counts changed between the two assembly passes')
+            if replay != matches:
+                raise ValueError('Pre-cap matches changed between the two assembly passes')
     result = manifest.candidate_status(destination)
     result.update(stats, base_selections=inventory['sentences'], supplemental_entries=sum(map(len, additions.values())))
     verify_pre_cap_binding(recipe, inventory, assembly=result)
@@ -564,10 +660,11 @@ def main():
     parser.add_argument("--model-directory", type=Path, help="Local precision-model assets when required by the policy")
     parser.add_argument("--line-wrap-mask", type=Path, help="Complete verified Q5 boundary mask, applied before repetition limits")
     parser.add_argument("--locality-mask", type=Path, help="Verified Q5 ledger for the reviewed cross-location campaign")
+    parser.add_argument("--reviewed-omissions", type=Path, help="Exact reviewed Q5 occurrences to omit before the repetition cap")
     args = parser.parse_args()
     print(json.dumps(assemble(args.base, args.destination, limit=args.max_identical, seed=args.seed, supplements=args.supplements, external=args.external_selection,
                               model_directory=args.model_directory, line_wrap_mask=args.line_wrap_mask,
-                              locality_mask=args.locality_mask)))
+                              locality_mask=args.locality_mask, reviewed_omissions=args.reviewed_omissions)))
 
 
 if __name__ == '__main__':

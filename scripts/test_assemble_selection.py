@@ -159,6 +159,10 @@ class TestAssembly(unittest.TestCase):
                 target = self.root/mode
                 result = assemble.assemble(self.base,target,limit=2,supplements=extra,locality_mask=directory,**options)
                 recipe = json.loads((target/'policy.json').read_bytes())
+                # Exact policies of these two fixtures from the archived f74a103 assembler.
+                previous = {'both': 'bcb80359dbb8e10db491ccbbded490410ed19bba0ce6fc11c3ba14195334c04f',
+                            'locality': 'bcd177f135bc8626ee704115e45a1b75c7cbb9610d08c24b779f12e706751ba0'}
+                self.assertEqual(result['policy_sha256'], previous[mode])
                 expected_overlap = int(mode == 'both')
                 self.assertEqual(result['locality_gross_excluded'], 3)
                 self.assertEqual(result['locality_boundary_overlap'], expected_overlap)
@@ -187,6 +191,89 @@ class TestAssembly(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Invalid locality'):
                 assemble.assemble(self.base,self.root/'broken',limit=2,locality_mask=directory)
             self.assertFalse((self.root/'broken'/'policy.json').exists())
+
+    def omission_evidence(self, *entries):
+        return {'format': 'ja-yomi-reviewed-occurrence-omissions-v1', 'source_revision': source.REVISION,
+                'precision_policy_sha256': self.policy, 'review_frame_sha256': 'e'*64,
+                'entries': [{'surface_blake2b128': e.digest.hex(),
+                             'sentence_id_sha256': hashlib.sha256(e.sentence_id.encode()).hexdigest(),
+                             'reason': 'malformed'} for e in entries]}
+
+    def test_reviewed_occurrences_remove_only_exact_ids_after_both_masks(self):
+        import locality_mask as lm
+        original = self.selected(self.base, self.policy)
+        wrapped, locality, target = original[:3]
+        boundary, _ = self.mask_api({wrapped})
+        ledger, inventory = self.locality_ledger({wrapped, locality})
+        path = self.root/'reviewed.json'
+        evidence = self.omission_evidence(target)
+        path.write_bytes(manifest.canonical(evidence))
+        options = dict(limit=20, line_wrap_mask=self.root/'mask', locality_mask=ledger,
+                       supplements=self.approved(self.extra[:1]))
+        with (patch.dict('sys.modules', line_wrap_mask=boundary), patch.object(lm, 'PRECISION', self.policy),
+              patch.object(assemble, 'REVIEWED_PRECISION_SHA256', self.policy)):
+            control = assemble.assemble(self.base, self.dest, **options)
+            trial = self.root/'reviewed'
+            result = assemble.assemble(self.base, trial, reviewed_omissions=path, **options)
+            old = self.selected(self.dest, control['policy_sha256'])
+            self.assertIn(target, old)
+            self.assertEqual(self.selected(trial, result['policy_sha256']), [e for e in old if e != target])
+            self.assertGreater(sum(e.digest == target.digest for e in old), 1)
+            self.assertEqual((result['line_wrap_excluded'], result['locality_excluded'], result['q5_after_pre_cap_filters'],
+                              result['reviewed_occurrences_excluded'], result['q5_after_reviewed_omissions'],
+                              result['eligible_with_supplements'], result['sentences']), (1, 1, 6, 1, 5, 6, 6))
+            recipe = json.loads((trial/'policy.json').read_bytes())
+            self.assertEqual(recipe['reviewed_omissions'], evidence)
+            self.assertEqual(recipe['reviewed_omissions_by_shard'], [1, 0])
+            self.assertEqual(recipe['reviewed_omissions_sha256'], assemble._fingerprint(evidence))
+            final = manifest._inventory(trial, result['policy_sha256'], False)
+            assemble.verify_pre_cap_binding(recipe, inventory, final_inventory=final, assembly=result)
+            for key in ('reviewed_occurrences_excluded', 'q5_after_reviewed_omissions', 'eligible_with_supplements',
+                        'q5_after_pre_cap_filters'):
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'assembly counts'):
+                    assemble.verify_pre_cap_binding(recipe, inventory, final_inventory=final,
+                                                    assembly={**result, key:result[key]+1})
+            for wrong in ([0, 0], [False, 1], [1], [2, 0]):
+                with self.subTest(counts=wrong), self.assertRaisesRegex(ValueError, 'shard counts'):
+                    assemble.verify_pre_cap_binding({**recipe, 'reviewed_omissions_by_shard':wrong}, inventory)
+            for excluded in (wrapped, locality):
+                path.write_bytes(manifest.canonical(self.omission_evidence(excluded)))
+                with self.assertRaisesRegex(ValueError, 'already excluded'):
+                    assemble.assemble(self.base, self.root/'already-filtered', reviewed_omissions=path, **options)
+            path.write_bytes(manifest.canonical(evidence))
+            with self.assertRaisesRegex(ValueError, 'disagrees with a pre-cap exclusion'):
+                assemble.assemble(self.base, self.root/'collision', reviewed_omissions=path,
+                                  **{**options, 'supplements':self.approved([target])})
+
+    def test_reviewed_occurrence_evidence_rejects_missing_duplicate_or_different_ancestry(self):
+        entry = self.selected(self.base, self.policy)[0]
+        evidence = self.omission_evidence(entry)
+        path = self.root/'reviewed.json'
+        with patch.object(assemble, 'REVIEWED_PRECISION_SHA256', self.policy):
+            for edit in ({'source_revision':'0'*40}, {'precision_policy_sha256':'0'*64}, {'review_frame_sha256':'x'},
+                         {'entries':evidence['entries']*2}, {'entries':[]},
+                         {'entries':[{**evidence['entries'][0], 'reason':'spam'}]}):
+                with self.subTest(edit=edit), self.assertRaises(ValueError):
+                    assemble._reviewed_targets({**evidence, **edit}, self.policy)
+            for key, missing in [('sentence_id_sha256','1'*64), ('surface_blake2b128','0'*32)]:
+                path.write_bytes(manifest.canonical({**evidence, 'entries':[{**evidence['entries'][0], key:missing}]}))
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'missing from Q5'):
+                    assemble.assemble(self.base, self.dest, limit=2, reviewed_omissions=path)
+                self.assertFalse((self.dest/'policy.json').exists())
+
+    def test_reviewed_copy_does_not_use_a_cap_slot_or_displace_surviving_selected_contexts(self):
+        baseline = assemble.assemble(self.base, self.dest, limit=2)
+        omit, preserve = self.selected(self.dest, baseline['policy_sha256'])
+        path = self.root/'reviewed.json'
+        path.write_bytes(manifest.canonical(self.omission_evidence(omit)))
+        with patch.object(assemble, 'REVIEWED_PRECISION_SHA256', self.policy):
+            dest = self.root/'reviewed-cap'
+            result = assemble.assemble(self.base, dest, limit=2, reviewed_omissions=path)
+        selected = self.selected(dest, result['policy_sha256'])
+        self.assertIn(preserve, selected)
+        self.assertNotIn(omit, selected)
+        self.assertEqual(len(selected), 2)
+        self.assertEqual(result['copies_omitted']+1, baseline['copies_omitted'])
 
     def test_extra_on_template_page_retains_unmatched_question_but_rejects_registered_surface(self):
         import tutoring_reuse as reuse

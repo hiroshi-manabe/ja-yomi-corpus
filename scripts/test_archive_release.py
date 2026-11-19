@@ -274,6 +274,35 @@ class ReleaseTest(unittest.TestCase):
                 release.publish(final, [self.refined, self.base], wrangler="fake")
             self.assertFalse(self.calls)
 
+    def test_exact_reviewed_omissions_travel_with_release_and_reconcile_to_final_inventory(self):
+        import hashlib
+        import assemble_selection
+        omit = manifest.Entry.from_text(0, 0, 3, '雪だ。')
+        evidence = {'format': 'ja-yomi-reviewed-occurrence-omissions-v1', 'source_revision': source.REVISION,
+                    'precision_policy_sha256': self.refined_policy, 'review_frame_sha256': 'e'*64,
+                    'entries': [{'surface_blake2b128': omit.digest.hex(), 'reason': 'malformed',
+                                 'sentence_id_sha256': hashlib.sha256(omit.sentence_id.encode()).hexdigest()}]}
+        path = self.root/'reviewed.json'
+        path.write_bytes(manifest.canonical(evidence))
+        final = self.root/'omission-final'
+        with patch.object(assemble_selection, 'REVIEWED_PRECISION_SHA256', self.refined_policy):
+            stats = assemble_selection.assemble(self.refined, final, limit=3, reviewed_omissions=path)
+            policy = stats['policy_sha256']
+            inventory = manifest._inventory(final, policy, False)
+            self.assertEqual([s['sentences'] for s in inventory['shards']], [0, 1])
+            manifest.freeze(final, policy, review={**self.review, 'policy_sha256':policy,
+                                                   'inventory_sha256':release._id(inventory)})
+            receipt = release.publish(final, [self.refined, self.base], wrangler='fake')
+            recovered = self.root/'omission-restored'
+            release.restore(receipt['key'], recovered, wrangler='fake')
+            self.assertEqual(release._read(recovered/'policy.json')['reviewed_omissions'], evidence)
+            self.assertEqual(release._read(recovered/'assembly.json')['reviewed_omissions_sha256'], release._id(evidence))
+            self.metadata(final, 'assembly.json', dict(stats, reviewed_occurrences_excluded=0))
+            self.calls.clear()
+            with self.assertRaisesRegex(ValueError, 'assembly counts'):
+                release.publish(final, [self.refined, self.base], wrangler='fake')
+            self.assertFalse(self.calls)
+
     def test_four_work_two_filter_review_survives_workspace_loss(self):
         import copy
         from collections import Counter
