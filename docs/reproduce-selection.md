@@ -28,7 +28,8 @@ chapters="$work/code/c775fe3"
 matched="$work/code/5e923f0"
 publisher="$work/code/54420ff"
 coverage_code="$work/code/8afdb82"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff 8afdb82; do
+glyph_code="$work/code/7d19d86"
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff 8afdb82 7d19d86; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -105,6 +106,9 @@ Set `YOMI_BCCWJ_CORE` to the licensed 2011 `core_SUW.zip`. The production archiv
 ```bash
 "$py" -B "$coverage_code/scripts/coverage_final.py" "$final" --bccwj-core "${YOMI_BCCWJ_CORE:?Set the path to core_SUW.zip}" \
   --workers 7 --coalesce --checkpoints "$work/coverage-checkpoints" --output "$work/coverage.json"
+"$py" -B "$glyph_code/scripts/verify_reference_glyph_contexts.py" final "$final" \
+  --checkpoints "$work/coverage-checkpoints" --coverage-report "$work/coverage.json" \
+  --output "$work/reference-glyph-contexts.json"
 "$py" -B "$matched/scripts/compare_precision_coverage.py" "$polished" "$precise" \
   --output "$work/matched-coverage.json"
 "$py" -B "$release/scripts/site_concentration.py" \
@@ -122,7 +126,7 @@ The final story-passage check uses only the local inventory. It counts how many 
 
 The coverage pass also counts ten narrower expressions chosen after the contextual review of precision losses. They cover local finance and elections, character encoding and chip design, and film or literary criticism. Compare each spelling’s sentence, document and site support in the web and combined inventories. `セル・ライブラリ` and `セルライブラリ` have separate counts. These figures can identify terms needing investigation. The selections and the earlier equal-volume comparison retain their original rules. [Context and scope of the exploratory check](matched-precision-coverage.md)
 
-The reference vocabulary also tracks the single kanji 摑 and 鉉. Both were absent in the first twelve precision shards. For each, the final web and combined summaries give its occurrence, document and site counts under `reference_forms_in_fewer_than_four_sites` if support is below four sites. Absence from that list for a verified reference form means it reached at least four sites. A character count alone cannot distinguish 鉉 in a personal name from the common noun for a kettle handle. [Exact source spellings, reference uses and verified alternatives](reference-glyph-gaps.md)
+The final glyph report uses the verified coverage counts to revisit only the shards that contain 摑 or 鉉. It counts the forms of 摑 with common verb endings and distinguishes the two BCCWJ given-name spellings with 鉉 from explicit kettle-handle expressions such as `鉄瓶の鉉`. It also reports selected sentences with a less specific vessel cue and occurrences it could not classify. Check ambiguous uses in context after the blind review before concluding that the reading つる is missing. Web and external results are reported separately. In the three-shard positive control, a given-name occurrence dropped at the precision stage and returned when only its fluency check was disabled. [Control counts](reference-glyph-context-controls.json) · [Reference uses and attested alternatives](reference-glyph-gaps.md)
 
 After assembly and coverage checks, use the same source and mask arguments for the blind review and for replaying its saved verdicts. The two invocations below open the final review and verify the recorded ratings respectively. A canceled review can be repeated before writing the report.
 
