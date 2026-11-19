@@ -1,0 +1,80 @@
+{
+  "frame": {
+    "approved_web_evidence_sha256": "52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733",
+    "arms": {
+      "control": {
+        "drawn": 12,
+        "drawn_documents": 10,
+        "drawn_sites": 9,
+        "eligible_by_probe": {
+          "fiction": 3,
+          "public_affairs": 10,
+          "technical": 6
+        },
+        "eligible_coarse_sites": 13,
+        "eligible_documents": 16,
+        "eligible_occurrences": 19,
+        "marked_on_metadata_eligible_pages": 19
+      },
+      "loss": {
+        "drawn": 24,
+        "drawn_documents": 21,
+        "drawn_sites": 21,
+        "eligible_by_probe": {
+          "fiction": 9,
+          "public_affairs": 25,
+          "technical": 20
+        },
+        "eligible_coarse_sites": 38,
+        "eligible_documents": 40,
+        "eligible_occurrences": 52,
+        "groups_omitted_before_opening": 3,
+        "marked_on_metadata_eligible_pages": 56,
+        "withheld_by_display_check": 1,
+        "withheld_by_whole_page_checks": 3
+      }
+    },
+    "frame_sha256": "292160b6d857566f46a2b833cb0c4371dd098cd768cdd7097692dba69443084e",
+    "historical_rows_sha256": "dd65a39155e6bcfd72f89f193020ef424b696f6988a15af3ffd79ae895a25a6c",
+    "ordered_blind_panel_sha256": [
+      "8d4e9017d51dd5e813e8d2de6eca958ee847f507f081b4da0f38ca2792cc316b",
+      "cbf95cf9e80779e6e7f567204e44ea9721a857d6b99136a99576c3f912614917"
+    ],
+    "original_unique_loss_occurrences": 67,
+    "sampler_sha256": "1b0da43c6866d96f8745b49e267e5ab03cd3743debdecb9fe03f0eac685983c2",
+    "sampling_seed": 20261120041,
+    "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+  },
+  "ratings": {
+    "control": {
+      "one_usable": 0,
+      "reader_verdict_counts": [
+        {
+          "usable": 12
+        },
+        {
+          "usable": 12
+        }
+      ],
+      "same_verdict": 12,
+      "two_usable": 12,
+      "zero_usable": 0
+    },
+    "loss": {
+      "one_usable": 0,
+      "reader_verdict_counts": [
+        {
+          "malformed": 1,
+          "usable": 23
+        },
+        {
+          "uncertain": 1,
+          "usable": 23
+        }
+      ],
+      "same_verdict": 23,
+      "two_usable": 23,
+      "zero_usable": 1
+    }
+  }
+}
