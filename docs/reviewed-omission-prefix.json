@@ -1,0 +1,44 @@
+{
+  "approved_supplements_sha256": "52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733",
+  "assembly_implementation_sha256": "10028c3db355e279f8a509802ed6ea10d9b7df5f4e7d9b7fe8322e0bb7a8cce5",
+  "assessed_groups": 264,
+  "boundary_excluded": 121,
+  "cap": 3,
+  "comparison": {
+    "after": {
+      "copies_omitted": 353,
+      "distinct_surfaces": 132236,
+      "eligible_with_supplements": 133119,
+      "ordered_membership_sha256": "704e1e931b24b922b072110f72eeb56a00589109ef2e76887791cb35cd86f39b",
+      "post_cap_occurrences": 132766,
+      "surfaces_limited": 67
+    },
+    "approved_web_additions_preserved_in_both": 32,
+    "before": {
+      "copies_omitted": 353,
+      "distinct_surfaces": 132238,
+      "eligible_with_supplements": 133121,
+      "ordered_membership_sha256": "c9eb8dd5fa69a3f477d5a3e7e43ff23f8ca0f9e3b82b16148f0c3e9066797f14",
+      "post_cap_occurrences": 132768,
+      "surfaces_limited": 67
+    },
+    "old_post_cap_occurrences_with_either_signed_surface": 2,
+    "other_additions_or_removals": 0,
+    "other_preflight_controls_in_new_output": 33,
+    "other_preflight_controls_in_old_output": 33,
+    "preflight_q5_draw": 36,
+    "signed_removals": 2,
+    "two_pass_observations_equal": true
+  },
+  "locality_shortlist_including_reserved": 0,
+  "locality_surface_index_sha256": "2ffdf5e0aa2e74153bc609db7bacd68479fad507f8882552a1a5badeb487434e",
+  "precision_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "prefix_shards": 6,
+  "q5_logical_shards_sha256": "e8828ec3cab2f61dd9d56d77bdb63fa048d79448c3864a05acda066583fa9749",
+  "q5_occurrences": 133210,
+  "reviewed_omissions_sha256": "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049",
+  "scope": "Two complete native index/selection passes per arm, cap within the fixed six-shard prefix",
+  "seed": 2026111947,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "verified_boundary_receipts_sha256": "9f03bcb79de00debd0c8e1cf5f8715bfe68187bba908c859f0b1b97c438e7e51"
+}
