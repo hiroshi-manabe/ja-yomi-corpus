@@ -1,0 +1,66 @@
+"""Render verified Japanese sample records for local reading."""
+
+from collections import Counter
+import html
+from pathlib import Path
+import re
+
+from selection_manifest import _publish
+
+
+STAGES = {
+    "retained": "Retained",
+    "passage_quality": "Dropped by the passage rules",
+    "downstream_quality": "Dropped by later quality checks",
+    "capacity": "Left out by a sampling limit",
+}
+VERDICTS = {
+    "usable": "Usable",
+    "spam": "Spam",
+    "boundary": "Broken sentence boundary",
+    "interface": "Page interface",
+    "non_sentence": "Sentence fragment or non-sentence",
+    "malformed": "Malformed wording",
+    "encoding": "Encoding damage",
+    "uncertain": "Uncertain",
+}
+
+
+def literal(text):
+    """Keep web text from becoming links, markup or headings in the sample."""
+    return re.sub(r"([\\`*_{}\[\]()#!|~])", r"\\\1", html.escape(" ".join(text.splitlines()), quote=False))
+
+
+def write_markdown(sample, output_path):
+    examples = sample["examples"]
+    counts = Counter(e["stage"] for e in examples)
+    if set(counts) - STAGES.keys():
+        raise ValueError("Unexpected filter decision in the sample")
+    lines = [
+        "# Japanese sentence-filter sample",
+        "",
+        "Each example shows the original Japanese sentence with its available neighbors. "
+        "The filter decision and the reviewer’s judgment are recorded separately. "
+        "The number drawn from each group was set in advance.",
+        "",
+        "| Filter decision | Examples | Judged usable |",
+        "| --- | ---: | ---: |",
+    ]
+    for stage, label in STAGES.items():
+        usable = sum(e["stage"] == stage and e["quality"] == "usable" for e in examples)
+        lines.append(f"| {label} | {counts[stage]} | {usable} |")
+    for stage, label in STAGES.items():
+        if not counts[stage]:
+            continue
+        lines.extend(["", f"## {label}", ""])
+        for item in examples:
+            if item["stage"] != stage:
+                continue
+            quality = VERDICTS[item["quality"]]
+            host = literal(item["source_host"])
+            lines.extend([f"### {literal(str(item['example_id']))} · {host}", ""])
+            for key, name in (("previous", "Before"), ("text", "Sentence"), ("next", "After")):
+                content = literal(item[key]) or "—"
+                lines.append(f"- **{name}**　{content}")
+            lines.extend(["", f"Reviewer’s judgment　**{quality}**", ""])
+    _publish(Path(output_path), ("\n".join(lines).rstrip() + "\n").encode("utf-8"))

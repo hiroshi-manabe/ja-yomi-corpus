@@ -1,12 +1,10 @@
 # Goal for sentence selection
 
-Build a reproducible selection of complete, naturally written Japanese sentences for reading annotation from FineWeb2 Japanese and, where coverage needs it, supplementary sources. Prioritize clear sentence boundaries and low levels of spam and extraction noise. Preserve the range of genres, topics, and written forms that matter for reading, including dialogue, informal writing, and specialist vocabulary. Retaining a few percent of FineWeb2 Japanese is sufficient if these kinds of writing remain represented across independent sources.
+Deliver a reproducible filter for naturally written Japanese and a representative sample of what it keeps and drops. Apply it to a bounded draw from FineWeb2 Japanese. Prioritize complete sentences with intact boundaries and little spam or extraction noise. Include dialogue, informal writing and specialist vocabulary where the source supports them.
 
-Choose and test selection methods autonomously. Compare them on the same source material, then review fresh random samples of retained and rejected sentences in context. Check whether a genre or meaningful spelling disappears or becomes concentrated in very few independent sources. Where coverage falls, seek well-formed examples elsewhere in the corpus or in a suitable additional source.
+Compare candidate rules on the same source material. Review a fresh random sample of decisions in their original context. Check whether a rule disproportionately removes a genre or spelling, using the reweighted BCCWJ core and independent sites as references. Document important gaps and known alternatives.
 
-When time is limited, accept a smaller selection and keep the same standard for complete, usable sentences. Leave doubtful passages out. If fresh review finds recurring spam or broken sentences, identify the affected material, remove it and check the result. Once the retained sample meets the quality goal and the principal kinds of writing remain represented, finish this edition and record any remaining gaps. A rare spelling alone is a reason to investigate, and its scarcity can be documented at freeze.
-
-Freeze the sentence list before reading annotation. Record the source versions, selected sentence identifiers and selection procedure, together with the observed quality, coverage and any remaining gaps.
+When time or cost is limited, reduce the number of documents and leave doubtful passages out. Keep the quality standard for retained sentences. Use the existing local models for this edition. Record the algorithm, source version, draw, reviewed outcomes and remaining gaps. Fix the sample before assigning readings. The full-inventory run is an earlier experiment.
 
 ## How to judge a proposed rule
 
