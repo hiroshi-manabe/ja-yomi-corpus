@@ -1,0 +1,79 @@
+{
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "parent_crawl_study_sha256": "216c6600b63594e6fe96a5632ef0838663915f7629c07931a530d37992af6589",
+  "scope": "All regular production groups whose footer endpoints and null count certified 2014 or 2015. Mixed-year groups may contain additional pages.",
+  "projected_columns": [
+    "date"
+  ],
+  "policies": {
+    "guarded": "0ba57edd3cd41e23d5c22c6afd62268532e8c952ed8ded0c1aa961cca3343d81",
+    "polished": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "precision": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6"
+  },
+  "precision_scope": "groups within first 45 shards only",
+  "original_geometry_ordered_dates_memberships_and_committed_shards_sha256": "1c032d5bdb399627ac44eb048553ba061979ab97a6ccdc7f3d55c4a9cb93329a",
+  "years": {
+    "2014": {
+      "original_groups": 4,
+      "original_shards": 3,
+      "original_pages": 4000,
+      "stages": {
+        "guarded": {
+          "assessed_groups": 4,
+          "assessed_source_pages": 4000,
+          "contributing_groups": 4,
+          "contributing_shards": 3,
+          "contributing_pages": 1434,
+          "sentences": 3289
+        },
+        "polished": {
+          "assessed_groups": 4,
+          "assessed_source_pages": 4000,
+          "contributing_groups": 4,
+          "contributing_shards": 3,
+          "contributing_pages": 1162,
+          "sentences": 2577
+        },
+        "precision": {
+          "assessed_groups": 4,
+          "assessed_source_pages": 4000,
+          "contributing_groups": 4,
+          "contributing_shards": 3,
+          "contributing_pages": 944,
+          "sentences": 2089
+        }
+      }
+    },
+    "2015": {
+      "original_groups": 1,
+      "original_shards": 1,
+      "original_pages": 1000,
+      "stages": {
+        "guarded": {
+          "assessed_groups": 1,
+          "assessed_source_pages": 1000,
+          "contributing_groups": 1,
+          "contributing_shards": 1,
+          "contributing_pages": 403,
+          "sentences": 961
+        },
+        "polished": {
+          "assessed_groups": 1,
+          "assessed_source_pages": 1000,
+          "contributing_groups": 1,
+          "contributing_shards": 1,
+          "contributing_pages": 316,
+          "sentences": 729
+        },
+        "precision": {
+          "assessed_groups": 1,
+          "assessed_source_pages": 1000,
+          "contributing_groups": 1,
+          "contributing_shards": 1,
+          "contributing_pages": 255,
+          "sentences": 594
+        }
+      }
+    }
+  }
+}
