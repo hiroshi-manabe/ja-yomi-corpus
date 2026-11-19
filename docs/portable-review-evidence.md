@@ -20,6 +20,8 @@ Four works by four authors receive a separate exhaustive literary review. Its fi
 
 ### Recover the reviewed reports from R2
 
+For the production policy with two individually reviewed omissions, packing and extracting the evidence also verify the historical review counts. The saved final audit keeps these counts outside the fresh random panels. [Review evidence and replay](precision-production-preflight.md)
+
 After [publishing the frozen selection](streaming-and-freeze.md#final-private-r2-release-and-recovery), read the key from its publication receipt and keep a copy with the project records. That key identifies the exact release even if a newer selection is published later.
 
 ```sh
