@@ -29,7 +29,8 @@ matched="$work/code/5e923f0"
 publisher="$work/code/54420ff"
 coverage_code="$work/code/8afdb82"
 glyph_code="$work/code/7d19d86"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff 8afdb82 7d19d86; do
+timecode="$work/code/b142730"
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff 8afdb82 7d19d86 b142730; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -114,6 +115,8 @@ Set `YOMI_BCCWJ_CORE` to the licensed 2011 `core_SUW.zip`. The production archiv
 "$py" -B "$release/scripts/site_concentration.py" \
   --selection guarded "$base" --selection polished "$polished" --selection precision "$precise" \
   --selection assembled "$final" --host-detail fc2.com --host-detail hatenablog.com --output "$work/sites-final.json"
+"$py" -B "$timecode/scripts/crawl_period_coverage.py" "$base" "$polished" "$precise" \
+  --assembled "$final" --workers 2 --output "$work/crawl-final.json"
 chapter_cache="$work/chapter-cache"
 "$py" -B "$chapters/scripts/chapter_frame.py" "$precise/policy.json" "$chapter_cache" \
   --workers 3 --output "$work/production-frame.json"
@@ -123,6 +126,10 @@ chapter_cache="$work/chapter-cache"
 ```
 
 The final story-passage check uses only the local inventory. It counts how many of eight Éverystar passages found in the current reader's story body and one independently reviewed Kakuyomu passage survived assembly. Record the counts for each publisher alongside the final inventory fingerprint. This small set can establish the presence of particular passages. Estimating the proportion of fiction requires broader sampling. [How story passages were identified](literary-publisher-body-coverage.md)
+
+The crawl-period comparison follows the same 175,000 source pages through each selection stage. For each capture year and Common Crawl campaign, compare the share of original pages, pages that contributed a sentence, and selected sentences. Separate tables for the first 45 shards and the remaining 130 show how well results from early in the run generalize. These dates measure when the crawler retrieved a page. The page may have been written much earlier. [Fields in the pinned FineWeb2 edition](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2/raw/af9c13333eb981300149d5ca60a8e9d659b276b9/README.md)
+
+All 71 campaigns observed among those 175,000 pages contributed polished sentences. Pages crawled in 2017 accounted for 25.47% of that sample and supplied 29.25% of the polished sentences. For 2022 the shares were 13.15% and 11.50%. The first 45 groups included only 37 campaigns. They missed 2013, 2016 and 2024, all of which were present in the other 130 groups. Even all 175 groups missed 2014 and 2015, although the regular production frame contains at least 4,000 and 1,000 pages from those years respectively. [Measured distributions and group counts](crawl-period-matched-first45.json)
 
 The coverage pass also counts ten narrower expressions chosen after the contextual review of precision losses. They cover local finance and elections, character encoding and chip design, and film or literary criticism. Compare each spelling’s sentence, document and site support in the web and combined inventories. `セル・ライブラリ` and `セルライブラリ` have separate counts. These figures can identify terms needing investigation. The selections and the earlier equal-volume comparison retain their original rules. [Context and scope of the exploratory check](matched-precision-coverage.md)
 
