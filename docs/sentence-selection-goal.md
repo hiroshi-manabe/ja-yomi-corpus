@@ -4,6 +4,8 @@ Build a reproducible selection of complete, naturally written Japanese sentences
 
 Choose and test selection methods autonomously. Compare them on the same source material, then review fresh random samples of retained and rejected sentences in context. Check whether a genre or meaningful spelling disappears or becomes concentrated in very few independent sources. Where coverage falls, seek well-formed examples elsewhere in the corpus or in a suitable additional source.
 
+When time is limited, accept a smaller selection and keep the same standard for complete, usable sentences. Leave doubtful passages out. If fresh review finds recurring spam or broken sentences, identify the affected material, remove it and check the result. Once the retained sample meets the quality goal and the principal kinds of writing remain represented, finish this edition and record any remaining gaps. A rare spelling alone is a reason to investigate, and its scarcity can be documented at freeze.
+
 Freeze the sentence list before reading annotation. Record the source versions, selected sentence identifiers and selection procedure, together with the observed quality, coverage and any remaining gaps.
 
 ## How to judge a proposed rule
