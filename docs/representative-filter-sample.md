@@ -6,6 +6,8 @@ The sample pairs the filter’s decision with a reviewer’s judgment of the Jap
 
 We drew 768 previously unreviewed pages from twelve parts of FineWeb2 Japanese. The filter kept 353 sentence occurrences on those pages. Of those, 340 were eligible for display after screening the surrounding text. We drew and reviewed 56 examples across four groups. One AI reviewer saw the Japanese in shuffled order with neighboring text and assigned a verdict before seeing the filter decision. The ratings concern the wording and sentence boundaries. Reading annotation has its own benchmark.
 
+Replaying the local filter on those same 768 complete pages counted **353 retained sentences out of 34,072 input fragments (1.04%)**. Input fragments include headings, menus and pieces split off by punctuation or a line break. **177 of the 768 pages (23.05%)** supplied at least one sentence. The initial passage checks passed 1,373 fragments (4.03%). The three-per-page limit then left 562, and subsequent quality checks reduced these to 353. These rates describe the sampled pages before screening excerpts for display.
+
 | Decision | Reviewed | Judged usable | What the review found |
 | --- | ---: | ---: | --- |
 | Retained | 32 | 29 | One detached continuation, one garbled product specification and one possible advertising template |
