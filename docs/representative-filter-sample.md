@@ -8,6 +8,10 @@ We drew 768 previously unreviewed pages from twelve parts of FineWeb2 Japanese. 
 
 Replaying the local filter on those same 768 complete pages counted **353 retained sentences out of 34,072 input fragments (1.04%)**. Input fragments include headings, menus and pieces split off by punctuation or a line break. **177 of the 768 pages (23.05%)** supplied at least one sentence. The initial passage checks passed 1,373 fragments (4.03%). The three-per-page limit then left 562, and subsequent quality checks reduced these to 353. These rates describe the sampled pages before screening excerpts for display.
 
+Across all **400,138,563** pages of the pinned Japanese snapshot, a planning estimate is **about 195 million sentence occurrences before corpus-wide duplicate removal**. We scaled the saved counts in each shard by its total pages divided by its sampled pages. In the first 105 shards, 2,255,506 occurrences survived precision and line-break checks out of 2,551,498 polished occurrences. These shards project to 142.3 million. The remaining 70 project to 59.5 million at the polished stage. Assuming the same subsequent survival rate for those shards adds 52.6 million. The estimate includes the three-per-page limit. A simpler cross-check using 353 sentences per 768 pages gives 184 million. [Source population and sampled inventory](guarded-polished-frame.json)
+
+The final count also depends on how often identical sentences recur across the whole dataset. In a six-shard trial the three-copy limit removed 353 of 133,119 eligible occurrences (0.27%). Its effect at full scale is unknown. [Six-shard duplicate counts](reviewed-omission-prefix.md)
+
 | Decision | Reviewed | Judged usable | What the review found |
 | --- | ---: | ---: | --- |
 | Retained | 32 | 29 | One detached continuation, one garbled product specification and one possible advertising template |
