@@ -20,6 +20,12 @@ def read(path):
     return json.loads(Path(path).read_bytes())
 
 
+def check_prior_omissions(selection, settings, context):
+    if "reviewed_omissions" in settings or "prior_reviewed_occurrence_omissions" in context:
+        import audit_reviewed_omissions
+        audit_reviewed_omissions.verify_portable(settings, read(selection/'assembly.json'), context)
+
+
 def check_panels(panels):
     panel_fields = {'drawn', 'distinct_documents', 'whole_draw_sha256', 'verdict_counts', 'aggregate_only', 'receipts'}
     for panel in panels.values():
@@ -65,6 +71,7 @@ def pack(selection, decision, reports):
     if not expected.issubset(context['panels']) or not context['audit_rule_hashes']:
         raise ValueError('Contextual review lacks its review pools or auditor identity')
     check_panels(context['panels'])
+    check_prior_omissions(selection, settings, context)
     if 'global_retained_draw' in context:
         draw = context['global_retained_draw']
         counts = ('total_occurrences', 'eligible_after_prior_review', 'excluded_by_prior_review', 'drawn')
@@ -118,6 +125,7 @@ def extract(selection, destination):
     reports = evidence.get('reports', {})
     if evidence.get('format') != FORMAT or set(reports) not in (set(FILES), set(FILES) | {MATCHED}):
         raise ValueError('This frozen review does not contain the portable report package')
+    check_prior_omissions(selection, read(selection/'policy.json'), reports[FILES[0]])
     destination.mkdir(parents=True, exist_ok=True)
     for name, data in reports.items():
         manifest._publish(destination/name, manifest.canonical(data) + b'\n')

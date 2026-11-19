@@ -483,8 +483,14 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
         raise ValueError('The boundary-screened final selection requires its precision input and verified line-wrap masks')
     if bool(locality_proof) != bool(locality_mask) or (locality_proof and not precision):
         raise ValueError('The locality-screened final selection requires its matching precision inventory and locality mask')
-    if locality_proof or boundary_proof:
+    prior_omissions = 'reviewed_omissions' in settings
+    if prior_omissions and not precision:
+        raise ValueError('Previously reviewed omissions require their original precision selection')
+    if locality_proof or boundary_proof or prior_omissions:
         original_inventory = manifest._inventory(precision, precision_hash, False)
+    if locality_proof or prior_omissions:
+        import assemble_selection
+        assemble_selection.verify_pre_cap_binding(settings, original_inventory, assembly=json.loads((final/'assembly.json').read_bytes()))
     boundary_omissions = set()
     if boundary_proof:
         import line_wrap_mask
@@ -492,10 +498,8 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
                                                             inventory=original_inventory)
     locality_omissions = set()
     if locality_proof:
-        import assemble_selection
         import audit_locality_selection
         import tutoring_reuse
-        assemble_selection.verify_pre_cap_binding(settings, original_inventory, assembly=json.loads((final/'assembly.json').read_bytes()))
         locality_rules = tutoring_reuse.load_registry()
         locality_omissions = audit_locality_selection.verified_omissions(locality_mask, precision, precision_hash, final,
                 locality_proof, boundary_omissions, settings['pre_cap_locality_overlap_by_shard'], inventory=original_inventory)
@@ -578,6 +582,13 @@ def replay(base,rules,records,geometry,*,final=None,pre_cap=None,stage_rules=Non
             Path(__file__).with_name('audit_precision_eligibility.py').read_bytes()).hexdigest()
     if final:
         historical = final_review_history(base, base_settings, settings, approvals)
+        if prior_omissions:
+            import audit_reviewed_omissions
+            meta[audit_reviewed_omissions.FIELD] = audit_reviewed_omissions.verify_live(
+                pre_cap, precision, final, settings, original_inventory, historical,
+                boundary_omissions | locality_omissions, approvals)
+            module = Path(audit_reviewed_omissions.__file__)
+            meta['audit_rule_hashes'][module.name] = hashlib.sha256(module.read_bytes()).hexdigest()
         meta['prior_source_rows_sha256'] = hashlib.sha256(manifest.canonical(sorted(historical))).hexdigest()
         if approvals:
             meta['prior_supplement_review'] = {'supplement_sha256': settings['supplement_sha256'],
