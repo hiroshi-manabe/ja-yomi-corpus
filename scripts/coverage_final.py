@@ -35,7 +35,9 @@ FORM_PROBES.update({f"long_form/{word}": re.compile(re.escape(word)) for word in
 # The matched study uses its originally declared probes in both the pilot and full run.
 MATCHED_FORM_PROBES = FORM_PROBES
 FOLLOW_UP_SPELLINGS = ("日本語入力", "かな入力", "ローマ字入力", "漢字変換", "デスクトップ",
-                       "プラグイン", "アドオン", "金融政策", "ラズパイ", "ラズベリーパイ", "Raspberry Pi")
+                       "プラグイン", "アドオン", "金融政策", "ラズパイ", "ラズベリーパイ", "Raspberry Pi",
+                       "地方交付税", "選挙権", "文字コード", "データベース監査", "半導体",
+                       "セル・ライブラリ", "セルライブラリ", "脚本", "映画祭", "時代考証")
 FORM_PROBES = {**MATCHED_FORM_PROBES, **{
     f"follow_up_spelling/{term}": re.compile(re.escape(term)) for term in FOLLOW_UP_SPELLINGS}}
 # Keep the matched-study vocabulary fixed. These later probes measure the selected surface ending.

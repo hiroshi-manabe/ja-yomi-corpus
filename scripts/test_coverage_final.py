@@ -53,6 +53,15 @@ class CoverageTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checkpoint"):
                 coverage.read_checkpoint(path,"reference","source-shard")
 
+    def test_narrow_terms_are_exact_and_separate_from_matched_probes(self):
+        terms = ("地方交付税", "選挙権", "文字コード", "データベース監査", "半導体",
+                 "セル・ライブラリ", "セルライブラリ", "脚本", "映画祭", "時代考証")
+        probes = {term: coverage.FORM_PROBES["follow_up_spelling/" + term] for term in terms}
+        for term in terms:
+            self.assertEqual([name for name, regex in probes.items() if regex.search(term)], [term])
+            self.assertNotIn("follow_up_spelling/" + term, coverage.MATCHED_FORM_PROBES)
+        self.assertFalse(any(regex.search("セル･ライブラリ") for regex in probes.values()))
+
     def test_capped_union_distinguishes_three_hosts_from_four(self):
         sites = {}
         coverage.merge_sites(sites,'a',['x','y'])
@@ -76,14 +85,14 @@ class CoverageTest(unittest.TestCase):
         table={"frequent":{k:[5,5.] for k in ('pair/日本','pair/六倍','pair/商品','pair/行政')}}
         works=[('a','https://www.aozora.gr.jp/1','日本でも六倍です。'),
                ('b','https://publisher.aozora.gr.jp/2','日本と六倍です。'),
-               ('c','https://slib.net/3','日本です。')]
+               ('c','https://slib.net/3','日本の映画祭です。')]
         resolved=[{"origin":"test","work_id":w,"source_url":url,"surface":text,"start":1,"end":1+len(text),
                    "paragraph":"行政にある対象外の記述。"} for w,url,text in works]
         companion={"fixture":"three selected centers"}
         settings={"external_selection_sha256":hashlib.sha256(manifest.canonical(companion)).hexdigest()}
         shard=source.Shard(0,0,'sample.parquet',100,2,1,8,'0'*64)
         group=source.Group(0,0,2)
-        texts=('日本の商品です。未選定部分には六倍や行政。','日本です。')
+        texts=('日本の商品です。未選定部分には六倍や行政。','日本の映画祭です。')
         urls=('https://news.aozora.gr.jp/1','https://site.example/2')
 
         class Reader:
@@ -122,6 +131,10 @@ class CoverageTest(unittest.TestCase):
             self.assertEqual(full['external']['selection_sha256'],settings['external_selection_sha256'])
             self.assertEqual(full['external']['contributing_works'],3)
             changes=full['external_form_and_probe_contributions']
+            festival = changes['probe/follow_up_spelling/映画祭']
+            self.assertEqual(festival['fineweb2'], {'occurrences':1, 'documents':1, 'sites_capped_at_four':1})
+            self.assertEqual(festival['external'], {'occurrences':1, 'documents':1, 'sites_capped_at_four':1})
+            self.assertEqual(festival['combined'], {'occurrences':2, 'documents':2, 'sites_capped_at_four':2})
             self.assertEqual(changes['pair/日本']['combined'],{'occurrences':5,'documents':5,'sites_capped_at_four':3})
             self.assertEqual(changes['pair/日本']['external']['sites_capped_at_four'],2)
             self.assertEqual(changes['pair/六倍']['combined'],{'occurrences':2,'documents':2,'sites_capped_at_four':1})
