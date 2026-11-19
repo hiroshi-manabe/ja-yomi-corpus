@@ -70,6 +70,8 @@ The precision collector needs a checked receipt connecting each completed shard 
 
 On 19 November 2026 we restored shards 0–47 from private R2 into an empty working directory. Their 32,276,480 bytes of coordinate data cover 1,056,441 selected occurrences from 2,086,000 assessed pages. The production worker accepted every restored shard with source and model access disabled. We then ran it on the next shard, interrupted it after the first group and restarted it in a fresh process. It skipped the saved group and committed the next one. The 450 and 396 resulting occurrences matched the uninterrupted production run exactly. The receipt supplies `recovery_index.key` and `recovery_index.sha256` for the restore commands below. [Verified private checkpoint and recovery key](precision-recovery-first48.json)
 
+A second restore from private R2 read all 96 shards of the next checkpoint, including 63,549,440 bytes of sentence-coordinate data. Across 4,150,000 assessed pages, all 2,070,925 selected occurrences matched the live inventory. The original worker accepted all 96 shards as complete with source and model access disabled. To recover this checkpoint, use the `recovery_index.key` and `recovery_index.sha256` from its receipt with the matching polished input described above. [96-shard recovery key and verification](precision-recovery-first96.json)
+
 To checkpoint a later prefix, run `archive_candidate.py` on the current precision directory, then run the commands below with the number of consecutive completed shards starting at zero. Revision `3aac3c3` contains the recovery tool. The checkpoint uploader downloads the index again and prints its object key and SHA-256. Save both for recovery.
 
 ```sh

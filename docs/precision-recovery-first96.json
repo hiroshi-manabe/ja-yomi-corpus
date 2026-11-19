@@ -1,0 +1,46 @@
+{
+  "scope": "Private mid-run checkpoint of the first 96 completed precision shards",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "required_polished_input": {
+    "inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+    "policy_sha256": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "sentences": 3497082
+  },
+  "recovery_index": {
+    "bucket": "ja-yomi-corpus",
+    "bytes": 107069,
+    "key": "checkpoints/precision-resume/b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6/first-096/d6b6860bce3a10910f4c2f43eb3cf34013061a20b7c5031dd20281c563664ab8/precision-first-096.json",
+    "sha256": "d6b6860bce3a10910f4c2f43eb3cf34013061a20b7c5031dd20281c563664ab8"
+  },
+  "private_aggregate_sha256": "3e3c81905a8aafe06e140eec592e63a12d0e5ced7bbe4789436aaa9e4acb95c3",
+  "native_restore": {
+    "assessed_groups": 4150,
+    "assessed_pages": 4150000,
+    "checked_utc": "2026-11-19T05:49:32.646229+00:00",
+    "downloaded_coordinate_shards_bytes": 63549440,
+    "downloaded_policy_bytes": 3578,
+    "format": "private-q5-independent-native-r2-restore/v1",
+    "groups": 261951,
+    "guarded_inventory_sha256": "d77e2321b0a6b221a5d7256531ed5e58d748987aea57fd836b8a8c93e2ab75ca",
+    "index_bytes": 107069,
+    "index_sha256": "d6b6860bce3a10910f4c2f43eb3cf34013061a20b7c5031dd20281c563664ab8",
+    "native_collect_shard_sha256": "c247111df815b54f7c5aaf15154438baafb7833b3fea09a6f1a87a8035ddaaca",
+    "native_commit": "47ee5f1a3ff2472ebc263a39a9d8b5b95a5d21e1",
+    "native_completed_shards": 96,
+    "native_source_or_model_calls": 0,
+    "ordered_q5_shard_digest_bytes_sha256": "d876e4247731096ba946e5731cfb21d3bea858935a40b48e063e7dfc2fd01a8f",
+    "polished_inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+    "precision_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+    "prefix_shards": 96,
+    "previous_048_exact_extension": true,
+    "previous_048_index_sha256": "b5683743cff7c88dd18efd24b1be9bfed55fe358beff4a6fa8423bef80f9039f",
+    "receipt_sha256": "920a13ac85694f9556e725bed4b55c6361b42021249d892337d14987e40e0d72",
+    "recovery_commit": "3aac3c361236a4e4033a09cb0fc57424e7af6634",
+    "restored_blocks_and_coordinates_equal_live": true,
+    "rows": 261951000,
+    "selected_occurrences": 2070925,
+    "temporary_restore_removed": true,
+    "wrangler_sha256": "d35986bcb0dc16bf6b9515fd2ba0d431b5705c80730702b764f0286a3b825414",
+    "wrangler_version": "4.164.0"
+  }
+}
