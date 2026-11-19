@@ -1,0 +1,731 @@
+{
+  "core_sha256": "3e36a37557d62b5ff1d8d2b5a68dfc6da0b805139f0be6591d1153b38b2aca51",
+  "mecab": {
+    "executable_version": "mecab of 0.996",
+    "name": "IPADIC",
+    "charset": "utf8",
+    "dictionary_words": 392126,
+    "files_sha256": {
+      "sys.dic": "13201c3e68ebc330dde1ad59d71b2f902bfb89d8b81d37f1fec701ae0c772538",
+      "unk.dic": "0fe65cbed6237cd0ef8a5eeab67015586a554484b86f1168cfa3edc041f4627a",
+      "matrix.bin": "ee44d7350cdcb680ebd699f83e121be1dc63310f8832d55bcb537a068177611a",
+      "char.bin": "81bba502ae48fa005a374819f15e44452eb68086a8b323ec20a044d514400832",
+      "dicrc": "add6bb131a75e69478961ea59712541ace3779f7c5daa4da80d281f097c9d4d1"
+    }
+  },
+  "core": {
+    "documents": 1980,
+    "sentences": 59432,
+    "content_tokens": 472056,
+    "weighted_content_tokens": 357261.0,
+    "surface_fallback_tokens": 12730,
+    "content_types": 41917,
+    "common_reference_docs": 991,
+    "baseline_pool_docs": 989,
+    "baseline_pool_sentences": 30675
+  },
+  "seed": 2026112101,
+  "control_draws": 12,
+  "samples": {
+    "retained_1000": {
+      "sha256": "734f2417d6137d6df62adf8284ebf589cbb76004b074f443c7a2bedf6e639559",
+      "sentences": 1000,
+      "surface_fallback_tokens": 512,
+      "vs_full_core": {
+        "reference_types": 41917,
+        "sample_types": 4557,
+        "matched_types": 3814,
+        "sample_tokens": 10464,
+        "reference_type_coverage": 0.090989,
+        "reference_token_coverage": 0.556242,
+        "sample_tokens_seen_in_reference": 0.91724,
+        "top_types_hit": {
+          "100": 97,
+          "500": 446,
+          "1000": 812,
+          "5000": 2213
+        }
+      },
+      "vs_full_core_excluding_proper_nouns": {
+        "reference_types": 32740,
+        "sample_types": 4228,
+        "matched_types": 3660,
+        "sample_tokens": 10025,
+        "reference_type_coverage": 0.11179,
+        "reference_token_coverage": 0.589096,
+        "sample_tokens_seen_in_reference": 0.933666,
+        "top_types_hit": {
+          "100": 96,
+          "500": 448,
+          "1000": 813,
+          "5000": 2243
+        }
+      },
+      "by_core_document_support": {
+        "1-1": {
+          "types": 21160,
+          "hit": 312
+        },
+        "2-4": {
+          "types": 11468,
+          "hit": 574
+        },
+        "5-19": {
+          "types": 6719,
+          "hit": 1317
+        },
+        "20-99": {
+          "types": 2282,
+          "hit": 1339
+        },
+        "100-1613": {
+          "types": 288,
+          "hit": 272
+        }
+      },
+      "frequent_unattested": [
+        {
+          "lemma": "整備",
+          "pos": "名詞",
+          "core_weighted_tokens": 345.5,
+          "core_documents": 96,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 10.1
+        },
+        {
+          "lemma": "障害",
+          "pos": "名詞",
+          "core_weighted_tokens": 303.5,
+          "core_documents": 71,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 8.9
+        },
+        {
+          "lemma": "実施",
+          "pos": "名詞",
+          "core_weighted_tokens": 299.0,
+          "core_documents": 132,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 8.8
+        },
+        {
+          "lemma": "黒",
+          "pos": "名詞",
+          "core_weighted_tokens": 243.0,
+          "core_documents": 30,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 7.1
+        },
+        {
+          "lemma": "防災",
+          "pos": "名詞",
+          "core_weighted_tokens": 216.0,
+          "core_documents": 18,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 6.3
+        },
+        {
+          "lemma": "災害",
+          "pos": "名詞",
+          "core_weighted_tokens": 213.5,
+          "core_documents": 29,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 6.3
+        },
+        {
+          "lemma": "白",
+          "pos": "名詞",
+          "core_weighted_tokens": 208.0,
+          "core_documents": 39,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 6.1
+        },
+        {
+          "lemma": "機関",
+          "pos": "名詞",
+          "core_weighted_tokens": 196.0,
+          "core_documents": 120,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 5.7
+        },
+        {
+          "lemma": "経営",
+          "pos": "名詞",
+          "core_weighted_tokens": 186.0,
+          "core_documents": 97,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 5.4
+        },
+        {
+          "lemma": "帰る",
+          "pos": "動詞",
+          "core_weighted_tokens": 157.5,
+          "core_documents": 128,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 4.6
+        },
+        {
+          "lemma": "医療",
+          "pos": "名詞",
+          "core_weighted_tokens": 156.5,
+          "core_documents": 62,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 4.6
+        },
+        {
+          "lemma": "最後",
+          "pos": "名詞",
+          "core_weighted_tokens": 156.0,
+          "core_documents": 124,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 4.6
+        },
+        {
+          "lemma": "責任",
+          "pos": "名詞",
+          "core_weighted_tokens": 149.5,
+          "core_documents": 105,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 4.4
+        },
+        {
+          "lemma": "決める",
+          "pos": "動詞",
+          "core_weighted_tokens": 149.0,
+          "core_documents": 144,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 4.4
+        },
+        {
+          "lemma": "指導",
+          "pos": "名詞",
+          "core_weighted_tokens": 146.0,
+          "core_documents": 91,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 4.3
+        }
+      ],
+      "frequent_less_than_half_expected": [
+        {
+          "lemma": "事業",
+          "pos": "名詞",
+          "core_weighted_tokens": 500.0,
+          "core_documents": 144,
+          "web_tokens": 4,
+          "web_expected_at_core_rate": 14.6
+        },
+        {
+          "lemma": "受ける",
+          "pos": "動詞",
+          "core_weighted_tokens": 355.0,
+          "core_documents": 284,
+          "web_tokens": 5,
+          "web_expected_at_core_rate": 10.4
+        }
+      ],
+      "vs_heldout_core": {
+        "reference_types": 28846,
+        "sample_types": 4557,
+        "matched_types": 3552,
+        "sample_tokens": 10464,
+        "reference_type_coverage": 0.123137,
+        "reference_token_coverage": 0.558122,
+        "sample_tokens_seen_in_reference": 0.886563,
+        "top_types_hit": {
+          "100": 96,
+          "500": 442,
+          "1000": 791,
+          "5000": 2166
+        }
+      },
+      "bccwj_control_vs_same_heldout_core": {
+        "equal_sentences": {
+          "sample_types": {
+            "min": 3905,
+            "median": 4060.5,
+            "max": 4238
+          },
+          "matched_types": {
+            "min": 3178,
+            "median": 3315.5,
+            "max": 3495
+          },
+          "sample_tokens": {
+            "min": 6997,
+            "median": 7384.0,
+            "max": 7976
+          },
+          "reference_type_coverage": {
+            "min": 0.110171,
+            "median": 0.114938,
+            "max": 0.121161
+          },
+          "reference_token_coverage": {
+            "min": 0.543542,
+            "median": 0.549885,
+            "max": 0.565713
+          },
+          "sample_tokens_seen_in_reference": {
+            "min": 0.883711,
+            "median": 0.8901155000000001,
+            "max": 0.900075
+          },
+          "top1000_hit": {
+            "min": 773,
+            "median": 791.5,
+            "max": 833
+          },
+          "contributing_source_samples": {
+            "min": 383,
+            "median": 414.0,
+            "max": 429
+          }
+        },
+        "equal_tokens": {
+          "sample_types": {
+            "min": 5102,
+            "median": 5189.0,
+            "max": 5300
+          },
+          "matched_types": {
+            "min": 4129,
+            "median": 4157.5,
+            "max": 4227
+          },
+          "sample_tokens": {
+            "min": 10464,
+            "median": 10464.0,
+            "max": 10464
+          },
+          "reference_type_coverage": {
+            "min": 0.143139,
+            "median": 0.1441275,
+            "max": 0.146537
+          },
+          "reference_token_coverage": {
+            "min": 0.600732,
+            "median": 0.6042665,
+            "max": 0.607707
+          },
+          "sample_tokens_seen_in_reference": {
+            "min": 0.880447,
+            "median": 0.8919630000000001,
+            "max": 0.897076
+          },
+          "top1000_hit": {
+            "min": 846,
+            "median": 867.0,
+            "max": 878
+          },
+          "contributing_source_samples": {
+            "min": 471,
+            "median": 484.5,
+            "max": 507
+          }
+        }
+      }
+    },
+    "distributed_11695": {
+      "sha256": "6bd151f36f70538bf148cb327d5dcd2ab41f5dd058de03a47f4e62fd71ab5950",
+      "sentences": 11695,
+      "surface_fallback_tokens": 4406,
+      "vs_full_core": {
+        "reference_types": 41917,
+        "sample_types": 19229,
+        "matched_types": 13518,
+        "sample_tokens": 106836,
+        "reference_type_coverage": 0.322494,
+        "reference_token_coverage": 0.814789,
+        "sample_tokens_seen_in_reference": 0.927347,
+        "top_types_hit": {
+          "100": 100,
+          "500": 494,
+          "1000": 978,
+          "5000": 4368
+        }
+      },
+      "vs_full_core_excluding_proper_nouns": {
+        "reference_types": 32740,
+        "sample_types": 17016,
+        "matched_types": 12571,
+        "sample_tokens": 102829,
+        "reference_type_coverage": 0.383965,
+        "reference_token_coverage": 0.850844,
+        "sample_tokens_seen_in_reference": 0.940134,
+        "top_types_hit": {
+          "100": 100,
+          "500": 495,
+          "1000": 984,
+          "5000": 4429
+        }
+      },
+      "by_core_document_support": {
+        "1-1": {
+          "types": 21160,
+          "hit": 2349
+        },
+        "2-4": {
+          "types": 11468,
+          "hit": 3886
+        },
+        "5-19": {
+          "types": 6719,
+          "hit": 4788
+        },
+        "20-99": {
+          "types": 2282,
+          "hit": 2207
+        },
+        "100-1613": {
+          "types": 288,
+          "hit": 288
+        }
+      },
+      "frequent_unattested": [
+        {
+          "lemma": "容疑",
+          "pos": "名詞",
+          "core_weighted_tokens": 119.0,
+          "core_documents": 39,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 35.6
+        },
+        {
+          "lemma": "文学",
+          "pos": "名詞",
+          "core_weighted_tokens": 116.5,
+          "core_documents": 23,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 34.8
+        },
+        {
+          "lemma": "ｊｐ",
+          "pos": "名詞",
+          "core_weighted_tokens": 111.0,
+          "core_documents": 83,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 33.2
+        },
+        {
+          "lemma": "逮捕",
+          "pos": "名詞",
+          "core_weighted_tokens": 98.0,
+          "core_documents": 45,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 29.3
+        },
+        {
+          "lemma": "４月",
+          "pos": "名詞",
+          "core_weighted_tokens": 88.5,
+          "core_documents": 83,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 26.5
+        },
+        {
+          "lemma": "ｃｏ",
+          "pos": "名詞",
+          "core_weighted_tokens": 88.5,
+          "core_documents": 66,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 26.5
+        },
+        {
+          "lemma": "入院",
+          "pos": "名詞",
+          "core_weighted_tokens": 81.0,
+          "core_documents": 31,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 24.2
+        },
+        {
+          "lemma": "党",
+          "pos": "名詞",
+          "core_weighted_tokens": 68.5,
+          "core_documents": 35,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 20.5
+        },
+        {
+          "lemma": "注",
+          "pos": "名詞",
+          "core_weighted_tokens": 67.0,
+          "core_documents": 39,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 20.0
+        },
+        {
+          "lemma": "失業",
+          "pos": "名詞",
+          "core_weighted_tokens": 62.0,
+          "core_documents": 15,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 18.5
+        },
+        {
+          "lemma": "合意",
+          "pos": "名詞",
+          "core_weighted_tokens": 60.5,
+          "core_documents": 46,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 18.1
+        },
+        {
+          "lemma": "理事",
+          "pos": "名詞",
+          "core_weighted_tokens": 59.0,
+          "core_documents": 47,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 17.6
+        },
+        {
+          "lemma": "ＣＤ",
+          "pos": "名詞",
+          "core_weighted_tokens": 57.5,
+          "core_documents": 38,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 17.2
+        },
+        {
+          "lemma": "判決",
+          "pos": "名詞",
+          "core_weighted_tokens": 55.5,
+          "core_documents": 22,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 16.6
+        },
+        {
+          "lemma": "三月",
+          "pos": "名詞",
+          "core_weighted_tokens": 55.0,
+          "core_documents": 49,
+          "web_tokens": 0,
+          "web_expected_at_core_rate": 16.4
+        }
+      ],
+      "frequent_less_than_half_expected": [
+        {
+          "lemma": "事業",
+          "pos": "名詞",
+          "core_weighted_tokens": 500.0,
+          "core_documents": 144,
+          "web_tokens": 48,
+          "web_expected_at_core_rate": 149.5
+        },
+        {
+          "lemma": "整備",
+          "pos": "名詞",
+          "core_weighted_tokens": 345.5,
+          "core_documents": 96,
+          "web_tokens": 18,
+          "web_expected_at_core_rate": 103.3
+        },
+        {
+          "lemma": "経済",
+          "pos": "名詞",
+          "core_weighted_tokens": 327.5,
+          "core_documents": 152,
+          "web_tokens": 26,
+          "web_expected_at_core_rate": 97.9
+        },
+        {
+          "lemma": "研究",
+          "pos": "名詞",
+          "core_weighted_tokens": 327.0,
+          "core_documents": 128,
+          "web_tokens": 28,
+          "web_expected_at_core_rate": 97.8
+        },
+        {
+          "lemma": "対策",
+          "pos": "名詞",
+          "core_weighted_tokens": 315.0,
+          "core_documents": 120,
+          "web_tokens": 47,
+          "web_expected_at_core_rate": 94.2
+        },
+        {
+          "lemma": "支援",
+          "pos": "名詞",
+          "core_weighted_tokens": 310.5,
+          "core_documents": 131,
+          "web_tokens": 29,
+          "web_expected_at_core_rate": 92.9
+        },
+        {
+          "lemma": "教える",
+          "pos": "動詞",
+          "core_weighted_tokens": 309.5,
+          "core_documents": 278,
+          "web_tokens": 41,
+          "web_expected_at_core_rate": 92.6
+        },
+        {
+          "lemma": "教育",
+          "pos": "名詞",
+          "core_weighted_tokens": 303.5,
+          "core_documents": 99,
+          "web_tokens": 43,
+          "web_expected_at_core_rate": 90.8
+        },
+        {
+          "lemma": "障害",
+          "pos": "名詞",
+          "core_weighted_tokens": 303.5,
+          "core_documents": 71,
+          "web_tokens": 6,
+          "web_expected_at_core_rate": 90.8
+        },
+        {
+          "lemma": "推進",
+          "pos": "名詞",
+          "core_weighted_tokens": 302.5,
+          "core_documents": 84,
+          "web_tokens": 11,
+          "web_expected_at_core_rate": 90.5
+        },
+        {
+          "lemma": "実施",
+          "pos": "名詞",
+          "core_weighted_tokens": 299.0,
+          "core_documents": 132,
+          "web_tokens": 19,
+          "web_expected_at_core_rate": 89.4
+        },
+        {
+          "lemma": "計画",
+          "pos": "名詞",
+          "core_weighted_tokens": 274.0,
+          "core_documents": 122,
+          "web_tokens": 29,
+          "web_expected_at_core_rate": 81.9
+        },
+        {
+          "lemma": "事件",
+          "pos": "名詞",
+          "core_weighted_tokens": 271.0,
+          "core_documents": 117,
+          "web_tokens": 8,
+          "web_expected_at_core_rate": 81.0
+        },
+        {
+          "lemma": "調査",
+          "pos": "名詞",
+          "core_weighted_tokens": 268.5,
+          "core_documents": 152,
+          "web_tokens": 25,
+          "web_expected_at_core_rate": 80.3
+        },
+        {
+          "lemma": "男",
+          "pos": "名詞",
+          "core_weighted_tokens": 265.5,
+          "core_documents": 127,
+          "web_tokens": 18,
+          "web_expected_at_core_rate": 79.4
+        }
+      ],
+      "vs_heldout_core": {
+        "reference_types": 28846,
+        "sample_types": 19229,
+        "matched_types": 11659,
+        "sample_tokens": 106836,
+        "reference_type_coverage": 0.404181,
+        "reference_token_coverage": 0.817641,
+        "sample_tokens_seen_in_reference": 0.897413,
+        "top_types_hit": {
+          "100": 100,
+          "500": 490,
+          "1000": 975,
+          "5000": 4291
+        }
+      },
+      "bccwj_control_vs_same_heldout_core": {
+        "equal_sentences": {
+          "sample_types": {
+            "min": 18413,
+            "median": 18545.5,
+            "max": 18759
+          },
+          "matched_types": {
+            "min": 12044,
+            "median": 12094.5,
+            "max": 12167
+          },
+          "sample_tokens": {
+            "min": 86680,
+            "median": 87252.5,
+            "max": 88443
+          },
+          "reference_type_coverage": {
+            "min": 0.417528,
+            "median": 0.419278,
+            "max": 0.421792
+          },
+          "reference_token_coverage": {
+            "min": 0.833101,
+            "median": 0.8341905000000001,
+            "max": 0.835507
+          },
+          "sample_tokens_seen_in_reference": {
+            "min": 0.88969,
+            "median": 0.8922805,
+            "max": 0.894382
+          },
+          "top1000_hit": {
+            "min": 980,
+            "median": 983.0,
+            "max": 987
+          },
+          "contributing_source_samples": {
+            "min": 942,
+            "median": 950.0,
+            "max": 957
+          }
+        },
+        "equal_tokens": {
+          "sample_types": {
+            "min": 20454,
+            "median": 20497.0,
+            "max": 20663
+          },
+          "matched_types": {
+            "min": 12938,
+            "median": 12981.5,
+            "max": 13064
+          },
+          "sample_tokens": {
+            "min": 106836,
+            "median": 106836.0,
+            "max": 106836
+          },
+          "reference_type_coverage": {
+            "min": 0.44852,
+            "median": 0.4500275,
+            "max": 0.452888
+          },
+          "reference_token_coverage": {
+            "min": 0.847193,
+            "median": 0.848117,
+            "max": 0.849696
+          },
+          "sample_tokens_seen_in_reference": {
+            "min": 0.891497,
+            "median": 0.8930745,
+            "max": 0.894942
+          },
+          "top1000_hit": {
+            "min": 982,
+            "median": 984.5,
+            "max": 987
+          },
+          "contributing_source_samples": {
+            "min": 957,
+            "median": 963.0,
+            "max": 968
+          }
+        }
+      }
+    }
+  }
+}
