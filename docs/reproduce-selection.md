@@ -30,7 +30,8 @@ publisher="$work/code/54420ff"
 coverage_code="$work/code/8afdb82"
 glyph_code="$work/code/7d19d86"
 timecode="$work/code/b142730"
-for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff 8afdb82 7d19d86 b142730; do
+early_years="$work/code/44f5418"
+for revision in 5d67c86 f0b91db 47ee5f1 5e923f0 ab55520 437eab3 f74a103 b55dd40 c775fe3 54420ff 8afdb82 7d19d86 b142730 44f5418; do
   mkdir -p "$work/code/$revision"
   git -C "$repo" archive "$revision" scripts docs | tar -x -C "$work/code/$revision"
 done
@@ -130,6 +131,15 @@ The final story-passage check uses only the local inventory. It counts how many 
 The crawl-period comparison follows the same 175,000 source pages through each selection stage. For each capture year and Common Crawl campaign, compare the share of original pages, pages that contributed a sentence, and selected sentences. Separate tables for the first 45 shards and the remaining 130 show how well results from early in the run generalize. These dates measure when the crawler retrieved a page. The page may have been written much earlier. [Fields in the pinned FineWeb2 edition](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2/raw/af9c13333eb981300149d5ca60a8e9d659b276b9/README.md)
 
 All 71 campaigns observed among those 175,000 pages contributed polished sentences. Pages crawled in 2017 accounted for 25.47% of that sample and supplied 29.25% of the polished sentences. For 2022 the shares were 13.15% and 11.50%. The first 45 groups included only 37 campaigns. They missed 2013, 2016 and 2024, all of which were present in the other 130 groups. Even all 175 groups missed 2014 and 2015, although the regular production frame contains at least 4,000 and 1,000 pages from those years respectively. [Measured distributions and group counts](crawl-period-matched-first45.json)
+
+Checking the original capture date on each of those 5,000 pages resolves the two apparent gaps. Precision retained **2,089 sentences from 944 pages** in four 2014 groups and **594 from 255 pages** in one 2015 group. The matched sample missed all five groups. Other groups span year boundaries and may contain more examples. Use the same five groups to check retention after assembly. [Dates, document counts and selection commitments](crawl-period-2014-2015.json)
+
+```bash
+"$py" -B "$early_years/scripts/rare_crawl_year_coverage.py" "$base" "$polished" "$precise" \
+  --assembled "$final" --output "$work/crawl-2014-2015-final.json"
+```
+
+If the capture-period or glyph findings inform acceptance, include their counts and the matching assembled-inventory fingerprint in the saved decision.
 
 The coverage pass also counts ten narrower expressions chosen after the contextual review of precision losses. They cover local finance and elections, character encoding and chip design, and film or literary criticism. Compare each spelling’s sentence, document and site support in the web and combined inventories. `セル・ライブラリ` and `セルライブラリ` have separate counts. These figures can identify terms needing investigation. The selections and the earlier equal-volume comparison retain their original rules. [Context and scope of the exploratory check](matched-precision-coverage.md)
 
