@@ -2,6 +2,10 @@
 
 Use the half-weight BCCWJ core to guide the mix of the whole web selection. Cleaning handles duplicate text, interface labels and sentence-boundary artifacts. Thinning can reduce the influence of perfectly readable but overrepresented web prose. For example, an ordinary product description still has a chance of selection. The decision depends on the other expressions in the passage and how well its kind of writing is represented.
 
+A later trial applied the same weighting to sentences that had already passed the production cleaning rules. It compared 30,295 eligible sentences with guided and equal-size random subsets across 60,000 source pages, including spellings that never appear in the BCCWJ sample. [Production comparison](production-lexical-thinning.md)
+
+A second trial restored sentences until every observed kanji pair, katakana run and tracked cue still appeared on at least four sites, or on all its original sites if it had fewer than four. That retained 28,468 of 30,295 sentences. The kanji-pair distribution moved closer to BCCWJ. On the broader reference vocabulary, the katakana distribution stayed close to that of the full selection. The production candidate keeps the larger pool. If a smaller annotation set is drawn from it, fix its sentence IDs before assigning readings and record the coverage of that particular set. [Site-support comparison and replay](restored-thinning-breadth.md)
+
 ## Katakana as a second signal
 
 In the same 384 web documents, the targeted cleaning rules left **17,121 occurrences of katakana runs**, compared with **17,284** before cleaning. All 5,368 distinct runs remained represented. The half-weight BCCWJ core contained **32,794 weighted occurrences**. Raw and filtered web shared 49 of their top 50 runs. Filtered web and BCCWJ shared 18.
