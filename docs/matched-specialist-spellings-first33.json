@@ -1,0 +1,310 @@
+{
+  "columns": [
+    "selected_centers_containing_spelling",
+    "source_documents",
+    "distinct_coarse_sites"
+  ],
+  "control_draws": 16,
+  "group_geometry_sha256": "7c5cc373be26b1e3e98e449c0f3e0175a5d309d0b11633efebbdad942c49202d",
+  "group_seed": 20261119730,
+  "groups": 33,
+  "held_pages_excluded_from_selected_arms": 0,
+  "matched_study_sha256": "292160b6d857566f46a2b833cb0c4371dd098cd768cdd7097692dba69443084e",
+  "ordered_control_members_sha256": "c5e3bfb374d6f376afeed7baa481c9c5822892edc2bd8fdeddfe73cb61d88353",
+  "original_markers_reproduced": 50,
+  "polished": {
+    "documents": 9068,
+    "sentences": 19108
+  },
+  "polished_policy": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+  "precision_and_each_control": {
+    "documents": 8050,
+    "sentences": 16958
+  },
+  "precision_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "scope": "retrospective_same_33_discovery_groups_before_assembly",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_rows": 33000,
+  "spellings": {
+    "セルライブラリ": {
+      "control_max": [
+        0,
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0,
+        0
+      ],
+      "polished": [
+        0,
+        0,
+        0
+      ],
+      "precision": [
+        0,
+        0,
+        0
+      ],
+      "raw_documents": 0
+    },
+    "セル・ライブラリ": {
+      "control_max": [
+        0,
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0,
+        0
+      ],
+      "polished": [
+        0,
+        0,
+        0
+      ],
+      "precision": [
+        0,
+        0,
+        0
+      ],
+      "raw_documents": 0
+    },
+    "データベース監査": {
+      "control_max": [
+        0,
+        0,
+        0
+      ],
+      "control_median": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "control_min": [
+        0,
+        0,
+        0
+      ],
+      "polished": [
+        0,
+        0,
+        0
+      ],
+      "precision": [
+        0,
+        0,
+        0
+      ],
+      "raw_documents": 0
+    },
+    "半導体": {
+      "control_max": [
+        7,
+        6,
+        6
+      ],
+      "control_median": [
+        7.0,
+        6.0,
+        6.0
+      ],
+      "control_min": [
+        2,
+        2,
+        2
+      ],
+      "polished": [
+        7,
+        6,
+        6
+      ],
+      "precision": [
+        6,
+        5,
+        5
+      ],
+      "raw_documents": 60
+    },
+    "地方交付税": {
+      "control_max": [
+        1,
+        1,
+        1
+      ],
+      "control_median": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "control_min": [
+        0,
+        0,
+        0
+      ],
+      "polished": [
+        1,
+        1,
+        1
+      ],
+      "precision": [
+        0,
+        0,
+        0
+      ],
+      "raw_documents": 7
+    },
+    "文字コード": {
+      "control_max": [
+        2,
+        1,
+        1
+      ],
+      "control_median": [
+        2.0,
+        1.0,
+        1.0
+      ],
+      "control_min": [
+        0,
+        0,
+        0
+      ],
+      "polished": [
+        2,
+        1,
+        1
+      ],
+      "precision": [
+        0,
+        0,
+        0
+      ],
+      "raw_documents": 8
+    },
+    "映画祭": {
+      "control_max": [
+        1,
+        1,
+        1
+      ],
+      "control_median": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "control_min": [
+        1,
+        1,
+        1
+      ],
+      "polished": [
+        1,
+        1,
+        1
+      ],
+      "precision": [
+        1,
+        1,
+        1
+      ],
+      "raw_documents": 74
+    },
+    "時代考証": {
+      "control_max": [
+        1,
+        1,
+        1
+      ],
+      "control_median": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "control_min": [
+        1,
+        1,
+        1
+      ],
+      "polished": [
+        1,
+        1,
+        1
+      ],
+      "precision": [
+        0,
+        0,
+        0
+      ],
+      "raw_documents": 4
+    },
+    "脚本": {
+      "control_max": [
+        3,
+        3,
+        3
+      ],
+      "control_median": [
+        3.0,
+        3.0,
+        3.0
+      ],
+      "control_min": [
+        1,
+        1,
+        1
+      ],
+      "polished": [
+        3,
+        3,
+        3
+      ],
+      "precision": [
+        3,
+        3,
+        3
+      ],
+      "raw_documents": 230
+    },
+    "選挙権": {
+      "control_max": [
+        2,
+        2,
+        2
+      ],
+      "control_median": [
+        2.0,
+        2.0,
+        2.0
+      ],
+      "control_min": [
+        0,
+        0,
+        0
+      ],
+      "polished": [
+        2,
+        2,
+        2
+      ],
+      "precision": [
+        1,
+        1,
+        1
+      ],
+      "raw_documents": 13
+    }
+  }
+}
