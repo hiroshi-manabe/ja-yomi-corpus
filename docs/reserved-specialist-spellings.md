@@ -19,11 +19,37 @@ After freeze, the existing offline witness checker can test either accepted occu
 
 ## Survival under the configured assembly
 
-Both reviewed occurrences are guaranteed to survive the configured assembly. Each was present in a committed Q5 block, passed its completed line-wrap mask, and passed a direct replay of the locality matcher on its original page. Across all 3,497,082 Q4 occurrences in 175 shards, each sentence’s exact surface digest occurred once. None of the 65 approved web additions shared either digest. Because Q5 selects from Q4, each digest therefore has at most one occurrence competing for the three available places. The frozen final inventory still needs to confirm actual membership. [Aggregate proof](reserved-specialist-preassembly-proof.json) · [Reproducible check](../scripts/specialist_preassembly_proof.py)
+Each reviewed sentence was present in a committed Q5 block, passed its completed line-wrap mask, and passed the locality matcher on its original page. Each exact surface occurred once among all 3,497,082 Q4 occurrences and had zero matches in the 65 approved web additions. Q5 selects from Q4, so each sentence has at most one occurrence competing for the three places under the repetition cap. [Original proof](reserved-specialist-preassembly-proof.json)
 
-Run the check in the same environment as above. It reads local selection metadata and retrieves just the two previously approved pages.
+The production assembly at `82027b49b763c0e8c85b7855d23be3f9404f86e8` adds a check for two individually reviewed malformed occurrences. Neither signed omission shares an occurrence ID or surface digest with either specialist witness. Both original Q5 entries passed the production omission check. These results guarantee that the configured recipe keeps both specialist sentences. The completed inventory will provide the final membership check described above. [Reviewed omissions](reviewed-malformed-omissions.json) · [Production assembly order](reproduce-selection.md#select-and-assemble-the-sentences)
+
+To reproduce the original receipt, use revision `8deb1d424cc8ad95cb1f147f87d0197c694fd022`. The verifier checks the assembler's exact file hash. It scans local selection metadata and retrieves the two previously approved pages. Run from the repository root with `state` and `python` set as above.
 
 ```sh
-/usr/bin/nice -n 10 "$python" -B scripts/specialist_preassembly_proof.py \
-    "$state" --output /tmp/reserved-specialist-preassembly-proof.json
+replay=$(mktemp -d)
+git archive 8deb1d4 scripts docs | tar -x -C "$replay"
+/usr/bin/nice -n 10 "$python" -B "$replay/scripts/specialist_preassembly_proof.py" \
+    "$state" --output "$replay/proof.json"
+cmp "$replay/proof.json" "$replay/docs/reserved-specialist-preassembly-proof.json"
+```
+
+The additional check needs only the two sets of published occurrence hashes. It can be repeated offline.
+
+```sh
+git show 82027b4:docs/reviewed-malformed-omissions.json > "$replay/omissions.json"
+"$python" - "$replay" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+
+folder = Path(sys.argv[1])
+prior = json.loads((folder / "docs/reserved-specialist-spellings.json").read_bytes())
+omissions = json.loads((folder / "omissions.json").read_bytes())
+witnesses = set(prior["reviewed_positives"]["confirmed_sentence_id_sha256"].values())
+removed = {entry["sentence_id_sha256"] for entry in omissions["entries"]}
+assert prior["q5_policy"] == omissions["precision_policy_sha256"]
+assert prior["source_revision"] == omissions["source_revision"]
+assert len(witnesses) == len(removed) == 2 and witnesses.isdisjoint(removed)
+print("Two specialist witnesses checked, zero occurrence overlaps.")
+PYTHON
 ```
