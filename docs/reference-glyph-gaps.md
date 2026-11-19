@@ -27,7 +27,12 @@ We compared one predetermined group in each of the 175 FineWeb2 Japanese shards.
 
 All nine source pages containing 摑 came from different sites. The 16 pages containing 鉉 came from 13 sites. The one 鉉 sentence still present after polishing is outside the first 42 shards. In the same predetermined groups within those 42 shards, precision retained 15 sentences containing 掴 on 13 sites. Neither 摑 nor 鉉 reached that stage in those groups. The final coverage census checks both rare glyphs across the entire assembled selection.
 
-To reproduce the table with the selection Python environment, run `scripts/reference_glyph_stages.py "$state" --precision-shards 42 --output "$work/reference-glyph-stages.json"` using that interpreter. The program replays all 175 source groups and verifies their first-stage decisions against the completed site comparison. Its output holds aggregate counts and fingerprints. [Comparison program](../scripts/reference_glyph_stages.py) · [Earlier source and site counts](site-concentration-guarded-all-shards.json)
+From the project checkout, use the interpreter and working directory from the production recipe. The program replays all 175 source groups and verifies their first-stage decisions against the completed site comparison. Its output holds aggregate counts and fingerprints. [Comparison program](../scripts/reference_glyph_stages.py) · [Earlier source and site counts](site-concentration-guarded-all-shards.json)
+
+```sh
+"$py" -B "$repo/scripts/reference_glyph_stages.py" "$work" --precision-shards 42 \
+    --output "$work/reference-glyph-stages.json"
+```
 
 ## Independently attested uses
 

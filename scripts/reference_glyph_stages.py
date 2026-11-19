@@ -99,18 +99,25 @@ def measure(shard, settings, stages):
     return totals, [shard.number, number, group.rows, binding]
 
 
-def assess(state, precision_shards, workers):
+def load_stages(state):
     upstream = json.loads((DOCS / "guarded-polished-frame.json").read_bytes())
-    paths = [("guarded", "candidate-02", upstream["guarded"]["policy_sha256"]),
-             ("polished", "candidate-04-polished", upstream["polished"]["policy_sha256"]),
-             ("precision", "candidate-05-precision", PRECISION)]
+    guarded = state / "candidate-02/candidates"
+    if not guarded.is_dir():
+        guarded = state / "guarded"
+    paths = [("guarded", guarded, upstream["guarded"]["policy_sha256"]),
+             ("polished", state / "candidate-04-polished/candidates", upstream["polished"]["policy_sha256"]),
+             ("precision", state / "candidate-05-precision/candidates", PRECISION)]
     stages = []
-    for name, dirname, expected in paths:
-        path = state / dirname / "candidates"
+    for name, path, expected in paths:
         settings, policy = load_policy(path)
         if policy != expected or settings["source"] != source.REVISION:
             raise ValueError("Unexpected source or policy")
         stages.append((name, path, policy))
+    return settings, stages
+
+
+def assess(state, precision_shards, workers):
+    settings, stages = load_stages(state)
     catalog = source.shards()
     if not 1 <= precision_shards <= len(catalog) or workers < 1:
         raise ValueError("Choose a positive number of available shards and readers")
