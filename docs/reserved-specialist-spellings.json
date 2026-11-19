@@ -1,0 +1,113 @@
+{
+  "approved_web_evidence_sha256": "52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733",
+  "counts": {
+    "approved_supplement_rows_excluded": 26,
+    "discovery_groups_excluded": 0,
+    "final_rejection_groups_excluded": 0,
+    "groups_after_exclusions": 27,
+    "groups_with_qualified_centers": 27,
+    "groups_with_saved_centers": 27,
+    "qualified_centers": 3616,
+    "qualified_source_rows": 1734,
+    "rows_with_saved_centers": 1773,
+    "saved_centers": 3696,
+    "source_rows_after_exclusions": 6886,
+    "whole_source_withheld_centers": 80,
+    "whole_source_withheld_rows": 39
+  },
+  "discovery_study_sha256": "292160b6d857566f46a2b833cb0c4371dd098cd768cdd7097692dba69443084e",
+  "eligible_geometry_sha256": "fae4313fb1510b7ecc8a771390c374c0605ae0b375fd421db79b46a72e92f6e1",
+  "final_history_sha256": "dd65a39155e6bcfd72f89f193020ef424b696f6988a15af3ffd79ae895a25a6c",
+  "forms": {
+    "セルライブラリ": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    },
+    "セル・ライブラリ": {
+      "coarse_sites": 1,
+      "documents": 1,
+      "occurrences": 1
+    },
+    "データベース監査": {
+      "coarse_sites": 1,
+      "documents": 1,
+      "occurrences": 1
+    },
+    "半導体": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    },
+    "地方交付税": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    },
+    "文字コード": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    },
+    "映画祭": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    },
+    "時代考証": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    },
+    "脚本": {
+      "coarse_sites": 2,
+      "documents": 2,
+      "occurrences": 2
+    },
+    "選挙権": {
+      "coarse_sites": 0,
+      "documents": 0,
+      "occurrences": 0
+    }
+  },
+  "original_groups": 27,
+  "original_rows": 6912,
+  "original_shards": 9,
+  "privacy_crosscheck": {
+    "only_other_fragment_or_span_centers": 80,
+    "only_other_fragment_or_span_rows": 39,
+    "polished_ordered_page_mismatches": 0,
+    "polished_replayed_source_rows": 39,
+    "polished_saved_centers_missing_on_replay": 0,
+    "polished_whole_page_rejected": 0,
+    "precision_ordered_page_mismatches": 0,
+    "precision_replayed_source_rows": 39,
+    "precision_saved_centers_missing_on_replay": 0,
+    "precision_whole_page_rejected": 0,
+    "q4_source_qualification_or_final_source_hold_rows": 0,
+    "q5_privacy_hold_rows": 0,
+    "saved_centers_in_withheld_fragment": 0,
+    "saved_centers_intersecting_either": 0,
+    "saved_centers_intersecting_raw_privacy_span": 0
+  },
+  "q5_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "qualified_context_sites": {
+    "セルライブラリ": 0,
+    "セル・ライブラリ": 1,
+    "データベース監査": 1,
+    "地方交付税": 0,
+    "文字コード": 0,
+    "時代考証": 0
+  },
+  "reserved_plan_sha256": "c83e5d93e0d19171ebcac3598c47855b399863e32b0e054b4f94b156a56605cd",
+  "reviewed_positives": {
+    "algorithm": "SHA-256 of the ASCII FineWeb2 occurrence sentence_id",
+    "confirmed_sentence_id_sha256": {
+      "セル・ライブラリ": "d5263341123c7b327e5583db721d48e72b0cc03928aa05ef356c61224f874cdf",
+      "データベース監査": "04afe609ddcf434ceaecd33fb3ed38190ba287bd874e7d926d1d29bc30cdd05a"
+    },
+    "scope": "separate targeted contextual review of original Q5 centers and adjacent fragments"
+  },
+  "scope": "Q5 selected occurrences on the previously reserved control frame outside discovery and final groups",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
