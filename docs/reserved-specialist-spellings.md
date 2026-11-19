@@ -16,3 +16,14 @@ python="$state/runtime/selection-py311/bin/python"
 ```
 
 After freeze, the existing offline witness checker can test either accepted occurrence for membership in a verified final inventory. Pass the `confirmed_sentence_id_sha256` values as single-element tuples to `find_observed(directory, inventory, witnesses)`. It checks the logical shard hashes and reads only local occurrence metadata. [Source replay](../scripts/reserved_specialist_spellings.py) · [Offline membership check](../scripts/publisher_witness_retention.py)
+
+## Survival under the configured assembly
+
+Both reviewed occurrences are guaranteed to survive the configured assembly. Each was present in a committed Q5 block, passed its completed line-wrap mask, and passed a direct replay of the locality matcher on its original page. Across all 3,497,082 Q4 occurrences in 175 shards, each sentence’s exact surface digest occurred once. None of the 65 approved web additions shared either digest. Because Q5 selects from Q4, each digest therefore has at most one occurrence competing for the three available places. The frozen final inventory still needs to confirm actual membership. [Aggregate proof](reserved-specialist-preassembly-proof.json) · [Reproducible check](../scripts/specialist_preassembly_proof.py)
+
+Run the check in the same environment as above. It reads local selection metadata and retrieves just the two previously approved pages.
+
+```sh
+/usr/bin/nice -n 10 "$python" -B scripts/specialist_preassembly_proof.py \
+    "$state" --output /tmp/reserved-specialist-preassembly-proof.json
+```

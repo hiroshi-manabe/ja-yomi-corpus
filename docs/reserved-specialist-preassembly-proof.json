@@ -1,0 +1,45 @@
+{
+  "approved_web_evidence_sha256": "52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733",
+  "approved_web_occurrences_checked": 65,
+  "approved_witness_set_sha256": "b5f43d783684abcd7dcbea5ede13c62ee65b7aaaeeaafb4d63b7f40e3fd519bb",
+  "assembly_implementation_sha256": "60c263a7720a0e767a5557b93bc2560d49d990f6d879020b404bb773f217a08f",
+  "boundary_profile_sha256": "2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89",
+  "boundary_shard_receipt_sha256_by_spelling": {
+    "セル・ライブラリ": "27c266fc69bc977b748a9f2e6656372ff8b75ea71fa0c0b1afeffac8745c9a54",
+    "データベース監査": "27c266fc69bc977b748a9f2e6656372ff8b75ea71fa0c0b1afeffac8745c9a54"
+  },
+  "complete_q4_inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+  "final_inventory_verified": false,
+  "locality_implementation_sha256": "fd734f6c9e28162d618e1d874fb13f44062d7a2245b5ccd07b01d4b1afe59bcf",
+  "locality_registry_sha256": "d55dd675aa149d540bc88eb9996094fe3a7b0798c58ff40b0b444a3af6eedde9",
+  "per_spelling": {
+    "セル・ライブラリ": {
+      "boundary_source_replay_agrees": true,
+      "completed_boundary_mask_accepts": true,
+      "distinct_occurrence_upper_bound": 1,
+      "guaranteed_by_bound_under_declared_recipe": true,
+      "q4_identical_occurrences": 1,
+      "q5_original_membership_confirmed": true,
+      "same_occurrence_in_q4_and_supplements": 0,
+      "supplement_identical_occurrences": 0,
+      "verified_locality_matcher_accepts": true
+    },
+    "データベース監査": {
+      "boundary_source_replay_agrees": true,
+      "completed_boundary_mask_accepts": true,
+      "distinct_occurrence_upper_bound": 1,
+      "guaranteed_by_bound_under_declared_recipe": true,
+      "q4_identical_occurrences": 1,
+      "q5_original_membership_confirmed": true,
+      "same_occurrence_in_q4_and_supplements": 0,
+      "supplement_identical_occurrences": 0,
+      "verified_locality_matcher_accepts": true
+    }
+  },
+  "q4_occurrences_checked": 3497082,
+  "q4_shards_checked": 175,
+  "q5_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "scope": "pre-assembly proof under the recorded Q5, masks, supplements and surface cap",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "verbatim_occurrence_cap": 3
+}
