@@ -1,0 +1,33 @@
+{
+  "approved_web_sha256": "52cdd52f632da9fe1db5f70c2b1cf23e535e0c97a4dbbab8f2fc8259b7e5f733",
+  "assembly_implementation_sha256": "10028c3db355e279f8a509802ed6ea10d9b7df5f4e7d9b7fe8322e0bb7a8cce5",
+  "boundary_profile_sha256": "2de73536f1dfe985cbfb997a11e0f2b41dbc6f7f6c20efb492107cc9758abb89",
+  "candidate_occurrences": 6,
+  "complete_q4_inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+  "distinct_competitor_bound_per_witness_histogram": {
+    "1": 6
+  },
+  "final_inventory_verified": false,
+  "guaranteed_distinct_coarse_sites": 6,
+  "guaranteed_distinct_pages": 6,
+  "guaranteed_occurrences": 6,
+  "identical_surface_cap": 3,
+  "locality_registry_sha256": "d55dd675aa149d540bc88eb9996094fe3a7b0798c58ff40b0b444a3af6eedde9",
+  "q4_occurrences_checked": 3497082,
+  "q4_occurrences_per_witness_surface_histogram": {
+    "1": 6
+  },
+  "q4_shards_checked": 175,
+  "q5_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "reviewed_omissions_sha256": "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049",
+  "scope": "Positive-only lower bound under the configured three-copy assembly",
+  "site_support_capped_at_four": 4,
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "source_study_sha256": "5338aa60f21bb14cd8d29923e95037f510e75c682ac1ef23444f3ae5a7e57239",
+  "source_witnesses_sha256": "fe17739897427d7b0d591c54d2b1cbab8f3d55717198698c0bf5ec29f132fbe8",
+  "spelling": "ユーザーエクスペリエンス",
+  "supplement_occurrences_per_witness_surface_histogram": {
+    "0": 6
+  },
+  "web_additions_checked": 65
+}
