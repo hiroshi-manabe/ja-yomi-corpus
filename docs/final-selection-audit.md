@@ -6,6 +6,8 @@ The four external works have their own exhaustive review. The report binds their
 
 The final rejection draw uses a separate frame. Seed 20261119601 chooses one production group per shard. The audit removes previously reviewed pages and conservatively reserved neighborhoods before sampling 12 eligible documents per group. It draws occurrences from the resulting 2,100 documents with seed 20261119602. Differing cluster sizes, page lengths and selection probabilities limit extrapolation to other rejected occurrences.
 
+For the 120 randomly drawn retained occurrences, report the count judged usable and the separate counts for spam, broken boundaries, uncertain cases and other verdicts. Even if the reviewer sees zero instances of a particular defect, the one-sided 95% upper bound on its rate in the eligible population is about 2.47%, using `1 − 0.05^(1/120)`. Sampling without replacement makes this bound conservative. It describes sampling uncertainty under the reviewer's labels. The later reading benchmark measures missed errors per kanji correction unit. [Reading benchmark and denominator](bccwj-and-benchmark.md#measure-errors-that-never-reach-review)
+
 The earlier preflight used seed 20261119551 for its group selection. The prospective review sampled eight documents per shard, with seeds 20261119631 and 20261119632. The final groups are distinct from both of those draws. In the short last shard the prospective group also supplied the older register panel, whose 24 documents were held out of the prospective draw.
 
 ### Check against known prior reviews

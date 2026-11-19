@@ -11,16 +11,26 @@ The private release carries the accepted `quality-review.json` and binds its com
 ```sh
 "$py" -B "$review/scripts/review_evidence.py" pack "$final" "$work/decision.json" "$work/acceptance-with-evidence.json" \
   --context-review "$work/context-review.json" --coverage "$work/coverage.json" \
-  --external-review docs/external-context-review.json --matched-coverage "$work/matched-coverage.json"
+  --external-review "$release/docs/external-context-review.json" --matched-coverage "$work/matched-coverage.json"
 policy=$("$py" -c 'import json,sys;print(json.load(open(sys.argv[1]))["policy_sha256"])' "$work/decision.json")
 "$py" -B "$release/scripts/selection_manifest.py" freeze "$final" "$policy" --review "$work/acceptance-with-evidence.json"
 ```
 
 Four works by four authors receive a separate exhaustive literary review. Its first three passages were shown without titles or author names. The fourth was rated with the work identity known. The FineWeb2 evidence includes the actual sampling frame, seeds, size of each sample, decision counts, ordered draw commitments, the auditor’s source fingerprints, and register aggregates when collected. Every panel containing a privacy referral keeps its whole-draw commitment and aggregate labels only. For other panels, the saved per-occurrence fingerprints associate the source identities with the reviewer’s judgments. The text, excluded coordinates and context displayed to the reviewer do not belong in the evidence file. [External findings](external-context-review.json) · [Final contextual audit](../scripts/audit_final_selection.py)
 
-### After restoration
+### Recover the reviewed reports from R2
+
+After [publishing the frozen selection](streaming-and-freeze.md#final-private-r2-release-and-recovery), read the key from its publication receipt and keep a copy with the project records. That key identifies the exact release even if a newer selection is published later.
 
 ```sh
+receipt="$final/r2-archive/$policy/release.receipt.json"
+RELEASE_KEY=$("$py" -c 'import json, sys; from pathlib import Path; print(json.loads(Path(sys.argv[1]).read_bytes())["key"])' "$receipt")
+```
+
+On recovery, use the saved key, the pinned code from the reproduction guide and a new destination directory. These commands also work on a machine that has only the key and that checkout after preparing its Python environment and private R2 access.
+
+```sh
+restored="$work/restored-selection"
 "$py" -B "$release/scripts/archive_release.py" restore "$RELEASE_KEY" "$restored"
 "$py" -B "$review/scripts/review_evidence.py" extract "$restored" "$work/recovered-reports"
 ```
