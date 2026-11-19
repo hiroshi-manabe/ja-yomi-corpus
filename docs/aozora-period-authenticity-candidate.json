@@ -1,0 +1,63 @@
+{
+  "format": "ja-yomi-aozora-selection-v1",
+  "mirror": "tknf/aozorabunko",
+  "catalog": "index_pages/list_person_all_extended_utf8.zip",
+  "revision": "e15e8593ab4a17ff97c42f6bd795f9c5ef4b0e5b",
+  "catalog_sha256": "e1862029f8673fe54f592e9142271ac431fddd99469dfea39a9062716983a6f7",
+  "works": [
+    {
+      "work_id": "056321",
+      "author_id": "001670",
+      "zip_name": "56321_ruby_59986.zip",
+      "zip_sha256": "363782be873bb745e109bc3e7ae3b38fb8a2ce840cfc7794d5ed33ec7871fd8f",
+      "member": "15torimono_shosetsuwa_tanoshi.txt",
+      "member_sha256": "7f970b68c7371587583092a8699b8be72d7ec56e55b97371a7c21f259b366c21",
+      "bibliography": {
+        "作品名": "随筆銭形平次",
+        "副題": "15 捕物小説は楽し",
+        "分類番号": "NDC 914",
+        "文字遣い種別": "新字新仮名",
+        "作品著作権フラグ": "なし",
+        "人物著作権フラグ": "なし",
+        "姓": "野村",
+        "名": "胡堂",
+        "役割フラグ": "著者",
+        "没年月日": "1963-04-14",
+        "底本名1": "銭形平次捕物控（三）酒屋火事",
+        "底本出版社名1": "嶋中文庫、嶋中書店",
+        "入力に使用した版1": "2004（平成16）年7月20日第1刷",
+        "底本の親本名1": "銭形平次捕物全集　別巻",
+        "底本の親本出版社名1": "同光社",
+        "底本の親本初版発行年1": "1954（昭和29）年",
+        "入力者": "特定非営利活動法人はるかぜ",
+        "校正者": "noriko saito",
+        "公開日": "2016-10-15",
+        "テキストファイル最終更新日": "2019-11-23",
+        "テキストファイル符号化方式": "ShiftJIS"
+      },
+      "review": {
+        "whole_work_privacy": "reviewed-five-sections-of-public-literary-criticism-and-authors-recollections",
+        "genre": "Japanese-literary-essay-on-writing-Edo-period-detective-fiction",
+        "purpose": "standby-for-exact-surface-時代考証",
+        "passage": "Part two, first sentence of the paragraph on historical accuracy in period fiction. The author states his own approach and goes on to compare the genre with kabuki.",
+        "rights": "public-domain-in-Japan",
+        "bibliography_attribution": "Aozora Bunko (selected catalogue fields, CC BY 4.0)",
+        "edition_and_changes": "One original sentence selected from the credited Aozora digital text, with its spelling and punctuation intact. The receipt contains coordinates and checksums. Future reading annotations are supplied by the corpus project.",
+        "source_card": "https://www.aozora.gr.jp/cards/001670/card56321.html",
+        "publisher_text": "https://www.aozora.gr.jp/cards/001670/files/56321_60031.html",
+        "reuse_terms": "https://www.aozora.gr.jp/guide/kijyunn.html",
+        "catalogue_license": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "spans": [
+        {
+          "start": 3970,
+          "end": 4005,
+          "byte_start": 7740,
+          "byte_end": 7810,
+          "digest": "2ebed3977316a108fb8bf174094d26f8",
+          "paragraph_sha256": "de5a301a95af2c44bedc2ad312c3e6afda6b1a7f3e96af06e354646d903e9a5c"
+        }
+      ]
+    }
+  ]
+}
