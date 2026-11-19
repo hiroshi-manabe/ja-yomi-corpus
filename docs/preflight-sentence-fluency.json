@@ -1,0 +1,309 @@
+{
+  "assets_sha256": {
+    "decoder_model_quantized.onnx": "c60c182fc66d723c1f45816b827f22fbbb2e759fe32daf9e66499c28b2c15f4e",
+    "tokenizer.json": "5f8dbff1c12ebb070e929ef780592bdc3ce7ba0a01c45692144b678d6833a5ab"
+  },
+  "consensus_verdicts": {
+    "precision_omitted": {
+      "both_malformed": 3,
+      "both_usable": 19,
+      "disagreement_other": 2
+    },
+    "retained": {
+      "both_boundary": 1,
+      "both_malformed": 2,
+      "both_usable": 32,
+      "disagreement_with_uncertain": 1
+    }
+  },
+  "context": {
+    "bos_only": 0,
+    "centers_truncated": 0,
+    "preceding_visible_fragment_token_limit": 28,
+    "total_position_limit": 1024,
+    "with_preceding_context": 60
+  },
+  "frame_sha256": "b874b733d547cfc396ef3b91250aa2cae15436ae9bdac58db7c9ac3d1e1f2db0",
+  "geometry_sha256": "671134833736ee03112c97176d36dc626970816aac6e1a24aaee1f824df7e929",
+  "method": "Each original center is tokenized independently with the pinned tokenizer and no manual rewriting or special tokens. All emitted center tokens are predicted, including any tokenizer-emitted whitespace marker. The second mean uses only the model grammar mask (one to five hiragana after stripping a leading token whitespace marker). A missing grammar score is unranked. Descending means tie by original preflight blind rank. Each sequence is scored alone.",
+  "model_revision": "4180cde312d4f516e375e069320c8d163985d991",
+  "ordered_blind_panel_sha256": "8af138386938ccea6c5a959eb79db6d520ff83cfc95d1ac621106557b55a9d18",
+  "original_arm_draw_sha256": {
+    "precision_omitted": "1419cd92e7dc64080ec9afaefa6eb27e9b595a8be410bcccdc0985ad65406eab",
+    "retained": "d2320392f80e55ca6bac8b51afcf903283a8c2efc98cf4d9f02e9d2ed95f4aec"
+  },
+  "preflight_receipt_sha256": "57d0e08a99c2546c984d87723a65a282089dd5c59756cae24a5c1d0a9f5c7504",
+  "rank_budget_per_score_across_both_arms": 6,
+  "reader_agreement": {
+    "category_order": [
+      "usable",
+      "spam",
+      "boundary",
+      "interface",
+      "non_sentence",
+      "malformed",
+      "encoding",
+      "uncertain",
+      "privacy"
+    ],
+    "panels": {
+      "precision_omitted": {
+        "assessed": 24,
+        "exact_agreements": 22,
+        "reader_a_rows_reader_b_columns": [
+          [
+            19,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      "retained": {
+        "assessed": 36,
+        "exact_agreements": 35,
+        "reader_a_rows_reader_b_columns": [
+          [
+            32,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      }
+    }
+  },
+  "retained_consensus_malformed": {
+    "available": 2,
+    "flagged_by_both": 0,
+    "flagged_by_either": 0
+  },
+  "runtime": {
+    "numpy": "1.26.4",
+    "onnxruntime": "1.23.2",
+    "tokenizers": "0.21.4"
+  },
+  "scores": {
+    "all_center_tokens": {
+      "precision_omitted": {
+        "flagged": 0,
+        "flagged_quality": {},
+        "scoreable": 24
+      },
+      "retained": {
+        "flagged": 6,
+        "flagged_quality": {
+          "both_usable": 5,
+          "disagreement_with_uncertain": 1
+        },
+        "scoreable": 36
+      }
+    },
+    "hiragana_grammar_tokens": {
+      "precision_omitted": {
+        "flagged": 0,
+        "flagged_quality": {},
+        "scoreable": 24
+      },
+      "retained": {
+        "flagged": 6,
+        "flagged_quality": {
+          "both_usable": 5,
+          "disagreement_with_uncertain": 1
+        },
+        "scoreable": 36
+      }
+    }
+  },
+  "sealed_verdict_commitments": [
+    "a5199f272bb9f031c98f8ea4695337bd32d1a16aa854dddae100b6b7fd9c37c9",
+    "b2571f763ac51e4e8e5ee21ea619f0a55deaa45323f118a2d956df6f49e2f483"
+  ],
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9"
+}
