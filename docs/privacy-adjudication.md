@@ -1,5 +1,7 @@
 # Contextual adjudication of privacy indications
 
+This is a historical study of the earlier preselection screen. The current system makes these judgments at [reading annotation](reading-and-review.md#sensitive-disclosures-at-annotation-time).
+
 An assistant read the Japanese selections, the adjacent fragments, the beginning of the page, and relevant passages elsewhere in the document. It could request more context. Before display, local tokenization masked recognized personal and place names, other proper names, identifiers and precise numbers. Age bands were preserved. The assistant judged the author's or subject's role from the remaining text. No external identity lookup was used.
 
 The review mixed its samples before displaying them. The assistant classified every item before learning which sampling group it came from. The report retains counts only. A clear local disclosure refers to the selected sentence or its immediate context. A separate category records real private information only farther away on the page linked by the selection. A name or private identity that could not reasonably be established remained uncertain.

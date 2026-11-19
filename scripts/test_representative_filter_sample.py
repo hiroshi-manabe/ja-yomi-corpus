@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-import representative_filter_sample as sample
+import historical_representative_filter_sample as sample
 from passage_methods import source_fragments
 
 

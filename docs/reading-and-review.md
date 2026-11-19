@@ -1,5 +1,19 @@
 # Reading annotation and review
 
+## Sensitive disclosures at annotation time
+
+The frozen selection is a private set of candidates awaiting annotation. The model assesses the target sentence and may consult its neighbors to resolve names, pronouns and attribution. Use `keep` for a suitable sentence, `exclude` for a disclosure of sensitive information about an identifiable non-public person, and `review` when any part of that judgment is uncertain. A human can confirm or override a model decision. A general explanation of 容疑 or 退院 can receive readings. A passage using the same word to disclose a specific private person's history calls for an assessment of what that sentence actually says.
+
+The [annotation decision handler](../scripts/annotation_privacy.py) accepts private JSONL containing the selected `candidate` (`id`, `start`, `end`, `text`) and an optional `model_judgment` and `human_judgment`. It emits the original occurrence for `ready_for_reading`. An undecided, referred or excluded occurrence produces only an opaque occurrence key and its status. The private reviewer can use the candidate key to submit a subsequent judgment on the same occurrence. Use version-qualified document IDs when assembling the input from several sources.
+
+```sh
+umask 077
+python3 scripts/annotation_privacy.py --instruction
+python3 scripts/annotation_privacy.py < private-reading-decisions.jsonl > private-reading-intake.jsonl
+```
+
+The first command prints the Japanese instruction for the reading model. The second applies supplied decisions locally. A confirmed exclusion drops the original, readings and identifying context from the annotation corpus. Use the opaque exclusion key when rebuilding working copies or exports. Apply the decision to any separately distributed context that would reproduce the disclosure. Annotation Skip is a different outcome and retains the original sentence with its skip reason. Reading-model calls, the review interface and persistent storage are later parts of the annotation workflow.
+
 ## Morphemes and ruby
 
 Store an ordered sequence of morpheme-sized spans tied to the original sentence. Use Sudachi B units as the starting granularity. A reviewer may join or split units to express a lexical reading. Equivalent boundaries can coexist when the reading and its attachment to the source agree. Record the tokenizer, dictionary edition and later edits so that an annotation can be reproduced. [BCCWJ alignment and benchmark](bccwj-and-benchmark.md)

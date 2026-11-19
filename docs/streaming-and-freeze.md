@@ -1,5 +1,7 @@
 # From a pinned source to a reviewed sentence list
 
+The checkpoints and release procedures on this page refer to the historical privacy-screened experiment. The current filter reselects from original source pages and defers disclosure judgments to reading annotation. [Current selector](select-documents.md)
+
 The Japanese FineWeb2 training split at revision `af9c13333eb981300149d5ca60a8e9d659b276b9` contains **400,138,563 documents in 400,154 Parquet row groups and 175 files**. The [local catalog](../scripts/jpn_train_shards.json) records the upstream file paths, lengths, SHA-256 identities, row counts, footer lengths and row-group counts. Those counts and identities were checked across all 175 files. The source files total 716,653,211,753 bytes. Global row numbers follow lexical file order and the original row order within a file. [Pinned source](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2/tree/af9c13333eb981300149d5ca60a8e9d659b276b9/data/jpn_Jpan/train)
 
 ## Select a frame

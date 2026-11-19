@@ -1,4 +1,6 @@
-# Whole-source qualification for automatic selection
+# Historical whole-source qualification experiment
+
+The counts and rules below describe the earlier selection. Current candidates are selected on sentence quality and enter [disclosure review during reading annotation](reading-and-review.md#sensitive-disclosures-at-annotation-time).
 
 The upstream private pool retains the source-context privacy screen with SHA-256 `7c2557207feda6da8c98bfa9e9460fbe015c2925b543b67fc70306ed91e9b3b4`. Its blind contextual audit found clear disclosures on five of 41 separately reviewed sources, including one chosen outside its risk-enriched stratum. [Upstream privacy adjudication](privacy-adjudication.md)
 

@@ -1,5 +1,7 @@
 # Were missing BCCWJ words present on the original web pages?
 
+The raw-page totals are shared by the two editions. The retained-sentence totals on this page refer to the historical privacy-screened draw. Use checkout `b42053e888ea036b070c347130f3a1643a449922` to repeat the commands on this page. [Current corrected comparison](selection-privacy-timing.md)
+
 The 100,000 retained sentences lacked eight MeCab word identities that occurred in at least 20 separate BCCWJ excerpts. **Every one of the eight had its written dictionary spelling somewhere on the original 240,000 FineWeb2 pages.** Seven word identities had no literal spelling witness in the retained sentences. The eighth was the proper-name analysis of 共同. Its spelling survived in 77 sentences from 73 pages under other analyses. The sample used 240 fixed source groups in 105 shards and retained sentences from 52,150 pages. [Word-identity comparison](bccwj-vocabulary-gaps-100k.md) · [Source frame and sample counts](retained-100000-frame.json)
 
 | Missing BCCWJ word identity or spelling | BCCWJ excerpts | Original pages containing the literal spelling | Retained sentences containing it |

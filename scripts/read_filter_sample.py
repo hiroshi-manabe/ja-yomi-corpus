@@ -1,133 +1,107 @@
-"""Recover the reviewed sample from pinned FineWeb2 byte ranges without rerunning selection."""
+"""Recover the current reviewed sample with complete original neighbors, without model inference."""
 
 import argparse
-import hashlib
 import json
+import re
+from collections import Counter
 from pathlib import Path
-import stat
 
-import passage_methods
-import precision_policy
-import privacy_context
-from projected_parquet import ProjectedShardReader
-import selection_manifest as manifest
-import source_snapshot as source
+import representative_filter_sample as sample
 
-DOCS = Path(__file__).resolve().parents[1] / 'docs'
-APPROVAL_SHA256 = 'f61517195e30bf79a1b64ed0375e9d2e845802ec2eabc690bf31209438ff3e34'
-EXAMPLE_FIELDS = {'example_id', 'decision', 'stage', 'quality', 'sentence_id_sha256'}
+APPROVAL_SHA256 = "2109d69a0f820929a1a6fbfe11a3688f24ba8c6d4e3c4ff9b61cc5e6838d4679"
 
 
-class SampleReplayError(ValueError):
-    pass
+def recover(approval, expected, cache=None):
+    if (
+        sample.fingerprint(approval) != expected
+        or approval.get("format") != sample.FORMAT
+        or approval.get("source_revision") != sample.source.REVISION
+    ):
+        raise ValueError("This is not the registered current review")
+    groups = sample.sample_groups()
+    if approval["source_groups"] != [list(g) for g in groups]:
+        raise ValueError("Original source groups differ")
+    examples = approval["examples"]
+    wanted = {}
+    counts = {arm: Counter() for arm in sample.ARM_SIZES}
+    for j, item in enumerate(examples, 1):
+        if (
+            set(item) != sample.ITEM_FIELDS
+            or item["example_id"] != f"Q{j:02d}"
+            or not re.fullmatch(r"[0-9a-f]{64}", item["sentence_id_sha256"])
+            or item["decision"] not in counts
+            or item["quality"] not in sample.QUALITY_CODES.values()
+            or item["sentence_id_sha256"] in wanted
+        ):
+            raise ValueError("Invalid reviewed identity or annotation")
+        wanted[item["sentence_id_sha256"]] = item
+        counts[item["decision"]][item["quality"]] += 1
+    if counts != approval["panels"] or any(
+        c.total() != approval["draw"][a]["count"] for a, c in counts.items()
+    ):
+        raise ValueError("Review counts differ")
+    pages, _ = sample.read_originals(cache, groups)
+    if (
+        len(pages) != approval["source_pages"]
+        or sample.fingerprint(sorted(pages)) != approval["source_rows_sha256"]
+    ):
+        raise ValueError("Source document identities differ")
+    resolved = {}
+    for row, record in pages.items():
+        parts = list(sample.passage_methods.source_fragments(record["text"]))
+        for i, fragment in enumerate(parts):
+            digest = sample.identity(row, fragment)
+            if digest in wanted:
+                if digest in resolved or record["text"][fragment.start : fragment.end] != fragment.text:
+                    raise ValueError("Duplicated or inconsistent original span")
+                resolved[digest] = sample.expand(wanted[digest], record, parts, i)
+    if resolved.keys() != wanted.keys():
+        raise ValueError("A reviewed center is missing from the original source groups")
+    ordered = [resolved[digest] for digest in wanted]
+    if sample.fingerprint(ordered) != approval["context_sha256"]:
+        raise ValueError("Original center or adjacent source text differs")
+    return {**approval, "examples": ordered}
 
 
-def fingerprint(obj):
-    return hashlib.sha256(manifest.canonical(obj)).hexdigest()
+def markdown(data):
+    from filter_sample_markdown import literal
 
-
-def verify_approval(approval, expected):
-    if fingerprint(approval) != expected:
-        raise SampleReplayError('The supplied manifest differs from the checked-in review.')
-    if approval['source_revision'] != source.REVISION:
-        raise SampleReplayError('The source revision differs from the recorded review.')
-    examples = approval['examples']
-    if not examples or len(examples) != approval['safe_display_count']:
-        raise SampleReplayError('The reviewed examples are suppressed or incomplete.')
-    if any(set(e) != EXAMPLE_FIELDS or e['quality'] == 'privacy' for e in examples):
-        raise SampleReplayError('An example lacks a public review.')
-    if len({e['sentence_id_sha256'] for e in examples}) != len(examples):
-        raise SampleReplayError('The review repeats an occurrence.')
-    groups = approval['source_groups']
-    if len(groups) != 12 or len({s for s, _ in groups}) != 12:
-        raise SampleReplayError('Expected the twelve distinct source shards in the review.')
-
-
-def matches_on_page(row, document, wanted):
-    parts = list(passage_methods.source_fragments(document))
-    matches = []
-    for index, fragment in enumerate(parts):
-        entry = manifest.Entry(row, fragment.start, fragment.end, manifest.text_digest(fragment.text))
-        identity = hashlib.sha256(entry.sentence_id.encode('ascii')).hexdigest()
-        if identity in wanted:
-            if entry.recover(document) != fragment.text:
-                raise SampleReplayError('An original sentence failed its source digest.')
-            matches.append((index, identity))
-    return parts, matches
-
-
-def recover(approval, expected):
-    verify_approval(approval, expected)
-    import filter_sample_display as display
-
-    receipts = {example['sentence_id_sha256']: example for example in approval['examples']}
-    verified = {}
-    downloaded = 0
-    screen = precision_policy.PrecisionPolicy(None)
-    catalog = source.shards()
-    for shard, group in approval['source_groups']:
-        with ProjectedShardReader(catalog[shard]) as reader:
-            for row, record in reader.rows(group, columns=('text', 'url')):
-                parts, matches = matches_on_page(row, record['text'], receipts)
-                if not matches:
-                    continue
-                hidden = privacy_context.withheld_fragment_indices(record['text'], parts)
-                if not display.page_is_displayable(record, hidden, screen):
-                    raise SampleReplayError('A source is withheld by the review privacy checks.')
-                for index, identity in matches:
-                    if identity in verified or not display.window_is_displayable(parts, index):
-                        raise SampleReplayError('A repeated or withheld context cannot be shown.')
-                    previous, center, following = display.brief(parts, index)
-                    verified[identity] = {
-                        **receipts[identity], 'previous': previous, 'text': center, 'next': following,
-                        'source_host': display.source_host(record['url']),
-                    }
-            downloaded += reader.source.bytes_received
-    if verified.keys() != receipts.keys():
-        raise SampleReplayError('A reviewed sentence was missing from the pinned groups.')
-    examples = [verified[e['sentence_id_sha256']] for e in approval['examples']]
-    if fingerprint(examples) != approval['examples_with_context_sha256']:
-        raise SampleReplayError('Recovered text, context, host or review annotations differ.')
-    return {**approval, 'examples': examples}, downloaded
-
-
-def check_private_destination(path):
-    try:
-        mode = path.lstat().st_mode
-    except FileNotFoundError:
-        return
-    if not stat.S_ISREG(mode) or stat.S_IMODE(mode) != 0o600:
-        raise SampleReplayError('Use a new output path or an existing owner-only regular file.')
+    lines = [
+        "# Japanese sentence-filter sample",
+        "",
+        "The filter decisions and the independent linguistic judgments are shown in the original mixed review order. Each entry includes its full available neighboring fragments.",
+        "",
+    ]
+    for item in data["examples"]:
+        lines.append(f"## {item['example_id']} · {item['decision']} · {item['quality']}")
+        lines.append("")
+        for key, label in (
+            ("source_host", "Source"),
+            ("previous", "Before"),
+            ("text", "Sentence"),
+            ("next", "After"),
+        ):
+            lines.append(f"- **{label}**　{literal(item[key]) or '—'}")
+        lines.append("")
+    return ("\n".join(lines).rstrip() + "\n").encode()
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--manifest', type=Path, default=DOCS / 'representative-filter-sample.json')
-    parser.add_argument('--output', type=Path, required=True, help='Owner-only local JSON with original text and context')
-    parser.add_argument('--markdown', type=Path, help='Also write the verified examples as owner-only Markdown')
-    args = parser.parse_args()
-    paths = [args.output] + ([args.markdown] if args.markdown else [])
-    if len({p.resolve() for p in [args.manifest, *paths]}) != len(paths) + 1:
-        parser.error('Choose separate paths for the manifest and each output.')
-    try:
-        for p in paths:
-            check_private_destination(p)
-        approval = json.loads(args.manifest.read_bytes())
-        payload, size = recover(approval, APPROVAL_SHA256)
-        for p in paths:
-            p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            check_private_destination(p)
-        manifest._publish(args.output, manifest.canonical(payload) + b'\n')
-        if args.markdown:
-            from filter_sample_markdown import write_markdown
-            write_markdown(payload, args.markdown)
-        print(f"Recovered {len(payload['examples'])} reviewed examples from 12 groups; "
-              f"{size:,} verified source bytes downloaded.")
-    except SampleReplayError as exc:
-        parser.exit(1, f'{exc}\n')
-    except (OSError, ValueError, KeyError, TypeError, IndexError, ImportError) as exc:
-        parser.exit(1, f'Sample recovery failed ({type(exc).__name__}).\n')
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--manifest", type=Path, default=sample.DEFAULT)
+    cli.add_argument("--cache", type=Path, help="Optional checked original FineWeb2 group cache")
+    cli.add_argument("--output", type=Path, required=True)
+    cli.add_argument("--markdown", type=Path)
+    args = cli.parse_args()
+    paths = [args.manifest, args.output] + ([args.markdown] if args.markdown else [])
+    if len({p.resolve() for p in paths}) != len(paths):
+        cli.error("Use separate manifest and output paths")
+    data = recover(json.loads(args.manifest.read_bytes()), APPROVAL_SHA256, args.cache)
+    sample.private_output(args.output, sample.manifest.canonical(data) + b"\n")
+    if args.markdown:
+        sample.private_output(args.markdown, markdown(data))
+    print(f"Recovered {len(data['examples'])} verified centers and their original neighbors.")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

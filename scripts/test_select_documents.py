@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 from types import SimpleNamespace
+import quality_policy
 
 import select_documents as select
 
@@ -20,25 +21,16 @@ class LocalSelectionTest(unittest.TestCase):
                 select.checked_documents(docs)
 
     def test_existing_context_rank_and_counts_on_duplicate_sources(self):
-        # Supply fixed source-stage fixtures. The production functions still decide the
-        # per-occurrence boundary, locality, signed omission and batch identical-surface cap.
-        test_docs = [{"id": str(i), "text": "「そうですよね。」"} for i in range(5)]
-        n = len(test_docs[0]["text"])
-        def sample(rows):
-            return {}, [[1, 1, [[0, n]]] for _ in rows]
-        def digest(obj):
-            return select.OMISSION_HASH if "entries" in obj else select.PRECISION_HASH
-        with (patch.object(select, "guarded", side_effect=sample),
-              patch("refine_selection.recipe", return_value={}),
-              patch("refine_selection.choose", side_effect=lambda r, e, **kw: e),
-              patch("precision_policy.recipe", return_value={}),
-              patch("precision_policy.fingerprint", side_effect=digest),
-              patch("precision_policy.load", return_value=SimpleNamespace(choose=lambda r,e: e))):
+        dialogue = "先生が笑って答えました。\n「そうですよね。」\n僕も笑って答えました。"
+        test_docs = [{"id": str(i), "text": dialogue} for i in range(5)]
+        selector = quality_policy.QualitySelector(SimpleNamespace(matches=lambda *args: False),
+                                                 SimpleNamespace(flags=lambda *args: False))
+        with patch("quality_policy.load_quality_selector", return_value=selector):
             chosen, counts = select.select_documents(test_docs, ".")
             back, _ = select.select_documents(list(reversed(test_docs)), ".")
         self.assertEqual(len(chosen), 3)
         self.assertEqual([s["id"] for s in chosen], list(reversed([s["id"] for s in back])))
-        self.assertTrue(all(s["start"] == 0 and s["end"] == n and s["text"] == test_docs[0]["text"] for s in chosen))
+        self.assertTrue(all(dialogue[s["start"]:s["end"]] == s["text"] == "「そうですよね。」" for s in chosen))
         self.assertEqual(counts["omitted_by_stage"]["identical_surface_cap"], 2)
         self.assertEqual(counts["fragments"], sum(counts["omitted_by_stage"].values()) + counts["selected"])
 

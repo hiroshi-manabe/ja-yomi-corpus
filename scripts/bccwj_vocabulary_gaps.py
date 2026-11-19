@@ -141,7 +141,61 @@ def substrings(path, queries):
     return raw, normalized
 
 
-def evaluate(reference, tokenizer, path, expected_size):
+def comparison_inputs(earlier_path, frame_path):
+    """Use only the published earlier aggregate and the two public frame receipts."""
+    old_frame_path = EARLIER.parent / "retained-100000-frame.json"
+    old_sha = vocab.file_sha(earlier_path)
+    old_frame_sha = vocab.file_sha(old_frame_path)
+    if (
+        old_sha != "8e517009785ca874179db18da9e0e7745a0094e5d90cf7f437215d950e136a13"
+        or old_frame_sha != "20a61078aafd5e77e1c76bfe0fcb28153b84d446ddd8ec211187ef0e8ed2c0df"
+    ):
+        raise ValueError("Expected the published earlier 100,000-sentence aggregate and frame")
+    old = json.loads(earlier_path.read_bytes())
+    base_frame = json.loads(old_frame_path.read_bytes())
+    current = json.loads(frame_path.read_bytes())
+    for key in (
+        "fineweb_revision",
+        "frame_seed",
+        "draw_seed",
+        "groups",
+        "shards",
+        "shard_groups",
+        "written_sentences",
+    ):
+        if base_frame[key] != current[key]:
+            raise ValueError("The compared release samples do not share the declared sampling design")
+    if (
+        base_frame["text_file_sha256"] != old["web"]["numbered_file_sha256"]
+        or current["historical_frame_sha256"] != old_frame_sha
+        or current["text_file_sha256"] == base_frame["text_file_sha256"]
+    ):
+        raise ValueError("Sample receipts or old lexical measurements differ")
+    return old, {
+        "old_aggregate_sha256": old_sha,
+        "old_frame_sha256": old_frame_sha,
+        "current_frame_sha256": vocab.file_sha(frame_path),
+        "current_numbered_text_sha256": current["text_file_sha256"],
+    }
+
+
+def old_measurements(earlier):
+    terms = {}
+    groups = [
+        earlier["web"]["predeclared_followup_terms"],
+        earlier["web"]["unobserved_keys_with_at_least_10_core_excerpts"],
+        earlier["web"]["weighted_frequency_50_regardless_of_excerpt_support"]["unobserved_keys"],
+    ]
+    for rows in groups:
+        for entry in rows:
+            key = entry["pos"], entry["proper_noun"], entry["lemma"]
+            if key in terms and terms[key] != entry:
+                raise ValueError("Earlier measurements disagree for one lexical key")
+            terms[key] = entry
+    return terms
+
+
+def evaluate(reference, tokenizer, path, expected_size, *, previous=None):
     counts = Counter()
     sentence_count = fallback = 0
     for _, tokens, unknown in vocab.tokenize_corpus(vocab.read_numbered(path), tokenizer):
@@ -157,7 +211,10 @@ def evaluate(reference, tokenizer, path, expected_size):
     watched = [tokenizer.ids[("名詞", False, lemma)] for lemma in TRACKED]
     frequent = [t for t in reference.order if reference.weighted_twice[t] >= 100]
     frequent_zeros = [t for t in frequent if t not in counts]
-    queries = {tokenizer.keys[t][2] for t in (*zeros, *frequent_zeros, *watched)}
+    earlier_keys = old_measurements(previous) if previous is not None else {}
+    queries = {tokenizer.keys[t][2] for t in (*zeros, *frequent_zeros, *watched)} | {
+        key[2] for key in earlier_keys
+    }
     raw_literals, normalized_literals = substrings(path, queries)
     expected_scale = counts.total() / reference.weighted_twice.total()
 
@@ -234,7 +291,7 @@ def evaluate(reference, tokenizer, path, expected_size):
             ),
             "zero_keys_with_nfkc_literal_witness": sum(bool(r["web_literal_nfkc_sentences"]) for r in table),
         }
-    return {
+    outcome = {
         "numbered_file_sha256": vocab.file_sha(path),
         "sentences": sentence_count,
         "surface_fallback_tokens": fallback,
@@ -255,6 +312,31 @@ def evaluate(reference, tokenizer, path, expected_size):
         "unobserved_keys_with_at_least_10_core_excerpts": details,
         "predeclared_followup_terms": [describe(t) for t in watched],
     }
+    if earlier_keys:
+        rows = []
+        for key, old in earlier_keys.items():
+            now = describe(tokenizer.ids[key])
+            item = {
+                "pos": key[0],
+                "proper_noun": key[1],
+                "lemma": key[2],
+                "core_excerpts": old["core_excerpts"],
+            }
+            for field in (
+                "web_exact_key_tokens",
+                "web_nfkc_same_pos_and_proper_tokens",
+                "web_literal_exact_sentences",
+                "web_literal_nfkc_sentences",
+            ):
+                item[field] = {"earlier": old[field], "current": now[field]}
+            rows.append(item)
+        outcome["comparison_to_earlier"] = {
+            "old_content_tokens": previous["web"]["vs_full_core"]["sample_tokens"],
+            "current_content_tokens": counts.total(),
+            "scope": "Eight predeclared common nouns and every earlier measured key absent at >=10 excerpts or >=50 weighted occurrences; both samples contain 100,000 selected sentences from the same 240 source groups.",
+            "word_counts": rows,
+        }
+    return outcome
 
 
 def main():
@@ -269,7 +351,17 @@ def main():
         type=Path,
         help="Optionally save non-name dictionary base counts in an owner-only directory",
     )
+    cli.add_argument("--compare-earlier", type=Path, help="Compare against the public earlier 100k aggregate")
+    cli.add_argument("--frame", type=Path, help="Public corrected collection receipt for the comparison")
     args = cli.parse_args()
+    if bool(args.compare_earlier) != bool(args.frame) or (args.compare_earlier and not args.sample):
+        cli.error("--compare-earlier and --frame must be provided together with --sample")
+    previous, binding = (
+        comparison_inputs(args.compare_earlier, args.frame) if args.compare_earlier else (None, None)
+    )
+    if binding and vocab.file_sha(args.sample) != binding["current_numbered_text_sha256"]:
+        cli.error("The provided sample does not match its public frame receipt")
+
     if args.known_words and not args.sample:
         cli.error("--known-words requires --sample")
     dic, identity = vocab.dictionary(args.mecab)
@@ -291,7 +383,9 @@ def main():
     if args.sample:
         if args.known_words:
             tokenizer.known_base_counts = Counter()
-        report["web"] = evaluate(core, tokenizer, args.sample, SAMPLE_SIZE)
+        report["web"] = evaluate(core, tokenizer, args.sample, SAMPLE_SIZE, previous=previous)
+        if binding:
+            report["web"]["comparison_to_earlier"]["binding"] = binding
     if args.known_words:
         from selection_manifest import _publish, canonical
 

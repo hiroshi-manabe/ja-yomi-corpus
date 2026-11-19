@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import filter_sample_display as display
-import read_filter_sample as reader
+import historical_read_filter_sample as reader
 import selection_manifest as manifest
 
 

@@ -4,6 +4,8 @@ Deliver a reproducible filter for naturally written Japanese and a representativ
 
 Compare candidate rules on the same source material. Review a fresh random sample of decisions in their original context. Check whether a rule disproportionately removes a genre or spelling, using the reweighted BCCWJ core and independent sites as references. Document important gaps and known alternatives.
 
+Use complete source pages for the quality rules, including neighboring sentences. Crime reporting, personal narratives and medical writing compete for places on the same terms as other prose. Keep the selected candidates private. Assess sensitive information about an identifiable non-public person during reading annotation using the LLM and human judgment in context. [Annotation decisions](reading-and-review.md#sensitive-disclosures-at-annotation-time)
+
 When time or cost is limited, reduce the number of documents and leave doubtful passages out. Keep the quality standard for retained sentences. Use the existing local models for this edition. Record the algorithm, source version, draw, reviewed outcomes and remaining gaps. Fix the sample before assigning readings. The full-inventory run is an earlier experiment.
 
 ## How to judge a proposed rule

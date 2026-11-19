@@ -1,5 +1,7 @@
 # Selection runs before annotation
 
+These experiments used earlier selection policies. The [current selector and comparison](selection-privacy-timing.md) start from the original pages and defer personal disclosure decisions to reading annotation.
+
 The runs use the 175 original shards of the pinned Japanese training split. The sampling frame assigns every source row group either to the selected frame or outside it. Only groups in the frame have their text assessed. Source text is streamed in bounded batches. A candidate record stores source coordinates and a digest. The `frame.json` used by the optional geographic experiment is independent of these runs. [Source catalog and replay](streaming-and-freeze.md)
 
 | Run | Code revision | Rows included in the frame | Eligibility and draw | Policy SHA-256 |

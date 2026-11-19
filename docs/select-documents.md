@@ -1,6 +1,6 @@
 # Select sentences from a small set of Japanese documents
 
-Give the filter complete pages with their original line breaks. It uses the surrounding prose to decide whether each sentence is intact. One command processes a JSONL file or standard input and returns only selected sentences. This path needs the project's Git checkout, its pinned Python environment, and the two installed local models. The [setup instructions](reproduce-selection.md#prepare-the-environment) cover a fresh machine.
+Give the filter complete pages with their original line breaks. It uses the surrounding prose to decide whether each sentence is intact. The output is private material for annotation and may include sensitive personal information. Disclosure is assessed in context during the [reading-annotation step](reading-and-review.md#sensitive-disclosures-at-annotation-time). One command processes a JSONL file or standard input. The [setup instructions](reproduce-selection.md#prepare-the-environment) describe the local environment and models.
 
 ```sh
 state="$HOME/Library/Application Support/ja-yomi-corpus"
@@ -19,9 +19,10 @@ The example is invented. It produces one sentence on standard output. Its offset
 
 The separate summary on standard error accounts for all six source fragments. Five failed the initial contextual checks and one survived. In a separate end-to-end check, four distinct document IDs containing the same conversation yielded three copies of the reply. The exact-copy cap omitted one.
 
-For your own files, run the command below. Keep the inputs that should compete for the same three verbatim places together in one invocation. This is an in-memory entry point for modest batches. The [sharded collectors](reproduce-selection.md#select-and-assemble-the-sentences) support larger inventories.
+For your own files, run the command below. Keep the inputs that should compete for the same three verbatim places together in one invocation. This is an in-memory entry point for modest batches. The [100,000-sentence collector](../scripts/sample_retained_100k.py) applies the current selector to source pages in a larger fixed frame.
 
 ```sh
+umask 077
 "$python" -B scripts/select_documents.py pages.jsonl --models "$state/models" \
   --summary counts.json > selected.jsonl
 ```
@@ -32,10 +33,10 @@ Each line of input has a unique string `id` and a string `text`. Supply `url` wh
 
 | Omission counter | What the native filter does |
 | --- | --- |
-| `guarded` | Segments the original page, withholds sensitive spans and selects interior prose supported by neighboring sentences. There are separate checks for conversation, informal writing and technical instructions. Truncation, malformed boundaries, navigation and keyword lists can break supporting context. |
+| `guarded` | Segments the original page and selects prose supported by neighboring sentences. Conversation, informal writing and technical instructions have their own rules. Truncation, malformed boundaries, navigation and keyword lists can interrupt supporting context. |
 | `document_cap` | Draws up to three eligible occurrences per page using a stable hash of the document identity and offsets. |
-| `polished` | Checks source qualification, sensitive attribution, encoding damage, reviewed spam campaigns, and sentence quality. A semantic match to a reviewed campaign requires corroborating passages. Withheld spans cannot provide supporting context. |
-| `precision` | Applies additional private-source and directory-list checks. On preselected suspect pages the local Rinna fluency model examines whether neighboring passages fit together. It has reviewed exceptions. |
+| `polished` | Checks encoding damage, reviewed spam campaigns and sentence quality. A semantic match to a reviewed campaign requires corroborating passages. |
+| `precision` | Checks directory boilerplate. On pages with evidence of repeated wording, the local Rinna fluency model examines whether neighboring passages fit together. Reviewed text-quality exceptions still apply. |
 | `boundary` | Removes a right-hand fragment when a narrowly defined line wrap indicates that the sentence began on the previous line. |
 | `locality` | Checks a verified tutoring campaign against the source paragraph and the location printed on the page. A place name by itself contributes no omission. |
 | `reviewed_omissions` | Checks previously adjudicated malformed occurrences by their signed FineWeb2 identity and surface. |

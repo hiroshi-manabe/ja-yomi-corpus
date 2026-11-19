@@ -1,4 +1,6 @@
-# Reading the representative FineWeb2 sample
+# Historical representative FineWeb2 sample
+
+This page records the earlier privacy-screened selection. The [current contextual sample](representative-filter-sample-v2.md) draws directly from the original source pages.
 
 The sample pairs the filter’s decision with a reviewer’s judgment of the Japanese in context. A sentence can be usable and still be left out because its document already supplied enough examples. An imperfect sentence can pass the filter. Both kinds of result are visible in the sample.
 
@@ -29,10 +31,10 @@ For a physical line break that splits one sentence, an earlier sample has 終始
 
 On the project PC, open `~/Library/Application Support/ja-yomi-corpus/representative-sample/sample.md` to read the sentences. The sibling `sample.json` contains the same examples as UTF-8 records. Each includes the public source hostname, previous fragment, center, next fragment, selection stage and quality verdict. Neighboring fragments are clipped to 70 Unicode characters on each side. The center preserves the original sentence.
 
-From another checkout, the command below reconstructs both files from the pinned FineWeb2 snapshot. Use Python 3.11 with `pyarrow==18.1.0` and `requests==2.34.2` installed. The reader requests byte ranges for twelve source groups, verifies each sample identity and its displayed context, and writes the reviewed examples locally. It requires no model weights, BCCWJ archive, cloud credentials or paid API. Run it from the repository root. [Reader](../scripts/read_filter_sample.py) · [Reviewed sample manifest](representative-filter-sample.json)
+From another checkout, the command below reconstructs both files from the pinned FineWeb2 snapshot. Use Python 3.11 with `pyarrow==18.1.0` and `requests==2.34.2` installed. The reader requests byte ranges for twelve source groups, verifies each sample identity and its displayed context, and writes the reviewed examples locally. It requires no model weights, BCCWJ archive, cloud credentials or paid API. Run it from the repository root. [Reader](../scripts/historical_read_filter_sample.py) · [Reviewed sample manifest](representative-filter-sample.json)
 
 ```sh
-python3 -B scripts/read_filter_sample.py \
+python3 -B scripts/historical_read_filter_sample.py \
   --output ./local-sample/sample.json \
   --markdown ./local-sample/sample.md
 ```
@@ -41,6 +43,6 @@ Opening the saved files on this PC requires no download. A verified rebuild on a
 
 ## Draw and interpretation
 
-The sampling frame divides the 175 original Japanese training shards into twelve intervals. In each interval a fixed seed chooses a shard, one eligible source group and 64 previously unreviewed documents. The filter evaluates the 768 sampled pages. Source and context screening withholds suspected personal disclosures. The remaining pool is sampled separately by decision stage, spreading each draw across contributing shards. A reviewer judges the mixed centers with their original neighbors before seeing the filter decisions. [Bounded draw and review](../scripts/representative_filter_sample.py) · [Filter](select-documents.md)
+The sampling frame divides the 175 original Japanese training shards into twelve intervals. In each interval a fixed seed chooses a shard, one eligible source group and 64 previously unreviewed documents. The filter evaluates the 768 sampled pages. Source and context screening withholds suspected personal disclosures. The remaining pool is sampled separately by decision stage, spreading each draw across contributing shards. A reviewer judges the mixed centers with their original neighbors before seeing the filter decisions. [Bounded draw and review](../scripts/historical_representative_filter_sample.py) · [Filter](select-documents.md)
 
 The draw covers the breadth of the source files. Some genres and uncommon spellings occur too rarely to appear in a sample of this size. The stage quotas and shard sampling affect the mixture, so pooling these examples would give a misleading estimate of either the retention rate or the corpus-wide error rate. Earlier studies measured [dialogue and expressive endings](expressive-ending-selection.md), [literary source coverage](literary-publisher-body-coverage.md) and [kanji-pair and katakana distributions](production-lexical-thinning.md).

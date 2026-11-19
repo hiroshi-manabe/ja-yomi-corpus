@@ -47,6 +47,12 @@ class VocabularyWitnessTest(unittest.TestCase):
             path = Path(directory) / "numbered.txt"
             path.write_text("1　AとAの文学部。\n", encoding="utf8")
             info = gaps.evaluate(reference, tokenizer, path, expected_size=1)
+            repeat = gaps.evaluate(reference, tokenizer, path, expected_size=1, previous={"web": info})
+            compared = repeat.pop("comparison_to_earlier")
+            self.assertEqual(repeat, info)
+            for word in compared["word_counts"]:
+                for key in ("web_exact_key_tokens", "web_literal_exact_sentences"):
+                    self.assertEqual(word[key]["earlier"], word[key]["current"])
         cases = {row["lemma"]: row for row in info["unobserved_keys_with_at_least_10_core_excerpts"]}
         width = cases["Ａ"]
         self.assertEqual(width["web_exact_key_tokens"], 0)

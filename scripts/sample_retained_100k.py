@@ -1,248 +1,321 @@
-"""Recover a fixed multi-shard sample of 100,000 display-safe FineWeb2 sentences."""
+"""Select 100,000 original sentences using the quality-only policy on a fixed 240-group frame."""
 
 import argparse
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import hashlib
 import json
 import os
 from pathlib import Path
 import random
+import tempfile
 
 import assemble_selection as assembly
-import audit_final_selection as audit
-import collect_selection
-import compare_precision_coverage as matched
-import coverage_final as coverage
-import filter_sample_display as display
-import line_wrap_mask as boundary
-import locality_mask
-import precision_policy
+import coverage_final
 from projected_parquet import ProjectedShardReader
 import selection_manifest as manifest
 import source_snapshot as source
-import tutoring_reuse
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path.home() / 'Library/Application Support/ja-yomi-corpus'
+FRAME = ROOT / 'docs/retained-100000-frame.json'
+FRAME_BYTES_SHA = '20a61078aafd5e77e1c76bfe0fcb28153b84d446ddd8ec211187ef0e8ed2c0df'
 FRAME_SEED, DRAW_SEED = 20261120241, 20261120242
-PREFIX, INITIAL_GROUPS, TARGET = 105, 240, 100_000
-OMISSIONS_SHA = '3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049'
-# The previous 11,695-sentence comparison (24 entire row groups).
-PRIOR = {6: (27, 2595), 16: (1560, 2348), 26: (579, 1989), 34: (343, 1732),
-         35: (1734, 2295), 51: (410, 799), 55: (1264, 2405), 61: (1622, 2141),
-         76: (1901, 1963), 81: (1259, 1564), 89: (1408, 1701), 99: (2075, 2688)}
-STAGES = ('q5', 'boundary_removed', 'locality_removed', 'reviewed_removed',
-          'passed_masks', 'batch_cap_removed', 'display_page_removed',
-          'display_window_removed', 'display_line_removed', 'eligible_for_draw')
+TARGET = 100_000
+SELECTOR = None
 
 
-def require(check, message):
-    if not check:
-        raise ValueError(message)
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
 
 
-def fp(value):
-    return hashlib.sha256(manifest.canonical(value)).hexdigest()
-
-
-def q5_path(state):
-    return state / 'candidate-05-precision' / 'candidates'
-
-
-def choose_frame(state):
-    """Use metadata alone: two random groups per shard plus 30 assigned by seeded shard order."""
-    q5 = q5_path(state)
-    settings, policy = audit.policy(q5)
-    require(policy == boundary.Q5, 'Unexpected Q5 ancestry')
-    rep = json.loads((ROOT / 'docs/representative-filter-sample.json').read_bytes())
-    require(fp(rep) == 'f61517195e30bf79a1b64ed0375e9d2e845802ec2eabc690bf31209438ff3e34',
-            'Unexpected previous 56-example panel')
-    extra = random.Random(FRAME_SEED).sample(range(PREFIX), INITIAL_GROUPS - 2 * PREFIX)
-    plan = []
-    for shard in source.shards()[:PREFIX]:
-        n = shard.number
-        used = {g for s, g in rep['source_groups'] if s == n} | set(PRIOR.get(n, ()))
-        if n == 0:
-            used.update((0, 1, 2))  # Previous 1,000 sentences came from the first 2,019 source rows.
-        used.update(audit.frame_group(shard, settings, **kind)[0]
-                    for kind in ({}, {'prospective': True}, {'final': True}))
-        used.update((audit.register_group(shard)[0], matched.group_number(shard, settings)))
-        used.update(collect_selection.frame_groups(shard, 2026111917, 1000000))
-        available = sorted(manifest.expected_frame(settings, shard) - used)
-        rng = random.Random(f'retained-100k:{source.REVISION}:{FRAME_SEED}:{n}')
-        groups = sorted(rng.sample(available, 2 + (n in extra)))
-        with manifest.ShardManifest(q5, shard, policy, readonly=True) as saved:
-            for g in groups:
-                if saved.db.execute('SELECT disposition FROM groups WHERE group_id=?', (g,)).fetchone() != ('assessed',):
-                    raise ValueError('Frame contains an incomplete group')
-            counts = [saved.db.execute('SELECT selections FROM groups WHERE group_id=?', (g,)).fetchone()[0]
-                      for g in groups]
-        plan.append((n, tuple(groups), sum(counts)))
-    require(sum(c for _, _, c in plan) >= TARGET * 1.08, 'Insufficient inventory margin; stop before source reads')
+def read_frame():
+    """Read only the already-published geometry, never the old eligibility decisions."""
+    raw = FRAME.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == FRAME_BYTES_SHA, 'Pinned source frame changed')
+    ref = json.loads(raw)
+    require((ref['fineweb_revision'], ref['frame_seed'], ref['draw_seed']) ==
+            (source.REVISION, FRAME_SEED, DRAW_SEED), 'Source or draw seed changed')
+    plan = [(n, tuple(gs)) for n, gs in ref['shard_groups']]
+    require([n for n, _ in plan] == list(range(105)) and sum(len(gs) for _, gs in plan) == 240,
+            'Unexpected frame geometry')
     return plan
 
 
-def capture_shard(task):
-    state, number, groups, expected_count, lexical = task
+def private_directory(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    require(not path.is_symlink() and path.is_dir() and path.stat().st_uid == os.getuid()
+            and path.stat().st_mode & 0o077 == 0, 'Private directory must be owned by the user and mode 0700')
+
+
+def group_file(directory, number, gid):
+    return directory / f'{number:03d}-{gid:04d}.arrow'
+
+
+def group_header(path, shard, gid):
+    receipt = json.loads(path.with_suffix('.json').read_bytes())
+    require(set(receipt) == {'revision', 'shard_sha256', 'group', 'rows', 'first_row', 'ipc_sha256'}
+            and (receipt['revision'], receipt['shard_sha256'], receipt['group']) ==
+            (source.REVISION, shard.sha256, gid), 'Cached source has different provenance')
+    require(receipt['rows'] == 1000 and shard.first_row <= receipt['first_row'] <
+            receipt['first_row'] + receipt['rows'] <= shard.first_row + shard.rows,
+            'Invalid cached source geometry')
+    require(not path.is_symlink() and path.stat().st_mode & 0o777 == 0o600,
+            'Cached source must remain private')
+    return receipt
+
+
+def stage_shard(task):
+    import pyarrow as pa
+    import pyarrow.ipc as ipc
+
+    directory, n, groups = task
+    shard = source.shards()[n]
+    todo = [g for g in groups if not group_file(directory, n, g).with_suffix('.json').exists()]
+    if not todo:
+        return 0
+    with ProjectedShardReader(shard) as reader:
+        for gid in todo:
+            group = reader.groups[gid]
+            texts, urls = [], []
+            for row, item in reader.rows(gid, columns=('text', 'url')):
+                require(row == group.first_row + len(texts), 'Unexpected projected source row order')
+                texts.append(item['text'])
+                urls.append(item['url'])
+            require(len(texts) == group.rows == 1000, 'Incomplete projected source group')
+            buffer = pa.BufferOutputStream()
+            table = pa.table({'text': texts, 'url': urls})
+            with ipc.new_file(buffer, table.schema, options=ipc.IpcWriteOptions(compression='zstd')) as writer:
+                writer.write_table(table)
+            raw = buffer.getvalue().to_pybytes()
+            path = group_file(directory, n, gid)
+            manifest._publish(path, raw)
+            header = {'revision': source.REVISION, 'shard_sha256': shard.sha256, 'group': gid,
+                      'rows': group.rows, 'first_row': group.first_row, 'ipc_sha256': hashlib.sha256(raw).hexdigest()}
+            manifest._publish(path.with_suffix('.json'), manifest.canonical(header) + b'\n')
+        return reader.source.bytes_received
+
+
+def read_group(directory, n, gid):
+    """Read at most one checked, owner-only source group; each row yields (global row number, record)."""
+    import pyarrow as pa
+    import pyarrow.ipc as ipc
+
+    shard = source.shards()[n]
+    path = group_file(directory, n, gid)
+    header = group_header(path, shard, gid)
+    raw = path.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == header['ipc_sha256'], 'Source cache checksum mismatch')
+    with ipc.open_file(pa.BufferReader(raw)) as reader:
+        table = reader.read_all()
+    require(table.column_names == ['text', 'url'] and table.num_rows == header['rows'],
+            'Cached source contents differ from their geometry')
+    row = header['first_row']
+    for batch in table.to_batches(max_chunksize=64):
+        for record in batch.to_pylist():
+            yield row, record
+            row += 1
+
+
+def stage(plan, directory, downloads):
+    private_directory(directory)
+    with ThreadPoolExecutor(max_workers=downloads) as pool:
+        transferred = sum(pool.map(stage_shard, ((directory, n, gs) for n, gs in plan)))
+    print(json.dumps({'staged_groups': 240, 'source_pages': 240000, 'range_bytes_this_run': transferred}), flush=True)
+    return transferred
+
+
+def fingerprint(value):
+    return hashlib.sha256(manifest.canonical(value)).hexdigest()
+
+
+def campaign_sources(directory):
+    """Fetch the six reference pages only once, outside the worker pool."""
+    from campaign_matcher import REFERENCES
+    from semantic_spam_study import load_sources
+    path = directory / 'campaign-references.json'
+    if not path.exists():
+        references = sorted(load_sources(REFERENCES).items())
+        manifest._publish(path, manifest.canonical(references) + b'\n')
+    require(not path.is_symlink() and path.stat().st_mode & 0o777 == 0o600, 'Expected a private reference cache')
+    return dict(json.loads(path.read_bytes()))
+
+
+def initialize_worker(models, policy_sha, references):
+    global SELECTOR
+    import quality_policy
+    require(fingerprint(quality_policy.recipe()) == policy_sha, 'Model worker has a different quality recipe')
+    SELECTOR = quality_policy.load_quality_selector(models, campaign_references=references)
+
+
+def assess_group(task):
+    """Write only native selected span fingerprints to the reusable, source-bound private checkpoint."""
+    import base64
+    directory, number, gid, policy = task
     shard = source.shards()[number]
-    q5 = q5_path(state)
-    masks = state / 'release-candidate-02' / 'line-wrap-masks'
-    omissions = json.loads((ROOT / 'docs/reviewed-malformed-omissions.json').read_bytes())
-    require(fp(omissions) == OMISSIONS_SHA, 'Unexpected reviewed omissions')
-    banned = assembly._reviewed_targets(omissions, boundary.Q5)
-    registry = tutoring_reuse.load_registry()
-    require(hashlib.sha256(tutoring_reuse.REGISTRY.read_bytes()).hexdigest() == locality_mask.REGISTRY_SHA,
-            'Unexpected exact locality registry')
-    gate = precision_policy.PrecisionPolicy(None)
-    scanner = None
+    header = group_header(group_file(directory, number, gid), shard, gid)
+    group = source.Group(gid, header['first_row'], header['rows'])
+    checkpoint = directory / 'quality' / policy / f'{number:03d}-{gid:04d}.json'
+    binding = {'policy_sha256': policy, 'source_header_sha256': fingerprint(header)}
+    if checkpoint.exists():
+        saved = json.loads(checkpoint.read_bytes())
+        require(saved['binding'] == binding and saved['sha256'] == fingerprint(saved['result']),
+                'Cached quality results do not match this source, algorithm or payload')
+        result = saved['result']
+    else:
+        counts = Counter()
+        entries = []
+        for row, record in read_group(directory, number, gid):
+            result_entries = SELECTOR.candidates(record, row, counts=counts)
+            for e in result_entries:
+                value = e.recover(record['text'])
+                require(e.row == row and value.splitlines() == [value], 'Not a single numbered source sentence')
+                entries.append(e)
+        encoded, count = manifest._encode(group, entries)
+        result = {'n': count, 'counts': dict(counts), 'entries': base64.b64encode(encoded).decode('ascii')}
+        manifest._publish(checkpoint, manifest.canonical(
+            {'binding': binding, 'result': result, 'sha256': fingerprint(result)}) + b'\n')
+    entries = list(manifest._ordered(group, manifest._decode(group, base64.b64decode(result['entries'], validate=True))))
+    require(len(entries) == result['n'], 'Quality checkpoint count mismatch')
+    return number, gid, entries, result['counts']
+
+
+def cap_and_sample(groups):
+    """Apply the three-occurrence context cap across the frame; sample uniformly without replacement."""
+    by_surface = defaultdict(list)
+    entries = {}
+    for candidates in groups.values():
+        for e in candidates:
+            coord = assembly._coordinate(e)
+            require(coord not in entries, 'Duplicate occurrence in candidate frame')
+            entries[coord] = e
+            by_surface[e.digest].append(coord)
+    capped = []
+    for coords in by_surface.values():
+        capped.extend(assembly._select_contexts(coords, set(), 3, assembly.SEED) if len(coords) > 3 else coords)
+    require(len(capped) >= TARGET, 'Frame does not contain enough selected occurrences')
+    chosen = random.Random(DRAW_SEED).sample(sorted(capped), TARGET)
+    return [entries[c] for c in chosen], len(entries), len(capped)
+
+
+def recover_draw(directory, groups, chosen, lexical):
+    """Resolve exact centers and hosts only after selection; optionally count literal terms in every page."""
+    selected_rows = defaultdict(list)
+    for position, e in enumerate(chosen):
+        selected_rows[e.row].append((position, e))
+    lines = [None] * len(chosen)
+    sites = set()
+    scan = None
     if lexical:
         from sample_lexical_presence import Scan
-        scanner = Scan(lexical)
-    measured = Counter()
-    items = []
-    with (manifest.ShardManifest(q5, shard, boundary.Q5, readonly=True) as saved,
-          boundary.open_shard(masks, q5, shard, boundary.Q5) as mask,
-          ProjectedShardReader(shard) as reader):
-        for gid in groups:
-            group, upstream = audit.block(saved, gid)
-            require(group == reader.groups[gid], 'Pinned source and stored geometry differ')
-            kept = mask.for_group(group, upstream)
-            measured.update(q5=len(upstream), boundary_removed=len(upstream) - len(kept), pages=group.rows)
-            by_row = defaultdict(list)
-            for e in kept:
-                by_row[e.row].append(e)
-            for row, record in reader.rows(gid, columns=('text', 'url')):
-                text = record['text']
-                if scanner is not None:
-                    scanner.observe_raw(text)
-                entries = by_row.pop(row, ())
-                if not entries:
-                    continue
-                local = tutoring_reuse.matched_spans(record, registry)
-                remaining = []
-                for entry in entries:
-                    entry.recover(text)
-                    if (entry.start, entry.end) in local:
-                        measured['locality_removed'] += 1
-                    elif entry.digest in banned and hashlib.sha256(entry.sentence_id.encode()).hexdigest() in banned[entry.digest]:
-                        measured['reviewed_removed'] += 1
-                    else:
-                        remaining.append(entry)
-                if not remaining:
-                    continue
-                parts, hidden = audit.evidence(record)
-                public_page = display.page_is_displayable(record, hidden, gate)
-                positions = {(p.start, p.end): i for i, p in enumerate(parts)} if public_page else {}
-                site = coverage.site_hash(record['url']) if public_page else None
-                for entry in remaining:
-                    coord = assembly._coordinate(entry)
-                    value, outcome = None, 'display_page_removed'
-                    if public_page:
-                        index = positions[(entry.start, entry.end)]
-                        center = entry.recover(text)
-                        require(center == parts[index].text, 'Recovered center changed')
-                        if not display.window_is_displayable(parts, index):
-                            outcome = 'display_window_removed'
-                        elif center.splitlines() != [center]:
-                            outcome = 'display_line_removed'
-                        else:
-                            value, outcome = center, 'eligible_for_draw'
-                    items.append((coord, entry.digest, site, value, outcome))
-            require(not by_row, 'Pinned source is missing selected rows')
-        total_bytes = reader.source.bytes_received
-        binding = mask.receipt['root_sha256']
-    require(measured['q5'] == expected_count, 'Stored inventory changed after planning')
-    measured['passed_masks'] = len(items)
-    return number, measured, items, total_bytes, binding, scanner.summary() if scanner is not None else None
+        scan = Scan(lexical)
+    for number, gid in sorted(groups):
+        for row, record in read_group(directory, number, gid):
+            if scan is not None:
+                scan.observe_raw(record['text'])
+            for i, e in selected_rows.pop(row, ()):
+                lines[i] = e.recover(record['text'])
+                sites.add(coverage_final.site_hash(record['url']))
+    require(not selected_rows and all(s is not None and s.splitlines() == [s] for s in lines),
+            'A chosen original sentence is missing or breaks the output format')
+    return lines, sites - {None}, scan
 
 
-def collect(args):
-    plan = choose_frame(args.state)
-    print(json.dumps({'groups': sum(len(gs) for _, gs, _ in plan), 'shards': len(plan),
-                      'q5_centers_before_download': sum(c for _, _, c in plan)}), flush=True)
-    if args.plan_only:
-        return
-    counts = Counter({name: 0 for name in STAGES})
-    raw_summaries = []
-    by_surface = defaultdict(list)
-    details = {}
-    roots = []
-    received = 0
-    with ProcessPoolExecutor(max_workers=args.workers) as executor:
-        for number, stats, items, size, binding, raw in executor.map(capture_shard,
-                ((args.state, n, gs, c, args.lexical) for n, gs, c in plan)):
-            counts.update(stats)
-            received += size
-            roots.append([number, binding])
-            if raw is not None:
-                raw_summaries.append(raw)
-            for coordinate, digest, site, value, outcome in items:
-                by_surface[digest].append(coordinate)
-                details[coordinate] = (digest, site, value, outcome)
-            if (number + 1) % 10 == 0 or number + 1 == PREFIX:
-                print(json.dumps({'shards_done': number + 1, 'verified_range_bytes': received}), flush=True)
-    eligible = []
-    for coords in by_surface.values():
-        chosen = assembly._select_contexts(coords, set(), 3, assembly.SEED) if len(coords) > 3 else coords
-        counts['batch_cap_removed'] += len(coords) - len(chosen)
-        for key in chosen:
-            counts[details[key][3]] += 1
-            if details[key][3] == 'eligible_for_draw':
-                eligible.append(key)
-    require(counts['q5'] - counts['boundary_removed'] - counts['locality_removed'] - counts['reviewed_removed']
-            == counts['passed_masks'] == sum(counts[k] for k in STAGES[5:]), 'Stage totals do not reconcile')
-    require(len(eligible) >= TARGET, 'Eligible frame smaller than the declared draw')
-    selected = random.Random(DRAW_SEED).sample(sorted(eligible), TARGET)
-    binary = ''.join(f'{serial}\t{details[k][2]}\n' for serial, k in enumerate(selected, 1)).encode('utf-8')
-    directory = args.output.parent
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    require(not directory.is_symlink() and directory.stat().st_mode & 0o077 == 0,
-            'Sentence output needs an owner-only directory')
+def draw(args, plan, directory):
+    import quality_policy
+    import time
+    from datetime import timedelta
+
+    private_directory(args.output.parent)
+    require(not args.output.is_symlink(), 'Refusing a symbolic-link output')
+    recipe = quality_policy.recipe()
+    policy = fingerprint(recipe)
+    private_directory(directory / 'quality' / policy)
+    counts, by_group = Counter(), {}
+    jobs = [(directory, n, g, policy) for n, gs in plan for g in gs]
+    started = time.monotonic()
+    with ProcessPoolExecutor(max_workers=args.workers, initializer=initialize_worker,
+                             initargs=(args.models, policy, campaign_sources(directory))) as workers:
+        for n, gid, entries, per_stage in workers.map(assess_group, jobs):
+            by_group[n, gid] = entries
+            counts.update(per_stage)
+            done = len(by_group)
+            if done == 1 or done % 10 == 0:
+                print(json.dumps({'assessed_groups': done, 'elapsed': str(timedelta(seconds=int(time.monotonic()-started)))}),
+                      flush=True)
+    chosen, candidates, eligible = cap_and_sample(by_group)
+    unknown = set(counts) - {'fragments', *quality_policy.STAGES}
+    require(not unknown and counts['fragments'] == candidates + sum(counts[stage] for stage in quality_policy.STAGES),
+            'Quality stage counts do not account for every original source fragment')
+    lines, sites, scan = recover_draw(directory, by_group, chosen, args.lexical)
+    binary = ''.join(f'{n}\t{s}\n' for n, s in enumerate(lines, 1)).encode('utf-8')
     manifest._publish(args.output, binary)
-    require(not args.output.is_symlink() and args.output.stat().st_mode & 0o777 == 0o600,
-            'Sentence output needs owner-only read/write permissions')
-    require(hashlib.sha256(args.output.read_bytes()).digest() == hashlib.sha256(binary).digest(),
-            'Numbered output differs after writing')
-    selected_counts = Counter(details[k][0] for k in selected)
-    require(max(selected_counts.values()) <= 3, 'Per-surface cap violated')
-    receipt = {'format': 'ja-yomi-local-retained-sample-v1', 'fineweb_revision': source.REVISION,
-               'q5_policy_sha256': boundary.Q5, 'line_wrap_profile_sha256': fp(boundary.profile()),
-               'line_wrap_shard_roots_sha256': fp(roots), 'locality_registry_sha256': locality_mask.REGISTRY_SHA,
-               'reviewed_omissions_sha256': OMISSIONS_SHA, 'shards': PREFIX, 'groups': INITIAL_GROUPS,
-               'shard_groups': [[n, list(gs)] for n, gs, _ in plan],
-               'frame_seed': FRAME_SEED, 'draw_seed': DRAW_SEED, 'batch_verbatim_cap': 3,
-               'counts': dict(counts), 'verified_range_payload_bytes': received, 'written_sentences': TARGET,
+    require(args.output.stat().st_mode & 0o777 == 0o600 and
+            hashlib.sha256(args.output.read_bytes()).hexdigest() == hashlib.sha256(binary).hexdigest(),
+            'Output permissions or checksums differ')
+    surfaces = Counter(e.digest for e in chosen)
+    require(max(surfaces.values()) <= 3, 'Duplicate limit violated')
+    catalog = source.shards()
+    tables = {(n,g): group_header(group_file(directory,n,g), catalog[n],g)
+              for n, gs in plan for g in gs}
+    receipt = {'format': 'ja-yomi-local-retained-sample-v2', 'fineweb_revision': source.REVISION,
+               'historical_frame_sha256': FRAME_BYTES_SHA, 'frame_seed': FRAME_SEED, 'draw_seed': DRAW_SEED,
+               'shards': len(plan), 'groups': len(by_group), 'shard_groups': [[n,list(gs)] for n,gs in plan],
+               'batch_verbatim_cap': 3, 'quality_policy': recipe, 'quality_policy_sha256': policy,
+               'counts': {'pages': sum(h['rows'] for h in tables.values()),
+                          'quality_candidates': candidates, 'batch_cap_removed': candidates-eligible,
+                          'eligible_for_draw': eligible, 'not_drawn': eligible-TARGET},
+               'per_stage': dict(counts), 'written_sentences': len(chosen), 'written_pages': len({e.row for e in chosen}),
+               'written_grouped_sites': len(sites), 'written_distinct_surfaces': len(surfaces),
+               'written_bytes': len(binary), 'text_file_sha256': hashlib.sha256(binary).hexdigest(),
+               'ordered_occurrences_sha256': hashlib.sha256(b''.join(
+                   assembly.PACK.pack(e.digest,e.row,e.start,e.end) for e in chosen)).hexdigest(),
                'draw': 'Python 3.11 Random.sample from sorted eligible (global row, start, end) occurrences; sample order',
-               'written_pages': len({k[0] for k in selected}),
-               'written_grouped_sites': len({details[k][1] for k in selected} - {None}),
-               'written_distinct_surfaces': len(selected_counts), 'written_bytes': len(binary),
-               'ordered_occurrences_sha256': hashlib.sha256(b''.join(assembly.PACK.pack(details[k][0], *k)
-                                                                    for k in selected)).hexdigest(),
-               'text_file_sha256': hashlib.sha256(binary).hexdigest(),
                'text_format': 'UTF-8 with LF; decimal ordinal, tab, exact original sentence, LF'}
     manifest._publish(args.receipt, manifest.canonical(receipt) + b'\n')
-    print(json.dumps({k: receipt[k] for k in ('written_sentences', 'written_pages', 'written_grouped_sites',
-                                               'text_file_sha256')}), flush=True)
-    if args.lexical:
+    if scan is not None:
         from sample_lexical_presence import merge
-        evidence = merge(raw_summaries, ((k[0], details[k][2]) for k in selected), path=args.lexical)
-        manifest._publish(args.lexical_output, manifest.canonical(evidence) + b'\n')
+        result = merge([scan.summary()], ((e.row, t) for e,t in zip(chosen,lines,strict=True)), path=args.lexical)
+        manifest._publish(args.lexical_output, manifest.canonical(result) + b'\n')
+    print(json.dumps({k:receipt[k] for k in ('written_sentences','written_pages','written_grouped_sites','text_file_sha256')}),
+          flush=True)
+
+
+def run(args, directory):
+    plan = read_frame()
+    if args.plan_only:
+        print(json.dumps({'shards': 105, 'groups': 240, 'pages': 240000}), flush=True)
+        return
+    stage(plan, directory, args.downloads)
+    if args.stage_only:
+        return
+    draw(args, plan, directory)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--state', type=Path, default=STATE)
-    p.add_argument('--output', type=Path, default=ROOT / 'local-sample' / 'retained-100000.txt')
-    p.add_argument('--receipt', type=Path, default=ROOT / 'docs' / 'retained-100000-frame.json')
-    p.add_argument('--workers', type=int, choices=range(1, 7), default=4)
-    p.add_argument('--plan-only', action='store_true', help='Only read the local selection metadata')
-    p.add_argument('--lexical', type=Path, help='Optional local lookup for the accompanying literal-form measurement')
-    p.add_argument('--lexical-output', type=Path, help='Destination for optional aggregate literal evidence')
+    p.add_argument('--models', type=Path, default=STATE / 'models')
+    p.add_argument('--output', type=Path, default=ROOT / 'local-sample/retained-100000-v2.txt')
+    p.add_argument('--receipt', type=Path, default=ROOT / 'docs/retained-100000-v2-frame.json')
+    p.add_argument('--workers', type=int, choices=range(1, 9), default=4)
+    p.add_argument('--downloads', type=int, choices=range(1, 7), default=4)
+    p.add_argument('--cache', type=Path, help='Optional reusable owner-only source cache; otherwise deleted at exit')
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument('--stage-only', action='store_true')
+    mode.add_argument('--plan-only', action='store_true')
+    p.add_argument('--lexical', type=Path, help='Optional BCCWJ aggregate reference for literal coverage')
+    p.add_argument('--lexical-output', type=Path, help='Output for the optional aggregate literal counts')
     args = p.parse_args()
     if bool(args.lexical) != bool(args.lexical_output):
         p.error('--lexical and --lexical-output are required together')
-    collect(args)
+    if args.stage_only and not args.cache:
+        p.error('--stage-only requires a private --cache')
+    if args.cache is None:
+        with tempfile.TemporaryDirectory(prefix='ja-yomi-retained-100k-') as tmp:
+            run(args, Path(tmp))
+    else:
+        run(args, args.cache)
 
 
 if __name__ == '__main__':

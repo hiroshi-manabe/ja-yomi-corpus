@@ -1,5 +1,7 @@
 # BCCWJ vocabulary in the retained Japanese web text
 
+The original 1,000 and 11,695 sentences on this page were selected under the historical policy. [Current 100,000-sentence comparison](selection-privacy-timing.md)
+
 The reference is the 2011 BCCWJ core, comprising 1,980 excerpts in six registers. Newspaper and government white-paper occurrences receive half weight. The other four registers receive full weight. [Reference and weighting](bccwj-and-benchmark.md)
 
 The subsequent [100,000-sentence study](bccwj-vocabulary-gaps-100k.md) checks words that occurred in many separate BCCWJ excerpts and had zero matches in a fresh web sample.

@@ -1,5 +1,7 @@
 # BCCWJ words missing from 100,000 retained FineWeb2 sentences
 
+These results describe the original privacy-screened draw (version 1). The [corrected same-frame comparison](selection-privacy-timing.md) uses the current private candidate pool.
+
 **容疑 was the clearest gap.** Among 2,570 content-word keys appearing in at least 20 separate BCCWJ core excerpts, 2,562 were present in the web sample. Of the eight absent keys, only 容疑 also lacked any occurrence of its spelling even after Unicode width normalization. The sample file on the project PC is `local-sample/retained-100000.txt`, with one numbered Japanese sentence per line. [Complete word counts and zero lists](bccwj-vocabulary-gaps-100k.json) · [Raw-page comparison](bccwj-source-literal-100k.md)
 
 ## Where the gaps are
@@ -40,7 +42,7 @@ The sample contained 911,666 content-word occurrences. It included 995 of the 1,
 
 We chose 240 groups across all 105 Japanese source shards with completed precision-stage inventories. Those 105 shards account for approximately 71.5% of the pages in the 175-shard snapshot. The 240 sampled groups contained 240,000 pages. We dropped fragments identified as broken across lines and verified template copies, applied the three-copy limit across this frame, and applied the same display checks as in the earlier sample. We drew 100,000 of the resulting 115,377 occurrences uniformly using a fixed seed. The groups used in the previous 1,000-sentence and 11,695-sentence samples were excluded. The new file contains 99,626 distinct sentence texts from 52,150 pages on 29,626 grouped sites. The text occupies 12.9 MB locally. Rebuilding the sample read 1.58 GB of public byte ranges without a model API or cloud upload. [Group IDs, seeds, counts and checksums](retained-100000-frame.json)
 
-From the project root on the project PC, the first command recreates the private numbered sample from the pinned inputs. The second runs the gap analysis on the saved file using the local tokenizer and licensed core. The source-page comparison has its own [offline verification instructions](bccwj-source-literal-100k.md).
+Run these historical commands from a checkout of `b42053e888ea036b070c347130f3a1643a449922`. The first recreates the version 1 private numbered sample from its pinned inputs. The second runs its gap analysis. The source-page comparison has its own [offline verification instructions](bccwj-source-literal-100k.md).
 
 ```sh
 py="$HOME/Library/Application Support/ja-yomi-corpus/runtime/selection-py311/bin/python"

@@ -1,4 +1,6 @@
-# Reproduce the production sentence selection
+# Reproduce the historical privacy-screened selection
+
+This recipe reconstructs the earlier experiment. It applied disclosure checks before reading annotation. Use the [current local selector](select-documents.md) for new candidates. The model environment below also supports the current selector.
 
 The selection starts from a pinned FineWeb2 Japanese snapshot and a predetermined frame of 6,349 row groups spanning all 175 shards. The commands below reconstruct the candidate configured for assembly and final review at revision `82027b49b763c0e8c85b7855d23be3f9404f86e8`. They replay the three upstream policies, check sentence boundaries at line breaks, remove corroborated locality-template occurrences, omit two individually reviewed sentences, add approved web passages and limit each identical web sentence to three contexts. The complete guarded and polished inventories contain 4,665,040 and 3,497,082 sentence occurrences respectively. The assembled inventory supplies the final count. Private publication after review and freeze produces the release key. [Upstream census](guarded-polished-frame.json)
 

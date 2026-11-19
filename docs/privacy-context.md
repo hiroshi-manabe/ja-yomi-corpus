@@ -1,4 +1,6 @@
-# Privacy screening before sentence selection
+# Historical experiment with privacy screening before selection
+
+This page records the earlier screen and its evaluation. For current datasets, the LLM and human assess a disclosure during reading annotation. [Current policy](reading-and-review.md#sensitive-disclosures-at-annotation-time)
 
 A short sentence can disclose little by itself while its source link points to an identifiable person's treatment, criminal allegation or intimate history. The new privacy pass reads a complete source document transiently. The original report, person-specific details and the coordinates of a suspected disclosure are omitted from its output.
 
