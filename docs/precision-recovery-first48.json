@@ -1,0 +1,56 @@
+{
+  "scope": "Private mid-run checkpoint of the first 48 completed precision shards",
+  "checked_utc_date": "2026-11-19",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "recovery_tool_revision": "3aac3c361236a4e4033a09cb0fc57424e7af6634",
+  "required_polished_input": {
+    "inventory_sha256": "5a5f01e9f449232276c1ef7ec31056fc9b6280714f6b5ff59d2a18409b14efbe",
+    "policy_sha256": "0d611c12eb4a380c646fee01ee07a08bcd7b572a8ebda8324e206e27d518195d",
+    "sentences": 3497082
+  },
+  "recovery_index": {
+    "bucket": "ja-yomi-corpus",
+    "bytes": 54077,
+    "key": "checkpoints/precision-resume/b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6/first-048/b5683743cff7c88dd18efd24b1be9bfed55fe358beff4a6fa8423bef80f9039f/precision-first-048.json",
+    "sha256": "b5683743cff7c88dd18efd24b1be9bfed55fe358beff4a6fa8423bef80f9039f"
+  },
+  "coordinate_shards_bytes": 32276480,
+  "policy_object_bytes": 3578,
+  "restored_prefix": {
+    "completed_shards": 48,
+    "assessed_groups": 2086,
+    "assessed_pages": 2086000,
+    "selected_occurrences": 1056441,
+    "ordered_logical_sha256": "5e6c4ec18541d9c86d96767cb84f09a76d07df8d1c55c3ae548b2331d6169826",
+    "precision_policy_sha256": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+    "native_worker_revision": "47ee5f1a3ff2472ebc263a39a9d8b5b95a5d21e1",
+    "native_worker_sha256": "c247111df815b54f7c5aaf15154438baafb7833b3fea09a6f1a87a8035ddaaca"
+  },
+  "verified_completed_shards_with_source_and_model_access_disabled": true,
+  "continuation": {
+    "shard": 48,
+    "parent_logical_sha256": "cd0d8933d94c8aa71188e4db15be3e466f1f642a595e534e615d7c7ee07fec83",
+    "first_process_new_groups": [
+      53
+    ],
+    "second_process_already_committed_groups": [
+      53
+    ],
+    "second_process_new_groups": [
+      112
+    ],
+    "exact_live_comparisons": [
+      {
+        "group": 53,
+        "sentences": 450,
+        "block_sha256": "1b75f34e028939268176f5b38aca25881d8a66113d38ed7bb57e0eaa0a198365"
+      },
+      {
+        "group": 112,
+        "sentences": 396,
+        "block_sha256": "b57ff8a3448a4a35484bba85a9249045e3ecc3ce2b27784b5fff609ffbe91363"
+      }
+    ],
+    "private_two_process_proof_sha256": "4d8b2abc7a01cd4f3e58a034c26e73e7293b8f980d48541c095595471b37dd7b"
+  }
+}

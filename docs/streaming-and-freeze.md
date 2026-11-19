@@ -62,6 +62,31 @@ The first completed shard also uploads the selection policy. The archive rebuild
 
 To restore, download the policy and shard objects named in the receipts into one directory using their original filenames. Check their SHA-256 values against the receipts. If the local receipts are unavailable, the R2 object keys under `candidates/<policy-sha256>/` carry the object SHA-256 and the shard paths also include the logical digest. Run `scripts/selection_manifest.py status` on the restored candidate directory. An archive can contain a partial selection while the remaining shards are still being processed. [Archive command](../scripts/archive_candidate.py)
 
+### Resume the precision pass from R2
+
+The precision collector needs a checked receipt connecting each completed shard to its input. The recovery index keeps these receipts with the private R2 object keys. It also identifies the complete polished input by its inventory digest. Supply that input locally or rebuild it using the guarded and polished steps in the [production recipe](reproduce-selection.md). The archive contains the precision selection and aggregate counts for its ancestors. A fresh restore recomputes work beyond the indexed prefix from the polished input.
+
+On 19 November 2026 we restored shards 0–47 from private R2 into an empty working directory. Their 32,276,480 bytes of coordinate data cover 1,056,441 selected occurrences from 2,086,000 assessed pages. The production worker accepted every restored shard with source and model access disabled. We then ran it on the next shard, interrupted it after the first group and restarted it in a fresh process. It skipped the saved group and committed the next one. The 450 and 396 resulting occurrences matched the uninterrupted production run exactly. The receipt supplies `recovery_index.key` and `recovery_index.sha256` for the restore commands below. [Verified private checkpoint and recovery key](precision-recovery-first48.json)
+
+To checkpoint a later prefix, run `archive_candidate.py` on the current precision directory, then run the commands below with the number of consecutive completed shards starting at zero. Revision `3aac3c3` contains the recovery tool. The checkpoint uploader downloads the index again and prints its object key and SHA-256. Save both for recovery.
+
+```sh
+"$py" -B scripts/precision_recovery.py build --q5 "$precise" --q4 "$polished" \
+  --prefix "$count" --output "$work/precision-prefix.json"
+"$py" -B scripts/archive_checkpoint.py "$work/precision-prefix.json" \
+  --prefix checkpoints/precision-resume --wrangler "$wrangler"
+```
+
+Given the saved key and digest, restore into a new directory. The restore verifies each downloaded object, checks that its selected occurrences were present in the matching polished input, and exercises the precision collector’s completed-shard check. The last command continues model inference from the recovered selection using the pinned production rules.
+
+```sh
+"$wrangler" r2 object get "ja-yomi-corpus/$index_key" --remote --file "$work/recovered-index.json"
+"$py" -B scripts/precision_recovery.py restore "$work/recovered-index.json" \
+  --expect-sha256 "$index_sha" --q4 "$polished" --destination "$work/recovered-precision" --wrangler "$wrangler"
+"$py" -B "$precision/scripts/collect_precision.py" "$polished" "$work/recovered-precision" \
+  --model-directory "$rinna" --workers 3
+```
+
 ### Final private R2 release and recovery
 
 Publish the frozen, accepted selection from its project checkout. For the current assembly, supply the precision candidate (05), the polished candidate (04) and the guarded candidate (02). Use the Python interpreter, archived release code (`f74a103`) and directory variables from the [production recipe](reproduce-selection.md). For other releases, follow the chain of `base_policy` fields to its source.
