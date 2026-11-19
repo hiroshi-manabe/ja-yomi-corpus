@@ -40,8 +40,9 @@ def write_markdown(sample, output_path):
         "# Japanese sentence-filter sample",
         "",
         "Each example shows the original Japanese sentence with its available neighbors. "
-        "The filter decision and the reviewer’s judgment are recorded separately. "
-        "The number drawn from each group was set in advance.",
+        "An AI reviewer assessed the sentence in context before seeing the filter’s decision. "
+        "The number drawn from each group was set in advance. Start with the retained sentences "
+        "judged usable. The next section shows where the filter and the review disagreed.",
         "",
         "| Filter decision | Examples | Judged usable |",
         "| --- | ---: | ---: |",
@@ -49,13 +50,16 @@ def write_markdown(sample, output_path):
     for stage, label in STAGES.items():
         usable = sum(e["stage"] == stage and e["quality"] == "usable" for e in examples)
         lines.append(f"| {label} | {counts[stage]} | {usable} |")
-    for stage, label in STAGES.items():
-        if not counts[stage]:
+    groups = [
+        ("Retained and judged usable", [e for e in examples if e["stage"] == "retained" and e["quality"] == "usable"]),
+        ("Retained with a defect or an uncertain verdict", [e for e in examples if e["stage"] == "retained" and e["quality"] != "usable"]),
+    ]
+    groups.extend((label, [e for e in examples if e["stage"] == stage]) for stage, label in STAGES.items() if stage != "retained")
+    for label, items in groups:
+        if not items:
             continue
-        lines.extend(["", f"## {label}", ""])
-        for item in examples:
-            if item["stage"] != stage:
-                continue
+        lines.extend(["", f"## {label} ({len(items)})", ""])
+        for item in items:
             quality = VERDICTS[item["quality"]]
             host = literal(item["source_host"])
             lines.extend([f"### {literal(str(item['example_id']))} · {host}", ""])
