@@ -1,0 +1,17 @@
+{
+  "status": "standby-outside-current-selection",
+  "attribution": "文化庁『国指定文化財等データベース』「南部茶の湯釜南部鉄瓶」",
+  "source_url": "https://kunishitei.bunka.go.jp/heritage/detail/313/229",
+  "retrieved_utc": "2026-11-19",
+  "text": "江戸前期に南部藩主が京都の釜師を招いて湯釜の製作にあたらせたのが南部茶【なんぶちゃ】の湯釜【ゆがま】の起りといわれ、その後、湯釜を縮小して口、鉉【つる】をとりつけたのが鉄瓶【てつびん】の始まりと伝えられる。",
+  "text_utf8_sha256": "623596d6081977115a9913fe76f398b32f0be7a9a2e4d806566c5dcc4d800511",
+  "verified_exports": {
+    "japan_search_json": "https://jpsearch.go.jp/api/item/bunka-209210",
+    "japan_search_rdf": "https://jpsearch.go.jp/data/bunka-209210.rdf"
+  },
+  "terms": {
+    "database_text": "https://kunishitei.bunka.go.jp/top/policy",
+    "ministry_reuse": "https://www.mext.go.jp/b_menu/1351168.htm",
+    "change_notice": "This sentence is reproduced unchanged, including the agency’s reading marks. Credit the agency and the linked record. Identify any future reading annotations or edits as changes made by the corpus project."
+  }
+}

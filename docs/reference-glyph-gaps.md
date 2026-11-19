@@ -52,6 +52,8 @@ For 鉉, a Morioka ironworks explains how to forge a kettle handle and supplies 
 
 The agency identifies this text as reusable with attribution. If the completed selection lacks the common-noun use, this sentence is a possible supplement. Credit the agency and record, link the source and disclose any changes to the reading notation. These external examples are recorded here as research references. [Database terms for text](https://kunishitei.bunka.go.jp/top/policy) · [Ministry terms on attribution and edits](https://www.mext.go.jp/b_menu/1351168.htm)
 
+Japan Search’s JSON and RDF/XML exports both reproduce the agency sentence’s 309 UTF-8 bytes exactly. The JSON record was updated on 12 November 2026. The RDF gives 2 September 2024 as the source update or conversion date. Both URLs can change, so a separate standby record preserves the sentence, attribution and checksum as retrieved on 19 November 2026. [Japan Search JSON](https://jpsearch.go.jp/api/item/bunka-209210) · [Japan Search RDF/XML](https://jpsearch.go.jp/data/bunka-209210.rdf) · [RDF date definition](https://jpsearch.go.jp/static/developer/property_access-source/) · [Text-only standby](nambu-kettle-handle-standby.json)
+
 ## Reproducing the counts offline
 
 Use the licensed 2011 core table and the first twelve existing precision coverage checkpoints. The [core table and archive hashes](reproduce-selection.md) and the [shard commitments, policy and original coverage plan](local-allocation-tax-first12.json) identify the inputs.
