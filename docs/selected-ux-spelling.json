@@ -1,0 +1,32 @@
+{
+  "scope": "Exact spelling in additional pre-assembly Q5 centers on completed, unsealed groups",
+  "spelling": "ユーザーエクスペリエンス",
+  "source_revision": "af9c13333eb981300149d5ca60a8e9d659b276b9",
+  "q5_policy": "b65df807d14dd4d41db997a87cb410fc665e5edb2c5a5a7193391e0f76e654d6",
+  "bound_shard_ceiling": 24,
+  "stop_after_first_complete_group_with_sites": 6,
+  "shards_checked": 20,
+  "groups_checked": 755,
+  "ordered_groups_sha256": "e9cfe994ee6e8b4426912cfac629dae28111d2225ebee838245422b456d32615",
+  "boundary_receipts_sha256": "a2ee908472389fce122598d0e1d1a32004d4a97b032ffbb704263100b1ebfb83",
+  "locality_registry_sha256": "d55dd675aa149d540bc88eb9996094fe3a7b0798c58ff40b0b444a3af6eedde9",
+  "reviewed_omissions_sha256": "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049",
+  "context_review_history_sha256": "dd65a39155e6bcfd72f89f193020ef424b696f6988a15af3ffd79ae895a25a6c",
+  "counts": {
+    "source_pages": 755000,
+    "q5_pages": 181083,
+    "q5_centers": 383485,
+    "boundary_eligible_q5_centers": 383156,
+    "exact_q5_centers": 7,
+    "exact_q5_runs": 7,
+    "exact_boundary_removed": 0,
+    "exact_locality_removed": 0,
+    "exact_reviewed_removed": 1,
+    "eligible_exact_runs": 6,
+    "eligible_exact_centers": 6,
+    "eligible_exact_on_prior_reserved_pages": 1
+  },
+  "eligible_exact_pages": 6,
+  "eligible_exact_sites": 6,
+  "witnesses_sha256": "fe17739897427d7b0d591c54d2b1cbab8f3d55717198698c0bf5ec29f132fbe8"
+}
