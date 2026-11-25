@@ -140,6 +140,8 @@ python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-either
 - `reading` also requires the dictionary reading to equal the concatenated Sudachi readings.
 - `guarded` limits joins to nominal parts and common or proper noun entries. It preserves number-related boundaries and keeps Latin and Katakana runs intact.
 - `contextual` also preserves suffix-to-prefix boundaries and requires a proper noun in the original parts before creating a personal-name unit.
+- `a-pos` requires the joined entry's registered Sudachi A units to match the flattened original A units in spelling and all POS fields. `a-pos-coarse` only checks the first two POS fields, with the same A surfaces and boundaries.
+- `contextual-a-pos` additionally applies the full POS check to joins that qualify under `contextual` and have registered A units in their matching entries. Entries without a registered breakdown keep the existing safeguards. `contextual-a-veto` applies the same check after selection, so rejecting one join leaves the original Sudachi boundaries in place instead of allowing an overlapping alternative.
 
 ```sh
 python scripts/yomi_sudachi_merge.py "$draw/selected.jsonl" > "$draw/sudachi-merge-comparison.jsonl"

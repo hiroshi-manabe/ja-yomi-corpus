@@ -29,16 +29,23 @@ def sudachi_b():
     return lambda text: tokenizer.tokenize(text, SplitMode.B)
 
 
-def sudachi_b_entries():
-    """Return POS and kana for exact dictionary entries that stay whole in B mode."""
+def sudachi_b_entries(*, include_a=False):
+    """Return POS and kana, optionally with the registered A units, for B entries."""
     from sudachipy import Dictionary, SplitMode
     from bccwj_ruby import width_key
 
     dictionary = Dictionary(dict="core")
 
+    def describe(entry):
+        basic = (entry.part_of_speech(), entry.reading_form())
+        if not include_a:
+            return basic
+        return (*basic, tuple((width_key(part.surface()), part.part_of_speech())
+                              for part in entry.split(SplitMode.A)))
+
     @lru_cache(maxsize=131072)
     def entries(surface):
-        return tuple(sorted({(entry.part_of_speech(), entry.reading_form())
+        return tuple(sorted({describe(entry)
                              for key in {surface, width_key(surface)} for entry in dictionary.lookup(key)
                              if not entry.split(SplitMode.B)}))
 

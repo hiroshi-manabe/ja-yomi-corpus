@@ -8,7 +8,7 @@ class SudachiMergeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tokenize = staticmethod(sudachi_b())
-        cls.lookup = staticmethod(sudachi_b_entries())
+        cls.lookup = staticmethod(sudachi_b_entries(include_a=True))
 
     def trial_surfaces(self, text):
         result = compare(text, self.tokenize, self.lookup)
@@ -30,3 +30,16 @@ class SudachiMergeTest(unittest.TestCase):
         self.assertIn("長名", results["guarded"])
         self.assertIn("市長", results["contextual"])
         self.assertNotIn("長名", results["contextual"])
+
+    def test_a_unit_agreement_distinguishes_conflicts_from_missing_decompositions(self):
+        results = self.trial_surfaces("特に放置自転車の問題は、街の景観を損ねるだけでなく。")
+        self.assertNotIn("自転車", results["a-pos"])
+        self.assertIn("自転車", results["contextual-a-veto"])
+
+        results = self.trial_surfaces("健康保険法、厚生年金保険法及び雇用保険法に定めるところ。")
+        self.assertIn("保険法", results["contextual"])
+        self.assertNotIn("保険法", results["contextual-a-veto"])
+
+        results = self.trial_surfaces("登壇者は、松本大CEOはじめマネックス証券の方が多かったです。")
+        self.assertIn("松本大", results["a-pos"])
+        self.assertIn("松本大", results["contextual-a-veto"])
