@@ -1,13 +1,21 @@
 """Prepare Sudachi B units for reading annotation."""
 
 from importlib.metadata import version
+from itertools import pairwise
+import re
+import unicodedata
 
-MERGE_RULE_VERSION = 3
+from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
+
+MERGE_RULE_VERSION = 4
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
     "ちゃう", "じゃう", "ちまう", "じまう", "とる", "どる",
 }
+DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
+NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
+ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 
 
 def sudachi_b():
@@ -61,6 +69,41 @@ def contracted_doku_te(initial, trailing, tags):
             and te is not None and te[:2] == ("助詞", "接続助詞"))
 
 
+def numeric_postprocess(text, units):
+    """Apply numeric boundary rules to text without reviewed source readings."""
+    cuts = {0, *(end for _, end, _ in units)}
+    protected = set()
+    for start, end, surface in units:
+        if (DAY_DURATION.fullmatch(surface)
+                and (surface != "日間" or start and NUMBER_CHARACTER.fullmatch(text[start - 1]))):
+            cuts.add(end - 1)
+            protected.add((end - 2, end))
+    for match in NUMERAL_FORMS.finditer(text):
+        start, end = match.span()
+        key = unicodedata.normalize("NFKC", match[0])
+        if key.endswith("つ星") and key not in EXCEPTIONS:
+            key, end = key[:-1], end - 1
+        if start not in cuts or end not in cuts:
+            continue
+        if key not in EXCEPTIONS:
+            continue
+        protected.add((start, end))
+        if (start and text[start - 1] == "第"
+                or start >= 2 and text[start - 1] in ".．・" and text[start - 2].isdecimal()
+                or key.endswith("日") and text.startswith("経", end) and not ELAPSED_DAYS.match(text, end)):
+            continue
+        if key.endswith("日") and NUMBER_LIST_OR_RANGE.search(text[:start]):
+            cuts.add(end - 1)
+        else:
+            cuts.difference_update(range(start + 1, end))
+    # Protect duration cuts even when they were already applied to the baseline.
+    for match in re.finditer("日間", text):
+        start, end = match.span()
+        if start and end - 1 in cuts and end in cuts and NUMBER_CHARACTER.fullmatch(text[start - 1]):
+            protected.add((start, end))
+    return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))], protected
+
+
 def prepare_units(text, tokenize, original=None):
     """Merge inflections while keeping source offsets and validated BCCWJ units."""
     raw = [(m.begin(), m.end(), m.surface(), (*m.part_of_speech(), m.surface(), m.dictionary_form()))
@@ -103,4 +146,4 @@ def prepare_units(text, tokenize, original=None):
                 end = next_end
         output.append((start, end, text[start:end]))
         i += 1
-    return output
+    return numeric_postprocess(text, output)[0] if original is None else output

@@ -49,6 +49,8 @@ After a continuative verb form, also join Sudachi-tagged contracted auxiliaries 
 
 Validate every accepted correction against the original text and its offsets. A reading span must fit inside one resulting unit, while ruby can still target smaller ranges within it. The existing BCCWJ export provides a starting corpus for this pass. [Full Core conversion](bccwj-full-b.md) · [Numeric boundary rules](numbers-and-repair.md)
 
+Apply the numeric inventory directly to fresh Sudachi segmentation. Merge a listed expression such as `１つ` when its outer edges align with the units, and separate `間` in numeric durations. Keep `6｜日` in `5、6日` and preserve forms such as `1｜本`. The hybrid protects these boundaries from later statistical changes. Imported BCCWJ units retain their existing reading-backed numeric decisions.
+
 ## N-gram corpus and decoding
 
 Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
@@ -69,7 +71,7 @@ Training accepts JSONL and gzip-compressed JSONL with one record per sentence. E
 Run from the repository root with SudachiPy, SudachiDict-core, the KenLM Python binding, and KenLM's `lmplz` and `build_binary` executables available. Point the training options at the executables if they are outside `PATH`. The two decoding commands print JSON with source offsets and surfaces. The statistical decoder also reports the base-10 log probability.
 
 ```sh
-model=local-data/models/yomi-bccwj-character-6gram-v3
+model=local-data/models/yomi-bccwj-character-6gram-v4
 python scripts/yomi_ngram.py train "$model" local-data/benchmark-bccwj/benchmark-shortlist/core.jsonl.gz
 python scripts/yomi_ngram.py decode "$model" '自転車で行きました。' --sudachi
 python scripts/yomi_ngram.py segment '行きませんでした。日本人です。'
@@ -81,7 +83,7 @@ The first model uses the full local BCCWJ Core, including records used in the be
 
 ### Hybrid segmentation trial
 
-Use adjusted Sudachi B as the baseline and compare it with the 6-gram's best segmentation. Divide disagreements at boundaries both outputs share. Adopt the 6-gram's boundaries in a region when every proposed unit and internal pair appeared in at least two distinct training excerpts and at least one adjacent pair with an agreed neighboring unit also meets that threshold. Sentence boundaries can supply the adjacent context. A single merged unit is also eligible when its Sudachi parts are nominal and the unit appeared in at least ten training excerpts. Other regions keep the baseline. Protect verb, adjective, and auxiliary boundaries, existing proper-noun units from being split, and day expressions following a numeric range or list. These thresholds are trial settings.
+Use adjusted Sudachi B as the baseline and compare it with the 6-gram's best segmentation. Divide disagreements at boundaries both outputs share. Adopt the 6-gram's boundaries in a region when every proposed unit and internal pair appeared in at least two distinct training excerpts and at least one adjacent pair with an agreed neighboring unit also meets that threshold. Sentence boundaries can supply the adjacent context. A single merged unit is also eligible when its Sudachi parts are nominal and the unit appeared in at least ten training excerpts. Other regions keep the baseline. Protect verb, adjective, and auxiliary boundaries, existing proper-noun units from being split, and the deterministic numeric decisions. These thresholds are trial settings.
 
 Build the observed counts from the exact snapshots used to train the model. The decoder reports the original Sudachi B boundaries, the adjusted baseline, the 6-gram result, the hybrid result, and the support used at each disagreement.
 

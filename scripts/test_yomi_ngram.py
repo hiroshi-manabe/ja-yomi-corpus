@@ -6,7 +6,7 @@ import unittest
 
 from yomi_hybrid import Support, combine
 from yomi_ngram import UnitVocabulary, decode, unit_tokens, write_training
-from yomi_segmentation import prepare_units, sudachi_b
+from yomi_segmentation import numeric_postprocess, prepare_units, sudachi_b
 
 
 class State:
@@ -115,6 +115,33 @@ class NgramTests(unittest.TestCase):
         output, decisions = combine(text, baseline, preferred, (), evidence)
         self.assertEqual([unit[2] for unit in output], ["市長", "は", "水軍", "。"])
         self.assertEqual([d["reason"] for d in decisions], ["observed_context", "weak_support"])
+
+    def test_numeric_postprocessing_without_corpus_evidence(self):
+        tokenize = sudachi_b()
+        for text, expected in (
+            ("もう１つは", ["もう", "１つ", "は"]),
+            ("14日間", ["14日", "間"]),
+            ("5、6日", ["5", "、", "6", "日"]),
+            ("2〜3日", ["2", "〜", "3", "日"]),
+            ("3つ星ホテル", ["3つ星", "ホテル"]),
+            ("12つ", ["12", "つ"]),
+            ("1本", ["1", "本"]),
+            ("第1人者", ["第", "1", "人", "者"]),
+            ("5.2日", ["5.2", "日"]),
+            ("20日経平均", ["20", "日", "経", "平均"]),
+            ("20日経った", ["20日", "経った"]),
+            ("日間賀島", ["日間", "賀島"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([unit[2] for unit in prepare_units(text, tokenize)], expected)
+
+        text = "5、6日"
+        units = [(0, 1, "5"), (1, 2, "、"), (2, 4, "6日")]
+        baseline, numeric_spans = numeric_postprocess(text, units)
+        evidence = Support({"6日": 50}, {("、", "6日"): 10})
+        hybrid, decisions = combine(text, baseline, units, (), evidence, numeric_spans=numeric_spans)
+        self.assertEqual(hybrid, [(0, 1, "5"), (1, 2, "、"), (2, 3, "6"), (3, 4, "日")])
+        self.assertEqual(decisions[0]["reason"], "protected_boundary")
 
     def test_hybrid_protects_verb_ending_with_observed_competing_boundaries(self):
         tokenize = sudachi_b()

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from bccwj_full_b import NUMBER_LIST_OR_RANGE
 from yomi_ngram import decode, digest, input_texts, load_model, snapshot_units
-from yomi_segmentation import MERGE_RULE_VERSION, prepare_units, sudachi_b, sudachi_versions
+from yomi_segmentation import MERGE_RULE_VERSION, numeric_postprocess, prepare_units, sudachi_b, sudachi_versions
 
 MIN_EXCERPTS = 2
 NOMINAL_MERGE_EXCERPTS = 10
@@ -75,7 +75,7 @@ def blocks(text, baseline, preferred):
         yield baseline[left[start]:left[end]], preferred[right[start]:right[end]]
 
 
-def combine(text, baseline, preferred, raw, support):
+def combine(text, baseline, preferred, raw, support, *, numeric_spans=()):
     regions = list(blocks(text, baseline, preferred))
     output, decisions = [], []
     for i, (original, candidate) in enumerate(regions):
@@ -86,7 +86,8 @@ def combine(text, baseline, preferred, raw, support):
         new_surfaces = [surface for _, _, surface in candidate]
         parts = [(a, b, tag) for a, b, _, tag in raw if a < end and begin < b]
         new_boundaries = {start for start, _, _ in candidate}
-        protected = (any(tag[0] in PROTECTED_POS or
+        protected = (any(a < end and begin < b for a, b in numeric_spans)
+                     or any(tag[0] in PROTECTED_POS or
                          tag[:2] == ("名詞", "固有名詞") and any(a < pos < b for pos in new_boundaries)
                          for a, b, tag in parts)
                      or any(surface[0].isdecimal() and surface.endswith("日")
@@ -125,8 +126,9 @@ def compare(text, tokenize, lm, vocabulary, state, support):
     raw = [(m.begin(), m.end(), m.surface(), m.part_of_speech())
            for m in morphemes if m.begin() != m.end()]
     baseline = prepare_units(text, lambda _: morphemes)
+    _, numeric_spans = numeric_postprocess(text, baseline)
     preferred, score = decode(text, vocabulary.lattice(text, baseline), lm, state)
-    hybrid, decisions = combine(text, baseline, preferred, raw, support)
+    hybrid, decisions = combine(text, baseline, preferred, raw, support, numeric_spans=numeric_spans)
     return dict(text=text, sudachi_b=[entry[:3] for entry in raw], sudachi=baseline,
                 ngram=preferred, hybrid=hybrid, ngram_log10_probability=score, decisions=decisions)
 
