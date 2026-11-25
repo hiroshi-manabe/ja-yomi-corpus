@@ -18,9 +18,9 @@ The first command prints the Japanese instruction for the reading model. The sec
 
 Store accepted readings and ruby readings in katakana. Convert ruby to hiragana for display. Meaningful Latin text can carry ruby, as in Ａ（えー）子（こ）. When a checked source reading conflicts with the written kana, preserve the written surface and store the corrected reading separately from the original source evidence.
 
-Store an ordered sequence of morpheme-sized spans tied to the original sentence. Use Sudachi B units as the starting granularity and apply the proposed [inflection merges](#segmentation-before-api-review) before asking the API to review the boundaries. A reviewer may join or split units to express a lexical reading. Equivalent boundaries can coexist when the reading and its attachment to the source agree. Record the tokenizer, dictionary edition and later edits so that an annotation can be reproduced. [BCCWJ alignment and benchmark](bccwj-and-benchmark.md)
+Store an ordered sequence of morpheme-sized spans tied to the original sentence. Use Sudachi B units as the starting granularity and apply the [inflection merges](#segmentation-before-api-review) before asking the API to review the boundaries. A reviewer may join or split units to express a lexical reading. Equivalent boundaries can coexist when the reading and its attachment to the source agree. Record the tokenizer, dictionary edition and later edits so that an annotation can be reproduced. [BCCWJ alignment and benchmark](bccwj-and-benchmark.md)
 
-For `持ち上げます`, the proposed merge gives one unit with the reading `モチアゲマス`. The editor renders **持（も）ち上（あ）げます**. The readings on 持 and 上 are independently selectable. Changing either updates the complete unit reading and preserves the visible source kana. The text stays selectable even where no ruby is drawn. Intentional absence of ruby, a missing annotation, and a rejection awaiting repair are distinct review outcomes. The encoding of unannotated digits and symbols is still open. [Numbers and repair](numbers-and-repair.md) · [Web notation](web-notation.md)
+For `持ち上げます`, the merge gives one unit with the reading `モチアゲマス`. The editor renders **持（も）ち上（あ）げます**. The readings on 持 and 上 are independently selectable. Changing either updates the complete unit reading and preserves the visible source kana. The text stays selectable even where no ruby is drawn. Intentional absence of ruby, a missing annotation, and a rejection awaiting repair are distinct review outcomes. The encoding of unannotated digits and symbols is still open. [Numbers and repair](numbers-and-repair.md) · [Web notation](web-notation.md)
 
 Use source offsets for the morpheme, the ruby base and any proposed replacement. Store offsets in one explicit unit, preferably Unicode code points, and translate them at the browser boundary. Token surfaces must join back to the exact source. Preserve width variants, spaces, tabs and variation selectors. A selector belongs to the preceding character for display and hit testing. Use the same lookup and ruby rules for full-width and half-width variants. Preserve the original surface and code-point offsets in all exported records. Treat Roman numeral symbols such as Ⅰ as their own written forms. Include supplementary characters such as 𠮟 and 𩸽 in selection and editing tests. [Reference source handling](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/SOURCE_SURFACE_MIGRATION.md#L5-L43) · [Reference Unicode cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L30-L57)
 
@@ -53,6 +53,23 @@ Expand each unit into one token per source character, including hiragana and kat
 ```
 
 During decoding, a unit starts at index `0`. Inside it, the only legal next token has the same unit surface and the next index, with the character supplied by the unit surface. For example, `い/いい/0` must continue to `い/いい/1`. After the final character, another unit may start at index `0` or the sentence may end. When decoding against supplied source text, candidate unit surfaces must also match the remaining source at that offset. These constraints apply to unseen units as well. The N-gram scores legal alternatives with context across unit boundaries. Reset context at sentence boundaries.
+
+The implementation trains a KenLM **6-gram**. The decoder uses Viterbi over source offsets and the successor states returned by KenLM, following the state recombination in the reference decoder. It scores all characters in a candidate unit before advancing to the next boundary and includes the end-of-sentence score. The default candidate lattice uses matching units from the training vocabulary and single-character fallbacks. With `--sudachi`, it also offers units from the initial segmentation, including unseen units. The Python decoder can accept a caller-supplied lattice. [Reference decoder](https://github.com/hiroshi-manabe/jfconv-scripts/blob/main/decoder.py) · [KenLM paper, §4.1](https://aclanthology.org/W11-2123.pdf#page=5)
+
+Training accepts JSONL and gzip-compressed JSONL with one record per sentence. Each record supplies `text`. An optional `units` field holds accepted `[start, end, surface]` records and takes precedence over `b_units`. With only `b_units`, training applies the merge pass to those boundaries. With just `text`, it starts from Sudachi B. Latin text, punctuation, kana and spaces all use the same source-character representation. The model directory contains a KenLM binary, the unit vocabulary, and metadata identifying the input snapshots and tooling. Keep it under the ignored local data directory.
+
+Run from the repository root with SudachiPy, SudachiDict-core, the KenLM Python binding, and KenLM's `lmplz` and `build_binary` executables available. Point the training options at the executables if they are outside `PATH`. The two decoding commands print JSON with source offsets and surfaces. The statistical decoder also reports the base-10 log probability.
+
+```sh
+model=local-data/models/yomi-bccwj-character-6gram
+python scripts/yomi_ngram.py train "$model" local-data/benchmark-bccwj/benchmark-shortlist/core.jsonl.gz
+python scripts/yomi_ngram.py decode "$model" '自転車で行きました。' --sudachi
+python scripts/yomi_ngram.py segment '行きませんでした。日本人です。'
+```
+
+For the installed local runtime, use `local-data/runtime/selection-py311/bin/python`, add `local-data/runtime/ngram-python` to `PYTHONPATH`, and add `local-data/runtime/kenlm-build/bin` to `PATH` for training.
+
+The first model uses the full local BCCWJ Core, including records used in the benchmark draw. Use held-out documents for an independent evaluation. The model scores surface segmentation. Reading and ruby candidates are separate annotation fields.
 
 ## Dictionary candidates and rendaku
 

@@ -1,6 +1,6 @@
 # Readings for Japanese web notation
 
-The project selects whole sentences, stores readings on morpheme spans and lets reviewers edit ruby on individual characters or groups. These decisions can differ. A sentence can be valuable Japanese even when its final emoji needs no ruby. Under the proposed inflection merge, `持ち上げます` is one unit with the reading `モチアゲマス`. The editor offers readings on 持 and 上, with the intervening kana visible. [Inflection merges](reading-and-review.md#segmentation-before-api-review)
+The project selects whole sentences, stores readings on morpheme spans and lets reviewers edit ruby on individual characters or groups. These decisions can differ. A sentence can be valuable Japanese even when its final emoji needs no ruby. With the inflection merge, `持ち上げます` is one unit with the reading `モチアゲマス`. The editor offers readings on 持 and 上, with the intervening kana visible. [Inflection merges](reading-and-review.md#segmentation-before-api-review)
 
 ## Faces, laughter and parentheses
 

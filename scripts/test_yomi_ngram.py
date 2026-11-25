@@ -1,0 +1,84 @@
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from yomi_ngram import UnitVocabulary, decode, unit_tokens, write_training
+from yomi_segmentation import prepare_units, sudachi_b
+
+
+class State:
+    def __init__(self):
+        self.history = ""
+
+    def __hash__(self):
+        return hash(self.history)
+
+    def __eq__(self, other):
+        return self.history == other.history
+
+
+class TestLanguageModel:
+    def BeginSentenceWrite(self, state):
+        state.history = "<s>"
+
+    def BaseScore(self, state, token, result):
+        result.history = token
+        if token == "</s>" and state.history == unit_tokens("いい")[1]:
+            return 10.0
+        return -1.0
+
+
+class NgramTests(unittest.TestCase):
+    def test_exact_decoder_scores_complete_units_and_end_of_sentence(self):
+        lm = TestLanguageModel()
+        vocabulary = UnitVocabulary(("い", "いい", "古い"))
+        units, score = decode("古いいい", vocabulary.lattice("古いいい"), lm, State)
+        self.assertEqual(units, [(0, 2, "古い"), (2, 4, "いい")])
+        self.assertEqual(score, 6.0)
+        self.assertNotEqual(*unit_tokens("いい"))
+        self.assertEqual(sum(len(unit_tokens(unit)) for _, _, unit in units), 4)
+        self.assertTrue(all(not any(c.isspace() for c in token) for token in unit_tokens("あ /𠮟")))
+
+    def test_decoder_rejects_conflicting_surfaces_and_admits_unseen_proposal(self):
+        lm = TestLanguageModel()
+        with self.assertRaisesRegex(ValueError, "Invalid candidate"):
+            decode("いい", [("いいえ",), ("い",)], lm, State)
+        with self.assertRaisesRegex(ValueError, "No permitted segmentation"):
+            decode("いい", [(), ("い",)], lm, State)
+        vocabulary = UnitVocabulary(())
+        self.assertEqual(next(vocabulary.lattice("いい", [(0, 2, "いい")])), ("いい", "い"))
+
+    def test_inflection_merges_preserve_copula_and_independent_predicate(self):
+        tokenize = sudachi_b()
+        for text, expected in (
+            ("行って", ["行って"]), ("行った", ["行った"]), ("行かない", ["行かない"]),
+            ("行けば", ["行けば"]), ("行きます", ["行きます"]), ("行きました", ["行きました"]),
+            ("行きませんでした", ["行きませんでした"]), ("日本人です", ["日本人", "です"]),
+            ("日本人でした", ["日本人", "でした"]), ("お金がない", ["お金", "が", "ない"]),
+            ("飲んでいる", ["飲んで", "いる"]), ("行かなくて", ["行かなくて"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([u[2] for u in prepare_units(text, tokenize)], expected)
+        text = "14日まで行きます。"
+        source = [(0, 3, "14日"), (3, 5, "まで"), (5, 7, "行き"), (7, 9, "ます"), (9, 10, "。")]
+        self.assertEqual(prepare_units(text, tokenize, source),
+                         [(0, 3, "14日"), (3, 5, "まで"), (5, 9, "行きます"), (9, 10, "。")])
+
+    def test_training_prefers_accepted_boundaries(self):
+        text = "二人分"
+        accepted = [(0, 2, "二人"), (2, 3, "分")]
+        with TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "accepted.jsonl"
+            snapshot.write_text(json.dumps(dict(text=text, units=accepted, b_units=[(0, 3, text)])) + "\n",
+                                encoding="utf-8")
+            stream = StringIO()
+            vocabulary, stats = write_training([snapshot], stream, None)
+        self.assertEqual(stream.getvalue().split(), [*unit_tokens("二人"), *unit_tokens("分")])
+        self.assertEqual(vocabulary, {"二人", "分"})
+        self.assertEqual(stats[0]["accepted_boundaries"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

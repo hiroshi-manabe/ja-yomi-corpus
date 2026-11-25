@@ -45,7 +45,7 @@ Compare dictionary-only readings, an inexpensive API model, a stronger model, an
 
 - [Numbers and span repair](docs/numbers-and-repair.md) covers plain digits, whole-span readings such as `1人`, kanji-number runs and their lexical exceptions, and how a reviewer attaches a neighboring numeral to a cancelled reading.
 - [Web notation](docs/web-notation.md) covers kaomoji, parenthetical expressions, laughter, punctuation, symbols, alphabets and sentence boundaries. Several conventions from the reference project are candidates for testing.
-- [Reading and review](docs/reading-and-review.md) describes editable ruby ranges, the proposed inflection merges before API review, and the character-level N-gram corpus and decoder.
+- [Reading and review](docs/reading-and-review.md) describes editable ruby ranges, inflection merges before API review, and the character 6-gram trainer and decoder.
 
 ## Distribution and provenance
 
