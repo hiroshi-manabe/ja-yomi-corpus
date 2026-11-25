@@ -145,7 +145,7 @@ def main():
         units, pairs = index_support(args.model, args.inputs)
         print(json.dumps(dict(units=units, pairs=pairs)))
     else:
-        model, vocabulary, make_state = load_model(args.model)
+        model, vocabulary, make_state = load_model(args.model, sudachi_proposals=True)
         tokenize = sudachi_b()
         support = Support.load(args.model)
         for text in input_texts(args.text):

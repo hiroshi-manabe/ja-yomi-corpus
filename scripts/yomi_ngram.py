@@ -186,12 +186,15 @@ def decode(text, lattice, lm, new_state):
     return units, final_score
 
 
-def load_model(directory):
+def load_model(directory, *, sudachi_proposals=False):
     import kenlm
 
     metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
     if metadata["order"] != ORDER or metadata["token_format"] != TOKEN_FORMAT:
         raise ValueError("Unsupported N-gram model format or order")
+    if sudachi_proposals and (metadata["merge_rule_version"] != MERGE_RULE_VERSION
+                             or metadata["sudachi"] != sudachi_versions()):
+        raise ValueError("The model and the current Sudachi proposal rules differ. Use a matching model.")
     model = kenlm.Model(str(directory / "model.klm"))
     if model.order != ORDER:
         raise ValueError(f"Expected a {ORDER}-gram model, found order {model.order}")
@@ -227,7 +230,7 @@ def main():
         print(json.dumps(train(args.inputs, args.output, args.lmplz, args.build_binary, args.memory)))
         return
     if args.command == "decode":
-        model, vocabulary, new_state = load_model(args.model)
+        model, vocabulary, new_state = load_model(args.model, sudachi_proposals=args.sudachi)
         tokenize = sudachi_b() if args.sudachi else None
     else:
         tokenize = sudachi_b()

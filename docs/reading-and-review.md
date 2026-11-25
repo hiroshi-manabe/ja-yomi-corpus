@@ -38,6 +38,13 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `行き｜まし｜た` | `行きました` |
 | `行き｜ませ｜ん｜でし｜た` | `行きませんでした` |
 | `日本人｜です` | `日本人｜です` |
+| `切っ｜て｜て` with auxiliary `てる` | `切ってて` |
+| `切っ｜てく` | `切ってく` |
+| `切っ｜とい｜た` | `切っといた` |
+| `切っ｜ちゃっ｜た` | `切っちゃった` |
+| `切っ｜て｜くれ｜た` | `切って｜くれた` |
+
+After a continuative verb form, also join Sudachi-tagged contracted auxiliaries `てる／でる`, `てく／でく`, `とく／どく`, `ちゃう／じゃう`, `ちまう／じまう`, and dialectal `とる／どる`. Include their inflectional endings in the same unit. Keep the separate verb in full forms such as `切って｜いく`. Sudachi sometimes analyzes forms such as `読んどいて` as `読ん｜ど｜い｜て` with a particle and a separate verb. They stay under the ordinary rules and can be corrected during review.
 
 Validate every accepted correction against the original text and its offsets. A reading span must fit inside one resulting unit, while ruby can still target smaller ranges within it. The existing BCCWJ export provides a starting corpus for this pass. [Full Core conversion](bccwj-full-b.md) · [Numeric boundary rules](numbers-and-repair.md)
 
@@ -61,7 +68,7 @@ Training accepts JSONL and gzip-compressed JSONL with one record per sentence. E
 Run from the repository root with SudachiPy, SudachiDict-core, the KenLM Python binding, and KenLM's `lmplz` and `build_binary` executables available. Point the training options at the executables if they are outside `PATH`. The two decoding commands print JSON with source offsets and surfaces. The statistical decoder also reports the base-10 log probability.
 
 ```sh
-model=local-data/models/yomi-bccwj-character-6gram
+model=local-data/models/yomi-bccwj-character-6gram-v2
 python scripts/yomi_ngram.py train "$model" local-data/benchmark-bccwj/benchmark-shortlist/core.jsonl.gz
 python scripts/yomi_ngram.py decode "$model" '自転車で行きました。' --sudachi
 python scripts/yomi_ngram.py segment '行きませんでした。日本人です。'

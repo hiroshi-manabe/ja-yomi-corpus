@@ -2,8 +2,12 @@
 
 from importlib.metadata import version
 
-MERGE_RULE_VERSION = 1
+MERGE_RULE_VERSION = 2
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
+CONTRACTED_AUXILIARIES = {
+    "てる", "でる", "てく", "でく", "とく", "どく",
+    "ちゃう", "じゃう", "ちまう", "じまう", "とる", "どる",
+}
 
 
 def sudachi_b():
@@ -39,7 +43,7 @@ def verb_ending(previous, current):
         return ((current[6] in {"て", "で"} and conjugation.startswith("連用形"))
                 or (current[6] == "ば" and conjugation.startswith("仮定形")))
     if current[0] == "助動詞":
-        if current[4] in {"助動詞-タ", "助動詞-マス"}:
+        if current[4] in {"助動詞-タ", "助動詞-マス"} or current[7] in CONTRACTED_AUXILIARIES:
             return conjugation.startswith("連用形")
         if current[4] in {"助動詞-ナイ", "助動詞-ヌ"}:
             return conjugation.startswith("未然形")
@@ -48,7 +52,7 @@ def verb_ending(previous, current):
 
 def prepare_units(text, tokenize, original=None):
     """Merge inflections while keeping source offsets and validated BCCWJ units."""
-    raw = [(m.begin(), m.end(), m.surface(), (*m.part_of_speech(), m.surface()))
+    raw = [(m.begin(), m.end(), m.surface(), (*m.part_of_speech(), m.surface(), m.dictionary_form()))
            for m in tokenize(text) if m.begin() != m.end()]
     tags = {(start, end): pos for start, end, _, pos in raw}
     units = checked_units(text, original if original is not None else (row[:3] for row in raw))

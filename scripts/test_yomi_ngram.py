@@ -80,6 +80,28 @@ class NgramTests(unittest.TestCase):
         self.assertEqual(vocabulary, {"二人", "分"})
         self.assertEqual(stats[0]["accepted_boundaries"], 1)
 
+    def test_sudachi_tagged_contractions_join_the_verb_and_its_endings(self):
+        tokenize = sudachi_b()
+        for text, expected in (
+            ("切ってて", ["切ってて"]),
+            ("切ってた", ["切ってた"]),
+            ("切ってる", ["切ってる"]),
+            ("切ってます", ["切ってます"]),
+            ("切ってませんでした", ["切ってませんでした"]),
+            ("切ってく", ["切ってく"]),
+            ("切ってくれた", ["切って", "くれた"]),
+            ("切っていく", ["切って", "いく"]),
+            ("読んでる", ["読んでる"]),
+            ("読んでって", ["読んでって"]),
+            ("切っといた", ["切っといた"]),
+            ("切っちゃった", ["切っちゃった"]),
+            ("読んじまった", ["読んじまった"]),
+            ("読んどった", ["読んどった"]),
+            ("それはちゃう", ["それ", "は", "ちゃう"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([u[2] for u in prepare_units(text, tokenize)], expected)
+
     def test_hybrid_uses_supported_join_and_keeps_unsupported_word(self):
         text = "市長は水軍。"
         baseline = [(0, 1, "市"), (1, 2, "長"), (2, 3, "は"), (3, 5, "水軍"), (5, 6, "。")]
