@@ -3,8 +3,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from yomi_hybrid import Support, combine
+from yomi_hybrid import Support, accept, cache_proposals, combine, replay_proposals
 from yomi_ngram import UnitVocabulary, decode, unit_tokens, write_training
 from yomi_segmentation import numeric_postprocess, prepare_units, sudachi_b
 
@@ -160,6 +161,35 @@ class NgramTests(unittest.TestCase):
                                     character_orders=[1, 2, 2, 2], require_left_context=True)
         self.assertEqual(output, baseline)
         self.assertEqual([d["reason"] for d in decisions], ["not_dictionary_b", "weak_left_context"])
+
+    def test_proposal_cache_preserves_match_orders_and_source(self):
+        proposal = dict(text="投稿主に",
+                        raw=[(0, 2, "投稿", ("名詞",)), (2, 3, "主", ("名詞",)), (3, 4, "に", ("助詞",))],
+                        baseline=[(0, 2, "投稿"), (2, 3, "主"), (3, 4, "に")],
+                        preferred=[(0, 2, "投稿"), (2, 4, "主に")],
+                        score=-10.0, numeric_spans=[], orders=[1, 2, 1, 2])
+        evidence = Support({}, {}, frozenset({"主に"}))
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            source = directory / "selected.jsonl"
+            source.write_text(json.dumps(dict(text=proposal["text"], id="19", start=3, end=7)) + "\n",
+                              encoding="utf-8")
+            cache = directory / "proposals.jsonl.gz"
+            for name in ("metadata.json", "model.klm", "units.json"):
+                (directory / name).write_text(name, encoding="utf-8")
+            with (patch("yomi_hybrid.load_model", return_value=(None, None, None)),
+                  patch("yomi_hybrid.sudachi_b"),
+                  patch("yomi_hybrid.propose", return_value=proposal) as build,
+                  patch("yomi_hybrid.Support.load", return_value=evidence)):
+                self.assertEqual(cache_proposals(directory, source, cache)["sentences"], 1)
+                self.assertTrue(build.call_args.kwargs["match_orders"])
+                for mode in ({}, {"character_bigram": True}, {"require_left_context": True}):
+                    result, = replay_proposals(directory, cache, **mode)
+                    self.assertEqual(result.pop("source"), dict(id="19", start=3, end=7))
+                    self.assertEqual(result, accept(proposal, evidence, **mode))
+                (directory / "units.json").write_text("new vocabulary", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "different model"):
+                    list(replay_proposals(directory, cache))
 
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()

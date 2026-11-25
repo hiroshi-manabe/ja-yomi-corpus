@@ -100,6 +100,19 @@ The optional `--character-bigram` trial uses the same 6-gram proposals and keeps
 
 Use `--character-bigram-left-context` to also require a bigram or higher into the first character of each changed region. At the start of a sentence, the beginning-of-sentence token supplies the left context. Elsewhere, the preceding unit must match the one already accepted into the hybrid output. For example, the left edge of `投稿｜主に` must be supported independently of the transition inside `主に`.
 
+### Replaying acceptance rules from a proposal cache
+
+Cache the fixed sentence draw once per model. Each cached record retains the source ID and offsets, raw and adjusted Sudachi boundaries, POS and numeric spans, the best 6-gram path and score, and the KenLM match order at each character position. Replay uses the same acceptance code as live decoding and skips both Sudachi tokenization and KenLM decoding. The cache header identifies the input draw and verifies the model and vocabulary. Rebuild the cache if the draw, decoder, model, or Sudachi preparation changes.
+
+```sh
+draw=local-data/diagnostics/current-vocabulary-comparison/iteration-10000-current
+cache="$draw/hybrid-proposals-v7.jsonl.gz"
+python scripts/yomi_hybrid.py cache "$model" "$draw/selected.jsonl" "$cache"
+python scripts/yomi_hybrid.py replay "$model" "$cache" > "$draw/cached-default.jsonl"
+python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram > "$draw/cached-bigram.jsonl"
+python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-left-context > "$draw/cached-left-context.jsonl"
+```
+
 ## Dictionary candidates and rendaku
 
 Index entries by written form and whole reading, retaining attested alternatives. The linked SudachiDict article uses visible kana as anchors, then uses unambiguous entries to rank possible splits in ambiguous ones. This recovers kanji **groups** such as 鬼滅 in 鬼滅の刃. Per-kanji candidates within a group require additional alignment evidence. Show a whole-group edit for indivisible readings such as 大人（おとな）. If a reading admits multiple plausible placements, preserve the alternatives for review. Regression cases include competing kana anchors in 篠の里, ヶ pronounced が in a place name, and 日々 with its iteration mark inside the lexical span. [Dictionary alignment article](https://hiroshima-pot.hatenablog.jp/entry/2025/08/25/121535) · [Reference alignment cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L99-L146) · [Iteration mark case](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L617)
