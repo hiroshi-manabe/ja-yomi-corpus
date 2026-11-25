@@ -1,0 +1,107 @@
+import unittest
+
+from bccwj_full_b import numeric_readings
+
+
+def source(a, b, kana):
+    return {"span": [a, b], "source": [["", "", kana]]}
+
+
+class NumericReadingTest(unittest.TestCase):
+    def test_whole_span_uses_source_and_preserves_width(self):
+        result, = numeric_readings("１４日", [source(0, 2, "ジュウ"), source(2, 3, "ヨッカ")])
+        self.assertEqual(result["span"], [0, 3])
+        self.assertEqual(result["reading"], "ジュウヨッカ")
+        self.assertEqual(result["source_spans"], [0, 1])
+
+    def test_keeps_source_variant_and_flags_ambiguous_edge(self):
+        day, = numeric_readings("１日と1つ", [source(0, 2, "ツイタチ"),
+                                                  source(2, 5, "トヒトツ")])
+        self.assertEqual(day["reading"], "ツイタチ")
+
+
+    def test_no_guess_for_a_different_reading_or_ordinary_counter(self):
+        result, = numeric_readings("20日と1本と114日", [source(0, 3, "ニジュウニチ")])
+        self.assertEqual(result["source_kana"], "ニジュウニチ")
+        self.assertEqual(result["review"], "source_kana_outside_inventory")
+        self.assertIsNone(result["reading"])
+
+    def test_calendar_override_and_duration_source_split(self):
+        day, = numeric_readings("２４日", [source(0, 2, "ニジュウヨン"), source(2, 3, "ニチ")])
+        self.assertEqual(day["reading"], "ニジュウヨッカ")
+        self.assertTrue(day["policy_override"])
+        day, = numeric_readings("３日間", [source(0, 1, "ミッ"), {"span": [1, 3], "source": [["日間", "日間", "カカン"]]}])
+        self.assertEqual(day["reading"], "ミッカ")
+        self.assertEqual(day["suffix_after_source_split"], {"span": [2, 3], "reading": "カン"})
+
+    def test_context_prevents_false_numeric_joins(self):
+        self.assertEqual(numeric_readings("２０日経", [
+            source(0, 2, "ニジュウ"), source(2, 4, "ニッケイ"),
+        ]), [])
+        self.assertEqual(numeric_readings("１．５日", [source(2, 3, "ゴ"), source(3, 4, "ニチ")]), [])
+        self.assertEqual(numeric_readings("第３日", [source(1, 2, "ミッ"), source(2, 3, "カ")]), [])
+        self.assertEqual(numeric_readings("１人暮らし", [source(0, 5, "ヒトリグラシ")]), [])
+
+    def test_final_numeral_in_day_list_or_range_stays_separate(self):
+        for text, a, kana in (("５、６日", 2, "ロク"), ("2〜3日", 2, "ミッ"),
+                             ("23 ～ 24日", 5, "ニジュウヨン")):
+            with self.subTest(text=text):
+                self.assertEqual(numeric_readings(text, [
+                    source(a, len(text)-1, kana), source(len(text)-1, len(text), "ニチ"),
+                ]), [])
+
+    def test_active_reading_split_and_opaque_reading_stay_inside_units(self):
+        from bccwj_full_b import bounded_readings
+
+        units = [[0, 2, "一人"], [2, 5, "暮らし"]]
+        original = [source(0, 5, "ヒトリグラシ")]
+        pending = bounded_readings(units, original, [], [], [])
+        self.assertEqual([r["span"] for r in pending], [[0, 2], [2, 5]])
+        self.assertTrue(all(r["review"] and r["reading"] is None for r in pending))
+        split = [{"source_span": 0, "parts": [
+            {"span": [0, 2], "reading": "ヒトリ"}, {"span": [2, 5], "reading": "グラシ"},
+        ]}]
+        result = bounded_readings(units, original, split, [], [])
+        self.assertEqual([r["reading"] for r in result], ["ヒトリ", "グラシ"])
+
+    def test_lexical_exception_merges_units_but_range_does_not(self):
+        from bccwj_full_b import merge_numeric_units
+
+        for text, units, readings, expected in (
+            ("１４日", [[0, 2, "１４"], [2, 3, "日"]], [source(0, 2, "ジュウヨン"), source(2, 3, "ニチ")],
+             [[0, 3, "１４日"]]),
+            ("１つ", [[0, 1, "１"], [1, 2, "つ"]], [source(0, 1, "ヒト"), source(1, 2, "ツ")],
+             [[0, 2, "１つ"]]),
+            ("５、６日", [[0, 1, "５"], [1, 2, "、"], [2, 3, "６"], [3, 4, "日"]],
+             [source(2, 3, "ロク"), source(3, 4, "ニチ")],
+             [[0, 1, "５"], [1, 2, "、"], [2, 3, "６"], [3, 4, "日"]]),
+        ):
+            with self.subTest(text=text):
+                merged, changes = merge_numeric_units(text, units, numeric_readings(text, readings, units))
+                self.assertEqual(merged, expected)
+                self.assertEqual(bool(changes), units != expected)
+
+    def test_kanji_numeral_runs_preserve_lexical_exceptions(self):
+        from bccwj_full_b import unannotated_numerals, suppress_numerals
+
+        def row(a, b, kana):
+            columns = [""] * 26
+            columns[2:4] = [str(10*a), str(10*b)]
+            columns[25] = kana
+            return columns
+
+        text = "二〇一〇年、七五三、加藤一二三、十三。"
+        ranges = unannotated_numerals(text, [row(6, 9, "シチゴサン"), row(12, 15, "ヒフミ")], 0)
+        self.assertEqual([text[a:b] for a,b in ranges], ["二〇一〇", "十三"])
+        [number, suffix] = suppress_numerals([
+            {"span": [0, 5], "reading": "ニセンジュウネン", "review": False, "source_spans": [0]},
+        ], ranges)
+        self.assertEqual(number["status"], "intentionally_unannotated_numeral")
+        self.assertEqual(suffix["span"], [4, 5])
+        self.assertTrue(suffix["review"])
+
+    def test_cleanup_groups_faces_and_keeps_parenthesized_prose(self):
+        from bccwj_manual_cleanup import faces
+
+        text = "ヽ（＾ｏ＾）丿（￣人￣＊）（大手メーカー）（コーホート）（ＮＴＴ出版）"
+        self.assertEqual([text[a:b] for a,b in faces(text)], ["ヽ（＾ｏ＾）丿", "（￣人￣＊）"])

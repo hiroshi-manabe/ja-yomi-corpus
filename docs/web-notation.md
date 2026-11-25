@@ -1,6 +1,6 @@
 # Readings for Japanese web notation
 
-The project selects whole sentences, stores readings on morpheme spans and lets reviewers edit ruby on individual characters or groups. These decisions can differ. A sentence can be valuable Japanese even when its final emoji needs no ruby. In `持ち上げます`, the stored pairs are `持ち上げ → モチアゲ` and `ます → ます`. The editor offers readings on 持 and 上, with the intervening kana visible.
+The project selects whole sentences, stores readings on morpheme spans and lets reviewers edit ruby on individual characters or groups. These decisions can differ. A sentence can be valuable Japanese even when its final emoji needs no ruby. Under the proposed inflection merge, `持ち上げます` is one unit with the reading `モチアゲマス`. The editor offers readings on 持 and 上, with the intervening kana visible. [Inflection merges](reading-and-review.md#segmentation-before-api-review)
 
 ## Faces, laughter and parentheses
 
@@ -8,7 +8,7 @@ These examples describe the private reference project. Use them as paired benchm
 
 | Source form | Reference behavior | Question for the benchmark |
 | --- | --- | --- |
-| `（●＾o＾●）`, `（ノ∀｀）`, `^ ^` | A whole token identified as a symbolic kaomoji gets the label `カオモジ`. A face can contain a kana character, a Latin letter or an internal space. Fragmented or unrecognized faces remain reviewable. | Can the editor preserve the whole face, including its space? Should the category be stored separately from any spoken reading? |
+| `（●＾o＾●）`, `（ノ∀｀）`, `^ ^` | A whole token identified as a symbolic kaomoji gets the stored reading label `カオモジ` (displayed as `かおもじ`). A face can contain a kana character, a Latin letter or an internal space. Fragmented or unrecognized faces remain reviewable. | Can the editor preserve the whole face, including its space? Should the category be stored separately from any spoken reading? |
 | `（笑）`, `(泣)`, `（涙）`, `（汗）`, `（苦笑）` | The lexical content gets わらい, なき, なみだ, あせ or にがわらい. Both styles of brackets stay outside the ruby, even if the tokenizer classified the whole expression as a face. | Can a reviewer correct the inner word without selecting a bracket? |
 | `w`, `ｗ`, `ww` | Standalone lowercase laughter defaults to no ruby and bypasses the reading API. Uppercase `W`, `W杯`, `W主演`, `Wii` and `WiFi` retain their lexical treatment. | Does the detector use context and token boundaries when a lowercase run adjoins Japanese, a unit or a URL? |
 | `（株）`, `（有）`, `（社）`, `（財）`, parenthesized weekdays | The reference uses short readings for abbreviations, e.g. かぶ and しゃ. Dates can call for `（月）` as げつ or `（日）` as にち. A standalone 月 or 日 needs its own context. | Can the same glyph receive different candidates in a company name, a calendar and ordinary prose? |

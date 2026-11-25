@@ -40,10 +40,11 @@ class AnnotationPrivacyTest(unittest.TestCase):
         text = "先生が笑って答えました。\n「父が逮捕されたんですよね。」\n僕も笑って答えました。"
         selector = QualitySelector(Mock(**{"matches.return_value": False}),
                                    Mock(**{"flags.return_value": False}))
-        with patch("quality_policy.load_quality_selector", return_value=selector):
+        with (patch("quality_policy.load_quality_selector", return_value=selector),
+              patch("quality_policy.MINIMUM_SENTENCES_PER_DOCUMENT", 1)):
             candidates, counts = select_documents([{"id": "invented", "text": text}], ".")
-        self.assertEqual(counts["selected"], 1)
-        candidate, = candidates
+        self.assertEqual(counts["selected"], 3)
+        candidate = candidates[1]
         self.assertEqual(candidate["text"], "「父が逮捕されたんですよね。」")
         self.assertEqual(apply_judgment({"candidate": candidate})["status"], "awaiting_assessment")
         reviewed = apply_judgment({"candidate": candidate, "model_judgment": "review",

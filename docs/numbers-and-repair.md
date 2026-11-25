@@ -6,12 +6,30 @@
 | --- | --- | --- |
 | A plain number such as `123` | The original digits, with no ruby. | Confirm that leaving the number unannotated is intentional. |
 | `1人` meaning one person | Ruby `ひとり` over the entire `1人`, including the digit. | Select or correct the reading on the whole expression. |
-| A nonlexical sequence of kanji numerals such as the project's `十二三` example | Preserve the sequence without adding ruby by default. | Use the surrounding text to identify lexical exceptions. |
-| `七五三` denoting the celebration | Show the lexical reading `しちごさん`. | Select the reading appropriate to this occurrence. Use the ordinary alignment policy to determine its ruby bases. |
+| A run of two or more consecutive kanji numerals, including `〇` | Preserve the run without assigning a benchmark reading or displaying ruby. | Mark it intentionally unannotated. Use context to identify lexical exceptions. |
+| A lexical exception such as the celebration `七五三` or the given name in `加藤一二三` | Annotate the lexical reading, such as `しちごさん` or `ひふみ`. | Confirm the reading in context and use the ordinary alignment policy to determine its ruby bases. |
 
-These decisions describe the visible annotation. A bare number may have several perfectly ordinary spoken readings. The corpus does not ask the reviewer to supply one for every occurrence. The `1人` decision covers lexicalized expressions whose reading belongs to the combination. The scope of any broader digit-plus-counter rule is open.
+These decisions describe the visible annotation. A bare number may have several perfectly ordinary spoken readings. The corpus does not ask the reviewer to supply one for every occurrence. The `1人` decision covers lexicalized expressions whose reading belongs to the combination. For a regular expression such as `1本`, keep the split and the source readings when BCCWJ and Sudachi agree. A digit next to a counter does not by itself require review or whole-span ruby. The lexicalized `1つ（ヒトツ）` has ruby `ひと` on the digit, followed by the visible kana `つ`.
 
-The reference recognizes digit-style strings such as `二〇〇二` and `二○二六`. Its numeric-run test puts unit-bearing strings such as `十三` and `二十五` on its ordinary lexical path. The new project's `十二三` example therefore warrants its own test. Include `十三` in ordinary prose, a sequence written to enumerate digits, the name `一二三` read `ひふみ`, and the celebration `七五三` as contrasts. A character-class rule alone cannot establish the use in context. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58) · [Reference dictionary-candidate fixture](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_final_review.py#L874-L907)
+Apply this rule to runs such as `十二三`, `十三`, `二十五`, and `二〇一〇` in numeric use. The same written sequence can take a reading in a lexical use, such as `一二三` in the name `加藤一二三`. Preserve any BCCWJ source kana as evidence. An intentionally unannotated run does not count as a missing benchmark reading. For context, the reference project recognizes digit-style strings such as `二〇〇二` and handles unit-bearing strings such as `十三` on its ordinary lexical path. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58)
+
+## Special numeric reading units
+
+The reference project explicitly lists the following 26 forms. Use this inventory for benchmark cases. It applies to half-width and full-width digits, preserving the original surface. A lexical reading can span multiple Sudachi B units. Keep the B boundaries, reading span and visible ruby range separately. [Reference inventory](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/src/yomi_corpus/yomi/numeric_compounds.py#L46-L75)
+
+| Family | Whole-unit readings |
+| --- | --- |
+| Days 1–5 | `1日` イチニチ／ツイタチ／イッピ, `2日` フツカ, `3日` ミッカ, `4日` ヨッカ, `5日` イツカ |
+| Days 6–10 | `6日` ムイカ, `7日` ナノカ, `8日` ヨウカ, `9日` ココノカ, `10日` トオカ |
+| Other days | `14日` ジュウヨッカ, `20日` ハツカ, `24日` ニジュウヨッカ |
+| People | `1人` ヒトリ, `2人` フタリ |
+| Native counts 1–5 | `1つ` ヒトツ, `2つ` フタツ, `3つ` ミッツ／ミツ, `4つ` ヨッツ／ヨツ, `5つ` イツツ |
+| Native counts 6–9 | `6つ` ムッツ, `7つ` ナナツ, `8つ` ヤッツ, `9つ` ココノツ |
+| Star ratings | `3つ星` ミツボシ, `4つ星` ヨツボシ |
+
+For `14日（ジュウヨッカ）`, the reading span covers the entire expression and the benchmark uses ジュウヨッカ. Preserve the original BCCWJ kana as evidence for the override. In durations, split between 日 and 間 even if Sudachi B joins them. Preserve existing compound units for ひとりひとり and ひとりぐらし. In lists and ranges such as `5、6日` and `2〜3日`, keep the last numeral and 日 separate and retain the ordinary source reading. Resolve `1日` in context, including calendar dates and durations. For `1つ（ヒトツ）`, the reading span covers both characters and ruby `ひと` goes on the digit. The visible `つ` supplies the remainder. For `3つ星` and `4つ星`, preserve the whole lexical reading and check the ruby placement around `つ` and the voiced reading of `星`. Ordinary counters such as `1｜本` follow their source readings. [Reference ruby projection tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_final_review.py#L2924-L2944)
+
+The reference also lists measurement abbreviation alternatives for `kg` (キロ／キログラム), `km` (キロ／キロメートル), `mm` (ミリ／ミリメートル), and `cm` (センチ／センチメートル). These readings apply to the unit abbreviation. [Reference measurement rules](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/src/yomi_corpus/yomi/numeric_compounds.py#L77-L94)
 
 ## Cases to settle on the benchmark
 

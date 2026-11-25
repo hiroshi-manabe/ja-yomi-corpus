@@ -29,7 +29,7 @@ def prepare_model(source_path):
 
 
 class ProjectedModel:
-    def __init__(self, directory):
+    def __init__(self, directory, *, allow_spinning=True):
         import fluency_gate
         import onnxruntime as ort
         from tokenizers import Tokenizer
@@ -39,6 +39,9 @@ class ProjectedModel:
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = 2
         opts.inter_op_num_threads = 1
+        if not allow_spinning:
+            for pool in ("intra_op", "inter_op"):
+                opts.add_session_config_entry(f"session.{pool}.allow_spinning", "0")
         self.session = ort.InferenceSession(payload,opts,providers=["CPUExecutionProvider"])
         self.tokenizer = Tokenizer.from_file(str(directory/"tokenizer.json"))
         self.bos = self.tokenizer.token_to_id("<s>")

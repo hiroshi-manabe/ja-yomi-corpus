@@ -13,7 +13,7 @@ from strict_selection import strict_reasons
 END = re.compile(r"[。！？!?]+$")
 HIRA = re.compile(r"[ぁ-ゖ]")
 PARTICLE = re.compile(r"から|まで|より|とは|ので|ても|って|[はがをにへでも]")
-# Require an observable predicate. Standalone nominal titles and bare technical labels do not supply evidence.
+# Require evidence of a complete clause, including punctuated nominal endings.
 PREDICATE = re.compile(
     r"(?:です|[まみ]す|でした|ません|でしょう|だろう|だっ[たけ]|なかった|かった|ない|たい|ほしい|"
     r"らしい|ようだ|そうだ|べきだ|[いきぎしじちにびみりっ]た|[いん]だ|[いっ]てる|[てで]いる|"
@@ -21,6 +21,7 @@ PREDICATE = re.compile(
     r"かな|なのか|よね|のか|どう[？?]?)"
     r"(?:かね|よね|んだ|んです|よ|ね|か|な|わ|ぞ|ぜ|よな|の|さ)?$"
 )
+NOMINAL_TAIL = re.compile(r"(?:[一-龯々ァ-ヺ]ー*|こと|もの|わけ|つもり|はず|まま|ところ)$")
 INCOMPLETE = re.compile(r"(?:という|であること|などの|における|といった|に対する|ということは|"
                         r"けれども|けれど|ましたが|ですが|だったが|したが|しており|であり|であって|"
                         r"なので|ですので|ますので|ましたので|ましたら|でしたら|なくて|でしか|てからの)$")
@@ -32,9 +33,24 @@ INTERFACE = re.compile(
     r"(?:してください|下さい|できません|しました|されます|を表示|を追加|ご覧|無効|必須|を押)|"
     r"(?:記事をシェア|こちらをクリック|クリックして|クリックすると|シェアする|この記事をシェア|この記事への|"
     r"再度お試し|ご利用ガイド|利用規約|プライバシーポリシー|免責事項|必須項目|会員限定|"
-    r"関連記事|あわせて読みたい|前の記事|次の記事|記事一覧|つづきを読む|続きを読む|"
+    r"関連記事|あわせて読みたい|前の記事|次の記事|記事一覧|つづきを読む|続きを読む|\b続きを見る\b|"
     r"このサイトでは|あなたの評価|お問い合わせフォーム|ページの先頭|無断転載|買い物かご|"
-    r"カートに入|送料無料|在庫切れ|詳細はこちら|こちらからご覧|ご予約はこちら)"
+    r"カートに入|送料無料|在庫切れ|詳細はこちら|こちらからご覧|ご予約はこちら)|"
+    r"(?:JavaScript|クッキー|Cookie)\s*を有効にして(?:ご利用|アクセス|再読み込み)|"
+    r"(?:JavaScript|クッキー|Cookie)\s*が有効ではない環境.{0,80}設定を変更する必要|"
+    r"^(?:PDFファイルをご覧いただくには|お持ちでない方は.{0,45}(?:ダウンロード|インストール)|"
+    r"より良いウェブサイトにするために、?ページのご感想|"
+    r"ページのご感想をお聞かせ|.{0,28}へのお問い合わせは専用フォームをご利用)|"
+    r"^(?:(?:この|こちらの|の)?記事は.{0,35}(?:ご契約者様限定|有料会員限定|購読者限定)|"
+    r"(?:ご?契約|会員登録|ログイン|購読)すると続きをお読みいただけ|"
+    r"(?:ご?契約|ご?登録|会員登録)されている方は.{0,55}ログイン)|"
+    r"^(?:(?:Twitter|X|Facebook|Instagram)(?:でも|で)最新(?:記事|情報)をチェック|"
+    r"(?:商品をお持ちでしたら|この商品にはまだ).{0,20}(?:クチコミ|口コミ)|"
+    r"Kindle\s*端末は必要ありません|無料\s*Kindle\s*アプリのいずれかをダウンロード|"
+    r"無料アプリを入手するには、?Eメールアドレスを入力|"
+    r"(?:関連|おすすめ)記事(?:の一覧)?をご覧|"
+    r"詳しくは[、,]?(?:以下|下記)の(?:ページ|リンク)をご覧(?:ください|下さい)[。.!！]?$)",
+    re.I,
 )
 FUSION = re.compile(r"[】〕][\s　]+|^.{2,24}[:：][\s　]+|[\s　]+(?:今回[はの]|今回は|こちらは|皆さん|"
                     r"こんにちは|本日は|おはよう|このページ|この製品|この商品|私[はが]|僕[はが])|"
@@ -76,7 +92,11 @@ def _signal(part, marks, public, repeated):
         return verdict
     with_speaker = SPEAKER.match(stem)
     utterance = stem[with_speaker.end():].lstrip() if with_speaker else stem
-    if len(HIRA.findall(utterance)) < 3 or not PREDICATE.search(utterance):
+    # A noun can close a clause. Require punctuation and a clause cue so a
+    # standalone label does not supply the same evidence.
+    if len(HIRA.findall(utterance)) < 3 or not (
+            PREDICATE.search(utterance)
+            or punctuation and NOMINAL_TAIL.search(utterance) and PARTICLE.search(utterance)):
         return verdict
     # Speaker tags are allowed only in the conversational route.
     spoken = (with_speaker or text.startswith(("「", "『")) or INFORMAL.search(text)

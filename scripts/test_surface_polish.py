@@ -27,5 +27,14 @@ class SurfacePolishTest(unittest.TestCase):
         self.assertEqual(flagged[2],{'numbered_clause'})
         self.assertFalse(flagged[2]&CORE)
 
+    def test_warranty_particle_rule_uses_support_context(self):
+        broken = ('交換をご希望の方はこちら。機器不具合ございましたら、窓口にご連絡ください。'
+                  '納品書のご提示必要です。')
+        corrected = ('交換をご希望の方はこちら。機器に不具合がございましたら、窓口にご連絡ください。'
+                     '納品書のご提示が必要です。')
+        self.assertEqual(self.marks(broken), {1: {'warranty_particle'}, 2: {'warranty_particle'}})
+        self.assertFalse(self.marks(corrected))
+        self.assertFalse(self.marks('納品書のご提示必要です。'))
+
 
 if __name__=='__main__':unittest.main()

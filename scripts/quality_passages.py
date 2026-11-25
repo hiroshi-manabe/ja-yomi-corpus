@@ -1,26 +1,58 @@
 """Japanese body-passage selection using only textual quality and adjacent source structure."""
 from collections import Counter
+from dataclasses import replace
 import re
 
+from bccwj_manual_cleanup import faces
 import body_coherence as coherence
 import body_length
-import body_recovery as recovery
 import body_selection as body
 import keyword_risk
 import passage_methods
 
-def _supports(index, width, signals, breaks, text):
-    left, right = index - width, index + width
-    if left < 0 or right >= len(signals) or any(breaks[left+1:right+1]):
-        return False
-    local = signals[left:right+1]
-    if all(s.body for s in local):
-        return True
-    if (not signals[index].informal or not all(s.informal or s.body for s in local)
-            or sum(s.informal for s in local) < width + 1):
-        return False
-    return all(s.punctuated or j == len(local)-1 or body.LINE_END.search(text, s.part.end, local[j+1].part.start)
-               for j, s in enumerate(local))
+from prose_passages import balanced_delimiters
+from strict_selection import _end_before_closers, strict_reasons
+
+
+# Cyrillic (including extensions and modifiers), Hangul syllables and jamo,
+# Hangul tone marks, and compatibility forms of Hangul letters.
+EXCLUDED_SCRIPT = re.compile(
+    r"[\u0400-\u052f\u1c80-\u1c8f\u2de0-\u2dff\ua640-\ua69f\U0001e030-\U0001e08f"
+    r"\u1100-\u11ff\u302e-\u302f\u3130-\u318f\u3200-\u321e\u3260-\u327e"
+    r"\ua960-\ua97f\uac00-\ud7ff\uffa0-\uffdc]"
+)
+
+RELATED_CARDS = re.compile(
+    r"(?m)^[ \t]*(?:この記事の編集者は以下の記事も(?:オススメ|おすすめ)しています|"
+    r"関連記事|おすすめ記事|あわせて読みたい)[。:：]?[ \t]*\r?\n"
+    r"(?:[ \t]*[^\r\n]{2,199}[^\r\n。 \t][ \t]*(?:\r?\n|$)){2,}"
+)
+SHARE_CARD = re.compile(
+    r"(?m)^[ \t]*この記事が気に入ったら[ \t]*\r?\n"
+    r"[ \t]*いいね[！!]しよう[。！!]?[ \t]*(?:\r?\n|$)"
+    r"(?:[ \t]*[^\r\n。]{2,30}の最新情報をお届けします。[ \t]*(?:\r?\n|$))?"
+)
+CLIPPED_PRICE_OPENING = re.compile(
+    r"^[0-9０-９][0-9０-９,，]*[.．][0-9０-９]+(?:ドル|円|ユーロ|ポンド|ポイント)[、，,]"
+    r"\s*[^。？！!?、，,\s]{2,20}(?:は|が)"
+)
+
+
+def _sentence_form(text):
+    tail = _end_before_closers(body.FORM.sub("", text))
+    punctuation = body.END.search(tail)
+    stem = tail[:punctuation.start()].rstrip() if punctuation else tail
+    if (not 3 <= len(text) <= 210 or EXCLUDED_SCRIPT.search(text) or not balanced_delimiters(text)
+            or body.LAYOUT.search(text) or body.INTERFACE.search(text) or body.FUSION.search(text)
+            or coherence.CONTROL.search(text) or coherence.BAD_START.search(text)
+            or body.DEPENDENT_HEAD.search(text) or body.INCOMPLETE.search(stem)
+            or any(flag != "short_without_stop" for flag in strict_reasons(text))):
+        return False, False
+    if punctuation:
+        return True, False
+    # Require evidence of a complete utterance before considering its neighbors.
+    return False, bool(len(body.HIRA.findall(stem)) >= 2 and body.PREDICATE.search(stem)
+                       and not coherence.SECTION.search(text))
 
 
 class Document:
@@ -29,8 +61,25 @@ class Document:
         self.records = list(passage_methods._source_records(text))
         self.parts = [p for p, _, _, _ in self.records]
         self.surfaces = [p.text for p in self.parts]
-        edge_spans = body_length._invalid_edges(self.parts, text)
+        # Use the ending before a recognized emoticon for grammar and context.
+        # Selection still returns the original fragments and coordinates.
+        self.checking_parts = []
+        for part in self.parts:
+            surface = part.text.rstrip()
+            if surface.endswith((")", "）", "ノ", "丿", "ﾉ", "彡", "☆", "°")):
+                for start, end in faces(surface):
+                    if end == len(surface) and surface[:start].strip():
+                        part = replace(part, text=surface[:start].rstrip())
+                        break
+            self.checking_parts.append(part)
+        edge_spans = body_length._invalid_edges(self.checking_parts, text)
         self.edges = {i for i, p in enumerate(self.parts) if (p.start, p.end) in edge_spans}
+        navigation = [m.span() for rule in (RELATED_CARDS, SHARE_CARD) for m in rule.finditer(text)]
+        if navigation:
+            self.edges.update(i for i, p in enumerate(self.parts)
+                              if any(p.start < end and start < p.end for start, end in navigation))
+        if self.parts and not text[:self.parts[0].start].strip() and CLIPPED_PRICE_OPENING.match(self.parts[0].text):
+            self.edges.add(0)
         self.risks = {}
 
     def risk(self, blocked):
@@ -39,36 +88,6 @@ class Document:
             self.risks[key] = keyword_risk.assess(s for i,s in enumerate(self.surfaces) if i not in key)
         return self.risks[key]
 
-    def strict_centers(self, blocked, risk):
-        parts, text = self.parts, self.text
-        if risk and risk.sentences >= 30 and risk.concentrated >= .18 and risk.neighboring_overlap <= .16:
-            return set()
-        barrier = blocked | {i for i,s in enumerate(self.surfaces)
-                             if coherence.CONTROL.search(s) or coherence.SECTION.search(s) or coherence.BAD_START.search(s)}
-        for j in range(1, len(parts)-1):
-            if any(i in blocked for i in (j-1, j, j+1)):
-                continue
-            tail = body.FORM.sub("", parts[j].text).rstrip(body.CLOSING).rstrip()
-            if not body.END.search(tail) and not coherence._unpunctuated_is_supported(self.surfaces, j):
-                barrier.add(j)
-        usable_risk = self.risk(barrier)
-        if usable_risk and usable_risk.warrants_review():
-            return set()
-        occurrences = Counter(s for i,s in enumerate(self.surfaces) if i not in barrier)
-        signals = [body._signal(p, marks, i not in barrier, occurrences[p.text] > 1)
-                   for i,(p, _, marks, _) in enumerate(self.records)]
-        breaks = [True] * (len(parts) + 1)
-        for i, (a,b) in enumerate(zip(parts,parts[1:]), start=1):
-            gap = text[a.end:b.start]
-            broken = ((a.text.endswith(("!", "！")) and not gap and re.search(r"[A-Za-zＡ-Ｚａ-ｚ][!！]$", a.text))
-                      or (a.text.endswith(("」","』")) and body.QUOTE_CONTINUATION.match(b.text)))
-            breaks[i] = bool(broken or len(body.LINE_END.findall(gap)) > 1 or i-1 in barrier or i in barrier)
-            if broken:
-                signals[i-1].body = signals[i-1].informal = False
-                signals[i].body = signals[i].informal = False
-        return {i for i in range(2,len(parts)-2)
-                if _supports(i, 1, signals, breaks, text) and _supports(i, 2, signals, breaks, text)}
-
     def candidates(self, extra_barriers=()):
         blocked = self.edges.union(extra_barriers)
         risk = self.risk(blocked)
@@ -76,12 +95,26 @@ class Document:
                      (risk.concentrated >= .18 and risk.neighboring_overlap <= .16 or
                       risk.concentrated >= .30 and risk.neighboring_overlap <= .23)):
             return set()
-        tokens = [recovery.terms(s) if i not in blocked else set() for i,s in enumerate(self.surfaces)]
-        core = {i for i in self.strict_centers(blocked, risk)
-                if recovery._grounded(i,self.parts,tokens,blocked)}
-        repeats = Counter(s for i,s in enumerate(self.surfaces) if i not in blocked)
-        barriers = blocked | {i for i,s in enumerate(self.surfaces) if repeats[s] > 1}
-        for i in range(len(self.parts)):
-            if i not in barriers and i not in core and recovery._rescue(i,self.parts,self.text,barriers):
-                core.add(i)
-        return core
+        repeats = Counter(s for i, s in enumerate(self.surfaces) if i not in blocked)
+        eligible, borderline = set(), set()
+        for i, (part, _, marks, _) in enumerate(self.records):
+            if i in blocked or marks or repeats[part.text] > 1:
+                continue
+            strong, weak = _sentence_form(self.checking_parts[i].text)
+            if strong:
+                eligible.add(i)
+            elif weak:
+                borderline.add(i)
+
+        # Only independently accepted neighbors can support a borderline line.
+        rescued = set()
+        for i in borderline:
+            if i - 1 not in eligible or i + 1 not in eligible:
+                continue
+            previous, current, following = self.parts[i-1:i+2]
+            before = self.text[previous.end:current.start]
+            after = self.text[current.end:following.start]
+            if (len(body.LINE_END.findall(before)) == len(body.LINE_END.findall(after)) == 1
+                    and not before.strip() and not after.strip()):
+                rescued.add(i)
+        return eligible | rescued

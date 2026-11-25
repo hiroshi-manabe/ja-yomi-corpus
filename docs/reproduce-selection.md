@@ -17,7 +17,7 @@ Run the following shell blocks in order from this Git checkout on macOS with Git
 ```bash
 set -euo pipefail
 repo=$(git rev-parse --show-toplevel)
-work="${YOMI_REPLAY_DIR:-$HOME/Library/Application Support/ja-yomi-corpus-replay}"
+work="${YOMI_REPLAY_DIR:-${YOMI_DATA_DIR:-$repo/local-data}/replay}"
 mkdir -p "$work"
 guard="$work/code/5d67c86"
 polish="$work/code/f0b91db"

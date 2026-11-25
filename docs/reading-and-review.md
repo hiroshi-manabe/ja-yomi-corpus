@@ -16,11 +16,43 @@ The first command prints the Japanese instruction for the reading model. The sec
 
 ## Morphemes and ruby
 
-Store an ordered sequence of morpheme-sized spans tied to the original sentence. Use Sudachi B units as the starting granularity. A reviewer may join or split units to express a lexical reading. Equivalent boundaries can coexist when the reading and its attachment to the source agree. Record the tokenizer, dictionary edition and later edits so that an annotation can be reproduced. [BCCWJ alignment and benchmark](bccwj-and-benchmark.md)
+Store accepted readings and ruby readings in katakana. Convert ruby to hiragana for display. Meaningful Latin text can carry ruby, as in Ａ（えー）子（こ）. When a checked source reading conflicts with the written kana, preserve the written surface and store the corrected reading separately from the original source evidence.
 
-For `持ち上げます`, store `持ち上げ → モチアゲ` and `ます → ます`. The editor renders **持（も）ち上（あ）げます**. The readings on 持 and 上 are independently selectable. Changing either updates the complete reading of 持ち上げ and preserves the source kana ち and げ. The text stays selectable even where no ruby is drawn. Intentional absence of ruby, a missing annotation, and a rejection awaiting repair are distinct review outcomes. The encoding of unannotated digits and symbols is still open. [Numbers and repair](numbers-and-repair.md) · [Web notation](web-notation.md)
+Store an ordered sequence of morpheme-sized spans tied to the original sentence. Use Sudachi B units as the starting granularity and apply the proposed [inflection merges](#segmentation-before-api-review) before asking the API to review the boundaries. A reviewer may join or split units to express a lexical reading. Equivalent boundaries can coexist when the reading and its attachment to the source agree. Record the tokenizer, dictionary edition and later edits so that an annotation can be reproduced. [BCCWJ alignment and benchmark](bccwj-and-benchmark.md)
 
-Use source offsets for the morpheme, the ruby base and any proposed replacement. Store offsets in one explicit unit, preferably Unicode code points, and translate them at the browser boundary. Token surfaces must join back to the exact source. Preserve width variants, spaces, tabs and variation selectors. A selector belongs to the preceding character for display and hit testing. Normalized dictionary spellings are searchable aliases. They do not replace the source. Include supplementary characters such as 𠮟 and 𩸽 in selection and editing tests. [Reference source handling](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/SOURCE_SURFACE_MIGRATION.md#L5-L43) · [Reference Unicode cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L30-L57)
+For `持ち上げます`, the proposed merge gives one unit with the reading `モチアゲマス`. The editor renders **持（も）ち上（あ）げます**. The readings on 持 and 上 are independently selectable. Changing either updates the complete unit reading and preserves the visible source kana. The text stays selectable even where no ruby is drawn. Intentional absence of ruby, a missing annotation, and a rejection awaiting repair are distinct review outcomes. The encoding of unannotated digits and symbols is still open. [Numbers and repair](numbers-and-repair.md) · [Web notation](web-notation.md)
+
+Use source offsets for the morpheme, the ruby base and any proposed replacement. Store offsets in one explicit unit, preferably Unicode code points, and translate them at the browser boundary. Token surfaces must join back to the exact source. Preserve width variants, spaces, tabs and variation selectors. A selector belongs to the preceding character for display and hit testing. Use the same lookup and ruby rules for full-width and half-width variants. Preserve the original surface and code-point offsets in all exported records. Treat Roman numeral symbols such as Ⅰ as their own written forms. Include supplementary characters such as 𠮟 and 𩸽 in selection and editing tests. [Reference source handling](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/SOURCE_SURFACE_MIGRATION.md#L5-L43) · [Reference Unicode cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L30-L57)
+
+## Segmentation before API review
+
+Keep the original Sudachi B boundaries, the initial boundaries after the merge pass, and any accepted API or human corrections. The merge pass uses Sudachi's part-of-speech and conjugation information to attach inflectional endings to the verb they belong to. This distinguishes `行かない` from the independent predicate in `お金｜が｜ない`. Keep the copula separate from the preceding noun in `日本人｜です` and `日本人｜でした`. Attach `ませんでした` to the verb as part of the polite negative past.
+
+| Sudachi B or initial boundaries | Unit sent for review |
+|---|---|
+| `行っ｜て` | `行って` |
+| `行っ｜た` | `行った` |
+| `行か｜ない` | `行かない` |
+| `行け｜ば` | `行けば` |
+| `行き｜ます` | `行きます` |
+| `行き｜まし｜た` | `行きました` |
+| `行き｜ませ｜ん｜でし｜た` | `行きませんでした` |
+| `日本人｜です` | `日本人｜です` |
+
+Validate every accepted correction against the original text and its offsets. A reading span must fit inside one resulting unit, while ruby can still target smaller ranges within it. The existing BCCWJ export provides a starting corpus for this pass. [Full Core conversion](bccwj-full-b.md) · [Numeric boundary rules](numbers-and-repair.md)
+
+## N-gram corpus and decoding
+
+Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
+
+Expand each unit into one token per source character, including hiragana and katakana units. Each token contains the character, the entire unit surface, and its zero-based character index within that unit. Store these as distinct fields. The slash notation below illustrates the token sequence.
+
+```text
+自転車  自/自転車/0 転/自転車/1 車/自転車/2
+いい    い/いい/0   い/いい/1
+```
+
+During decoding, a unit starts at index `0`. Inside it, the only legal next token has the same unit surface and the next index, with the character supplied by the unit surface. For example, `い/いい/0` must continue to `い/いい/1`. After the final character, another unit may start at index `0` or the sentence may end. When decoding against supplied source text, candidate unit surfaces must also match the remaining source at that offset. These constraints apply to unseen units as well. The N-gram scores legal alternatives with context across unit boundaries. Reset context at sentence boundaries.
 
 ## Dictionary candidates and rendaku
 

@@ -87,14 +87,14 @@ def checked(path, expected):
 
 
 class Encoder:
-    def __init__(self, directory):
+    def __init__(self, directory, *, threads=3):
         import onnxruntime as ort
         from tokenizers import Tokenizer
         self.tokenizer = Tokenizer.from_file(checked(directory / 'tokenizer.json', TOKENIZER_SHA))
         self.tokenizer.enable_truncation(160)
         self.tokenizer.enable_padding(pad_id=self.tokenizer.token_to_id('<pad>'), pad_token='<pad>')
         opts = ort.SessionOptions()
-        opts.intra_op_num_threads = 3
+        opts.intra_op_num_threads = threads
         opts.inter_op_num_threads = 1
         self.session = ort.InferenceSession(checked(directory / 'model_int8.onnx', MODEL_SHA),
                                             sess_options=opts, providers=['CPUExecutionProvider'])

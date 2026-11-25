@@ -6,6 +6,8 @@ import unittest
 from unittest.mock import patch
 
 import body_length
+import body_coherence
+import body_selection
 import fluency_gate
 from passage_methods import source_fragments
 import quality_models
@@ -24,6 +26,246 @@ def cheap_selector():
 
 
 class QualityOnlyTest(unittest.TestCase):
+    def test_hangul_and_cyrillic_are_excluded_but_greek_is_eligible(self):
+        for value in ("한", "ᄒ", "ﾻ", "Я", "ꙇ", "𞀰"):
+            with self.subTest(value=value):
+                page = quality_passages.Document(f"ここでは{value}という文字を使います。")
+                self.assertFalse(page.candidates())
+        self.assertEqual(quality_passages.Document("角度を表す変数にはθを使います。").candidates(), {0})
+
+    def test_borderline_line_needs_two_independent_neighbors(self):
+        first, last = "川辺に着きました。", "風が冷たくなってきました。"
+        prose = "ここで少し休もうと思います"
+        for text, expected in (
+            ("\n".join((first, prose, last)), {0, 1, 2}),
+            ("\n".join((first, prose, "橋の向こうに行きます", last)), {0, 3}),
+            ("\n".join((first, "料金プラン", last)), {0, 2}),
+            ("\n".join((first, "", prose, last)), {0, 2}),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(quality_passages.Document(text).candidates(), expected)
+
+    def test_punctuated_prose_passes_without_a_predicate_or_neighbors(self):
+        text = "ネットも持ってきてないのでバレる前にボゴウ抜き!!"
+        self.assertEqual(quality_passages.Document(text).candidates(), {0})
+
+    def test_grammatical_laughter_ending_supports_neighboring_prose(self):
+        text = "\n".join((
+            "普通に新しくて綺麗！",
+            "水回りもきれいで清潔です。",
+            "エレベーターってヘブライ語でこう書くんだw",
+            "エルサレムも写真も飾ってあった。",
+            "今回朝食付きにした記憶なかったけど、0630からレストランでどうぞと言われた、よかった！",
+            "ではもう日が暮れたけど、エルサレムの街に散策にいきましょう！！",
+            "その25へ続く",
+        ))
+        page = quality_passages.Document(text)
+        self.assertIn(page.surfaces.index("エルサレムも写真も飾ってあった。"), page.candidates())
+        self.assertFalse(body_coherence._unpunctuated_is_supported(
+            ("館内を散歩しました。", "エレベーター情報w", "朝食は広間で食べました。"), 1))
+
+    def test_context_window_does_not_require_shared_vocabulary(self):
+        text = "\n".join((
+            "子どもの頃から空を眺めるのが好きでした。",
+            "理科の先生が望遠鏡を持ってきました。",
+            "その晩は土星の輪を初めて見ました。",
+            "帰り道で友達とおしゃべりをしました。",
+            "翌朝は寝坊して母に叱られました。",
+        ))
+        page = quality_passages.Document(text)
+        self.assertIn(2, page.candidates())
+
+    def test_read_more_marker_is_filtered_at_word_boundaries(self):
+        prefix = "庭の草を取ってきれいにしました。\n"
+        suffix = "\n庭の花もきれいに咲きました。"
+        marker = "庭の手入れを始めることにしました…続きを見る"
+        page = quality_passages.Document(prefix + marker + suffix)
+        self.assertTrue(body_selection.INTERFACE.search(marker))
+        self.assertFalse(any("続きを見る" in page.parts[i].text for i in page.candidates()))
+        self.assertFalse(body_selection.INTERFACE.search("帰ったらドラマの続きを見ることにした。"))
+
+    def test_page_prompts_leave_adjacent_prose_eligible(self):
+        paragraphs = (
+            "JavaScriptを有効にしてから、計算結果を比較しました。",
+            "次の章ではロボットの制御方法を解説します。",
+        )
+        prompts = (
+            "JavaScript を有効にしてご利用ください。",
+            "の記事は有料サービスご契約者様限定記事です。",
+            "契約すると続きをお読みいただけます。",
+            "契約されている方は、画面右側にある各種ログインからログインください。",
+            "Kindle 端末は必要ありません。",
+            "無料アプリを入手するには、Eメールアドレスを入力してください。",
+            "詳しくは以下のページをご覧ください。",
+            "この記事が気に入ったら\nいいね！しよう\n新刊の最新情報をお届けします。\nTwitterでも最新記事をチェック！",
+            "この記事の編集者は以下の記事もオススメしています\n地方活性パンダづくし！\n地方活性新しい公園へ！",
+        )
+        document = quality_passages.Document("\n".join((*paragraphs, *prompts)))
+        self.assertEqual([document.parts[i].text for i in sorted(document.candidates())], list(paragraphs))
+
+    def test_clipped_market_opening_leaves_rest_of_article(self):
+        fragment = "7995.60ドル、ナスダックは上昇して取引を終えた。"
+        complete = "全市場では規模の大きい企業に買いが集まった。"
+        document = quality_passages.Document(f"{fragment}\n{complete}")
+        self.assertEqual([document.parts[i].text for i in sorted(document.candidates())], [complete])
+        self.assertEqual(quality_passages.Document("7995.60ドルを支払った記録が残っている。").candidates(), {0})
+
+    def test_nominal_endings_can_support_body_prose(self):
+        for text in (
+            "そこで、手を貸してくれたのがＡさんという派遣エンジニア。",
+            "32分にグロスのクロスを合わせるも枠外。",
+        ):
+            with self.subTest(text=text):
+                part = next(source_fragments(text))
+                self.assertTrue(body_selection._signal(part, (), True, False).body)
+        for text in ("プロジェクト管理の基本。", "最新の開発は、AmazonInc。"):
+            with self.subTest(text=text):
+                part = next(source_fragments(text))
+                self.assertFalse(body_selection._signal(part, (), True, False).body)
+
+    def test_trailing_kaomoji_can_preserve_a_complete_supported_sentence(self):
+        prefix = "庭の草を取ってきれいにしました。\n"
+        suffix = "\n庭の花もきれいに咲きました。"
+        center = "おかげで庭の手入れが楽になりました(^^)"
+        text = prefix + center + suffix
+        entries = cheap_selector().candidates({"text": text}, 1)
+        self.assertIn((len(prefix), len(prefix) + len(center)),
+                      {(entry.start, entry.end) for entry in entries})
+        self.assertFalse(quality_passages.Document(center).candidates())
+        for incomplete in ("庭の手入れをするため(^^)", "というのを教えて欲しいです(^^)", "受付時間（午前中）", "(^^)"):
+            document = quality_passages.Document(prefix + incomplete + suffix)
+            self.assertNotIn(1, document.candidates())
+
+    def test_excluded_domains_are_filtered_in_quality_only_selection(self):
+        selector = cheap_selector()
+        text = dialogue("今日は気持ちがいいですよね。")
+        for domain in (
+            "akefallstrom.se", "become.co.jp", "beginner-husband.com", "blackpurlbda.com",
+            "cnbloggercon.org", "edu-nv.ru", "ferihaindia.com", "flisolsaopaulo.org",
+            "hybea.jp", "isansouzoku.co", "jessieknadler.com", "kerilea.net", "know-are.com",
+            "marinelacoste.com", "mate-bulic.com", "passionfitlife.com", "placehub.co",
+            "pre-ventfeeders.com", "project-tina.com", "royalty-free-photography.com", "type.jp",
+        ):
+            with self.subTest(domain=domain):
+                counts = Counter()
+                self.assertEqual(selector.candidates({"url": f"https://{domain}/article", "text": text},
+                                                     10, counts=counts), [])
+                self.assertEqual(counts, {"fragments": 3, "corpus_source_exclusion": 3})
+                self.assertTrue(selector.candidates({"url": f"https://{domain}.example.org/article",
+                                                     "text": text}, 10))
+                self.assertFalse(selector.candidates({"url": f"https://archive.{domain}/article",
+                                                      "text": text}, 10))
+
+    def test_affiliate_exclusions_are_bounded_to_reviewed_url_scopes(self):
+        excluded = (
+            "https://動画フル.biz/映画", "http://www.xn--sdk1b204no02a.biz/2016/11",
+            "https://www.greenkeiba.info/site/chumoku/", "http://greenkeiba.info/site",
+            "https://orientacionemprendedores.com/entry%30012.html?ref=search",
+            "https://www.grentoria.jp/1234/", "https://grentoria.jp/1234",
+            "https://www.accespourtous.org/senrigan-uranaishi/016.html",
+            "https://www.waverunner-fan.com/%E8%A8%B3%E3%81%82%E3%82%8A/?src=archive",
+            "https://j2tiae97jxi.hatenadiary.com/entry/2020/01/01",
+            "https://rnec6djredyplola37otu.hatenablog.com/entry/2020/01/01",
+            "https://vrfqcxpy.seesaa.net/article/483963432.html",
+            "https://wsiraga.hatenadiary.jp/entry/2017/07/15/140924",
+            "https://msohm.s98.xrea.com/?p=2665",
+            "https://tpb3.onlinepokiesoz.com/reviews/メタルカジノ",
+            "https://d-age.jp/素股サンプルについて/",
+            "http://apbkp.s98.xrea.com/?p=4412",
+            "https://staging.jazz.com.pk/h928e95892/",
+            "https://asobi-manabi.jp/category/静岡県/",
+            "https://crystalcruises-japan.com/cat-public/433.php",
+            "https://xn--n8jnxa5yvindwf5mh049ajpsf.humanhairwigsstore.com/articles/test",
+            "https://ishii-dental.net/2019/12/25/フィナステリド発毛について/",
+            "https://bay.uijin.com/test.html",
+            "https://bcvvw.s98.xrea.com/?p=66",
+            "https://tokyo-outlaws.org/cat-knowledge/beginner-beginners-bonus-in-macau-147.php",
+            "https://es.fiebfoundation.org/rfsjfborium/590/",
+            "http://kato-souken.jp/Arthrogastra/aphotic283902.html",
+            "http://kaitori-watch.com/p-mie/津市/安濃町大塚.html",
+            "https://hk.search.yahoo.com/mobile/s?p=鉄道",
+            "https://deliichi.jp/store.php?id=439",
+            "https://shingakunet.com/searchList",
+            "https://www.shingakunet.com/searchList/ql_kd010/?af=2",
+            "https://hokusho-fudousan.jp/story/iwamizawa/sell-the-house-you-live-in-now/",
+            "https://www.hokusho-fudousan.jp/story/otaru/example/",
+            "https://post.nghiatu.com/ja/post/example/123",
+            "https://sites.mixh.jp/post25240",
+        )
+        eligible = (
+            "https://動画フル.biz.example.org/映画", "https://greenkeiba.info/site-map/",
+            "https://blog.greenkeiba.info/site/chumoku/", "https://orientacionemprendedores.com/entry12345.html",
+            "https://orientacionemprendedores.com/about/entry0012.html", "https://grentoria.jp/category/1234/",
+            "https://grentoria.jp/1234/details", "https://accespourtous.org/senrigan-uranaishi-guide/",
+            "https://www.waverunner-fan.com/event_infomation/",
+            "https://reader.hatenadiary.com/entry/2020/01/01",
+            "https://reader.hatenablog.com/entry/2020/01/01",
+            "https://reader.seesaa.net/article/483963432.html",
+            "https://reader.hatenadiary.jp/entry/2017/07/15/140924",
+            "https://reader.s98.xrea.com/?p=2665",
+            "https://d-age.jp/archives/events/",
+            "https://notonlinepokiesoz.com/reviews/メタルカジノ",
+            "https://jazz.com.pk/",
+            "https://shop.jazz.com.pk/articles/",
+            "https://asobi-manabi.jp/category/研究報告/",
+            "https://crystalcruises-japan.com/guide/433.php",
+            "https://kanelbread.jp/bread/",
+            "https://ishii-dental.net/guide/",
+            "https://ordinary.uijin.com/test.html",
+            "https://tokyo-outlaws.org/cat-knowledgeable/archives/",
+            "https://tokyo-outlaws.org/archives/2009/",
+            "https://betty.jp/ordinary-account/",
+            "https://missuniversejapan.com/archives/",
+            "https://nttprov.go.id/arsip/",
+            "https://kato-souken.jp/about_site/about_site.html",
+            "https://kaitori-watch.com/kottoukaitori/",
+            "https://shingakunet.com/gakko/SC005637/sensei/",
+            "https://shingakunet.com/searchListing/",
+            "https://hokusho-fudousan.jp/column/mortgage/",
+            "https://example.org/story/iwamizawa/sell-the-house-you-live-in-now/",
+            "https://example.org/ja/post/example/123",
+            "https://hk.news.yahoo.com/example",
+            "https://deliichi.jp/girl.php?id=123",
+            "https://other.mixh.jp/post25240",
+        )
+        selector = cheap_selector()
+        text = dialogue("今日は気持ちがいいですよね。")
+        for url in excluded:
+            with self.subTest(url=url):
+                self.assertEqual(selector.candidates({"url": url, "text": text}, 10), [])
+        for url in eligible:
+            with self.subTest(url=url):
+                self.assertTrue(selector.candidates({"url": url, "text": text}, 10))
+
+    def test_latin_prose_filters_bilingual_pages_but_keeps_names_and_acronyms(self):
+        selector = cheap_selector()
+        japanese = dialogue("AI4QAの説明ではMP3,AAC,OGG,FLAC,ALAC,TAKにも触れました。")
+        counts = Counter()
+        self.assertTrue(selector.candidates({"text": japanese}, 10, counts=counts))
+        self.assertEqual(counts["latin_prose"], 0)
+
+        lesson = (japanese + "\n\n¿Podría decirme cómo puedo llegar hasta la estación principal antes de que salga el primer tren de la mañana?\n"
+                  "Ｉ ａｍ ｓｕｒｅ ｔｈａｔ ｙｏｕ ｗｉｌｌ ｆｉｎｄ ｔｈｅ ｃｏｒｒｅｃｔ ｔｒａｉｎ．")
+        counts = Counter()
+        self.assertFalse(selector.candidates({"text": lesson}, 11, counts=counts))
+        self.assertGreater(counts["latin_prose"], 0)
+
+    def test_four_latin_words_are_removed_without_dropping_nearby_japanese(self):
+        keep = (
+            "この会社はB to Bのサービスを提供しています。",
+            "詳細はQ & Aで確認できます。",
+            "それはOKです。",
+        )
+        omit = (
+            "先生が選んだ曲は『You Are So Beautiful』でした。",
+            "楽譜にはＹｏｕ　Ａｒｅ　Ｓｏ　Ｂｅａｕｔｉｆｕｌと書いてあります。",
+        )
+        text = "\n".join((*keep, *omit))
+        counts = Counter()
+        entries = cheap_selector().candidates({"text": text}, 10, counts=counts)
+        self.assertEqual([text[e.start:e.end] for e in entries], list(keep))
+        self.assertEqual(counts["latin_prose"], len(omit))
+
     def test_topics_identity_address_and_support_do_not_screen_selection(self):
         selector = cheap_selector()
         for phrase in ("今日は気持ちがいいですよね。", "私は不妊治療を受けています。", "父が逮捕されたんですよね。",
@@ -31,10 +273,10 @@ class QualityOnlyTest(unittest.TestCase):
             text = dialogue(phrase)
             with self.subTest(phrase=phrase):
                 entries = selector.candidates({"text": text}, 30)
-                self.assertEqual([e.recover(text) for e in entries], ["「" + phrase + "」"])
+                self.assertEqual([e.recover(text) for e in entries], text.splitlines())
         sensitive_neighbor = "私は不妊治療を受けています。\n「そうですよね。」\n僕も笑って答えました。"
         self.assertEqual([e.recover(sensitive_neighbor) for e in selector.candidates({"text":sensitive_neighbor},1)],
-                         ["「そうですよね。」"])
+                         sensitive_neighbor.splitlines())
 
     def test_no_historical_privacy_callbacks_in_ordinary_selection(self):
         targets = ["privacy_screen.private_spans", "privacy_context.withheld_fragment_indices",
@@ -48,12 +290,12 @@ class QualityOnlyTest(unittest.TestCase):
             selector = cheap_selector()
             text = dialogue("私は不妊治療を受けています。")
             centers = selector.candidates({"text": text, "url": "https://["}, 0)
-            self.assertEqual(len(centers), 1)
+            self.assertEqual(len(centers), 3)
             parts = list(source_fragments(text))
             self.assertIn(1, [i for i, _ in quality_models.fluency_lines(parts)])
             self.assertTrue(any("不妊治療" in s for s in quality_models.campaign_windows(parts)))
 
-    def test_cap_uses_raw_all_topic_candidates_before_the_draw(self):
+    def test_all_eligible_topic_candidates_survive_without_a_document_cap(self):
         centers = ("そうですよね。", "私は不妊治療を受けています。", "父が逮捕されたんですよね。",
                    "私もそう思うんですよね。", "これは春の本ですよね。")
         left = ("先生が笑って答えました。", "校長が静かに尋ねました。", "息を吸ってそう答えました。",
@@ -64,27 +306,24 @@ class QualityOnlyTest(unittest.TestCase):
         text = "\n\n".join(paragraphs)
         page = quality_passages.Document(text)
         initial = sorted((page.parts[i].start, page.parts[i].end) for i in page.candidates())
-        self.assertEqual(len(initial), 5)
+        self.assertEqual(len(initial), 15)
         selector = cheap_selector()
         results = set()
         for row in range(12):
             counts = Counter()
             entries = selector.candidates({"text": text}, row, counts=counts)
-            expected = quality_policy.collect_selection._cap_spans(row, initial, 3, quality_policy.collect_selection.SAMPLE_SEED)
-            self.assertEqual([(e.start,e.end) for e in entries], expected)
-            self.assertEqual(counts["document_cap"], 2)
+            self.assertEqual([(e.start,e.end) for e in entries], initial)
             results.update(e.recover(text) for e in entries)
-        self.assertEqual(len(results), 5)
+        self.assertEqual(len(results), 15)
 
-    def test_quality_windows_and_prose_match_legacy_on_all_visible_controls(self):
+    def test_source_spans_and_model_inputs_match_legacy_on_visible_controls(self):
         phrases = ["今日は図書館に新しい本が届きました。","公園を散歩すると、小さな木の実を見つけました。",
                    "「そうですよね。」","操作を続けるにはボタンを押してください。"]
         for chosen in product(range(4), repeat=3):
             text = "\n".join([phrases[0], *(phrases[i] for i in chosen), phrases[1]])
             page = quality_passages.Document(text)
-            previous_parts, masks = body_length.evaluate_document(text)
+            previous_parts, _ = body_length.evaluate_document(text)
             self.assertEqual(page.parts, previous_parts)
-            self.assertEqual(page.candidates(), masks["guarded"])
             self.assertEqual(quality_models.fluency_lines(page.parts), fluency_gate.passages(text))
             self.assertEqual(quality_models.campaign_windows(page.parts), [w[2] for w in semantic_spam_study.windows(text)])
 

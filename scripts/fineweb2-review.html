@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FineWeb2 読みレビュー</title>
+<style>
+:root{color-scheme:light;--paper:#faf8f2;--card:#fffefd;--ink:#242820;--muted:#555e50;--border:#dcded2;--green:#315544;--pale:#e8eee6;--amber:#915112}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+button,input,select{border:1px solid #bbc3b6;border-radius:7px;padding:.55rem .75rem;background:var(--card)}
+button{cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--green);background:var(--pale)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #507a63;outline-offset:3px}
+header{padding:2.5rem 1.5rem 1.75rem;background:#e8ede1;border-bottom:1px solid var(--border)}
+.wrap{max-width:1120px;margin:0 auto}
+h1{margin:0 0 .5rem;font-size:clamp(1.8rem,4vw,2.9rem);letter-spacing:-.045em;font-weight:720}
+header p{margin:.35rem 0;color:#43503f}
+strong{font-weight:680}
+main{padding:1.25rem 1.5rem 3rem}
+.toolbar{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-bottom:1rem}
+.toolbar input[type=search]{flex:1 1 13rem;min-width:10rem}
+.primary{background:var(--green);color:white;border-color:var(--green);font-weight:640}
+.primary:hover,.primary:focus-visible{background:#244535;color:white}
+.progress{margin:.65rem 0 1rem;color:var(--muted);font-size:.88rem;min-height:1.25rem}
+.card{border:1px solid var(--border);background:var(--card);margin-bottom:.8rem;border-radius:10px;padding:1rem 1.2rem}
+.meta,.above,.context p,.small{font-size:.8rem;color:var(--muted)}
+.meta{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+.meta .tag{color:var(--amber)}
+.meta .edited{color:var(--green);font-weight:650}
+.sentence{font-family:"Hiragino Sans","Yu Gothic",system-ui,sans-serif;font-size:clamp(1.05rem,3vw,1.32rem);line-height:2.6;margin:.3rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.unit{font:inherit;display:inline;line-height:inherit;border:0;border-bottom:1px solid #aebdaf;border-radius:2px;background:transparent;padding:0 1px;margin:0;color:inherit}
+.unit:hover,.unit:focus-visible{background:var(--pale);border-bottom-color:var(--green)}
+.unit.flag{border-bottom:2px dotted #a76522}
+.unit.changed{background:#e0eee1;border-bottom:2px solid #578167}
+.unit rt{font-size:.60em}
+.context summary{cursor:pointer;color:#495d4d;font-size:.82rem;width:fit-content}
+.context p{white-space:pre-wrap;overflow-wrap:anywhere;margin:.6rem 0;line-height:1.75}
+.page{display:flex;align-items:center;justify-content:center;gap:1rem;margin:1rem 0}
+.empty{padding:2rem;text-align:center;color:var(--muted)}
+dialog{border:1px solid #b8c1b6;border-radius:14px;color:var(--ink);background:var(--card);padding:1.4rem;max-width:min(550px,calc(100vw - 2rem));width:100%;max-height:calc(100dvh - 2rem);overflow:auto}
+dialog::backdrop{background:#172b22a0}
+dialog h2{margin:.15rem 0 .3rem;font-size:1.35rem}
+.dialog-head{display:flex;justify-content:space-between;align-items:start;gap:1rem}
+.close{padding:.3rem .62rem}
+.candidates{display:grid;gap:.4rem;margin:.75rem 0;max-height:40vh;overflow:auto}
+.candidate{text-align:left;display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+.candidate[aria-pressed=true]{background:var(--pale);border-color:#758e7a}
+.custom,.issue-actions{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
+.custom input{flex:1;min-width:8rem}
+.review-reasons{margin:.45rem 0;color:var(--amber);font-size:.88rem}
+.issue-field{display:block;width:100%;margin:.45rem 0 .9rem}
+textarea{width:100%;min-height:10rem;resize:vertical;padding:.65rem;border:1px solid #bbc3b6;border-radius:7px;font:12px ui-monospace,monospace}
+.status{min-height:1.25rem;font-size:.86rem;color:var(--green);margin:.65rem 0 0}
+.edit-actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.65rem}
+.help{color:var(--muted);font-size:.85rem;line-height:1.65}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>FineWeb2 読みレビュー</h1>
+  <p>ルビまたは下線をクリックして、読みの候補を選べます。</p>
+</div></header>
+<main class="wrap">
+  <div class="toolbar">
+    <input id="query" type="search" placeholder="文を検索（全角・半角共通）" aria-label="文を検索">
+    <select id="filter" aria-label="表示する文">
+      <option value="all">すべて</option>
+      <option value="flagged">要確認</option>
+      <option value="changed">修正あり</option>
+    </select>
+    <label><input id="showContext" type="checkbox"> 前後の文を表示</label>
+    <button id="openIssue" class="primary" type="button">修正をイシューへ</button>
+  </div>
+  <div id="progress" class="progress" aria-live="polite"></div>
+  <div id="results"></div>
+  <nav class="page" aria-label="ページ">
+    <button id="prev" type="button">前へ</button><span id="pageInfo"></span>
+    <button id="next" type="button">次へ</button>
+  </nav>
+</main>
+<dialog id="editor" aria-labelledby="editTitle">
+  <div class="dialog-head"><h2 id="editTitle"></h2><button type="button" class="close" id="closeEditor" aria-label="閉じる">×</button></div>
+  <div id="editLocation" class="small"></div>
+  <div id="editReasons" class="review-reasons"></div>
+  <div id="candidates" class="candidates"></div>
+  <form id="customForm" class="custom">
+    <input id="customKana" type="text" autocomplete="off" placeholder="読みを入力" aria-label="読みを入力">
+    <button type="submit">適用</button>
+  </form>
+  <div class="edit-actions">
+    <button id="noRuby" type="button">ルビなし</button>
+    <button id="resetUnit" type="button">元の読みに戻す</button>
+  </div>
+  <p class="status" id="editorStatus" aria-live="polite"></p>
+</dialog>
+<dialog id="issue" aria-labelledby="issueTitle">
+  <div class="dialog-head"><h2 id="issueTitle">読みの修正を提出</h2><button type="button" class="close" id="closeIssue" aria-label="閉じる">×</button></div>
+  <p class="help">本文には元の文や前後の文を含めず、データの版、行番号、位置、読みの変更を記載します。</p>
+  <label>GitHub リポジトリ（所有者/リポジトリ）
+    <input id="repo" class="issue-field" type="text" placeholder="owner/repository" spellcheck="false">
+  </label>
+  <label>イシュー本文<textarea id="issueBody" readonly spellcheck="false"></textarea></label>
+  <div class="issue-actions">
+    <button id="copyIssue" type="button">本文をコピー</button>
+    <button id="downloadIssue" type="button">Markdown を保存</button>
+    <button id="downloadEdits" type="button">修正を JSON に保存</button>
+    <button id="loadEdits" type="button">JSON から復元</button>
+    <button id="githubIssue" type="button" class="primary">GitHub の新規イシューを開く</button>
+    <input id="editFile" type="file" accept=".json,application/json" hidden>
+  </div>
+  <p class="status" id="issueStatus" aria-live="polite"></p>
+</dialog>
+<script id="corpus" type="application/json">/*__CORPUS__*/</script>
+<script>
+"use strict";
+const corpus = JSON.parse(document.getElementById("corpus").textContent);
+const find = id => document.getElementById(id);
+const rowsById = new Map(corpus.rows.map(row => [row.fineweb2_row,row]));
+const storageKey = "ja-yomi-fineweb2-review:" + corpus.input_sha256;
+const pageSize = 25;
+const katakana = text => text.normalize("NFKC").replace(/[ぁ-ゖ]/g,c => String.fromCharCode(c.charCodeAt(0)+96));
+const hiragana = text => text.replace(/[ァ-ヶ]/g,c => String.fromCharCode(c.charCodeAt(0)-96));
+const normalizedSearch = text => text.normalize("NFKC").toLowerCase();
+const cpSlice = (text,a,b) => Array.from(text).slice(a,b).join("");
+const kanaPattern = /^[ァ-ヺー]+$/u;
+const keyFor = (row,unit) => [row.fineweb2_row,...unit.span].join(":");
+const sourceNames = {context:"文脈・辞書",dictionary:"辞書",bccwj:"BCCWJ"};
+const reasonNames = {
+  personal_name_reading:"人名の読み", multiple_dictionary_readings:"辞書に複数の読み",
+  tokenizers_disagree:"解析器の読みが不一致", out_of_dictionary:"辞書未登録",
+  reading_unavailable:"読みが未確定", rendaku_candidate:"連濁候補",
+  kanji_number_boundary:"漢数字の境界", date_or_duration:"日付と日数",
+  context_crosses_boundary:"文脈と文の境界", ruby_alignment:"ルビ範囲の確認"
+};
+
+let changes = new Map();
+const defaultRepository = corpus.issue_repository || "";
+let repository = defaultRepository;
+let storageProblem = false;
+let page = 0;
+let editorRow = null;
+let editorUnit = null;
+let focusReturn = null;
+
+function node(tag,text,className) {
+  const item = document.createElement(tag);
+  if (text !== undefined) item.textContent = text;
+  if (className) item.className = className;
+  return item;
+}
+
+function loadStored() {
+  try {
+    const current = localStorage.getItem(storageKey);
+    const previous = !current && corpus.previous_input_sha256
+      ? localStorage.getItem("ja-yomi-fineweb2-review:" + corpus.previous_input_sha256) : null;
+    const content = JSON.parse(current || previous || "{}");
+    if (typeof content.repository === "string" &&
+        (content.configuredRepository || "") === defaultRepository) {
+      repository = content.repository || defaultRepository;
+    }
+    if (Array.isArray(content.edits)) changes = validateEdits(content.edits, Boolean(previous));
+    if (previous) save();
+  } catch {
+    storageProblem = true;
+  }
+}
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify({repository,configuredRepository:defaultRepository,edits:exportEdits()}));
+    storageProblem = false;
+  } catch {
+    storageProblem = true;
+  }
+}
+
+function validateEdits(list, allowRemoved = false) {
+  const result = new Map();
+  for (const entry of list) {
+    const row = rowsById.get(entry.row);
+    if (!row && allowRemoved) continue;
+    const unit = row?.units.find(item => item.span[0]===entry.start && item.span[1]===entry.end);
+    if (!unit || entry.before!==unit.reading || entry.after!==null &&
+        (typeof entry.after!=="string" || !kanaPattern.test(entry.after))) {
+      throw new Error("修正範囲または読みが元のデータと一致しません。");
+    }
+    if (entry.after!==entry.before) result.set(keyFor(row,unit),entry.after);
+  }
+  return result;
+}
+
+function currentReading(row,unit) {
+  const key = keyFor(row,unit);
+  return changes.has(key) ? changes.get(key) : unit.reading;
+}
+
+function rowHasEdits(row) {
+  return row.units.some(unit => changes.has(keyFor(row,unit)));
+}
+
+function makeRuby(surface,reading) {
+  if (!reading) return document.createTextNode(surface);
+  const ruby = node("ruby");
+  ruby.append(document.createTextNode(surface),node("rp","（"),node("rt",hiragana(reading)),node("rp","）"));
+  return ruby;
+}
+
+function makeCard(row) {
+  const article = node("article",undefined,"card");
+  const meta = node("div",undefined,"meta");
+  meta.append(node("span",row.host),node("span","· " + row.fineweb2_row));
+  if (row.flagged) meta.append(node("span","要確認","tag"));
+  if (rowHasEdits(row)) meta.append(node("span","修正あり","edited"));
+  const sentence = node("p",undefined,"sentence");
+  let offset = 0;
+  for (const unit of row.units) {
+    const [a,b] = unit.span;
+    const surface = cpSlice(row.text,a,b);
+    const reading = currentReading(row,unit);
+    if (offset<a) sentence.append(document.createTextNode(cpSlice(row.text,offset,a)));
+    const button = node("button",undefined,"unit");
+    button.type = "button";
+    button.dataset.unit = keyFor(row,unit);
+    if (unit.reasons.length) button.classList.add("flag");
+    if (changes.has(button.dataset.unit)) button.classList.add("changed");
+    button.setAttribute("aria-label",surface+"、"+(reading ? hiragana(reading) : "ルビなし")+"。読みを修正");
+    button.append(makeRuby(surface,reading));
+    button.addEventListener("click",() => openEditor(row,unit,button));
+    sentence.append(button);
+    offset=b;
+  }
+  sentence.append(document.createTextNode(cpSlice(row.text,offset)));
+  const context = node("details",undefined,"context");
+  context.open = find("showContext").checked;
+  context.append(node("summary","前後の文"),node("p",row.previous),node("p",row.next));
+  article.append(meta,sentence,context);
+  return article;
+}
+
+function redraw() {
+  const q = normalizedSearch(find("query").value.trim());
+  const mode = find("filter").value;
+  const visible = corpus.rows.filter(row =>
+    (!q || normalizedSearch(row.text).includes(q) || normalizedSearch(row.host).includes(q)) &&
+    (mode!=="flagged" || row.flagged) && (mode!=="changed" || rowHasEdits(row)));
+  const totalPages = Math.max(1,Math.ceil(visible.length/pageSize));
+  page = Math.min(page,totalPages-1);
+  const offset = page*pageSize;
+  find("results").replaceChildren(...visible.slice(offset,offset+pageSize).map(makeCard));
+  if (!visible.length) find("results").append(node("p","該当する文がありません。","empty"));
+  const flagged = corpus.rows.filter(row => row.flagged).length;
+  find("progress").textContent = visible.length.toLocaleString()+" / 2,000 文 · 要確認 "+flagged.toLocaleString()+
+    " 文 · 修正 "+changes.size+" 件"+(storageProblem ? " · 一時保存不可。JSON に保存してください。" : "");
+  find("pageInfo").textContent = (page+1)+" / "+totalPages;
+  find("prev").disabled = page===0;
+  find("next").disabled = page+1===totalPages;
+}
+
+function openEditor(row,unit,button) {
+  editorRow=row;
+  editorUnit=unit;
+  focusReturn=button.dataset.unit;
+  const [a,b]=unit.span;
+  const surface=cpSlice(row.text,a,b);
+  const selected=currentReading(row,unit);
+  find("editTitle").textContent=surface+" の読み";
+  find("editLocation").textContent=row.host+" · "+row.fineweb2_row+" · "+a+"–"+b;
+  find("editReasons").textContent=unit.reasons.map(why => reasonNames[why] || why).join(" · ");
+  find("customKana").value=selected ? hiragana(selected) : "";
+  find("editorStatus").textContent="";
+  const options = [[unit.reading,["元の読み"]],...unit.candidates];
+  if (selected && !options.some(([kana]) => kana===selected)) options.unshift([selected,["修正済み"]]);
+  const buttons=[];
+  for (const [kana,sources] of options) {
+    if (!kana) continue;
+    const choice=node("button",undefined,"candidate");
+    choice.type="button";
+    choice.setAttribute("aria-pressed",String(kana===selected));
+    choice.append(node("span",hiragana(kana)),node("small",sources.map(x => sourceNames[x]||x).join("・"),"small"));
+    choice.addEventListener("click",() => applyReading(kana));
+    buttons.push(choice);
+  }
+  find("candidates").replaceChildren(...buttons);
+  if (!buttons.length) find("candidates").append(node("p","候補がありません。読みを入力できます。","help"));
+  find("resetUnit").disabled=!changes.has(keyFor(row,unit));
+  find("editor").showModal();
+  (buttons.find(x => x.getAttribute("aria-pressed")==="true") || buttons[0] || find("customKana")).focus();
+}
+
+function applyReading(kana) {
+  const key=keyFor(editorRow,editorUnit);
+  if (kana===editorUnit.reading) changes.delete(key);
+  else changes.set(key,kana);
+  save();
+  find("editor").close();
+  redraw();
+  document.querySelector('[data-unit="'+focusReturn+'"]')?.focus();
+}
+
+function exportEdits() {
+  const result=[];
+  for (const [key,value] of changes) {
+    const [rowId,a,b]=key.split(":").map(Number);
+    const row=rowsById.get(rowId);
+    const unit=row.units.find(x => x.span[0]===a && x.span[1]===b);
+    result.push({row:rowId,start:a,end:b,source_start:row.start+a,source_end:row.start+b,before:unit.reading,after:value});
+  }
+  return result.sort((a,b) => a.row-b.row || a.start-b.start);
+}
+
+function issueBody() {
+  const edits=exportEdits();
+  return [
+    "## FineWeb2 読み修正", "",
+    "FineWeb2 revision: `"+corpus.revision+"`  ",
+    "Draft SHA-256: `"+corpus.input_sha256+"`", "",
+    "Offsets are zero-based Unicode code points with an exclusive end.", "",
+    "| FineWeb2 row | Sentence span | Source span | Before | After |",
+    "| --- | --- | --- | --- | --- |",
+    ...edits.map(x => "| "+x.row+" | "+x.start+"–"+x.end+" | "+x.source_start+"–"+x.source_end+" | "+(x.before||"—")+" | "+(x.after||"ルビなし")+" |"),
+    ""
+  ].join("\n");
+}
+
+function download(filename, text, type) {
+  const href=URL.createObjectURL(new Blob([text],{type}));
+  const link=node("a");
+  link.href=href;
+  link.download=filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href),1000);
+}
+
+async function copyBody() {
+  try {
+    await navigator.clipboard.writeText(find("issueBody").value);
+    find("issueStatus").textContent="本文をコピーしました。";
+  } catch {
+    find("issueBody").focus();
+    find("issueBody").select();
+    if (document.execCommand("copy")) find("issueStatus").textContent="本文をコピーしました。";
+    else find("issueStatus").textContent="選択中の本文をコピーしてください。";
+  }
+}
+
+loadStored();
+find("query").addEventListener("input",() => {page=0;redraw();});
+find("filter").addEventListener("change",() => {page=0;redraw();});
+find("showContext").addEventListener("change",redraw);
+for (const [id,step] of [["prev",-1],["next",1]]) {
+  find(id).addEventListener("click",() => {page+=step;redraw();find("results").scrollIntoView({block:"start"});});
+}
+find("closeEditor").addEventListener("click",() => find("editor").close());
+find("closeIssue").addEventListener("click",() => find("issue").close());
+find("customForm").addEventListener("submit",event => {
+  event.preventDefault();
+  const kana=katakana(find("customKana").value.trim());
+  if (!kanaPattern.test(kana)) {
+    find("editorStatus").textContent="ひらがなかカタカナで入力してください。";
+    return;
+  }
+  applyReading(kana);
+});
+find("noRuby").addEventListener("click",() => applyReading(null));
+find("resetUnit").addEventListener("click",() => applyReading(editorUnit.reading));
+find("openIssue").addEventListener("click",() => {
+  find("repo").value=repository;
+  find("issueBody").value=issueBody();
+  find("issueStatus").textContent="";
+  find("issue").showModal();
+});
+find("repo").addEventListener("change",() => {repository=find("repo").value.trim();save();});
+find("copyIssue").addEventListener("click",copyBody);
+find("downloadIssue").addEventListener("click",() => download("fineweb2-reading-issue.md",issueBody(),"text/markdown;charset=utf-8"));
+find("downloadEdits").addEventListener("click",() => download("fineweb2-reading-edits.json",
+  JSON.stringify({version:1,input_sha256:corpus.input_sha256,edits:exportEdits()},null,2)+"\n","application/json"));
+find("loadEdits").addEventListener("click",() => find("editFile").click());
+find("editFile").addEventListener("change",async () => {
+  try {
+    const data=JSON.parse(await find("editFile").files[0].text());
+    const previous = Boolean(corpus.previous_input_sha256) &&
+      data.input_sha256===corpus.previous_input_sha256;
+    if (data.version!==1 || (data.input_sha256!==corpus.input_sha256 && !previous) || !Array.isArray(data.edits)) {
+      throw new Error("この版の修正ファイルではありません。");
+    }
+    const restored=validateEdits(data.edits,previous);
+    for (const [key,value] of restored) changes.set(key,value);
+    save();
+    redraw();
+    find("issueBody").value=issueBody();
+    find("issueStatus").textContent=restored.size+" 件を復元しました。";
+  } catch (e) {
+    find("issueStatus").textContent=e.message;
+  } finally {
+    find("editFile").value="";
+  }
+});
+find("githubIssue").addEventListener("click",() => {
+  repository=find("repo").value.trim();
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.endsWith("/.") || repository.endsWith("/..")) {
+    find("issueStatus").textContent="GitHub リポジトリを所有者/リポジトリの形式で入力してください。";
+    find("repo").focus();
+    return;
+  }
+  if (!changes.size) {
+    find("issueStatus").textContent="先に読みを修正してください。";
+    return;
+  }
+  save();
+  const url=new URL("https://github.com/"+repository+"/issues/new");
+  url.searchParams.set("title","FineWeb2 読み修正（"+changes.size+" 件）");
+  url.searchParams.set("body",issueBody());
+  if (url.href.length>7500) {
+    url.searchParams.delete("body");
+    find("issueStatus").textContent="件数が多いため、イシュー本文をコピーして GitHub に貼り付けてください。";
+  }
+  window.open(url.href,"_blank","noopener,noreferrer");
+});
+redraw();
+</script>
+</body>
+</html>

@@ -60,7 +60,7 @@ def _grounded(i, parts, tokens, hidden):
     return bool(tokens[i] & (left | right) or left & right or PROSE_LINK.search(parts[i].text))
 
 
-def _rescue(i, parts, text, blocked):
+def _rescue(i, parts, text, blocked, *, expressive=False):
     t = parts[i].text
     if len(t) > 145 or len(t) < 4 or _bad_context(t) or BREAK_HEAD.search(t) or base.INCOMPLETE.search(_stem(t)):
         return None
@@ -69,7 +69,7 @@ def _rescue(i, parts, text, blocked):
     m = base.SPEAKER.match(t)
     quoted = t.startswith(("「", "『")) and t.endswith(("」", "』"))
     punctuated = base.END.search(base.FORM.sub("",t).rstrip(base.CLOSING))
-    if punctuated and not (m or quoted or coherent.TALK.search(t)):
+    if punctuated and not (m or quoted or expressive or coherent.TALK.search(t)):
         return None
     neighbors = []
     for j in (i-1,i+1):
@@ -106,6 +106,8 @@ def _rescue(i, parts, text, blocked):
         speaking = any(s.startswith(("「","『")) or base.SPEAKER.match(s) or re.search(
             r"言[っうい]|話[しす]|答え|尋ね|聞[きいく]|口を|返事|声を|頷|振り向|つぶや|ほほえ|笑",s) for s in neighbors)
         return "recovery_dialogue" if speaking or EXPERIENCE.search(t) else None
+    if expressive and not base.DEPENDENT_HEAD.search(stem) and len(base.HIRA.findall(stem)) >= 3:
+        return "recovery_informal"
     if not punctuated and TECH.search(t + " " + " ".join(neighbors)):
         if (coherent.INSTRUCTION.search(t) and any(TECH.search(s) or coherent.INSTRUCTION.search(s) for s in neighbors)
                 or TECH.search(t) and CLEAR_END.search(stem) and any(TECH.search(s) for s in neighbors)):

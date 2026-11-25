@@ -17,6 +17,7 @@ BAD_START = re.compile(r"^(?:に(?:設定|入力|変更|指定|対応|表示|な
                        r"で(?:設定|実行|行うこと)|まして|しながらも|たところです|だということです[。])")
 TALK = re.compile(r"じゃん|だよ|だね|だな|よね|かな|ちゃっ|なんだ|だっけ|ですよね|だろ|けど|"
                   r"ほんと|まじで|よかった|思った|どうしよう|[（(]笑[）)]|[ｗw]+$")
+LAUGHTER_END = re.compile(r"(?<=[ぁ-ゖァ-ヺ一-龯])[ 　]*[wｗ]{1,4}$")
 INSTRUCTION = re.compile(r"(?:設定|接続|起動|再起動|実行|更新|選択|入力|保存|取り付け|取り外し|"
                          r"取り出|取り込|読み込|差し込|開き|押し|切り替え|確認|指定)")
 LISTING = re.compile(r"ランキング|おすすめ[０-９0-9]+選|の方法はこちら|通販|まとめ速報|関連記事|反応まとめ")
@@ -27,6 +28,9 @@ def _unpunctuated_is_supported(texts, j):
     left, right = texts[j-1], texts[j+1]
     if any(LISTING.search(x) for x in (left, center, right)):
         return False
+    laughter = LAUGHTER_END.search(center)
+    if laughter and base.PREDICATE.search(center[:laughter.start()]):
+        return True
     if center.startswith(("「", "『")) and center.endswith(("」", "』")):
         return any(TALK.search(x) or re.search(r"(?:言|話|答|尋|会話|頷|笑|聞)", x) for x in (left, center, right))
     marked = [bool(TALK.search(x) or base.SPEAKER.search(x)) for x in (left,center,right)]

@@ -49,11 +49,16 @@ class QualitySampleTest(unittest.TestCase):
         alternatives = [text] * 6 + ['あれは本当だろう。', 'この本は学校で読んだ。']
         entries = [Entry.from_text(i, 0, len(t), t) for i, t in enumerate(alternatives)]
         batches = {(0, 0): entries[:4], (0, 1): entries[4:]}
-        with patch.object(sample, 'TARGET', 5):
-            got, before, after = sample.cap_and_sample(batches)
+        def read_group(_directory, _number, group):
+            return [(e.row, {'text': alternatives[e.row]}) for e in batches[0, group]]
+
+        with (patch.object(sample, 'TARGET', 5), patch.object(sample, 'read_group', side_effect=read_group),
+              patch('quality_policy.MINIMUM_SENTENCES_PER_DOCUMENT', 1)):
+            got, before, after, per_stage = sample.cap_and_sample('.', batches)
             self.assertEqual((before, after), (8, 5))
+            self.assertEqual(per_stage['identical_surface_cap'], 3)
             self.assertEqual(sum(e.digest == entries[0].digest for e in got), 3)
-            self.assertEqual(got, sample.cap_and_sample(dict(reversed(list(batches.items()))))[0])
+            self.assertEqual(got, sample.cap_and_sample('.', dict(reversed(list(batches.items()))))[0])
 
     def test_fixed_source_geometry_uses_no_private_selection(self):
         pairs = sample.read_frame()

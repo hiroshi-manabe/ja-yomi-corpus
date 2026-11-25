@@ -79,10 +79,7 @@ def fluency_lines(parts):
 
 class Fluency:
     def __init__(self, directory):
-        from collect_precision_nospin import disable_spinning
-        model = ProjectedModel(directory)
-        disable_spinning(model, directory)
-        self.scorer = fluency_gate.Gate(model)
+        self.scorer = fluency_gate.Gate(ProjectedModel(directory, allow_spinning=False))
 
     def flags(self, parts):
         lines = fluency_lines(parts)

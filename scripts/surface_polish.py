@@ -16,6 +16,12 @@ SHOP = re.compile(r'送料|発送|配送|決済|代金引換|お支払[いい]|�
 TRANSACTION_ACTION = re.compile(r'(?:選択(?:欄|で)|プルダウン|フォーム|入力欄|チェック欄|選択肢).{0,22}(?:お選び|を選択|ご入力|チェックを入れ)')
 SALES_HEADING = re.compile(r'(?:を(?:集め|まとめ|紹介し|ピックアップし)ました|を一挙紹介|を徹底紹介)[。！!]?$')
 PARTICLE = re.compile(r'(?:だけ|のみ)でに(?=[一-龯ァ-ヺ])|を(?:経験|利用|確認|検討|説明|提案|紹介|設定|作成|実施|選択|練習|研究|比較|観察|分析|登録|報告)を(?:する|すれ|した|して|しま|しな|しよ)')
+WARRANTY_CUES = re.compile(r'保証|保障|アフターサービス|新品交換|交換|領収書|納品書|修理')
+WARRANTY_PARTICLE = re.compile(
+    r'アフターサービスと連絡して[、,]?解決できない場合|'
+    r'(?:製品|機器|商品)(?:故障|不具合)ござい(?:ましたら|ます場合)|'
+    r'(?:領収書|納品書|レシ[ー–−-]ト)[^。!?\n]{0,28}のご?(?:提供|提示)必要(?:になります|となります|です)'
+)
 
 
 def reasons(text,parts,hidden=()):
@@ -43,11 +49,15 @@ def reasons(text,parts,hidden=()):
             assigned[i].add('heading_cluster')
         if PARTICLE.search(s):
             assigned[i].add('duplicate_particle')
+        if WARRANTY_PARTICLE.search(s):
+            nearby = ' '.join(values[max(0, i-2):i+3])
+            if len(set(WARRANTY_CUES.findall(nearby))) >= 2:
+                assigned[i].add('warranty_particle')
     return dict(assigned)
 
 
 CORE=frozenset({'attached_report','internal_turn','numbered_heading','transaction_prompt','heading_cluster'})
-BROAD=CORE|{'numbered_clause','duplicate_particle'}
+BROAD=CORE|{'numbered_clause','duplicate_particle','warranty_particle'}
 
 # Both rules identified genuinely fused turns outside the development frame.
 SELECTED_REASONS=frozenset({'attached_report','internal_turn'})

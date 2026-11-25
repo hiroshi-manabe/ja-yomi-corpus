@@ -4,6 +4,7 @@ The local filter selects naturally written Japanese for reading annotation. It a
 
 ## Use the filter and sample
 
+- **Draw from Uzushio-processed LLM-jp.** The pinned Japanese Common Crawl `level2` source can supply local candidate batches with upstream word-salad filtering. Uzushio also publishes adult-keyword exclusion rules, so measure erotic-writing coverage and retain a path to supplement it from other sources. The sampler uses bounded Parquet reads and preserves source offsets and context. [Run the direct-source workflow](docs/japanese-web-quality-prior-art.md#direct-batch-at-960-sentences)
 - **Filter a document batch.** Supply Japanese documents as UTF-8 JSONL. The command returns the selected sentences with their source offsets and reports the number dropped at each stage. [Filter and input format](docs/select-documents.md)
 - **Read the representative sample.** Each reviewed example has the original Japanese, its neighboring fragments, the filter’s decision and a separate quality judgment. The reader retrieves only the relevant source groups and runs without model weights. [Sample, findings and reading instructions](docs/representative-filter-sample-v2.md)
 - **Check vocabulary coverage.** See which BCCWJ words were missing from 100,000 retained sentences, and which apparent gaps have a spelling or tokenization explanation. The earlier comparisons include BCCWJ samples of the same size as a baseline. [Corrected 100,000-sentence comparison](docs/selection-privacy-timing.md) · [Earlier vocabulary comparisons](docs/bccwj-word-coverage.md)
@@ -44,7 +45,7 @@ Compare dictionary-only readings, an inexpensive API model, a stronger model, an
 
 - [Numbers and span repair](docs/numbers-and-repair.md) covers plain digits, whole-span readings such as `1人`, kanji-number runs and their lexical exceptions, and how a reviewer attaches a neighboring numeral to a cancelled reading.
 - [Web notation](docs/web-notation.md) covers kaomoji, parenthetical expressions, laughter, punctuation, symbols, alphabets and sentence boundaries. Several conventions from the reference project are candidates for testing.
-- [Reading and review](docs/reading-and-review.md) describes flexible morphemes, editable ruby ranges, source reconstruction, and dictionary evidence for alternative readings.
+- [Reading and review](docs/reading-and-review.md) describes editable ruby ranges, the proposed inflection merges before API review, and the character-level N-gram corpus and decoder.
 
 ## Distribution and provenance
 

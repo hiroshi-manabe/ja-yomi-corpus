@@ -12,12 +12,13 @@ import tempfile
 
 import assemble_selection as assembly
 import coverage_final
+from local_data import data_root
 from projected_parquet import ProjectedShardReader
 import selection_manifest as manifest
 import source_snapshot as source
 
 ROOT = Path(__file__).resolve().parents[1]
-STATE = Path.home() / 'Library/Application Support/ja-yomi-corpus'
+STATE = data_root()
 FRAME = ROOT / 'docs/retained-100000-frame.json'
 FRAME_BYTES_SHA = '20a61078aafd5e77e1c76bfe0fcb28153b84d446ddd8ec211187ef0e8ed2c0df'
 FRAME_SEED, DRAW_SEED = 20261120241, 20261120242
@@ -181,7 +182,8 @@ def assess_group(task):
     return number, gid, entries, result['counts']
 
 
-def cap_and_sample(groups):
+def cap_and_sample(directory, groups):
+    from quality_policy import document_exclusions
     """Apply the three-occurrence context cap across the frame; sample uniformly without replacement."""
     by_surface = defaultdict(list)
     entries = {}
@@ -194,9 +196,29 @@ def cap_and_sample(groups):
     capped = []
     for coords in by_surface.values():
         capped.extend(assembly._select_contexts(coords, set(), 3, assembly.SEED) if len(coords) > 3 else coords)
-    require(len(capped) >= TARGET, 'Frame does not contain enough selected occurrences')
-    chosen = random.Random(DRAW_SEED).sample(sorted(capped), TARGET)
-    return [entries[c] for c in chosen], len(entries), len(capped)
+    by_row = defaultdict(list)
+    for coord in capped:
+        entry = entries[coord]
+        by_row[entry.row].append(entry)
+
+    def selected_texts():
+        for number, gid in sorted(groups):
+            for row, record in read_group(directory, number, gid):
+                for entry in by_row.pop(row, ()):
+                    yield row, entry.recover(record['text'])
+        require(not by_row, 'A selected document is missing from the source frame')
+
+    repeated, below_minimum = document_exclusions(selected_texts())
+    per_stage = {
+        'identical_surface_cap': len(entries) - len(capped),
+        'japanese_repeat_document': sum(entries[c].row in repeated for c in capped),
+        'document_minimum': sum(entries[c].row in below_minimum for c in capped),
+    }
+    excluded = repeated | below_minimum
+    retained = [coord for coord in capped if entries[coord].row not in excluded]
+    require(len(retained) >= TARGET, 'Frame does not contain enough selected occurrences')
+    chosen = random.Random(DRAW_SEED).sample(sorted(retained), TARGET)
+    return [entries[c] for c in chosen], len(entries), len(retained), per_stage
 
 
 def recover_draw(directory, groups, chosen, lexical):
@@ -244,7 +266,7 @@ def draw(args, plan, directory):
             if done == 1 or done % 10 == 0:
                 print(json.dumps({'assessed_groups': done, 'elapsed': str(timedelta(seconds=int(time.monotonic()-started)))}),
                       flush=True)
-    chosen, candidates, eligible = cap_and_sample(by_group)
+    chosen, candidates, eligible, final_stage = cap_and_sample(directory, by_group)
     unknown = set(counts) - {'fragments', *quality_policy.STAGES}
     require(not unknown and counts['fragments'] == candidates + sum(counts[stage] for stage in quality_policy.STAGES),
             'Quality stage counts do not account for every original source fragment')
@@ -264,9 +286,10 @@ def draw(args, plan, directory):
                'shards': len(plan), 'groups': len(by_group), 'shard_groups': [[n,list(gs)] for n,gs in plan],
                'batch_verbatim_cap': 3, 'quality_policy': recipe, 'quality_policy_sha256': policy,
                'counts': {'pages': sum(h['rows'] for h in tables.values()),
-                          'quality_candidates': candidates, 'batch_cap_removed': candidates-eligible,
+                          'quality_candidates': candidates, 'batch_cap_removed': final_stage['identical_surface_cap'],
+                          'document_filters_removed': final_stage['japanese_repeat_document'] + final_stage['document_minimum'],
                           'eligible_for_draw': eligible, 'not_drawn': eligible-TARGET},
-               'per_stage': dict(counts), 'written_sentences': len(chosen), 'written_pages': len({e.row for e in chosen}),
+               'per_stage': {**counts, **final_stage}, 'written_sentences': len(chosen), 'written_pages': len({e.row for e in chosen}),
                'written_grouped_sites': len(sites), 'written_distinct_surfaces': len(surfaces),
                'written_bytes': len(binary), 'text_file_sha256': hashlib.sha256(binary).hexdigest(),
                'ordered_occurrences_sha256': hashlib.sha256(b''.join(
@@ -296,7 +319,7 @@ def run(args, directory):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--models', type=Path, default=STATE / 'models')
-    p.add_argument('--output', type=Path, default=ROOT / 'local-sample/retained-100000-v2.txt')
+    p.add_argument('--output', type=Path, default=STATE / 'local-sample/retained-100000-v2.txt')
     p.add_argument('--receipt', type=Path, default=ROOT / 'docs/retained-100000-v2-frame.json')
     p.add_argument('--workers', type=int, choices=range(1, 9), default=4)
     p.add_argument('--downloads', type=int, choices=range(1, 7), default=4)

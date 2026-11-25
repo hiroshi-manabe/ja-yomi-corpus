@@ -72,6 +72,8 @@ NINJAL's core has manually checked morphology. Project-specific spellings, trans
 
 ## Assemble about 10,000 benchmark sentences
 
+The local conversion pilot found [37,506 distinct candidates with complete kana transfer on kanji-bearing B units](bccwj-benchmark-alignment.md).
+
 A starting allocation is **7,000** core sentences prefilled from the enriched copy, **2,000** randomly sampled from the frozen target corpus including supplements in their actual proportions, and **1,000** challenge cases. These are proposed counts, revisable after the conversion pilot and the source inventory. Uniform sampling of 7,000 local sentence starts before screening would yield about 703 white-paper sentences on average. Choose the core allocation by register once the web inventory shows where checked examples add coverage. Record the outcomes separately and keep development items outside the scored holdout. Put documents, near duplicates and repeated templates on one side of a development/test split.
 
 Challenge cases should cover names, rendaku, numbers and counters, plain and grouped ruby, meaningful Latin text, emoticons, and the supplemented registers. Review the complete sentence for omitted targets. Record justified alternatives and genuinely unresolved readings. Blindly recheck some apparently routine imports to detect systematic conversion errors. Time imports, independent annotation and adjudication separately. A reviewer checking a model draft and a reviewer supplying an independent reading provide different evidence.
