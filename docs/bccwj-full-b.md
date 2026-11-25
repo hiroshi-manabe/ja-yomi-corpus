@@ -60,6 +60,10 @@ Review of the last 69 kanji-containing spans resolved 38. The 31 unresolved span
 
 The shortlist requires a BCCWJ sentence-start marker, sentence-final punctuation, at least one assigned kanji reading, and no unresolved kanji-containing active span. Exact duplicates count once. The result contains **42,649 distinct candidates** from **1,910 source excerpts**. A cap of ten candidates per excerpt would still leave 13,137 across all six registers. These figures establish capacity for the planned 7,000 BCCWJ sentences. Sentence completeness, register quotas, and final gold-label checks belong to assembling the benchmark. The shortlist retains all original BCCWJ reading evidence and records final manual decisions separately.
 
+## Reviewed boundaries for 6-gram training
+
+The revised full-Core training snapshot joins eight context-reviewed occurrences of the title `市長`. Four were `市｜長`. The other four include a city or modifier that stays separate, as in `安来市｜長` → `安来｜市長`. For those four, split the active place reading at its attested final `シ` and retain the original reading evidence. Existing compound units such as `市長選` stay intact. [Training commands](reading-and-review.md#n-gram-corpus-and-decoding)
+
 ## 7,000-sentence BCCWJ benchmark draw
 
 The private draw uses 1,400 books, 1,400 magazine sentences, 1,300 newspaper sentences, 400 white-paper sentences, 1,400 Yahoo! Chiebukuro sentences, and 1,100 Yahoo! blog sentences. Newspapers and white papers contribute 24.3% together. Within each register, shuffle each excerpt's candidates and take at most one sentence per excerpt in each round. The draw uses a cap of 20 per excerpt, with an observed maximum of 17. It represents 1,910 original excerpts.

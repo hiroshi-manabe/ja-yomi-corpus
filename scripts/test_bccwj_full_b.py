@@ -1,10 +1,34 @@
 import unittest
 
 from bccwj_full_b import numeric_readings
+from bccwj_boundary_review import apply_mayor_title
 
 
 def source(a, b, kana):
     return {"span": [a, b], "source": [["", "", kana]]}
+
+
+class ReviewedTitleTest(unittest.TestCase):
+    def test_mayor_title_keeps_source_kana_and_splits_city_prefix(self):
+        records = [{"span": [0, 3], "reading": "ヤスギシ", "source_spans": [0]},
+                   {"span": [3, 4], "reading": "チョウ", "source_spans": [1]}]
+        original = dict(text="安来市長", b_units=[[0, 3, "安来市"], [3, 4, "長"]],
+                        active_readings=records, readings=records)
+        reviewed = apply_mayor_title(original, 2, "安来", "ヤスギ")
+        self.assertEqual(reviewed["b_units"], [[0, 2, "安来"], [2, 4, "市長"]])
+        self.assertEqual(reviewed["readings"], records)
+        self.assertEqual([r["reading"] for r in reviewed["active_readings"]], ["ヤスギ", "シ", "チョウ"])
+        self.assertEqual([r["source_spans"] for r in reviewed["active_readings"]], [[0], [0], [1]])
+        self.assertEqual(original["b_units"], [[0, 3, "安来市"], [3, 4, "長"]])
+        with self.assertRaisesRegex(ValueError, "reading changed"):
+            apply_mayor_title(original, 2, "安来", "アンライ")
+
+    def test_mayor_title_join_keeps_both_ruby_candidates(self):
+        readings = [{"span": [0, 1], "reading": "シ"}, {"span": [1, 2], "reading": "チョウ"}]
+        original = dict(text="市長", b_units=[[0, 1, "市"], [1, 2, "長"]], active_readings=readings)
+        reviewed = apply_mayor_title(original, 0, "", "")
+        self.assertEqual(reviewed["b_units"], [[0, 2, "市長"]])
+        self.assertEqual(reviewed["active_readings"], readings)
 
 
 class NumericReadingTest(unittest.TestCase):
