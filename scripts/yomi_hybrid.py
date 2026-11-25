@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 from bccwj_full_b import NUMBER_LIST_OR_RANGE
 from yomi_ngram import decode, digest, input_texts, load_model, snapshot_units
-from yomi_segmentation import MERGE_RULE_VERSION, numeric_postprocess, prepare_units, sudachi_b, sudachi_versions
+from yomi_segmentation import MERGE_RULE_VERSION, numeric_postprocess, prepare_units, sudachi_b, sudachi_b_lexicon, sudachi_versions
 
 MIN_EXCERPTS = 2
 NOMINAL_MERGE_EXCERPTS = 10
@@ -27,6 +27,7 @@ def signature(metadata):
 class Support:
     units: dict
     pairs: dict
+    dictionary_b_units: frozenset[str] | None = None
 
     @classmethod
     def load(cls, directory):
@@ -35,7 +36,9 @@ class Support:
             data = json.load(stream)
         if data["training"] != signature(metadata):
             raise ValueError("The support index belongs to a different training snapshot")
-        return cls(data["units"], {(a, b): count for a, b, count in data["pairs"]})
+        b_units = data.get("dictionary_b_units")
+        return cls(data["units"], {(a, b): count for a, b, count in data["pairs"]},
+                   frozenset(b_units) if b_units is not None else None)
 
 
 def index_support(directory, paths):
@@ -54,7 +57,9 @@ def index_support(directory, paths):
                 unit_sources[surface].add(source)
             for pair in set(pairwise([None, *surfaces, None])):
                 pair_sources[pair].add(source)
+    is_b_unit = sudachi_b_lexicon()
     data = dict(training=signature(metadata),
+                dictionary_b_units=sorted(surface for surface in unit_sources if is_b_unit(surface)),
                 units={surface: len(unit_sources[surface]) for surface in sorted(unit_sources)},
                 pairs=[(*pair, len(pair_sources[pair]))
                        for pair in sorted(pair_sources, key=lambda p: (p[0] or "", p[1] or ""))])
@@ -109,6 +114,9 @@ def combine(text, baseline, preferred, raw, support, *, numeric_spans=()):
         reason = "weak_support"
         if protected:
             reason = "protected_boundary"
+        elif (support.dictionary_b_units is not None
+              and any(unit not in original and unit[2] not in support.dictionary_b_units for unit in candidate)):
+            reason = "not_dictionary_b"
         elif min(counts + internal) >= MIN_EXCERPTS and max(exterior, default=0) >= MIN_EXCERPTS:
             reason = "observed_context"
         elif (len(candidate) == 1 and len(original) >= 2 and counts[0] >= NOMINAL_MERGE_EXCERPTS

@@ -116,6 +116,16 @@ class NgramTests(unittest.TestCase):
         self.assertEqual([unit[2] for unit in output], ["市長", "は", "水軍", "。"])
         self.assertEqual([d["reason"] for d in decisions], ["observed_context", "weak_support"])
 
+    def test_hybrid_requires_new_units_to_be_dictionary_b_units(self):
+        text = "事務局長と業者"
+        baseline = [(0, 3, "事務局"), (3, 4, "長"), (4, 5, "と"), (5, 6, "業"), (6, 7, "者")]
+        preferred = [(0, 4, "事務局長"), (4, 5, "と"), (5, 7, "業者")]
+        evidence = Support({"事務局長": 9, "業者": 9}, {("事務局長", "と"): 4, ("と", "業者"): 4},
+                           frozenset({"業者"}))
+        output, decisions = combine(text, baseline, preferred, (), evidence)
+        self.assertEqual([unit[2] for unit in output], ["事務局", "長", "と", "業者"])
+        self.assertEqual([d["reason"] for d in decisions], ["not_dictionary_b", "observed_context"])
+
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()
         for text, expected in (

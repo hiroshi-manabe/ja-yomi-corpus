@@ -1,4 +1,4 @@
-"""Apply reviewed title boundaries to the private, kana-enriched BCCWJ Core."""
+"""Apply reviewed lexical boundaries to the private, kana-enriched BCCWJ Core."""
 
 import argparse
 from bisect import bisect_right
@@ -9,8 +9,10 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from bccwj_benchmark_shortlist import write_record
-from yomi_segmentation import checked_units
+from bccwj_benchmark_shortlist import unresolved, write_record
+from bccwj_manual_cleanup import MIXED
+from yomi_hybrid import blocks
+from yomi_segmentation import checked_units, sudachi_b, sudachi_b_lexicon
 
 # Record key, start of 市長 in source characters, and any preceding surface/kana.
 MAYOR_TITLES = {
@@ -189,11 +191,125 @@ def apply_office_titles(record, titles):
                 boundary_review=[*record.get("boundary_review", []), *reversed(review)])
 
 
-def rebuild(source, output, *, office_titles=False):
+# Reviewed reading splits across typography or historical spelling. Empty
+# values leave intervening punctuation and spaces without a reading.
+REVIEWED_B_KANA = {
+    ("西（武）", "セイブ"): ("セイ", "", "ブ", ""),
+    ("日（本", "ニッポン"): ("ニッ", "", "ポン"),
+    ("中（日）", "チュウニチ"): ("チュウ", "", "ニチ", ""),
+    ("（阪）神", "ハンシン"): ("", "ハン", "", "シン"),
+    ("「言」葉", "コトバ"): ("", "コト", "", "バ"),
+    ("目" + "　" * 8 + "次", "モクジ"): ("モク",) + ("",) * 8 + ("ジ",),
+    ("宗　派", "シュウハ"): ("シュウ", "", "ハ"),
+    ("本　尊", "ホンゾン"): ("ホン", "", "ゾン"),
+    ("開　基", "カイキ"): ("カイ", "", "キ"),
+    ("東　京", "トウキョウ"): ("トウ", "", "キョウ"),
+    ("八　重", "ヤエ"): ("ヤ", "", "エ"),
+    ("馬　単", "ウマタン"): ("ウマ", "", "タン"),
+    ("京　都", "キョウト"): ("キョウ", "", "ト"),
+    ("新　潟", "ニイガタ"): ("ニイ", "", "ガタ"),
+    ("先々月", "センセンゲツ"): ("センセン", "ゲツ"),
+    ("弔」う", "トムラウ"): ("トムラ", "", "ウ"),
+    ("張りきつ", "ハリキッ"): ("ハリ", "キッ"),
+    ("巡」っ", "メグッ"): ("メグ", "", "ッ"),
+    ("溢れ出」し", "アフレダシ"): ("アフレダ", "", "シ"),
+}
+
+
+def align_readings(record, units, token_kana, counts):
+    """Keep readings inside the revised units, with evidence for any split."""
+    ends = [end for _, end, _ in units]
+    aligned, prior = [], []
+    for reading in record["active_readings"]:
+        start, end = reading["span"]
+        first, last = bisect_right(ends, start), bisect_right(ends, end - 1)
+        if first == last:
+            aligned.append(reading)
+            continue
+        prior.append(reading)
+        spans = [(max(a, start), min(b, end)) for a, b, _ in units[first:last + 1]]
+        kana = [token_kana.get(span) for span in spans]
+        origin = "dictionary_b_alignment"
+        supported = all(kana) and "".join(kana) == reading["reading"]
+        key = record["text"][start:end], reading["reading"]
+        if supported:
+            counts["exact_kana_splits"] += 1
+        elif key in REVIEWED_B_KANA:
+            kana = REVIEWED_B_KANA[key]
+            if len(kana) != len(spans) or "".join(kana) != reading["reading"]:
+                raise ValueError("Reviewed B kana boundaries changed")
+            supported = True
+            origin = "reviewed_b_alignment"
+            counts["reviewed_kana_splits"] += 1
+        elif reading["reading"]:
+            counts["kana_splits_for_review"] += 1
+        for i, (a, b) in enumerate(spans):
+            aligned.append(dict(reading, span=[a, b], reading=(kana[i] or None) if supported else None,
+                                adjudication=origin, review=not supported and not reading.get("status")))
+    return aligned, prior
+
+
+def restore_dictionary_b(record, tokenize, is_b_unit, counts):
+    text = record["text"]
+    tokens = [m for m in tokenize(text) if m.begin() != m.end()]
+    raw = [(m.begin(), m.end(), m.surface()) for m in tokens]
+    stored = [tuple(unit) for unit in record["b_units"]]
+    if raw != stored:
+        counts["blocks_with_existing_boundary_edits"] += 1
+    preserved = [r["span"] for r in record.get("numeric_unit_merges", ())]
+    preserved.extend((a, b) for a, b, _ in record.get("original_sudachi_units_at_policy_splits", ()))
+    preserved.extend(r["span"] for r in record.get("manual_cleanup_edits", ())
+                     if "kaomoji" in r["methods"])
+
+    units, review = [], []
+    for expected, current in blocks(text, raw, stored):
+        if expected != current:
+            counts["existing_boundary_edits"] += 1
+            start, end = current[0][0], current[-1][1]
+            new_units = [u for u in current if u not in expected]
+            if (any(a < end and start < b for a, b in preserved)
+                    or MIXED.fullmatch(text[start:end]) and text[end-1] in "十百千万億兆円"):
+                counts["boundary_policy_regions"] += 1
+            elif not all(is_b_unit(u[2]) for u in new_units):
+                review.append(dict(span=[start, end], previous_units=current, reason="restore_dictionary_b"))
+                counts["restored_regions"] += 1
+                current = expected
+            else:
+                counts["dictionary_attested_regions"] += 1
+        units.extend(current)
+
+    # 業者 is an attested B unit. Join the two suffixes where they are
+    # separate, leaving existing words like 販売業 and 事業者 intact.
+    if "業者" in text and is_b_unit("業者"):
+        kana = {tuple(r["span"]): r["reading"] for r in record["active_readings"]}
+        for i in range(len(units) - 2, -1, -1):
+            left, right = units[i:i + 2]
+            if (left[2], right[2]) == ("業", "者") and (kana.get(left[:2]), kana.get(right[:2])) == ("ギョウ", "シャ"):
+                start, end = left[0], right[1]
+                units[i:i + 2] = [(start, end, "業者")]
+                review.append(dict(span=[start, end], previous_units=[left, right], reason="reviewed_gyosha"))
+                counts["gyosha_joins"] += 1
+    if not review:
+        return record
+    checked_units(text, units)
+    token_kana = {(m.begin(), m.end()): m.reading_form() for m in tokens}
+    readings, prior = align_readings(record, units, token_kana, counts)
+    counts["changed_blocks"] += 1
+    result = dict(record, b_units=units, active_readings=readings,
+                  boundary_review=[*record.get("boundary_review", []), *sorted(review, key=lambda r: r["span"])])
+    if prior:
+        result["pre_b_alignment_readings"] = prior
+        result["benchmark_excluded_for_readings"] = bool(unresolved(result))
+    return result
+
+
+def rebuild(source, output, *, office_titles=False, align_b=False):
     if output.exists():
         raise FileExistsError(output)
     titles = OFFICE_TITLES if office_titles else MAYOR_TITLES
-    remaining = dict(titles)
+    remaining = {} if align_b else dict(titles)
+    if align_b:
+        tokenize, is_b_unit = sudachi_b(), sudachi_b_lexicon()
     counts = Counter()
     with TemporaryDirectory(dir=output.parent) as scratch:
         staged = Path(scratch) / output.name
@@ -204,7 +320,13 @@ def rebuild(source, output, *, office_titles=False):
             for line in records:
                 record = json.loads(line)
                 key = record["sample"], record["original_start"]
-                if key in titles:
+                if align_b:
+                    revised = restore_dictionary_b(record, tokenize, is_b_unit, counts)
+                    if revised is not record:
+                        write_record(target, revised)
+                    else:
+                        target.write(line)
+                elif key in titles:
                     entries = remaining.pop(key)
                     if office_titles:
                         record = apply_office_titles(record, entries)
@@ -218,6 +340,7 @@ def rebuild(source, output, *, office_titles=False):
                 counts["blocks"] += 1
         if remaining:
             raise ValueError("The training source is missing reviewed BCCWJ records")
+        staged.chmod(0o600)
         staged.rename(output)
     return counts
 
@@ -226,10 +349,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--office-titles", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--office-titles", action="store_true",
                         help="apply the 部長 and 局長 review to the mayor-reviewed snapshot")
+    mode.add_argument("--align-b", action="store_true", help="audit the title-reviewed snapshot against Sudachi B")
     args = parser.parse_args()
-    print(json.dumps(rebuild(args.source, args.output, office_titles=args.office_titles)))
+    print(json.dumps(rebuild(args.source, args.output, office_titles=args.office_titles, align_b=args.align_b)))
 
 
 if __name__ == "__main__":

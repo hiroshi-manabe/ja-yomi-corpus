@@ -72,10 +72,11 @@ Run from the repository root with SudachiPy, SudachiDict-core, the KenLM Python 
 
 ```sh
 core=local-data/benchmark-bccwj/benchmark-shortlist
-model=local-data/models/yomi-bccwj-character-6gram-v6
+model=local-data/models/yomi-bccwj-character-6gram-v7
 python scripts/bccwj_boundary_review.py "$core/core.jsonl.gz" "$core/core-city-title-reviewed.jsonl.gz"
 python scripts/bccwj_boundary_review.py "$core/core-city-title-reviewed.jsonl.gz" "$core/core-office-titles-reviewed.jsonl.gz" --office-titles
-python scripts/yomi_ngram.py train "$model" "$core/core-office-titles-reviewed.jsonl.gz"
+python scripts/bccwj_boundary_review.py "$core/core-office-titles-reviewed.jsonl.gz" "$core/core-dictionary-b-final.jsonl.gz" --align-b
+python scripts/yomi_ngram.py train "$model" "$core/core-dictionary-b-final.jsonl.gz"
 python scripts/yomi_ngram.py decode "$model" '自転車で行きました。' --sudachi
 python scripts/yomi_ngram.py segment '行きませんでした。日本人です。'
 ```
@@ -88,10 +89,10 @@ The first model uses the full local BCCWJ Core, including records used in the be
 
 Use adjusted Sudachi B as the baseline and compare it with the 6-gram's best segmentation. Divide disagreements at boundaries both outputs share. Adopt the 6-gram's boundaries in a region when every proposed unit and internal pair appeared in at least two distinct training excerpts and at least one adjacent pair with an agreed neighboring unit also meets that threshold. Sentence boundaries can supply the adjacent context. A single merged unit is also eligible when its Sudachi parts are nominal and the unit appeared in at least ten training excerpts. Other regions keep the baseline. Protect verb, adjective, and auxiliary boundaries, existing proper-noun units from being split, and the deterministic numeric decisions. These thresholds are trial settings.
 
-Build the observed counts from the exact snapshots used to train the model. The decoder reports the original Sudachi B boundaries, the adjusted baseline, the 6-gram result, the hybrid result, and the support used at each disagreement.
+Build the observed counts from the exact snapshots used to train the model. Newly built indexes require units introduced by the hybrid to be attested as single B units in SudachiDict-core. Existing Sudachi units and the deterministic morphology and numeric passes still supply the baseline. The decoder reports the original Sudachi B boundaries, the adjusted baseline, the 6-gram result, the hybrid result, and the support used at each disagreement.
 
 ```sh
-python scripts/yomi_hybrid.py index "$model" "$core/core-office-titles-reviewed.jsonl.gz"
+python scripts/yomi_hybrid.py index "$model" "$core/core-dictionary-b-final.jsonl.gz"
 python scripts/yomi_hybrid.py decode "$model" '10月27日には、市長名でのお礼状もいただきました。'
 ```
 

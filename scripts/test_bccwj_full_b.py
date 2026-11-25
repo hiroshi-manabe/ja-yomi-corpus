@@ -1,7 +1,9 @@
+from collections import Counter
 import unittest
 
-from bccwj_boundary_review import apply_mayor_title, apply_office_titles
+from bccwj_boundary_review import align_readings, apply_mayor_title, apply_office_titles, restore_dictionary_b
 from bccwj_full_b import numeric_readings
+from yomi_segmentation import sudachi_b, sudachi_b_lexicon
 
 
 def source(a, b, kana):
@@ -45,6 +47,36 @@ class ReviewedTitleTest(unittest.TestCase):
         self.assertEqual(original["b_units"][0], [0, 3, "事務局"])
         with self.assertRaisesRegex(ValueError, "boundaries or surface changed"):
             apply_office_titles(original, ((8, "文教部"),))
+
+    def test_b_review_distinguishes_titles_compounds_and_numeric_exceptions(self):
+        text = "事務局長と業者、販売業者に１４日"
+        forms = ("事務局長", "と", "業", "者", "、", "販売業", "者", "に", "１４日")
+        units = []
+        start = 0
+        for form in forms:
+            units.append([start, start + len(form), form])
+            start += len(form)
+        readings = [{"span": [5, 6], "reading": "ギョウ"}, {"span": [6, 7], "reading": "シャ"}]
+        record = dict(text=text, b_units=units, active_readings=readings,
+                      numeric_unit_merges=[{"span": [13, 16]}])
+        counts = Counter()
+        revised = restore_dictionary_b(record, sudachi_b(), sudachi_b_lexicon(), counts)
+        self.assertEqual([u[2] for u in revised["b_units"]],
+                         ["事務局", "長", "と", "業者", "、", "販売業", "者", "に", "１４日"])
+        self.assertEqual(revised["active_readings"], readings)
+        self.assertEqual(counts["restored_regions"], 1)
+        self.assertEqual(counts["gyosha_joins"], 1)
+
+    def test_opaque_reading_keeps_original_evidence_and_flags_each_part(self):
+        reading = {"span": [0, 2], "reading": "ショウガク", "source_spans": [0]}
+        record = dict(text="小○", active_readings=[reading])
+        counts = Counter()
+        aligned, original = align_readings(record, [(0, 1, "小"), (1, 2, "○")],
+                                          {(0, 1): "ショウ", (1, 2): "マル"}, counts)
+        self.assertEqual(original, [reading])
+        self.assertEqual([r["span"] for r in aligned], [[0, 1], [1, 2]])
+        self.assertTrue(all(r["review"] and r["reading"] is None for r in aligned))
+        self.assertEqual(counts["kana_splits_for_review"], 1)
 
 
 class NumericReadingTest(unittest.TestCase):

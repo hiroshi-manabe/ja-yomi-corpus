@@ -66,7 +66,15 @@ The revised full-Core training snapshot joins eight context-reviewed occurrences
 
 A second pass reviewed 96 occurrences of `部長` and `局長` that crossed a stored boundary. It joins 50 department titles and 44 bureau titles. For example, `人事部｜長`, `事務局｜長`, and `郵便局｜長` become single units. A standalone modifier stays separate, as in `担当｜部長`. The two occurrences inside `国防部｜長官` and `文教部｜長官` keep their boundaries. The pass uses reviewed record offsets and checks the adjacent units before applying each join. The original text and both reading layers are preserved. [Training commands](reading-and-review.md#n-gram-corpus-and-decoding)
 
-On the same 10,000-sentence FineWeb2 preview, the rebuilt hybrid reduced internal splits in the 18 department and bureau title occurrences from 14 to 2, including a reduction from 3 to 0 for `事務局長`. The hybrid rejected the new 6-gram's `同｜部長` and `支局長` proposals because they lacked training support. All seven `市長` occurrences stayed together. One other sentence regressed from `一部` to `一｜部`.
+In the first 10,000-sentence FineWeb2 replay, the title-reviewed hybrid reduced internal splits in the 18 department and bureau title occurrences from 14 to 2, including a reduction from 3 to 0 for `事務局長`. The hybrid rejected the new 6-gram's `同｜部長` and `支局長` proposals because they lacked training support. All seven `市長` occurrences stayed together. One other sentence regressed from `一部` to `一｜部`.
+
+### Audit against the Sudachi B dictionary
+
+The full audit compared all 59,983 stored blocks against contextual Sudachi B segmentation. It restored 111 edited regions that introduced units without a single B dictionary entry. This includes 44 longer titles, such as `事務局長` → `事務局｜長` and `事業部長` → `事業部｜長`, and 67 other regions, such as `十二｜指腸` → `十二指腸`. It retains dictionary-attested contextual corrections and the explicit numeric and kaomoji rules. It also joins 15 `業｜者` occurrences with matching source kana. Existing compounds such as `事業者` and the B decomposition `販売業｜者` keep their boundaries.
+
+All original BCCWJ readings remain available. For readings newly crossed by a restored B boundary, six splits matched the original kana using the contextual dictionary readings and 21 were resolved through review. Two masked spellings, `亜○亜` and `小○`, retain their unsplit reading as evidence and carry review flags in the active layer.
+
+On the same 10,000-sentence FineWeb2 preview, the revised hybrid changed six sentences. Three now use `事務局｜長`, two now use `業者`, and one keeps the Sudachi B form `あったか` in an adjectival context. Across this draw the revised hybrid introduced zero units absent as single B dictionary entries. [Training commands](reading-and-review.md#n-gram-corpus-and-decoding)
 
 ## 7,000-sentence BCCWJ benchmark draw
 

@@ -1,5 +1,6 @@
 """Prepare Sudachi B units for reading annotation."""
 
+from functools import lru_cache
 from importlib.metadata import version
 from itertools import pairwise
 import re
@@ -23,6 +24,22 @@ def sudachi_b():
 
     tokenizer = Dictionary(dict="core").create()
     return lambda text: tokenizer.tokenize(text, SplitMode.B)
+
+
+def sudachi_b_lexicon():
+    """Check exact dictionary entries that remain a single unit in B mode."""
+    from sudachipy import Dictionary, SplitMode
+    from bccwj_ruby import width_key
+
+    dictionary = Dictionary(dict="core")
+
+    @lru_cache(maxsize=65536)
+    def contains(surface):
+        return any(not entry.split(SplitMode.B)
+                   for key in {surface, width_key(surface)}
+                   for entry in dictionary.lookup(key))
+
+    return contains
 
 
 def sudachi_versions():
