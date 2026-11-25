@@ -72,9 +72,10 @@ Run from the repository root with SudachiPy, SudachiDict-core, the KenLM Python 
 
 ```sh
 core=local-data/benchmark-bccwj/benchmark-shortlist
-model=local-data/models/yomi-bccwj-character-6gram-v5
+model=local-data/models/yomi-bccwj-character-6gram-v6
 python scripts/bccwj_boundary_review.py "$core/core.jsonl.gz" "$core/core-city-title-reviewed.jsonl.gz"
-python scripts/yomi_ngram.py train "$model" "$core/core-city-title-reviewed.jsonl.gz"
+python scripts/bccwj_boundary_review.py "$core/core-city-title-reviewed.jsonl.gz" "$core/core-office-titles-reviewed.jsonl.gz" --office-titles
+python scripts/yomi_ngram.py train "$model" "$core/core-office-titles-reviewed.jsonl.gz"
 python scripts/yomi_ngram.py decode "$model" '自転車で行きました。' --sudachi
 python scripts/yomi_ngram.py segment '行きませんでした。日本人です。'
 ```
@@ -90,7 +91,7 @@ Use adjusted Sudachi B as the baseline and compare it with the 6-gram's best seg
 Build the observed counts from the exact snapshots used to train the model. The decoder reports the original Sudachi B boundaries, the adjusted baseline, the 6-gram result, the hybrid result, and the support used at each disagreement.
 
 ```sh
-python scripts/yomi_hybrid.py index "$model" "$core/core-city-title-reviewed.jsonl.gz"
+python scripts/yomi_hybrid.py index "$model" "$core/core-office-titles-reviewed.jsonl.gz"
 python scripts/yomi_hybrid.py decode "$model" '10月27日には、市長名でのお礼状もいただきました。'
 ```
 

@@ -1,7 +1,7 @@
 import unittest
 
+from bccwj_boundary_review import apply_mayor_title, apply_office_titles
 from bccwj_full_b import numeric_readings
-from bccwj_boundary_review import apply_mayor_title
 
 
 def source(a, b, kana):
@@ -29,6 +29,22 @@ class ReviewedTitleTest(unittest.TestCase):
         reviewed = apply_mayor_title(original, 0, "", "")
         self.assertEqual(reviewed["b_units"], [[0, 2, "市長"]])
         self.assertEqual(reviewed["active_readings"], readings)
+
+    def test_office_title_joins_preserve_separate_readings_and_other_titles(self):
+        readings = [{"span": [0, 3], "reading": "ジムキョク"}, {"span": [3, 4], "reading": "チョウ"}]
+        original = dict(text="事務局長と部長、文教部長官",
+                        b_units=[[0, 3, "事務局"], [3, 4, "長"], [4, 5, "と"], [5, 6, "部"], [6, 7, "長"],
+                                 [7, 8, "、"], [8, 11, "文教部"], [11, 13, "長官"]],
+                        active_readings=readings, readings=readings, boundary_review=[{"reason": "previous_review"}])
+        revised = apply_office_titles(original, ((0, "事務局"), (5, "部")))
+        self.assertEqual([u[2] for u in revised["b_units"]], ["事務局長", "と", "部長", "、", "文教部", "長官"])
+        self.assertEqual(revised["active_readings"], readings)
+        self.assertEqual(revised["readings"], readings)
+        self.assertEqual(revised["boundary_review"][0]["reason"], "previous_review")
+        self.assertEqual([r["span"] for r in revised["boundary_review"][1:]], [[0, 4], [5, 7]])
+        self.assertEqual(original["b_units"][0], [0, 3, "事務局"])
+        with self.assertRaisesRegex(ValueError, "boundaries or surface changed"):
+            apply_office_titles(original, ((8, "文教部"),))
 
 
 class NumericReadingTest(unittest.TestCase):

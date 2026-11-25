@@ -62,7 +62,11 @@ The shortlist requires a BCCWJ sentence-start marker, sentence-final punctuation
 
 ## Reviewed boundaries for 6-gram training
 
-The revised full-Core training snapshot joins eight context-reviewed occurrences of the title `市長`. Four were `市｜長`. The other four include a city or modifier that stays separate, as in `安来市｜長` → `安来｜市長`. For those four, split the active place reading at its attested final `シ` and retain the original reading evidence. Existing compound units such as `市長選` stay intact. [Training commands](reading-and-review.md#n-gram-corpus-and-decoding)
+The revised full-Core training snapshot joins eight context-reviewed occurrences of the title `市長`. Four were `市｜長`. The other four include a city or modifier that stays separate, as in `安来市｜長` → `安来｜市長`. For those four, split the active place reading at its attested final `シ` and retain the original reading evidence. Existing compound units such as `市長選` stay intact.
+
+A second pass reviewed 96 occurrences of `部長` and `局長` that crossed a stored boundary. It joins 50 department titles and 44 bureau titles. For example, `人事部｜長`, `事務局｜長`, and `郵便局｜長` become single units. A standalone modifier stays separate, as in `担当｜部長`. The two occurrences inside `国防部｜長官` and `文教部｜長官` keep their boundaries. The pass uses reviewed record offsets and checks the adjacent units before applying each join. The original text and both reading layers are preserved. [Training commands](reading-and-review.md#n-gram-corpus-and-decoding)
+
+On the same 10,000-sentence FineWeb2 preview, the rebuilt hybrid reduced internal splits in the 18 department and bureau title occurrences from 14 to 2, including a reduction from 3 to 0 for `事務局長`. The hybrid rejected the new 6-gram's `同｜部長` and `支局長` proposals because they lacked training support. All seven `市長` occurrences stayed together. One other sentence regressed from `一部` to `一｜部`.
 
 ## 7,000-sentence BCCWJ benchmark draw
 
