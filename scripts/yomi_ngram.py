@@ -7,15 +7,20 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from yomi_segmentation import MERGE_RULE_VERSION, checked_units, prepare_units, sudachi_b, sudachi_versions
+from yomi_segmentation import MERGE_RULE_VERSION, NUMBER_CHARACTER, checked_units, prepare_units, sudachi_b, sudachi_b_tags, sudachi_versions
 
 ORDER = 6
 TOKEN_FORMAT = "hex-code-point/hex-utf8-unit/decimal-index-v1"
+DICTIONARY_POLICIES = ("native-unk", "length", "pos-length", "fragment-repair", "guarded-fragments")
+DICTIONARY_MAX_LENGTH = 12
+LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
+KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 
 
 def unit_tokens(unit):
@@ -120,11 +125,13 @@ class UnitVocabulary:
             by_first[surface[0]].add(len(surface))
         self.lengths = {first: sorted(lengths) for first, lengths in by_first.items()}
 
-    def lattice(self, text, proposed=()):
+    def lattice(self, text, proposed=(), *, additional=None):
         """Offer corpus units, supplied proposal units, and single-character fallback."""
         extras = {start: surface for start, _, surface in checked_units(text, proposed)} if proposed else {}
         for start, char in enumerate(text):
             choices = {char}
+            if additional is not None:
+                choices.update(additional[start])
             if start in extras:
                 choices.add(extras[start])
             for length in self.lengths.get(char, ()):
@@ -144,7 +151,7 @@ class Hypothesis:
     previous: object
 
 
-def decode(text, lattice, lm, new_state):
+def decode(text, lattice, lm, new_state, *, fallback_scores=None):
     """Exact Viterbi over source positions and opaque KenLM states."""
     positions = [{} for _ in range(len(text) + 1)]
     initial = new_state()
@@ -158,10 +165,11 @@ def decode(text, lattice, lm, new_state):
             if not unit or not text.startswith(unit, start):
                 raise ValueError(f"Invalid candidate at character {start}: {unit!r}")
             end = start + len(unit)
-            tokens = unit_tokens(unit)
+            fallback = fallback_scores.get((start, unit)) if fallback_scores is not None else None
+            tokens, bonus = fallback if fallback is not None else (unit_tokens(unit), 0)
             for state, path in positions[start].items():
                 successor = state
-                score = path.score
+                score = path.score + bonus
                 for token in tokens:
                     # Use separate output states. Any state stored in a map remains immutable.
                     result = new_state()
@@ -184,6 +192,81 @@ def decode(text, lattice, lm, new_state):
         end, state = entry.start, entry.previous
     units.reverse()
     return units, final_score
+
+
+def dictionary_candidates(text, vocabulary, tags):
+    """Find training-unseen dictionary B units without a Sudachi tokenization."""
+    candidates = [{} for _ in text]
+    for start, units in enumerate(candidates):
+        for end in range(start + 1, min(len(text), start + DICTIONARY_MAX_LENGTH) + 1):
+            if text[end - 1].isspace():
+                break
+            surface = text[start:end]
+            if len(surface) >= 2 and surface not in vocabulary.surfaces and (parts := tags(surface)):
+                units[surface] = parts
+    return candidates
+
+
+def dictionary_pos_bonus(tags):
+    bonuses = {
+        ("名詞", "固有名詞"): 0.35,
+        ("名詞", "普通名詞"): 0.15,
+    }
+    return max(bonuses.get(tag[:2], -0.65) for tag in tags)
+
+
+def guarded_dictionary_span(text, start, end, tags):
+    if not any(tag[:2] in {("名詞", "普通名詞"), ("名詞", "固有名詞")} for tag in tags):
+        return False
+    if any(char.isdecimal() for char in text[start:end]):
+        return False
+    if start and text[start] in "年月日時分秒週" and NUMBER_CHARACTER.fullmatch(text[start - 1]):
+        return False
+    for pattern in (LATIN_LETTER, KATAKANA_LETTER):
+        if start and pattern.fullmatch(text[start - 1]) and pattern.fullmatch(text[start]):
+            return False
+        if end < len(text) and pattern.fullmatch(text[end - 1]) and pattern.fullmatch(text[end]):
+            return False
+    return True
+
+
+def decode_with_dictionary(text, vocabulary, candidates, lm, state, policy, *, raw=None):
+    """Score unseen dictionary units by reusing known token emissions."""
+    emissions = None
+    if policy in {"fragment-repair", "guarded-fragments"}:
+        if raw is None:
+            raw, _ = decode(text, vocabulary.lattice(text), lm, state)
+        spans = {start: (end, surface) for start, end, surface in raw}
+        boundaries = spans.keys() | {len(text)}
+        emissions = {}
+        filtered = [{} for _ in text]
+        for start in spans:
+            for surface, tags in candidates[start].items():
+                end = start + len(surface)
+                if end not in boundaries:
+                    continue
+                if policy == "guarded-fragments" and not guarded_dictionary_span(text, start, end, tags):
+                    continue
+                parts = [spans[i][1] for i in range(start, end) if i in spans]
+                if len(parts) > 1 and any(len(part) == 1 for part in parts):
+                    filtered[start][surface] = tags
+                    emissions[start, surface] = tuple(token for part in parts for token in unit_tokens(part))
+        candidates = filtered
+    scores = None
+    if policy != "native-unk":
+        scores = {}
+        for start, units in enumerate(candidates):
+            for surface, tags in units.items():
+                bonus = 0.35 * min(3, len(surface) - 1)
+                if policy != "length":
+                    bonus += dictionary_pos_bonus(tags)
+                tokens = (emissions[start, surface] if emissions is not None
+                          else tuple(unit_tokens(char)[0] for char in surface))
+                scores[start, surface] = (tokens, bonus)
+    units, score = decode(text, vocabulary.lattice(text, additional=candidates),
+                          lm, state, fallback_scores=scores)
+    added = [(start, end, surface) for start, end, surface in units if surface in candidates[start]]
+    return units, score, added
 
 
 def load_model(directory, *, sudachi_proposals=False):
@@ -221,7 +304,10 @@ def main():
     decoding = commands.add_parser("decode", help="decode one sentence or one sentence per input line")
     decoding.add_argument("model", type=Path)
     decoding.add_argument("text", nargs="?")
-    decoding.add_argument("--sudachi", action="store_true", help="include the initial Sudachi proposal as candidates")
+    sources = decoding.add_mutually_exclusive_group()
+    sources.add_argument("--sudachi", action="store_true", help="include the initial Sudachi proposal as candidates")
+    sources.add_argument("--dictionary-fallback", choices=DICTIONARY_POLICIES,
+                         help="try training-unseen B units from the Sudachi dictionary")
     segmentation = commands.add_parser("segment", help="prepare initial units for API review")
     segmentation.add_argument("text", nargs="?")
     args = parser.parse_args()
@@ -232,14 +318,21 @@ def main():
     if args.command == "decode":
         model, vocabulary, new_state = load_model(args.model, sudachi_proposals=args.sudachi)
         tokenize = sudachi_b() if args.sudachi else None
+        tags = sudachi_b_tags() if args.dictionary_fallback else None
     else:
         tokenize = sudachi_b()
     for text in input_texts(args.text):
         proposal = prepare_units(text, tokenize) if tokenize is not None else ()
         result = dict(text=text, units=proposal)
         if args.command == "decode":
-            units, score = decode(text, vocabulary.lattice(text, proposal), model, new_state)
-            result.update(units=units, log10_probability=score)
+            if tags is None:
+                units, score = decode(text, vocabulary.lattice(text, proposal), model, new_state)
+                result.update(units=units, log10_probability=score)
+            else:
+                candidates = dictionary_candidates(text, vocabulary, tags)
+                units, score, added = decode_with_dictionary(text, vocabulary, candidates, model, new_state,
+                                                             args.dictionary_fallback)
+                result.update(units=units, trial_score=score, dictionary_fallback_units=added)
         print(json.dumps(result, ensure_ascii=False))
 
 

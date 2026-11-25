@@ -26,20 +26,25 @@ def sudachi_b():
     return lambda text: tokenizer.tokenize(text, SplitMode.B)
 
 
-def sudachi_b_lexicon():
-    """Check exact dictionary entries that remain a single unit in B mode."""
+def sudachi_b_tags():
+    """Return POS tags for exact dictionary entries that stay whole in B mode."""
     from sudachipy import Dictionary, SplitMode
     from bccwj_ruby import width_key
 
     dictionary = Dictionary(dict="core")
 
-    @lru_cache(maxsize=65536)
-    def contains(surface):
-        return any(not entry.split(SplitMode.B)
-                   for key in {surface, width_key(surface)}
-                   for entry in dictionary.lookup(key))
+    @lru_cache(maxsize=131072)
+    def tags(surface):
+        return tuple(sorted({entry.part_of_speech()
+                             for key in {surface, width_key(surface)} for entry in dictionary.lookup(key)
+                             if not entry.split(SplitMode.B)}))
 
-    return contains
+    return tags
+
+
+def sudachi_b_lexicon():
+    tags = sudachi_b_tags()
+    return lambda surface: bool(tags(surface))
 
 
 def sudachi_versions():

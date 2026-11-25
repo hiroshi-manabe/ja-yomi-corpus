@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from yomi_hybrid import Support, accept, cache_proposals, combine, replay_proposals
-from yomi_ngram import UnitVocabulary, decode, unit_tokens, write_training
-from yomi_segmentation import numeric_postprocess, prepare_units, sudachi_b
+from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, guarded_dictionary_span, unit_tokens, write_training
+from yomi_segmentation import numeric_postprocess, prepare_units, sudachi_b, sudachi_b_tags
 
 
 class State:
@@ -42,6 +42,44 @@ class NgramTests(unittest.TestCase):
         self.assertNotEqual(*unit_tokens("いい"))
         self.assertEqual(sum(len(unit_tokens(unit)) for _, _, unit in units), 4)
         self.assertTrue(all(not any(c.isspace() for c in token) for token in unit_tokens("あ /𠮟")))
+
+    def test_dictionary_candidates_only_add_unseen_single_b_units(self):
+        candidates = dictionary_candidates("日常生活と中央線", UnitVocabulary(("日常",)), sudachi_b_tags())
+        self.assertNotIn("日常", candidates[0])
+        self.assertNotIn("日常生活", candidates[0])
+        self.assertIn("中央線", candidates[5])
+
+    def test_guarded_dictionary_span_checks_pos_and_outer_boundaries(self):
+        common = (("名詞", "普通名詞"),)
+        for text, start, end, tags, expected in (
+            ("のゲーミング", 1, 6, common, True),
+            ("ゲーミング", 2, 4, common, False),
+            ("Booking", 2, 4, common, False),
+            ("4月頃", 1, 3, common, False),
+            ("かもしれない", 0, 2, (("助詞", "終助詞"),), False),
+        ):
+            with self.subTest(text=text, start=start, end=end):
+                self.assertEqual(guarded_dictionary_span(text, start, end, tags), expected)
+
+    def test_dictionary_fragment_repair_reuses_the_raw_emissions(self):
+        text = "古いいい"
+        lm = TestLanguageModel()
+        vocabulary = UnitVocabulary(("い", "いい", "古い"))
+        raw, raw_score = decode(text, vocabulary.lattice(text), lm, State)
+        candidates = [{"古いいい": (("名詞", "普通名詞"),)}, {}, {}, {}]
+        units, score, added = decode_with_dictionary(text, vocabulary, candidates, lm, State,
+                                                     "fragment-repair", raw=raw)
+        self.assertEqual(units, raw)
+        self.assertEqual(score, raw_score)
+        self.assertEqual(added, [])
+
+        candidates = [{}, {"いいい": (("名詞", "普通名詞"),)}, {}, {}]
+        split = [(0, 1, "古"), (1, 2, "い"), (2, 4, "いい")]
+        units, score, added = decode_with_dictionary(text, vocabulary, candidates, lm, State,
+                                                     "fragment-repair", raw=split)
+        self.assertEqual(units, [(0, 1, "古"), (1, 4, "いいい")])
+        self.assertAlmostEqual(score, raw_score + 0.85)
+        self.assertEqual(added, [(1, 4, "いいい")])
 
     def test_decoder_rejects_conflicting_surfaces_and_admits_unseen_proposal(self):
         lm = TestLanguageModel()

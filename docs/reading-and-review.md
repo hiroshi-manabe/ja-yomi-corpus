@@ -85,6 +85,22 @@ For the installed local runtime, use `local-data/runtime/selection-py311/bin/pyt
 
 The first model uses the full local BCCWJ Core, including records used in the benchmark draw. Use held-out documents for an independent evaluation. The model scores surface segmentation. Reading and ruby candidates are separate annotation fields.
 
+### Trial with unseen Sudachi dictionary units
+
+The `--dictionary-fallback` modes are standalone N-gram experiments. They supply exact SudachiDict-core entries that remain single B units and are absent from the training vocabulary. Lookup folds width variants while preserving source offsets and spelling. The trial scans spans of two to twelve characters within each non-whitespace stretch.
+
+```sh
+python scripts/yomi_ngram.py decode "$model" 'ゲーミングモニターです。' --dictionary-fallback fragment-repair
+```
+
+- `native-unk` uses the original unit-specific encoding as a control.
+- `length` emits the singleton character tokens for an unseen unit and adds a capped length bonus.
+- `pos-length` adds a POS adjustment that favors dictionary nouns and proper nouns.
+- `fragment-repair` restricts the same bonus to whole spans of the raw N-gram output that already contain a singleton. It emits the original fragments' tokens so the new dictionary unit can retain their score and context.
+- `guarded-fragments` additionally limits repairs to common and proper nouns, keeps contiguous Katakana and Latin runs intact, and excludes spans involving a numeral or starting with a date unit immediately after a numeral.
+
+Trial output identifies which units came from the dictionary. Its score includes the fallback adjustments and is suitable for ranking candidates within a run.
+
 ### Hybrid segmentation trial
 
 Use adjusted Sudachi B as the baseline and compare it with the 6-gram's best segmentation. Divide disagreements at boundaries both outputs share. Adopt the 6-gram's boundaries in a region when every proposed unit and internal pair appeared in at least two distinct training excerpts and at least one adjacent pair with an agreed neighboring unit also meets that threshold. Sentence boundaries can supply the adjacent context. A single merged unit is also eligible when its Sudachi parts are nominal and the unit appeared in at least ten training excerpts. Other regions keep the baseline. Protect verb, adjective, and auxiliary boundaries, existing proper-noun units from being split, and the deterministic numeric decisions. These thresholds are trial settings.
