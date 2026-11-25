@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from bccwj_full_b import NUMBER_LIST_OR_RANGE
-from yomi_ngram import decode, digest, input_texts, load_model, snapshot_units
+from yomi_ngram import decode, digest, input_texts, load_model, snapshot_units, unit_tokens
 from yomi_segmentation import MERGE_RULE_VERSION, numeric_postprocess, prepare_units, sudachi_b, sudachi_b_lexicon, sudachi_versions
 
 MIN_EXCERPTS = 2
@@ -80,7 +80,7 @@ def blocks(text, baseline, preferred):
         yield baseline[left[start]:left[end]], preferred[right[start]:right[end]]
 
 
-def combine(text, baseline, preferred, raw, support, *, numeric_spans=()):
+def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), character_orders=None):
     regions = list(blocks(text, baseline, preferred))
     output, decisions = [], []
     for i, (original, candidate) in enumerate(regions):
@@ -111,32 +111,51 @@ def combine(text, baseline, preferred, raw, support, *, numeric_spans=()):
             exterior.append(support.pairs.get((new_surfaces[-1], None), 0))
         elif regions[i + 1][0] == regions[i + 1][1]:
             exterior.append(support.pairs.get((new_surfaces[-1], regions[i + 1][0][0][2]), 0))
+        changed_orders = None
+        if character_orders is not None:
+            # At position p, a matched bigram or higher spans the characters on
+            # both sides of p in the proposed token sequence.
+            old_boundaries = {start for start, _, _ in original}
+            changed_orders = [character_orders[p] for p in sorted(old_boundaries ^ new_boundaries)]
         reason = "weak_support"
         if protected:
             reason = "protected_boundary"
         elif (support.dictionary_b_units is not None
               and any(unit not in original and unit[2] not in support.dictionary_b_units for unit in candidate)):
             reason = "not_dictionary_b"
+        elif changed_orders is not None:
+            if min(changed_orders) >= 2:
+                reason = "character_bigram"
         elif min(counts + internal) >= MIN_EXCERPTS and max(exterior, default=0) >= MIN_EXCERPTS:
             reason = "observed_context"
         elif (len(candidate) == 1 and len(original) >= 2 and counts[0] >= NOMINAL_MERGE_EXCERPTS
               and len(parts) >= 2 and all(tag[0] in NOMINAL_POS for _, _, tag in parts)):
             reason = "attested_nominal_merge"
-        output.extend(candidate if reason in {"observed_context", "attested_nominal_merge"} else original)
-        decisions.append(dict(start=begin, end=end, sudachi=[u[2] for u in original], ngram=new_surfaces,
-                              unit_excerpts=counts, internal_pair_excerpts=internal,
-                              exterior_pair_excerpts=exterior, reason=reason))
+        output.extend(candidate if reason in {"observed_context", "attested_nominal_merge", "character_bigram"}
+                      else original)
+        decision = dict(start=begin, end=end, sudachi=[u[2] for u in original], ngram=new_surfaces,
+                        unit_excerpts=counts, internal_pair_excerpts=internal,
+                        exterior_pair_excerpts=exterior, reason=reason)
+        if changed_orders is not None:
+            decision["changed_boundary_orders"] = changed_orders
+        decisions.append(decision)
     return output, decisions
 
 
-def compare(text, tokenize, lm, vocabulary, state, support):
+def compare(text, tokenize, lm, vocabulary, state, support, *, character_bigram=False):
     morphemes = tokenize(text)
     raw = [(m.begin(), m.end(), m.surface(), m.part_of_speech())
            for m in morphemes if m.begin() != m.end()]
     baseline = prepare_units(text, lambda _: morphemes)
     _, numeric_spans = numeric_postprocess(text, baseline)
     preferred, score = decode(text, vocabulary.lattice(text, baseline), lm, state)
-    hybrid, decisions = combine(text, baseline, preferred, raw, support, numeric_spans=numeric_spans)
+    orders = None
+    if character_bigram:
+        tokens = " ".join(token for _, _, surface in preferred for token in unit_tokens(surface))
+        # KenLM's final score is for EOS, after the last source character.
+        orders = [order for _, order, _ in lm.full_scores(tokens)][:-1]
+    hybrid, decisions = combine(text, baseline, preferred, raw, support, numeric_spans=numeric_spans,
+                               character_orders=orders)
     return dict(text=text, sudachi_b=[entry[:3] for entry in raw], sudachi=baseline,
                 ngram=preferred, hybrid=hybrid, ngram_log10_probability=score, decisions=decisions)
 
@@ -150,6 +169,8 @@ def main():
     decoding = subcommands.add_parser("decode", help="compare Sudachi, 6-gram, and hybrid segmentations")
     decoding.add_argument("model", type=Path)
     decoding.add_argument("text", nargs="?")
+    decoding.add_argument("--character-bigram", action="store_true",
+                          help="try accepting changes supported by a character bigram or higher")
     args = parser.parse_args()
     if args.command == "index":
         units, pairs = index_support(args.model, args.inputs)
@@ -159,7 +180,9 @@ def main():
         tokenize = sudachi_b()
         support = Support.load(args.model)
         for text in input_texts(args.text):
-            print(json.dumps(compare(text, tokenize, model, vocabulary, make_state, support), ensure_ascii=False))
+            result = compare(text, tokenize, model, vocabulary, make_state, support,
+                             character_bigram=args.character_bigram)
+            print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -126,6 +126,19 @@ class NgramTests(unittest.TestCase):
         self.assertEqual([unit[2] for unit in output], ["事務局", "長", "と", "業者"])
         self.assertEqual([d["reason"] for d in decisions], ["not_dictionary_b", "observed_context"])
 
+    def test_character_bigram_trial_checks_added_and_removed_boundaries(self):
+        joined = [(0, 2, "一部")]
+        split = [(0, 1, "一"), (1, 2, "部")]
+        evidence = Support({}, {}, frozenset({"一", "部", "一部"}))
+        for baseline, candidate in ((joined, split), (split, joined)):
+            for order, reason in ((1, "weak_support"), (2, "character_bigram"), (4, "character_bigram")):
+                with self.subTest(candidate=candidate, order=order):
+                    output, decisions = combine("一部", baseline, candidate, (), evidence,
+                                                character_orders=[2, order])
+                    self.assertEqual(output, candidate if order >= 2 else baseline)
+                    self.assertEqual(decisions[0]["reason"], reason)
+                    self.assertEqual(decisions[0]["changed_boundary_orders"], [order])
+
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()
         for text, expected in (

@@ -96,6 +96,8 @@ python scripts/yomi_hybrid.py index "$model" "$core/core-dictionary-b-final.json
 python scripts/yomi_hybrid.py decode "$model" '10月27日には、市長名でのお礼状もいただきました。'
 ```
 
+The optional `--character-bigram` trial uses the same 6-gram proposals and keeps the same dictionary and protected-boundary checks. For each boundary added or removed, it requires the character token to the right of the boundary to have matched a bigram or higher in KenLM on the proposed path. The trial replaces the excerpt-count rules with this check. The default acceptance rule stays available for comparison.
+
 ## Dictionary candidates and rendaku
 
 Index entries by written form and whole reading, retaining attested alternatives. The linked SudachiDict article uses visible kana as anchors, then uses unambiguous entries to rank possible splits in ambiguous ones. This recovers kanji **groups** such as 鬼滅 in 鬼滅の刃. Per-kanji candidates within a group require additional alignment evidence. Show a whole-group edit for indivisible readings such as 大人（おとな）. If a reading admits multiple plausible placements, preserve the alternatives for review. Regression cases include competing kana anchors in 篠の里, ヶ pronounced が in a place name, and 日々 with its iteration mark inside the lexical span. [Dictionary alignment article](https://hiroshima-pot.hatenablog.jp/entry/2025/08/25/121535) · [Reference alignment cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L99-L146) · [Iteration mark case](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L617)
