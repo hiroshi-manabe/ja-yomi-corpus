@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from yomi_context_shift import contextual_votes, supported_shift
 from yomi_hybrid import Support, accept, cache_proposals, combine, replay_proposals
 from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, guarded_dictionary_span, unit_tokens, write_training
 from yomi_segmentation import numeric_postprocess, prepare_units, sudachi_b, sudachi_b_tags
@@ -254,6 +255,26 @@ class NgramTests(unittest.TestCase):
                 (directory / "units.json").write_text("new vocabulary", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "different model"):
                     list(replay_proposals(directory, cache))
+
+    def test_boundary_shift_votes_require_distinct_sources_in_similar_context(self):
+        baseline, candidate = ("発", "酵粕"), ("発酵", "粕")
+        row = dict(after=candidate, neighbors=("植物", "エキス"))
+        examples = [
+            (1, candidate, ("植物", "成分")),
+            (1, candidate, ("植物", "エキス")),
+            (2, candidate, ("植物", "エキス")),
+            (3, candidate, ("前年", "は")),
+        ]
+        def kind(word):
+            return "noun" if word in {"エキス", "成分"} else "particle"
+
+        self.assertEqual(contextual_votes(row, examples, kind), (2, 0))
+        self.assertFalse(supported_shift(*contextual_votes(row, examples, kind)))
+        examples.append((4, candidate, ("植物", "エキス")))
+        self.assertTrue(supported_shift(*contextual_votes(row, examples, kind)))
+        examples.append((4, baseline, ("植物", "エキス")))
+        self.assertEqual(contextual_votes(row, examples, kind), (2, 1))
+        self.assertFalse(supported_shift(*contextual_votes(row, examples, kind)))
 
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()

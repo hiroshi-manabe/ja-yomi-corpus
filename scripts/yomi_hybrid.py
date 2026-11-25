@@ -249,22 +249,27 @@ def cache_proposals(directory, source, output):
     return dict(header, sentences=count)
 
 
-def replay_proposals(directory, cache, *, character_bigram=False, require_left_context=False,
-                     require_either_side=False):
+def cached_proposals(directory, cache):
     with gzip.open(cache, "rt", encoding="utf-8") as stream:
         header = json.loads(next(stream))
         if header["version"] != PROPOSAL_CACHE_VERSION or header["model"] != cached_model(directory):
             raise ValueError("The proposal cache belongs to a different model or format")
-        support = Support.load(directory)
         for line in stream:
             row = json.loads(line)
             proposal = row["proposal"]
             proposal["raw"] = [(start, end, surface, tuple(tag)) for start, end, surface, tag in proposal["raw"]]
             for key in ("baseline", "preferred"):
                 proposal[key] = [tuple(unit) for unit in proposal[key]]
-            yield dict(source=row["source"], **accept(proposal, support, character_bigram=character_bigram,
-                                                      require_left_context=require_left_context,
-                                                      require_either_side=require_either_side))
+            yield row["source"], proposal
+
+
+def replay_proposals(directory, cache, *, character_bigram=False, require_left_context=False,
+                     require_either_side=False):
+    support = Support.load(directory)
+    for source, proposal in cached_proposals(directory, cache):
+        yield dict(source=source, **accept(proposal, support, character_bigram=character_bigram,
+                                          require_left_context=require_left_context,
+                                          require_either_side=require_either_side))
 
 
 def add_acceptance_options(parser):

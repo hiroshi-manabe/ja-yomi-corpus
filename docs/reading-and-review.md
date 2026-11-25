@@ -132,6 +132,19 @@ python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-left-c
 python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-either-context > "$draw/cached-either-context.jsonl"
 ```
 
+### Contextual evidence for boundary shifts
+
+`yomi_context_shift.py` replays only regions where the preferred path changes a boundary and keeps the unit count. It uses the standard protected boundaries and single-B-unit checks, and also preserves boundaries inside decimal digit runs. It reports two criteria against the adjusted Sudachi B baseline.
+
+- Direct evidence requires the same written span and proposed boundary arrangement in at least three distinct training excerpts. Neighboring units must match on both sides, or one lexical neighbor must match and the other must have the same dictionary POS classes. At least 90% of the matching excerpts must support the proposal. Excerpts with conflicting boundaries count against it.
+- The trial with analogous constructions considers only shifts between two units. It requires an exact outer lexical neighbor that supports the proposal at least three times as often as the baseline, with at least three excerpts in support. On each side of the new inner boundary, the proposed unit must occur beside the other unit's POS class in at least three excerpts. The smaller of these two counts must be at least as high as the corresponding count for the original boundary.
+
+```sh
+python scripts/yomi_context_shift.py "$model" "$cache" "$core/core-dictionary-b-final.jsonl.gz" > "$draw/contextual-shifts.jsonl"
+```
+
+The trial reports candidate shifts and evidence for review.
+
 ## Dictionary candidates and rendaku
 
 Index entries by written form and whole reading, retaining attested alternatives. The linked SudachiDict article uses visible kana as anchors, then uses unambiguous entries to rank possible splits in ambiguous ones. This recovers kanji **groups** such as 鬼滅 in 鬼滅の刃. Per-kanji candidates within a group require additional alignment evidence. Show a whole-group edit for indivisible readings such as 大人（おとな）. If a reading admits multiple plausible placements, preserve the alternatives for review. Regression cases include competing kana anchors in 篠の里, ヶ pronounced が in a place name, and 日々 with its iteration mark inside the lexical span. [Dictionary alignment article](https://hiroshima-pot.hatenablog.jp/entry/2025/08/25/121535) · [Reference alignment cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L99-L146) · [Iteration mark case](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L617)
