@@ -139,6 +139,28 @@ class NgramTests(unittest.TestCase):
                     self.assertEqual(decisions[0]["reason"], reason)
                     self.assertEqual(decisions[0]["changed_boundary_orders"], [order])
 
+    def test_character_bigram_can_require_left_context_for_a_merge(self):
+        text = "投稿主に"
+        baseline = [(0, 2, "投稿"), (2, 3, "主"), (3, 4, "に")]
+        preferred = [(0, 2, "投稿"), (2, 4, "主に")]
+        evidence = Support({}, {}, frozenset({"主に"}))
+        for left_order, expected, reason in (
+            (1, baseline, "weak_left_context"),
+            (2, preferred, "character_bigram"),
+        ):
+            output, decisions = combine(text, baseline, preferred, (), evidence,
+                                        character_orders=[1, 2, left_order, 2], require_left_context=True)
+            self.assertEqual(output, expected)
+            self.assertEqual(decisions[0]["reason"], reason)
+            self.assertEqual(decisions[0]["left_context_order"], left_order)
+
+        # A proposed left neighbor cannot supply context after it is rejected.
+        baseline = [(0, 1, "投"), (1, 2, "稿"), *baseline[1:]]
+        output, decisions = combine(text, baseline, preferred, (), evidence,
+                                    character_orders=[1, 2, 2, 2], require_left_context=True)
+        self.assertEqual(output, baseline)
+        self.assertEqual([d["reason"] for d in decisions], ["not_dictionary_b", "weak_left_context"])
+
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()
         for text, expected in (

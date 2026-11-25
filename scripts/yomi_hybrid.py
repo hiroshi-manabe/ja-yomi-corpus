@@ -80,7 +80,8 @@ def blocks(text, baseline, preferred):
         yield baseline[left[start]:left[end]], preferred[right[start]:right[end]]
 
 
-def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), character_orders=None):
+def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), character_orders=None,
+            require_left_context=False):
     regions = list(blocks(text, baseline, preferred))
     output, decisions = [], []
     for i, (original, candidate) in enumerate(regions):
@@ -125,7 +126,11 @@ def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), charac
             reason = "not_dictionary_b"
         elif changed_orders is not None:
             if min(changed_orders) >= 2:
-                reason = "character_bigram"
+                if require_left_context and (character_orders[begin] < 2
+                                             or i and output[-1] != regions[i - 1][1][-1]):
+                    reason = "weak_left_context"
+                else:
+                    reason = "character_bigram"
         elif min(counts + internal) >= MIN_EXCERPTS and max(exterior, default=0) >= MIN_EXCERPTS:
             reason = "observed_context"
         elif (len(candidate) == 1 and len(original) >= 2 and counts[0] >= NOMINAL_MERGE_EXCERPTS
@@ -138,11 +143,14 @@ def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), charac
                         exterior_pair_excerpts=exterior, reason=reason)
         if changed_orders is not None:
             decision["changed_boundary_orders"] = changed_orders
+            if require_left_context:
+                decision["left_context_order"] = character_orders[begin]
         decisions.append(decision)
     return output, decisions
 
 
-def compare(text, tokenize, lm, vocabulary, state, support, *, character_bigram=False):
+def compare(text, tokenize, lm, vocabulary, state, support, *, character_bigram=False,
+            require_left_context=False):
     morphemes = tokenize(text)
     raw = [(m.begin(), m.end(), m.surface(), m.part_of_speech())
            for m in morphemes if m.begin() != m.end()]
@@ -150,12 +158,12 @@ def compare(text, tokenize, lm, vocabulary, state, support, *, character_bigram=
     _, numeric_spans = numeric_postprocess(text, baseline)
     preferred, score = decode(text, vocabulary.lattice(text, baseline), lm, state)
     orders = None
-    if character_bigram:
+    if character_bigram or require_left_context:
         tokens = " ".join(token for _, _, surface in preferred for token in unit_tokens(surface))
         # KenLM's final score is for EOS, after the last source character.
         orders = [order for _, order, _ in lm.full_scores(tokens)][:-1]
     hybrid, decisions = combine(text, baseline, preferred, raw, support, numeric_spans=numeric_spans,
-                               character_orders=orders)
+                               character_orders=orders, require_left_context=require_left_context)
     return dict(text=text, sudachi_b=[entry[:3] for entry in raw], sudachi=baseline,
                 ngram=preferred, hybrid=hybrid, ngram_log10_probability=score, decisions=decisions)
 
@@ -169,8 +177,11 @@ def main():
     decoding = subcommands.add_parser("decode", help="compare Sudachi, 6-gram, and hybrid segmentations")
     decoding.add_argument("model", type=Path)
     decoding.add_argument("text", nargs="?")
-    decoding.add_argument("--character-bigram", action="store_true",
+    trial = decoding.add_mutually_exclusive_group()
+    trial.add_argument("--character-bigram", action="store_true",
                           help="try accepting changes supported by a character bigram or higher")
+    trial.add_argument("--character-bigram-left-context", action="store_true",
+                       help="also require a character bigram into the changed region")
     args = parser.parse_args()
     if args.command == "index":
         units, pairs = index_support(args.model, args.inputs)
@@ -181,7 +192,8 @@ def main():
         support = Support.load(args.model)
         for text in input_texts(args.text):
             result = compare(text, tokenize, model, vocabulary, make_state, support,
-                             character_bigram=args.character_bigram)
+                             character_bigram=args.character_bigram,
+                             require_left_context=args.character_bigram_left_context)
             print(json.dumps(result, ensure_ascii=False))
 
 
