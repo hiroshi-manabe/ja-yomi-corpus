@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
+from yomi_hybrid import Support, combine
 from yomi_ngram import UnitVocabulary, decode, unit_tokens, write_training
 from yomi_segmentation import prepare_units, sudachi_b
 
@@ -78,6 +79,26 @@ class NgramTests(unittest.TestCase):
         self.assertEqual(stream.getvalue().split(), [*unit_tokens("二人"), *unit_tokens("分")])
         self.assertEqual(vocabulary, {"二人", "分"})
         self.assertEqual(stats[0]["accepted_boundaries"], 1)
+
+    def test_hybrid_uses_supported_join_and_keeps_unsupported_word(self):
+        text = "市長は水軍。"
+        baseline = [(0, 1, "市"), (1, 2, "長"), (2, 3, "は"), (3, 5, "水軍"), (5, 6, "。")]
+        preferred = [(0, 2, "市長"), (2, 3, "は"), (3, 4, "水"), (4, 5, "軍"), (5, 6, "。")]
+        evidence = Support({"市長": 3, "水": 30, "軍": 30}, {("市長", "は"): 2, ("は", "水"): 3})
+        output, decisions = combine(text, baseline, preferred, (), evidence)
+        self.assertEqual([unit[2] for unit in output], ["市長", "は", "水軍", "。"])
+        self.assertEqual([d["reason"] for d in decisions], ["observed_context", "weak_support"])
+
+    def test_hybrid_protects_verb_ending_with_observed_competing_boundaries(self):
+        tokenize = sudachi_b()
+        text = "切ってくれた。"
+        baseline = prepare_units(text, tokenize)
+        preferred = [(0, 2, "切っ"), (2, 3, "て"), *baseline[1:]]
+        raw = [(m.begin(), m.end(), m.surface(), m.part_of_speech()) for m in tokenize(text)]
+        evidence = Support({"切っ": 9, "て": 90}, {(None, "切っ"): 2, ("切っ", "て"): 7})
+        output, decisions = combine(text, baseline, preferred, raw, evidence)
+        self.assertEqual(output, baseline)
+        self.assertEqual(decisions[0]["reason"], "protected_boundary")
 
 
 if __name__ == "__main__":

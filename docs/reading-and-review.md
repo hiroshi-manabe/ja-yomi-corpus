@@ -71,6 +71,17 @@ For the installed local runtime, use `local-data/runtime/selection-py311/bin/pyt
 
 The first model uses the full local BCCWJ Core, including records used in the benchmark draw. Use held-out documents for an independent evaluation. The model scores surface segmentation. Reading and ruby candidates are separate annotation fields.
 
+### Hybrid segmentation trial
+
+Use adjusted Sudachi B as the baseline and compare it with the 6-gram's best segmentation. Divide disagreements at boundaries both outputs share. Adopt the 6-gram's boundaries in a region when every proposed unit and internal pair appeared in at least two distinct training excerpts and at least one adjacent pair with an agreed neighboring unit also meets that threshold. Sentence boundaries can supply the adjacent context. A single merged unit is also eligible when its Sudachi parts are nominal and the unit appeared in at least ten training excerpts. Other regions keep the baseline. Protect verb, adjective, and auxiliary boundaries, existing proper-noun units from being split, and day expressions following a numeric range or list. These thresholds are trial settings.
+
+Build the observed counts from the exact snapshots used to train the model. The decoder reports the original Sudachi B boundaries, the adjusted baseline, the 6-gram result, the hybrid result, and the support used at each disagreement.
+
+```sh
+python scripts/yomi_hybrid.py index "$model" local-data/benchmark-bccwj/benchmark-shortlist/core.jsonl.gz
+python scripts/yomi_hybrid.py decode "$model" '10月27日には、市長名でのお礼状もいただきました。'
+```
+
 ## Dictionary candidates and rendaku
 
 Index entries by written form and whole reading, retaining attested alternatives. The linked SudachiDict article uses visible kana as anchors, then uses unambiguous entries to rank possible splits in ambiguous ones. This recovers kanji **groups** such as 鬼滅 in 鬼滅の刃. Per-kanji candidates within a group require additional alignment evidence. Show a whole-group edit for indivisible readings such as 大人（おとな）. If a reading admits multiple plausible placements, preserve the alternatives for review. Regression cases include competing kana anchors in 篠の里, ヶ pronounced が in a place name, and 日々 with its iteration mark inside the lexical span. [Dictionary alignment article](https://hiroshima-pot.hatenablog.jp/entry/2025/08/25/121535) · [Reference alignment cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L99-L146) · [Iteration mark case](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L617)

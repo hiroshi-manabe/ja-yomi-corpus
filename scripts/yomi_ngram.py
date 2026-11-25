@@ -36,37 +36,43 @@ def sha256_stream(stream):
     return hashed.hexdigest()
 
 
+def snapshot_units(path, tokenize):
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as records:
+        for number, line in enumerate(records, 1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+                text = record["text"]
+                if not isinstance(text, str) or not text:
+                    raise ValueError("Every record needs nonempty source text")
+                if "units" in record:
+                    units = checked_units(text, record["units"])
+                else:
+                    units = prepare_units(text, tokenize, record.get("b_units"))
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError(f"{path}:{number}: {error}") from error
+            yield number, record, units
+
+
 def write_training(inputs, stream, tokenize):
     vocabulary = set()
     snapshots = []
     cache = {}
     for path in inputs:
         stats = Counter()
-        opener = gzip.open if path.suffix == ".gz" else open
-        with opener(path, "rt", encoding="utf-8") as records:
-            for number, line in enumerate(records, 1):
-                if not line.strip():
-                    continue
-                try:
-                    record = json.loads(line)
-                    text = record["text"]
-                    if not isinstance(text, str) or not text:
-                        raise ValueError("Every record needs nonempty source text")
-                    if "units" in record:
-                        units = checked_units(text, record["units"])
-                        stats["accepted_boundaries"] += 1
-                    else:
-                        units = prepare_units(text, tokenize, record.get("b_units"))
-                except (KeyError, TypeError, ValueError) as error:
-                    raise ValueError(f"{path}:{number}: {error}") from error
-                encoded = []
-                for _, _, surface in units:
-                    if surface not in cache:
-                        cache[surface] = unit_tokens(surface)
-                    encoded.extend(cache[surface])
-                    vocabulary.add(surface)
-                stream.write(" ".join(encoded) + "\n")
-                stats.update(records=1, characters=len(encoded), units=len(units))
+        for _, record, units in snapshot_units(path, tokenize):
+            if "units" in record:
+                stats["accepted_boundaries"] += 1
+            encoded = []
+            for _, _, surface in units:
+                if surface not in cache:
+                    cache[surface] = unit_tokens(surface)
+                encoded.extend(cache[surface])
+                vocabulary.add(surface)
+            stream.write(" ".join(encoded) + "\n")
+            stats.update(records=1, characters=len(encoded), units=len(units))
         snapshots.append(dict(file=path.name, sha256=digest(path), **stats))
     if not vocabulary:
         raise ValueError("Training requires at least one sentence")

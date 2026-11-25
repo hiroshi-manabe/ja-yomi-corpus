@@ -1,0 +1,156 @@
+"""Prefer the 6-gram segmentation where its boundaries have corpus support."""
+
+import argparse
+from collections import defaultdict
+from dataclasses import dataclass
+import gzip
+from itertools import pairwise
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from bccwj_full_b import NUMBER_LIST_OR_RANGE
+from yomi_ngram import decode, digest, input_texts, load_model, snapshot_units
+from yomi_segmentation import MERGE_RULE_VERSION, prepare_units, sudachi_b, sudachi_versions
+
+MIN_EXCERPTS = 2
+NOMINAL_MERGE_EXCERPTS = 10
+PROTECTED_POS = {"動詞", "形容詞", "助動詞"}
+NOMINAL_POS = {"名詞", "接頭辞", "接尾辞"}
+
+
+def signature(metadata):
+    return {key: metadata[key] for key in ("merge_rule_version", "sudachi", "snapshots")}
+
+
+@dataclass
+class Support:
+    units: dict
+    pairs: dict
+
+    @classmethod
+    def load(cls, directory):
+        metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+        with gzip.open(directory / "support.json.gz", "rt", encoding="utf-8") as stream:
+            data = json.load(stream)
+        if data["training"] != signature(metadata):
+            raise ValueError("The support index belongs to a different training snapshot")
+        return cls(data["units"], {(a, b): count for a, b, count in data["pairs"]})
+
+
+def index_support(directory, paths):
+    metadata = json.loads((directory / "metadata.json").read_text(encoding="utf-8"))
+    if ([digest(path) for path in paths] != [s["sha256"] for s in metadata["snapshots"]]
+            or metadata["sudachi"] != sudachi_versions()
+            or metadata["merge_rule_version"] != MERGE_RULE_VERSION):
+        raise ValueError("Use the model's training snapshots and Sudachi versions")
+    tokenize = sudachi_b()
+    unit_sources, pair_sources = defaultdict(set), defaultdict(set)
+    for snapshot, path in enumerate(paths):
+        for number, record, units in snapshot_units(path, tokenize):
+            source = (snapshot, record.get("register"), record.get("sample", record.get("id", number)))
+            surfaces = [surface for _, _, surface in units]
+            for surface in set(surfaces):
+                unit_sources[surface].add(source)
+            for pair in set(pairwise([None, *surfaces, None])):
+                pair_sources[pair].add(source)
+    data = dict(training=signature(metadata),
+                units={surface: len(unit_sources[surface]) for surface in sorted(unit_sources)},
+                pairs=[(*pair, len(pair_sources[pair]))
+                       for pair in sorted(pair_sources, key=lambda p: (p[0] or "", p[1] or ""))])
+    with TemporaryDirectory(dir=directory) as scratch:
+        path = Path(scratch) / "support.json.gz"
+        with gzip.open(path, "wt", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, separators=(",", ":"))
+        path.replace(directory / path.name)
+    return len(unit_sources), len(pair_sources)
+
+
+def blocks(text, baseline, preferred):
+    """Yield regions whose outer boundaries are present in both hypotheses."""
+    left = {start: i for i, (start, _, _) in enumerate(baseline)}
+    right = {start: i for i, (start, _, _) in enumerate(preferred)}
+    left[len(text)], right[len(text)] = len(baseline), len(preferred)
+    for start, end in pairwise(sorted(left.keys() & right.keys())):
+        yield baseline[left[start]:left[end]], preferred[right[start]:right[end]]
+
+
+def combine(text, baseline, preferred, raw, support):
+    regions = list(blocks(text, baseline, preferred))
+    output, decisions = [], []
+    for i, (original, candidate) in enumerate(regions):
+        if original == candidate:
+            output.extend(original)
+            continue
+        begin, end = original[0][0], original[-1][1]
+        new_surfaces = [surface for _, _, surface in candidate]
+        parts = [(a, b, tag) for a, b, _, tag in raw if a < end and begin < b]
+        new_boundaries = {start for start, _, _ in candidate}
+        protected = (any(tag[0] in PROTECTED_POS or
+                         tag[:2] == ("名詞", "固有名詞") and any(a < pos < b for pos in new_boundaries)
+                         for a, b, tag in parts)
+                     or any(surface[0].isdecimal() and surface.endswith("日")
+                            and NUMBER_LIST_OR_RANGE.search(text[:start])
+                            for start, _, surface in candidate))
+        counts = [support.units.get(surface, 0) for surface in new_surfaces]
+        internal = [support.pairs.get(pair, 0) for pair in pairwise(new_surfaces)]
+        # Exterior evidence must come from an agreed neighbor, so it also
+        # applies to the final hybrid if adjacent disagreements are rejected.
+        exterior = []
+        if i == 0:
+            exterior.append(support.pairs.get((None, new_surfaces[0]), 0))
+        elif regions[i - 1][0] == regions[i - 1][1]:
+            exterior.append(support.pairs.get((regions[i - 1][0][-1][2], new_surfaces[0]), 0))
+        if i == len(regions) - 1:
+            exterior.append(support.pairs.get((new_surfaces[-1], None), 0))
+        elif regions[i + 1][0] == regions[i + 1][1]:
+            exterior.append(support.pairs.get((new_surfaces[-1], regions[i + 1][0][0][2]), 0))
+        reason = "weak_support"
+        if protected:
+            reason = "protected_boundary"
+        elif min(counts + internal) >= MIN_EXCERPTS and max(exterior, default=0) >= MIN_EXCERPTS:
+            reason = "observed_context"
+        elif (len(candidate) == 1 and len(original) >= 2 and counts[0] >= NOMINAL_MERGE_EXCERPTS
+              and len(parts) >= 2 and all(tag[0] in NOMINAL_POS for _, _, tag in parts)):
+            reason = "attested_nominal_merge"
+        output.extend(candidate if reason in {"observed_context", "attested_nominal_merge"} else original)
+        decisions.append(dict(start=begin, end=end, sudachi=[u[2] for u in original], ngram=new_surfaces,
+                              unit_excerpts=counts, internal_pair_excerpts=internal,
+                              exterior_pair_excerpts=exterior, reason=reason))
+    return output, decisions
+
+
+def compare(text, tokenize, lm, vocabulary, state, support):
+    morphemes = tokenize(text)
+    raw = [(m.begin(), m.end(), m.surface(), m.part_of_speech())
+           for m in morphemes if m.begin() != m.end()]
+    baseline = prepare_units(text, lambda _: morphemes)
+    preferred, score = decode(text, vocabulary.lattice(text, baseline), lm, state)
+    hybrid, decisions = combine(text, baseline, preferred, raw, support)
+    return dict(text=text, sudachi_b=[entry[:3] for entry in raw], sudachi=baseline,
+                ngram=preferred, hybrid=hybrid, ngram_log10_probability=score, decisions=decisions)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subcommands = parser.add_subparsers(dest="command", required=True)
+    indexing = subcommands.add_parser("index", help="index observed units and pairs in the model's training snapshots")
+    indexing.add_argument("model", type=Path)
+    indexing.add_argument("inputs", type=Path, nargs="+")
+    decoding = subcommands.add_parser("decode", help="compare Sudachi, 6-gram, and hybrid segmentations")
+    decoding.add_argument("model", type=Path)
+    decoding.add_argument("text", nargs="?")
+    args = parser.parse_args()
+    if args.command == "index":
+        units, pairs = index_support(args.model, args.inputs)
+        print(json.dumps(dict(units=units, pairs=pairs)))
+    else:
+        model, vocabulary, make_state = load_model(args.model)
+        tokenize = sudachi_b()
+        support = Support.load(args.model)
+        for text in input_texts(args.text):
+            print(json.dumps(compare(text, tokenize, model, vocabulary, make_state, support), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
