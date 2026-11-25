@@ -100,6 +100,8 @@ The optional `--character-bigram` trial uses the same 6-gram proposals and keeps
 
 Use `--character-bigram-left-context` to also require a bigram or higher into the first character of each changed region. At the start of a sentence, the beginning-of-sentence token supplies the left context. Elsewhere, the preceding unit must match the one already accepted into the hybrid output. For example, the left edge of `投稿｜主に` must be supported independently of the transition inside `主に`.
 
+Use `--character-bigram-either-context` to accept external evidence on either side of a changed region. A neighboring unit must survive in the hybrid output for its evidence to count. The cache stores no match order for the end-of-sentence token, so the trial uses an observed final-unit-to-EOS pair from the same training index there.
+
 ### Replaying acceptance rules from a proposal cache
 
 Cache the fixed sentence draw once per model. Each cached record retains the source ID and offsets, raw and adjusted Sudachi boundaries, POS and numeric spans, the best 6-gram path and score, and the KenLM match order at each character position. Replay uses the same acceptance code as live decoding and skips both Sudachi tokenization and KenLM decoding. The cache header identifies the input draw and verifies the model and vocabulary. Rebuild the cache if the draw, decoder, model, or Sudachi preparation changes.
@@ -111,6 +113,7 @@ python scripts/yomi_hybrid.py cache "$model" "$draw/selected.jsonl" "$cache"
 python scripts/yomi_hybrid.py replay "$model" "$cache" > "$draw/cached-default.jsonl"
 python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram > "$draw/cached-bigram.jsonl"
 python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-left-context > "$draw/cached-left-context.jsonl"
+python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-either-context > "$draw/cached-either-context.jsonl"
 ```
 
 ## Dictionary candidates and rendaku

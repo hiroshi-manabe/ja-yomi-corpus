@@ -82,8 +82,40 @@ def blocks(text, baseline, preferred):
         yield baseline[left[start]:left[end]], preferred[right[start]:right[end]]
 
 
+def require_either_context(regions, decisions, character_orders, support):
+    """Remove choices whose supported neighbor would be absent in the output."""
+    changed = {r["start"]: r for r in decisions}
+    selected = {}
+    for i, (baseline, candidate) in enumerate(regions):
+        if baseline == candidate:
+            continue
+        begin, end = baseline[0][0], baseline[-1][1]
+        decision = changed[begin]
+        decision["left_context_order"] = character_orders[begin]
+        # The cache omits EOS. An observed unit-to-EOS pair attests the bigram.
+        decision["right_context_order"] = (character_orders[end] if end < len(character_orders)
+                                           else 2 if support.pairs.get((candidate[-1][2], None)) else 1)
+        if decision["reason"] == "character_bigram":
+            selected[i] = decision
+    while True:
+        rejected = []
+        for i, decision in selected.items():
+            left = i == 0 or i - 1 in selected or regions[i - 1][0][-1] == regions[i - 1][1][-1]
+            right = (i + 1 == len(regions) or i + 1 in selected
+                     or regions[i + 1][0][0] == regions[i + 1][1][0])
+            if not (left and decision["left_context_order"] >= 2
+                    or right and decision["right_context_order"] >= 2):
+                rejected.append(i)
+                decision["reason"] = "weak_external_context"
+        if not rejected:
+            return [unit for i, (baseline, candidate) in enumerate(regions)
+                    for unit in (candidate if i in selected else baseline)]
+        for i in rejected:
+            del selected[i]
+
+
 def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), character_orders=None,
-            require_left_context=False):
+            require_left_context=False, require_either_side=False):
     regions = list(blocks(text, baseline, preferred))
     output, decisions = [], []
     for i, (original, candidate) in enumerate(regions):
@@ -148,6 +180,8 @@ def combine(text, baseline, preferred, raw, support, *, numeric_spans=(), charac
             if require_left_context:
                 decision["left_context_order"] = character_orders[begin]
         decisions.append(decision)
+    if require_either_side:
+        output = require_either_context(regions, decisions, character_orders, support)
     return output, decisions
 
 
@@ -167,21 +201,24 @@ def propose(text, tokenize, lm, vocabulary, state, *, match_orders=False):
                 numeric_spans=sorted(numeric_spans), orders=orders)
 
 
-def accept(proposal, support, *, character_bigram=False, require_left_context=False):
+def accept(proposal, support, *, character_bigram=False, require_left_context=False,
+           require_either_side=False):
     text = proposal["text"]
     raw, baseline, preferred = (proposal[key] for key in ("raw", "baseline", "preferred"))
-    orders = proposal["orders"] if character_bigram or require_left_context else None
+    orders = proposal["orders"] if character_bigram or require_left_context or require_either_side else None
     hybrid, decisions = combine(text, baseline, preferred, raw, support,
                                 numeric_spans=proposal["numeric_spans"],
-                                character_orders=orders, require_left_context=require_left_context)
+                                character_orders=orders, require_left_context=require_left_context,
+                                require_either_side=require_either_side)
     return dict(text=text, sudachi_b=[entry[:3] for entry in raw], sudachi=baseline,
                 ngram=preferred, hybrid=hybrid, ngram_log10_probability=proposal["score"], decisions=decisions)
 
 
 def compare(text, tokenize, lm, vocabulary, state, support, *, character_bigram=False,
-            require_left_context=False):
-    proposal = propose(text, tokenize, lm, vocabulary, state, match_orders=character_bigram or require_left_context)
-    return accept(proposal, support, character_bigram=character_bigram, require_left_context=require_left_context)
+            require_left_context=False, require_either_side=False):
+    proposal = propose(text, tokenize, lm, vocabulary, state, match_orders=character_bigram or require_left_context or require_either_side)
+    return accept(proposal, support, character_bigram=character_bigram, require_left_context=require_left_context,
+                  require_either_side=require_either_side)
 
 
 def cached_model(directory):
@@ -212,7 +249,8 @@ def cache_proposals(directory, source, output):
     return dict(header, sentences=count)
 
 
-def replay_proposals(directory, cache, *, character_bigram=False, require_left_context=False):
+def replay_proposals(directory, cache, *, character_bigram=False, require_left_context=False,
+                     require_either_side=False):
     with gzip.open(cache, "rt", encoding="utf-8") as stream:
         header = json.loads(next(stream))
         if header["version"] != PROPOSAL_CACHE_VERSION or header["model"] != cached_model(directory):
@@ -225,7 +263,8 @@ def replay_proposals(directory, cache, *, character_bigram=False, require_left_c
             for key in ("baseline", "preferred"):
                 proposal[key] = [tuple(unit) for unit in proposal[key]]
             yield dict(source=row["source"], **accept(proposal, support, character_bigram=character_bigram,
-                                                      require_left_context=require_left_context))
+                                                      require_left_context=require_left_context,
+                                                      require_either_side=require_either_side))
 
 
 def add_acceptance_options(parser):
@@ -234,6 +273,8 @@ def add_acceptance_options(parser):
                        help="try accepting changes supported by a character bigram or higher")
     trial.add_argument("--character-bigram-left-context", action="store_true",
                        help="also require a character bigram into the changed region")
+    trial.add_argument("--character-bigram-either-context", action="store_true",
+                       help="also require a character bigram into or out of the changed region")
 
 
 def main():
@@ -262,7 +303,8 @@ def main():
         print(json.dumps(cache_proposals(args.model, args.source, args.output)))
     elif args.command == "replay":
         for result in replay_proposals(args.model, args.cache, character_bigram=args.character_bigram,
-                                       require_left_context=args.character_bigram_left_context):
+                                       require_left_context=args.character_bigram_left_context,
+                                       require_either_side=args.character_bigram_either_context):
             print(json.dumps(result, ensure_ascii=False))
     else:
         model, vocabulary, make_state = load_model(args.model, sudachi_proposals=True)
@@ -271,7 +313,8 @@ def main():
         for text in input_texts(args.text):
             result = compare(text, tokenize, model, vocabulary, make_state, support,
                              character_bigram=args.character_bigram,
-                             require_left_context=args.character_bigram_left_context)
+                             require_left_context=args.character_bigram_left_context,
+                             require_either_side=args.character_bigram_either_context)
             print(json.dumps(result, ensure_ascii=False))
 
 

@@ -162,6 +162,32 @@ class NgramTests(unittest.TestCase):
         self.assertEqual(output, baseline)
         self.assertEqual([d["reason"] for d in decisions], ["not_dictionary_b", "weak_left_context"])
 
+    def test_character_bigram_allows_right_context_from_the_output(self):
+        baseline = [(0, 1, "主"), (1, 2, "に"), (2, 3, "話"), (3, 4, "題")]
+        joined = (0, 2, "主に")
+        evidence = Support({}, {}, frozenset({"主に"}))
+        candidate = [joined, *baseline[2:]]
+        output, decisions = combine("主に話題", baseline, candidate, (), evidence,
+                                    character_orders=[1, 2, 2, 1], require_either_side=True)
+        self.assertEqual(output, candidate)
+        self.assertEqual(decisions[0]["left_context_order"], 1)
+        self.assertEqual(decisions[0]["right_context_order"], 2)
+
+        candidate = [joined, (2, 4, "話題")]
+        output, decisions = combine("主に話題", baseline, candidate, (), evidence,
+                                    character_orders=[1, 2, 2, 2], require_either_side=True)
+        self.assertEqual(output, baseline)
+        self.assertEqual([d["reason"] for d in decisions], ["weak_external_context", "not_dictionary_b"])
+
+    def test_character_bigram_can_use_an_attested_end_of_sentence(self):
+        baseline = [(0, 1, "主"), (1, 2, "に")]
+        candidate = [(0, 2, "主に")]
+        evidence = Support({}, {("主に", None): 1})
+        output, decisions = combine("主に", baseline, candidate, (), evidence,
+                                    character_orders=[1, 2], require_either_side=True)
+        self.assertEqual(output, candidate)
+        self.assertEqual(decisions[0]["right_context_order"], 2)
+
     def test_proposal_cache_preserves_match_orders_and_source(self):
         proposal = dict(text="投稿主に",
                         raw=[(0, 2, "投稿", ("名詞",)), (2, 3, "主", ("名詞",)), (3, 4, "に", ("助詞",))],
@@ -183,7 +209,7 @@ class NgramTests(unittest.TestCase):
                   patch("yomi_hybrid.Support.load", return_value=evidence)):
                 self.assertEqual(cache_proposals(directory, source, cache)["sentences"], 1)
                 self.assertTrue(build.call_args.kwargs["match_orders"])
-                for mode in ({}, {"character_bigram": True}, {"require_left_context": True}):
+                for mode in ({}, {"character_bigram": True}, {"require_left_context": True}, {"require_either_side": True}):
                     result, = replay_proposals(directory, cache, **mode)
                     self.assertEqual(result.pop("source"), dict(id="19", start=3, end=7))
                     self.assertEqual(result, accept(proposal, evidence, **mode))
