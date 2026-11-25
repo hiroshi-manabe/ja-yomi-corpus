@@ -132,6 +132,19 @@ python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-left-c
 python scripts/yomi_hybrid.py replay "$model" "$cache" --character-bigram-either-context > "$draw/cached-either-context.jsonl"
 ```
 
+### Sudachi-only dictionary joins
+
+`yomi_sudachi_merge.py` compares adjacent-unit joins against raw Sudachi B on JSONL sentences. It looks up the entire span in SudachiDict-core and requires an entry that stays whole in B mode. It keeps exact source offsets and selects a nonoverlapping set of joins.
+
+- `dictionary` tries all matching spans of up to twelve characters.
+- `reading` also requires the dictionary reading to equal the concatenated Sudachi readings.
+- `guarded` limits joins to nominal parts and common or proper noun entries. It preserves number-related boundaries and keeps Latin and Katakana runs intact.
+- `contextual` also preserves suffix-to-prefix boundaries and requires a proper noun in the original parts before creating a personal-name unit.
+
+```sh
+python scripts/yomi_sudachi_merge.py "$draw/selected.jsonl" > "$draw/sudachi-merge-comparison.jsonl"
+```
+
 ### Contextual evidence for boundary shifts
 
 `yomi_context_shift.py` replays only regions where the preferred path changes a boundary and keeps the unit count. It uses the standard protected boundaries and single-B-unit checks, and also preserves boundaries inside decimal digit runs. It reports two criteria against the adjusted Sudachi B baseline.

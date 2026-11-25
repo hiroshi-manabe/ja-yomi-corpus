@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 from yomi_context_shift import contextual_votes, supported_shift
 from yomi_hybrid import Support, accept, cache_proposals, combine, replay_proposals
-from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, guarded_dictionary_span, unit_tokens, write_training
-from yomi_segmentation import numeric_postprocess, prepare_units, sudachi_b, sudachi_b_tags
+from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, unit_tokens, write_training
+from yomi_segmentation import guarded_dictionary_span, numeric_postprocess, prepare_units, sudachi_b, sudachi_b_tags
 
 
 class State:

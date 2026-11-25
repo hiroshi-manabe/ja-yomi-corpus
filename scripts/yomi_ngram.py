@@ -7,20 +7,17 @@ import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from yomi_segmentation import MERGE_RULE_VERSION, NUMBER_CHARACTER, checked_units, prepare_units, sudachi_b, sudachi_b_tags, sudachi_versions
+from yomi_segmentation import MERGE_RULE_VERSION, checked_units, guarded_dictionary_span, prepare_units, sudachi_b, sudachi_b_tags, sudachi_versions
 
 ORDER = 6
 TOKEN_FORMAT = "hex-code-point/hex-utf8-unit/decimal-index-v1"
 DICTIONARY_POLICIES = ("native-unk", "length", "pos-length", "fragment-repair", "guarded-fragments")
 DICTIONARY_MAX_LENGTH = 12
-LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
-KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 
 
 def unit_tokens(unit):
@@ -213,21 +210,6 @@ def dictionary_pos_bonus(tags):
         ("名詞", "普通名詞"): 0.15,
     }
     return max(bonuses.get(tag[:2], -0.65) for tag in tags)
-
-
-def guarded_dictionary_span(text, start, end, tags):
-    if not any(tag[:2] in {("名詞", "普通名詞"), ("名詞", "固有名詞")} for tag in tags):
-        return False
-    if any(char.isdecimal() for char in text[start:end]):
-        return False
-    if start and text[start] in "年月日時分秒週" and NUMBER_CHARACTER.fullmatch(text[start - 1]):
-        return False
-    for pattern in (LATIN_LETTER, KATAKANA_LETTER):
-        if start and pattern.fullmatch(text[start - 1]) and pattern.fullmatch(text[start]):
-            return False
-        if end < len(text) and pattern.fullmatch(text[end - 1]) and pattern.fullmatch(text[end]):
-            return False
-    return True
 
 
 def decode_with_dictionary(text, vocabulary, candidates, lm, state, policy, *, raw=None):

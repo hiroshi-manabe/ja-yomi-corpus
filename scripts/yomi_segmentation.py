@@ -17,6 +17,9 @@ CONTRACTED_AUXILIARIES = {
 DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
 NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
+LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
+KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
+LEXICAL_NOUNS = {("名詞", "普通名詞"), ("名詞", "固有名詞")}
 
 
 def sudachi_b():
@@ -26,25 +29,50 @@ def sudachi_b():
     return lambda text: tokenizer.tokenize(text, SplitMode.B)
 
 
-def sudachi_b_tags():
-    """Return POS tags for exact dictionary entries that stay whole in B mode."""
+def sudachi_b_entries():
+    """Return POS and kana for exact dictionary entries that stay whole in B mode."""
     from sudachipy import Dictionary, SplitMode
     from bccwj_ruby import width_key
 
     dictionary = Dictionary(dict="core")
 
     @lru_cache(maxsize=131072)
-    def tags(surface):
-        return tuple(sorted({entry.part_of_speech()
+    def entries(surface):
+        return tuple(sorted({(entry.part_of_speech(), entry.reading_form())
                              for key in {surface, width_key(surface)} for entry in dictionary.lookup(key)
                              if not entry.split(SplitMode.B)}))
+
+    return entries
+
+
+def sudachi_b_tags():
+    lookup = sudachi_b_entries()
+
+    @lru_cache(maxsize=131072)
+    def tags(surface):
+        return tuple(sorted({pos for pos, _ in lookup(surface)}))
 
     return tags
 
 
+def guarded_dictionary_span(text, start, end, tags):
+    if not any(tag[:2] in LEXICAL_NOUNS for tag in tags):
+        return False
+    if any(char.isdecimal() for char in text[start:end]):
+        return False
+    if start and text[start] in "年月日時分秒週" and NUMBER_CHARACTER.fullmatch(text[start - 1]):
+        return False
+    for pattern in (LATIN_LETTER, KATAKANA_LETTER):
+        if start and pattern.fullmatch(text[start - 1]) and pattern.fullmatch(text[start]):
+            return False
+        if end < len(text) and pattern.fullmatch(text[end - 1]) and pattern.fullmatch(text[end]):
+            return False
+    return True
+
+
 def sudachi_b_lexicon():
-    tags = sudachi_b_tags()
-    return lambda surface: bool(tags(surface))
+    lookup = sudachi_b_entries()
+    return lambda surface: bool(lookup(surface))
 
 
 def sudachi_versions():
