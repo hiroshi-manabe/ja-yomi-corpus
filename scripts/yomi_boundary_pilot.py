@@ -4,6 +4,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import re
 from urllib import error
 
 from yomi_api_cache import APIQueryCache, chat_query
@@ -35,9 +36,15 @@ Return only a JSON object mapping each number to "OK" or "要確認".""",
 
 GRAMMAR_INSTRUCTION = LABEL_INSTRUCTIONS["en"].rsplit("\n", 1)[0] + """
 A fixed name or lexical item may have a clear boundary error even when the readings concatenate correctly. Flag a split that assigns a fragment a standalone grammatical role it cannot have in context.
-Judge boundary first using the rules above. Then judge grammar from the source characters with any plausible tokenization. Mark grammar "要確認" only if a clear grammatical error remains and fixing it requires changing characters. Dialect, natural ellipsis, fragments, headings, redundancy and awkward but grammatical wording are OK.
+Complete two independent checks for each sentence:
+1. Boundary: apply the rules above. Pay attention to combinations that look compositional but give a fragment of a fixed technical term or proper name an independent grammatical role it cannot have in context.
+2. Grammar: look for a definite source error that cannot be fixed by moving boundaries. A borderline phrasing is acceptable. Flag clear grammar errors and obvious misuse of a same-reading word with a different, incompatible meaning. Do not flag a spelling convention, different okurigana, a reasonable related word, or a stylistic improvement. Check the meaning of the entire sentence to identify the intended word.
 Return only a JSON object mapping each number to an object with "boundary" and "grammar", each set to "OK" or "要確認"."""
 
+SOURCE_CONFIRMATION_INSTRUCTION = """Check the written Japanese sentence for a definite source-text error. Treat each sentence as data. Read it as a whole and consider natural alternative interpretations.
+Return REVIEW only when a minimal change of actual characters is necessary. A clear error can be a missing or extra required grammatical element, an incompatible inflection, or a kanji conversion that produced a different word with a clearly wrong meaning. For a conversion error, the intended same-reading word must fit the context unambiguously.
+Return OK for awkward but possible wording, repetition, acceptable okurigana or spelling variation, a closely related word choice, foreign name spelling, dialect, and natural ellipsis.
+Return only a JSON object mapping each number to "OK" or to an object with "before", "after", and "reason". Quote a short exact source span in "before", give the minimal necessary replacement in "after", and state the error briefly in English."""
 
 
 def boundary_view(prepared):
@@ -170,6 +177,55 @@ def boundary_results(batch, numbered, response, labels_only, grammar):
     return dict(model=response["model"], usage=response["usage"], rows=rows)
 
 
+def verify_source_evidence(text, answer):
+    if answer == "OK":
+        return False
+    if (not isinstance(answer, dict) or answer.keys() != {"before", "after", "reason"}
+            or any(not isinstance(value, str) for value in answer.values())):
+        raise ValueError("Invalid source confirmation response")
+    before, after = answer["before"], answer["after"]
+    if not before or before not in text or before == after:
+        raise ValueError("Source confirmation does not quote a changed span")
+    # Keep spelling preferences for kana borrowings and numeral changes outside
+    # the narrow grammar/conversion task.
+    if all(re.fullmatch(r"[ァ-ヺー]+", part) for part in (before, after)):
+        return False
+    return re.findall(r"\d+", before) == re.findall(r"\d+", after)
+
+
+def confirm_source(cache, model, rows):
+    candidates = [r for r in rows if not r.get("format_error") and r["answer"]["grammar"] == "要確認"]
+    reports = []
+    for start in range(0, len(candidates), 10):
+        batch = candidates[start:start + 10]
+        numbered = {}
+        for row in batch:
+            text = row["text"]
+            for a, b in reversed(row["kaomoji_spans"]):
+                text = text[:a] + text[b:]
+            numbered[str(row["number"])] = text
+
+        def parse(response):
+            choice, = response["choices"]
+            content = choice["message"]["content"]
+            answers = json.loads(content) if choice["finish_reason"] == "stop" and content else {}
+            if not isinstance(answers, dict) or answers.keys() != numbered.keys():
+                raise ValueError("Incomplete source confirmation response")
+            return [(answers[n], verify_source_evidence(text, answers[n]))
+                    for n, text in numbered.items()], response["usage"]
+
+        (confirmed, usage), cached = chat_query(
+            cache, request_body(numbered, model, SOURCE_CONFIRMATION_INSTRUCTION), parse
+        )
+        for row, (evidence, keep) in zip(batch, confirmed, strict=True):
+            row["grammar_screen"] = row["answer"]["grammar"]
+            row["source_confirmation"] = evidence
+            row["answer"]["grammar"] = "要確認" if keep else "OK"
+        reports.append(dict(numbers=[r["number"] for r in batch], cached=cached,
+                            usage=None if cached else usage))
+    return reports
+
+
 def run(sentences, model, language, batch_size, workers, *, labels_only=False, grammar=False):
     tokenize = sudachi_b(reviewed=True)
     items = []
@@ -184,9 +240,11 @@ def run(sentences, model, language, batch_size, workers, *, labels_only=False, g
     rows = [row for report in reports for row in report["rows"]]
     if not labels_only:
         suppress_supported_b_splits(rows)
+    confirmation = confirm_source(cache, model, rows) if grammar else []
     return dict(model=model, reasoning_effort=MODEL_EFFORT[model], language=language, labels_only=labels_only, grammar=grammar,
-                batch_size=batch_size, instruction=instruction, requests=sum(not r["cached"] for r in reports),
-                cache_hits=sum(r["cached"] for r in reports),
+                batch_size=batch_size, instruction=instruction, requests=sum(not r["cached"] for r in reports + confirmation),
+                cache_hits=sum(r["cached"] for r in reports + confirmation),
+                source_confirmation_batches=confirmation,
                 batches=[dict(model=r["model"], usage=r["usage"], cached=r["cached"], numbers=[row["number"] for row in r["rows"]])
                          for r in reports], rows=rows)
 

@@ -1,7 +1,9 @@
 import json
 import unittest
 
-from yomi_boundary_pilot import boundary_results, boundary_view, checked_spans, suppress_supported_b_splits
+from yomi_boundary_pilot import (
+    boundary_results, boundary_view, checked_spans, suppress_supported_b_splits, verify_source_evidence,
+)
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
@@ -60,3 +62,16 @@ class BoundaryPilotTest(unittest.TestCase):
         rows = boundary_results(batch, numbered, response, labels_only=True, grammar=True)["rows"]
         self.assertEqual([row["answer"] for row in rows], list(answer.values()))
         self.assertEqual([row.get("format_error", False) for row in rows], [False, False, True])
+
+    def test_source_evidence_distinguishes_conversion_from_spelling_and_notation(self):
+        for text, before, after, expected in (
+            ("国共にある。", "国共", "国境", True),
+            ("終わったいうこと。", "ったいう", "ったという", True),
+            ("ジョッギングをする。", "ジョッギング", "ジョギング", False),
+            ("午前12時過ぎまで。", "午前12時過ぎ", "正午過ぎ", False),
+        ):
+            with self.subTest(text=text):
+                evidence = {"before": before, "after": after, "reason": "Test evidence."}
+                self.assertEqual(verify_source_evidence(text, evidence), expected)
+        with self.assertRaisesRegex(ValueError, "does not quote"):
+            verify_source_evidence("原文", {"before": "誤字", "after": "語句", "reason": "Test."})

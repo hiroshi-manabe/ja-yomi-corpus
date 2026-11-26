@@ -76,3 +76,12 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(row["units"][0], (0, 3, "三日月"))
         self.assertNotIn("applied", row["rounds"][-1])
         self.assertEqual(ask.call_count, 3)
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.ask")
+    def test_source_defects_are_routed_before_boundary_repairs(self, ask, _):
+        receipt = {"rows": [{"number": 95, "answer": {"boundary": "要確認", "grammar": "要確認"}}]}
+        result = run(receipt)
+        self.assertEqual(result["source_review"], [95])
+        self.assertEqual(result["rows"], [])
+        ask.assert_not_called()

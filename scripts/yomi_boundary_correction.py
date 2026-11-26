@@ -121,14 +121,19 @@ def run(screening, intake=None):
     dictionary = annotation_dictionary()
     tokenizer = dictionary.create()
     cache = APIQueryCache()
-    states, excluded, calls = [], [], []
+    states, excluded, source_review, calls = [], [], [], []
     combined_screening = screening.get("grammar", False)
     rescreen_instruction = GRAMMAR_INSTRUCTION if combined_screening else LABEL_INSTRUCTIONS["en"]
     for row in screening["rows"]:
         answer = row["answer"]
+        if row.get("format_error"):
+            continue
         if isinstance(answer, dict):
+            if answer.get("grammar") == "要確認":
+                source_review.append(row["number"])
+                continue
             answer = answer.get("boundary")
-        if answer != "要確認" or row.get("format_error"):
+        if answer != "要確認":
             continue
         number, text = row["number"], row["text"]
         if number in intake_rows:
@@ -208,7 +213,7 @@ def run(screening, intake=None):
         del state["seen"], state["raw"]
         rows.append(dict(**state, text=prepared["text"], units=prepared["units"]))
     return dict(model=MODEL, instruction=INSTRUCTION, max_rounds=MAX_ROUNDS,
-                intake_skips=excluded, calls=calls, rows=rows)
+                intake_skips=excluded, source_review=source_review, calls=calls, rows=rows)
 
 
 def main():
