@@ -1,6 +1,7 @@
+import json
 import unittest
 
-from yomi_boundary_pilot import boundary_view, checked_spans, suppress_supported_b_splits
+from yomi_boundary_pilot import boundary_results, boundary_view, checked_spans, suppress_supported_b_splits
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
@@ -43,3 +44,19 @@ class BoundaryPilotTest(unittest.TestCase):
                 key = "suppressed_dictionary_splits" if suppressed else "flags"
                 self.assertEqual([f["quote"] for f in row[key]], [quote])
                 self.assertEqual(bool(row["flags"]), not suppressed)
+
+    def test_grammar_labels_stay_independent_of_boundary_labels(self):
+        numbered = {"1": "資料 を を 置いた", "2": "三 日 月", "3": "例"}
+        answer = {
+            "1": {"boundary": "OK", "grammar": "要確認"},
+            "2": {"boundary": "要確認", "grammar": "OK"},
+            "3": {"boundary": "OK"},
+        }
+        batch = [(int(number), {"text": view, "kaomoji_spans": []}, view, [])
+                 for number, view in numbered.items()]
+        response = {"model": "test", "usage": {}, "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(answer)}}
+        ]}
+        rows = boundary_results(batch, numbered, response, labels_only=True, grammar=True)["rows"]
+        self.assertEqual([row["answer"] for row in rows], list(answer.values()))
+        self.assertEqual([row.get("format_error", False) for row in rows], [False, False, True])

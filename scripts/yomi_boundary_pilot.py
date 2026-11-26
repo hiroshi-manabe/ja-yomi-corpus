@@ -33,6 +33,13 @@ Keep "OK" for compounds split at valid component boundaries when their parts pre
 Return only a JSON object mapping each number to "OK" or "要確認".""",
 }
 
+GRAMMAR_INSTRUCTION = LABEL_INSTRUCTIONS["en"].rsplit("\n", 1)[0] + """
+A fixed name or lexical item may have a clear boundary error even when the readings concatenate correctly. Flag a split that assigns a fragment a standalone grammatical role it cannot have in context.
+Judge boundary first using the rules above. Then judge grammar from the source characters with any plausible tokenization. Mark grammar "要確認" only if a clear grammatical error remains and fixing it requires changing characters. Dialect, natural ellipsis, fragments, headings, redundancy and awkward but grammatical wording are OK.
+Return only a JSON object mapping each number to an object with "boundary" and "grammar", each set to "OK" or "要確認"."""
+
+
+
 def boundary_view(prepared):
     """Omit kaomoji from the request and keep a local barrier at each omitted span."""
     faces = set(map(tuple, prepared["kaomoji_spans"]))
@@ -117,12 +124,12 @@ def request_body(numbered, model, instruction):
                           {"role": "user", "content": json.dumps(numbered, ensure_ascii=False)}])
 
 
-def review_batch(batch, model, instruction, cache, labels_only):
+def review_batch(batch, model, instruction, cache, labels_only, grammar):
     numbered = {str(i): view for i, _, view, _ in batch}
     body = request_body(numbered, model, instruction)
 
     def parse(response):
-        return boundary_results(batch, numbered, response, labels_only)
+        return boundary_results(batch, numbered, response, labels_only, grammar)
 
     try:
         result, cached = chat_query(cache, body, parse,
@@ -136,7 +143,7 @@ def review_batch(batch, model, instruction, cache, labels_only):
     return result
 
 
-def boundary_results(batch, numbered, response, labels_only):
+def boundary_results(batch, numbered, response, labels_only, grammar):
     choice, = response["choices"]
     content = choice["message"]["content"]
     answers = json.loads(content) if choice["finish_reason"] == "stop" and content else {}
@@ -147,7 +154,11 @@ def boundary_results(batch, numbered, response, labels_only):
         answer = answers[str(i)]
         result = dict(number=i, text=row["text"], api_view=view, kaomoji_spans=row["kaomoji_spans"],
                       answer=answer)
-        if labels_only:
+        if grammar:
+            if (not isinstance(answer, dict) or answer.keys() != {"boundary", "grammar"}
+                    or any(value not in ("OK", "要確認") for value in answer.values())):
+                result["format_error"] = True
+        elif labels_only:
             if answer not in ("OK", "要確認"):
                 result["format_error"] = True
         else:
@@ -159,21 +170,21 @@ def boundary_results(batch, numbered, response, labels_only):
     return dict(model=response["model"], usage=response["usage"], rows=rows)
 
 
-def run(sentences, model, language, batch_size, workers, *, labels_only=False):
+def run(sentences, model, language, batch_size, workers, *, labels_only=False, grammar=False):
     tokenize = sudachi_b(reviewed=True)
     items = []
     for i, text in enumerate(sentences, 1):
         row = prepare_annotation(text, tokenize)
         items.append((i, row, *boundary_view(row)))
     batches = [items[i:i + batch_size] for i in range(0, len(items), batch_size)]
-    instruction = (LABEL_INSTRUCTIONS if labels_only else INSTRUCTIONS)[language]
+    instruction = GRAMMAR_INSTRUCTION if grammar else (LABEL_INSTRUCTIONS if labels_only else INSTRUCTIONS)[language]
     cache = APIQueryCache()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        reports = list(pool.map(lambda batch: review_batch(batch, model, instruction, cache, labels_only), batches))
+        reports = list(pool.map(lambda batch: review_batch(batch, model, instruction, cache, labels_only, grammar), batches))
     rows = [row for report in reports for row in report["rows"]]
     if not labels_only:
         suppress_supported_b_splits(rows)
-    return dict(model=model, reasoning_effort=MODEL_EFFORT[model], language=language, labels_only=labels_only,
+    return dict(model=model, reasoning_effort=MODEL_EFFORT[model], language=language, labels_only=labels_only, grammar=grammar,
                 batch_size=batch_size, instruction=instruction, requests=sum(not r["cached"] for r in reports),
                 cache_hits=sum(r["cached"] for r in reports),
                 batches=[dict(model=r["model"], usage=r["usage"], cached=r["cached"], numbers=[row["number"] for row in r["rows"]])
@@ -189,13 +200,17 @@ def main():
     parser.add_argument("--batch-size", type=int, choices=(1, 10, 20), default=10)
     parser.add_argument("--workers", type=int, default=8, choices=range(1, 17), metavar="1-16")
     parser.add_argument("--labels-only", action="store_true", help="Return only OK or 要確認")
+    parser.add_argument("--grammar", action="store_true", help="Also flag clear source-grammar errors")
     args = parser.parse_args()
+    if args.grammar and (not args.labels_only or args.language != "en"):
+        parser.error("--grammar requires --language en --labels-only")
     sentences = args.sentences.read_text(encoding="utf-8").splitlines()
     if len(sentences) not in (10, 100) or any(not sentence.strip() for sentence in sentences):
         parser.error("The pilot takes 10 or 100 nonblank sentences")
     if args.output.exists():
         parser.error("Output already exists")
-    result = run(sentences, args.model, args.language, args.batch_size, args.workers, labels_only=args.labels_only)
+    result = run(sentences, args.model, args.language, args.batch_size, args.workers,
+                 labels_only=args.labels_only, grammar=args.grammar)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2)
         stream.write("\n")

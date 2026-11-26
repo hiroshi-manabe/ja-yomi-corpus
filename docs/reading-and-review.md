@@ -137,6 +137,12 @@ For the sentence-level screening pilot, add `--labels-only` to the command. GPT-
 
 With `--language en`, the label prompt frames the task as morphological segmentation and permits valid component boundaries that preserve meaning and reading. It asks the model to retain flags for fixed proper names split into unrelated words. The prompt names no individual words. On the same first 100 sentences at ten per request, the English morphology prompt returned `OK` for both `置き 土産` and `露天 風呂`, and it marked all eight sentences with adjudicated errors plus two extra sentences for review. The Japanese baseline marked those eight and seven extra sentences. The English wording was tuned on this sample.
 
+### Combined boundary and grammar screening
+
+Add `--grammar` to the English `--labels-only` command to receive separate `boundary` and `grammar` labels. The grammar decision considers the source characters under any plausible tokenization. It flags clear grammar errors that require a source-text edit and allows dialect, ellipsis, headings, and awkward grammatical wording.
+
+On the first 100 sentences, a fresh boundary-only run caught seven of eight adjudicated boundary-error sentences and returned five extra flags. A simple combined prompt caught six and returned one extra flag. The revised prompt caught all eight and returned three extra flags. It flagged the missing `と` in `去ってしまったいうこと` under grammar only. It left the awkward wording in sentence 22 unflagged. On ten hand-picked controls, the revised prompt flagged three clear grammar errors and two independent boundary errors. The revised wording was chosen on the first-100 sample. Evaluation on other documents is still pending.
+
 ## N-gram corpus and decoding
 
 Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
