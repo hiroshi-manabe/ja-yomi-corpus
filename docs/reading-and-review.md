@@ -1,5 +1,11 @@
 # Reading annotation and review
 
+## Initial annotation workflow
+
+Start with Sudachi B and the existing inflection and numeric rules. Have the API review and correct the boundaries, then request readings against the corrected spans. Keep the raw B spans, the prepared spans, the reviewed boundaries and the assigned readings so boundary errors can be traced before they carry over into ruby.
+
+Keep the N-gram and dictionary-join trials available for research. Revisit the N-gram after the corpus has accumulated more corrected boundaries and readings.
+
 ## Sensitive disclosures at annotation time
 
 The frozen selection is a private set of candidates awaiting annotation. The model assesses the target sentence and may consult its neighbors to resolve names, pronouns and attribution. Use `keep` for a suitable sentence, `exclude` for a disclosure of sensitive information about an identifiable non-public person, and `review` when any part of that judgment is uncertain. A human can confirm or override a model decision. A general explanation of 容疑 or 退院 can receive readings. A passage using the same word to disclose a specific private person's history calls for an assessment of what that sentence actually says.
