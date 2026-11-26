@@ -27,6 +27,15 @@ python3 scripts/annotation_privacy.py < private-reading-decisions.jsonl > privat
 
 The first command prints the Japanese instruction for the reading model. The second applies supplied decisions locally. A confirmed exclusion drops the original, readings and identifying context from the annotation corpus. Use the opaque exclusion key when rebuilding working copies or exports. Apply the decision to any separately distributed context that would reproduce the disclosure. Annotation Skip is a different outcome and retains the original sentence with its skip reason. Reading-model calls, the review interface and persistent storage are later parts of the annotation workflow.
 
+### Automatic annotation skips
+
+Assess whether a sentence is suitable for reading annotation separately from its segmentation. An annotation skip keeps the original sentence and a reason. The first candidates for automatic skips are:
+
+- **Foreign text embedded in Japanese.** Skip a sentence containing a Latin-script sequence that lacks an established Japanese reading in context, such as the foreign name in `JST 1のSt’Peterです。`. Established uses such as `それはOKです` and `B to B` remain eligible.
+- **A clear defect in the source text.** Skip a sentence that would require adding, deleting, or changing characters to resolve a clear grammatical error, such as the missing `と` in `去ってしまったいうこと`. Allow dialect, conversational omission, and grammatical fragments when the reading is clear. Leave uncertain cases eligible for review.
+
+For a pilot, test local evidence for foreign spans and use sentence context for ambiguous script use and grammar. Validate each reason against examples that should remain eligible before letting it trigger an automatic skip.
+
 ## Morphemes and ruby
 
 Store accepted readings and ruby readings in katakana. Convert ruby to hiragana for display. Meaningful Latin text can carry ruby, as in Ａ（えー）子（こ）. When a checked source reading conflicts with the written kana, preserve the written surface and store the corrected reading separately from the original source evidence.
