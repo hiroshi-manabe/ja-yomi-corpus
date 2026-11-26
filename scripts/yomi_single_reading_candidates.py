@@ -7,6 +7,7 @@ import gzip
 from itertools import islice, product
 import json
 from pathlib import Path
+import re
 
 from sudachipy import SplitMode
 
@@ -18,6 +19,9 @@ from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_segmentation import ANNOTATION_POSTPROCESS_VERSION, prepare_annotation, sudachi_versions
 
 MAX_READINGS = 16
+KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
+KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
+KANJI_NUMERAL_SEQUENCE = re.compile(f"[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]+")
 
 
 def records(path):
@@ -48,6 +52,17 @@ def component_candidates(lookup, part):
 def merged_readings(lookup, layout):
     parts = [component_candidates(lookup, item) for item in layout]
     return {"".join(readings) for readings in islice(product(*parts), MAX_READINGS)}
+
+
+def shortcut_exclusion(surface):
+    for match in KANJI_NUMERAL_SEQUENCE.finditer(surface):
+        sequence = match[0]
+        if len(sequence) >= 2 and all(char in KANJI_DIGITS for char in sequence):
+            return "kanji_digit_sequence"
+    if any(char == "〆" or not (KANJI.fullmatch(char) or KANA.fullmatch(char) or char in "ゝゞヽヾ〻")
+           for char in surface):
+        return "non_kanji_or_kana"
+    return None
 
 
 def benchmark_readings(source, eligible):
@@ -135,7 +150,11 @@ def measure(source, benchmark, minimum, min_documents):
                     merged_occurrences=merges[surface], dictionary=sorted(direct),
                     from_merge=sorted(merge_values), from_raw_tokens=sorted(observed[surface]),
                     numeric_policy=list(numeric), bccwj=dict(bccwj[surface]), readings=sorted(readings))
-        if len(readings) == 1 and not incomplete and (direct or merge_values or numeric):
+        reason = shortcut_exclusion(surface)
+        if reason:
+            item["reason"] = reason
+            excluded.append(item)
+        elif len(readings) == 1 and not incomplete and (direct or merge_values or numeric):
             rows.append(item)
         else:
             item["reason"] = ("multiple_readings" if len(readings) > 1 else

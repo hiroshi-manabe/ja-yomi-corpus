@@ -4,7 +4,7 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import katakana
 from yomi_lexicon import annotation_dictionary
-from yomi_single_reading_candidates import component, component_candidates, merged_readings
+from yomi_single_reading_candidates import component, component_candidates, merged_readings, shortcut_exclusion
 
 
 class SingleReadingCandidateTest(unittest.TestCase):
@@ -33,3 +33,18 @@ class SingleReadingCandidateTest(unittest.TestCase):
     def test_a_kanji_token_without_reading_evidence_stays_unresolved(self):
         part = ("未知", ("名詞", "普通名詞"), "*", "")
         self.assertFalse(component_candidates(lambda _: (), part))
+
+    def test_shortcut_excludes_digit_by_digit_kanji_sequences(self):
+        for surface in ("一二三八", "二〇二四年", "二○二四", "二◯二四", "七五三", "加藤一二三", "一二◯"):
+            with self.subTest(surface=surface):
+                self.assertEqual(shortcut_exclusion(surface), "kanji_digit_sequence")
+
+    def test_shortcut_does_not_exclude_unit_bearing_numbers_as_digit_sequences(self):
+        for surface in ("二千二十四", "十二三", "二十", "一人", "〇点", "山々", "持ち上げ", "メーカー"):
+            with self.subTest(surface=surface):
+                self.assertIsNone(shortcut_exclusion(surface))
+
+    def test_shortcut_excludes_other_writing_systems_and_symbols(self):
+        for surface in ("14日", "１人", "i", "α線", "関ジャニ∞", "〆切"):
+            with self.subTest(surface=surface):
+                self.assertEqual(shortcut_exclusion(surface), "non_kanji_or_kana")
