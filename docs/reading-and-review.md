@@ -40,6 +40,15 @@ A 16-sentence GPT-6.2 Sol pilot asked whether every Latin- or Greek-script expre
 
 In the first 100 prepared sentences, nine contained Latin or Greek letters and four were acceptable annotation skips under the English intake prompt. A niche service name such as `Lobi` or a Latin-script word in a recurring event title such as `臨床内分泌代謝Update` can be skipped even when the spelling has an official Japanese reading or documented local use. Retaining these names is optional for this corpus. Common abbreviations and standard units such as `OJT`, `LCC`, and `km` stayed eligible.
 
+The [alphabet intake command](../scripts/yomi_alphabet_intake.py) exempts standalone Latin and Greek letters, including uses such as `Aさん` and `n個`. It checks a case-sensitive catalogue of SI units and prefixes, along with common non-SI and information units. It folds width for local matching and accepts familiar unit symbols and recognizable measurement notation, including quantities and compound units. A sentence whose alphabetic expressions are all exempt needs no API call. For mixed sentences, the prompt receives the whole sentence for context and a list of only the expressions that need judgment. [BIPM SI Brochure](https://www.bipm.org/en/si-brochure-9) · [NIST conversion tables](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) · [IEC information units](https://webstore.iec.ch/en/publication/87379)
+
+```sh
+umask 077
+python scripts/yomi_alphabet_intake.py sentences.txt local-alphabet-intake.json
+```
+
+Replaying the first 100 sentences sent seven of the nine originally screened sentences to the API. The two sentences containing only `ｍ` or `km` passed the local check. In the focused request, `Update` moved from `NOT_INTEGRATED` to `REVIEW`.
+
 ## Morphemes and ruby
 
 Store accepted readings and ruby readings in katakana. Convert ruby to hiragana for display. Meaningful Latin text can carry ruby, as in Ａ（えー）子（こ）. When a checked source reading conflicts with the written kana, preserve the written surface and store the corrected reading separately from the original source evidence.
