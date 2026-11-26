@@ -89,16 +89,19 @@ The command also accepts one sentence per line on standard input. It returns JSO
 
 ### API boundary audit pilot
 
-The pilot sends the Sudachi-plus-postprocessing units separated by spaces. The prompt asks for `OK` or exact quotes of the smallest spans where the boundary could change the word or its reading. It allows prefixes such as `お 読み` and compounds whose reading is preserved. Each detected kaomoji is replaced in the request by a protected marker such as `《顔文字1》`. The original span stays local and remains a single unit. A flag maps back to source offsets only when the quote matches a unique, contiguous sequence of whole visible units outside the protected spans.
+The pilot sends the Sudachi-plus-postprocessing units separated by spaces. The English and Japanese instructions contain no examples and ask for `OK` or exact quotes of the smallest spans where the boundary could change the word or its reading. The API input omits detected kaomoji completely. The local source retains the original spans, and the validator rejects quotes that cross one. A flag maps to source offsets only when the quote matches a unique, contiguous sequence of whole visible units.
 
 ```sh
 umask 077
-python scripts/yomi_boundary_pilot.py ten-sentences.txt local-boundary-pilot.json
+python scripts/yomi_boundary_pilot.py first-100-sentences.txt local-boundary-pilot.json \
+  --model gpt-6.2-sol --language ja --batch-size 10
 ```
 
-On ten hand-picked sentences, GPT-5.4 returned eight `OK` responses and two flags. `三 日 月` was a useful flag for ミカヅキ. `水戸市 長岡町` was a false positive because the city and town are already separate. The model returned `OK` for the unresolved `解体 工事 業 者` and for optional compound joins such as `線香 花火`. Both kaomoji were masked. The pilot records flags and leaves every source boundary intact.
+In the earlier ten-sentence pilot, GPT-5.4 returned eight `OK` responses and two flags. `三 日 月` was a useful flag for ミカヅキ. `水戸市 長岡町` was a false positive because the city and town are already separate. The model returned `OK` for the unresolved `解体 工事 業 者` and for optional compound joins such as `線香 花火`. Both kaomoji were masked. The pilot records flags and leaves every source boundary intact.
 
 A rerun used the same ten sentences, prompt and masked inputs with `--model gpt-6-sol` and `--model gpt-6.2-sol`. GPT-6 Sol with reasoning set to `none` kept both original flags and added `だっ た`. The postprocessor now merges this past copula before the API step. GPT-6.2 Sol with reasoning set to `low` flagged `三 日 月` and `業 者`, accepted the address split, and also flagged `一 日` and `線香 花火`. Those last two joins preserve the reading in these sentences. GPT-6.2 Sol is the stronger candidate for the next trial on this small draw. The pilot results give no population error-rate estimate.
+
+The first 100 prepared FineWeb2 sentences came from four documents. GPT-6.2 Sol with low reasoning reviewed the same inputs with each instruction language and batch size. A manual pass identified eight substantive spans in seven sentences. All six configurations flagged `内 分泌` in the sentence where it occurs twice, and the validator could resolve neither offset. English with one sentence per request also missed `国共` in its context as `国｜共に`. Japanese with ten sentences per request had five extra flags, the fewest of the six configurations, at about $0.0204 per 100 sentences in this run. At twenty per request it had eight extra flags and saved about $0.0020 at standard uncached rates. One initial Japanese batch-size-20 attempt failed on an invalid response value. The retained rerun benefited from prompt caching. There were no detected kaomoji in this draw, so omission and quote validation across an omitted span were tested locally.
 
 ## N-gram corpus and decoding
 
