@@ -1,3 +1,5 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -33,3 +35,32 @@ class AlphabetIntakeTest(unittest.TestCase):
         self.assertEqual(result["asked"], 0)
         self.assertEqual(result["requests"], 0)
         urlopen.assert_not_called()
+
+
+    @patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"})
+    @patch("yomi_alphabet_intake.request_judgments")
+    def test_skip_policy_and_cache_reuse(self, request_judgments):
+        sentences = ["Lobiに入った。", "JALに乗った。", "別の文のLobi。", "Lobiに入った。", "Aさんです。"]
+        request_judgments.return_value = [
+            ("REVIEW", "The use is ambiguous."),
+            ("INTEGRATED", "A conventional name."),
+            ("NOT_INTEGRATED", "A string used as a name."),
+        ], {"prompt_tokens": 5}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "intake.sqlite3"
+            first = screen(sentences, cache_path=path)
+            self.assertEqual(first["asked"], 3)
+            self.assertEqual(first["cache_hits"], 0)
+            self.assertEqual([row["skip"] for row in first["rows"]], [True, False, True, True, False])
+            self.assertEqual(first["rows"][0]["label"], "REVIEW")
+            self.assertEqual(first["rows"][3]["reason"], first["rows"][0]["reason"])
+            second = screen(list(reversed(sentences)), cache_path=path)
+            self.assertEqual((second["asked"], second["cache_hits"], second["requests"]), (0, 4, 0))
+            self.assertTrue(all(row.get("from_cache") for row in second["rows"] if row["targets"]))
+            request_judgments.assert_called_once()
+
+            with patch("yomi_alphabet_intake.INSTRUCTION", "A revised instruction."):
+                request_judgments.return_value = [("INTEGRATED", "A conventional name.")], {}
+                changed_prompt = screen(sentences[:1], cache_path=path)
+            self.assertEqual(changed_prompt["asked"], 1)
+            self.assertFalse(changed_prompt["rows"][0]["skip"])

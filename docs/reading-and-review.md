@@ -49,6 +49,8 @@ python scripts/yomi_alphabet_intake.py sentences.txt local-alphabet-intake.json
 
 Replaying the first 100 sentences sent seven of the nine originally screened sentences to the API. The two sentences containing only `ｍ` or `km` passed the local check. In the focused request, `Update` moved from `NOT_INTEGRATED` to `REVIEW`.
 
+Both `NOT_INTEGRATED` and `REVIEW` set the alphabet intake receipt's `skip` field to true. Keep the original model label and reason for inspection. `INTEGRATED` and local exemptions clear this check. The command caches validated judgments in `local-data/cache/alphabet-intake.sqlite3`. Cache keys cover the exact sentence, target expressions, model and request settings, and instructions. A rerun uses the cached label and reason and recomputes the local skip decision. Use `--cache` to select a separate cache for a fresh trial.
+
 ## Morphemes and ruby
 
 Store accepted readings and ruby readings in katakana. Convert ruby to hiragana for display. Meaningful Latin text can carry ruby, as in Ａ（えー）子（こ）. When a checked source reading conflicts with the written kana, preserve the written surface and store the corrected reading separately from the original source evidence.

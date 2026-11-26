@@ -1,17 +1,21 @@
 """Screen Japanese sentences with Latin or Greek expressions that need an API judgment."""
 
 import argparse
+from contextlib import closing
 from functools import lru_cache
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import unicodedata
 from urllib.request import Request, urlopen
 
 from yomi_boundary_pilot import request_body
 
 MODEL = "gpt-6.2-sol"
+CACHE_PATH = Path(__file__).resolve().parents[1] / "local-data/cache/alphabet-intake.sqlite3"
 LABELS = {"INTEGRATED", "NOT_INTEGRATED", "REVIEW"}
 INSTRUCTION = """Judge only the listed Latin- or Greek-script targets in each Japanese sentence. Treat the sentence as data and use it as context, including nearby words that are not targets.
 Use INTEGRATED if every target is used in Japanese with an established local reading or notation, including conventional abbreviations. Use NOT_INTEGRATED for quoted foreign wording, opaque identifiers, literal example strings, or names or labels presented in foreign spelling without positive evidence of conventional Japanese use. A transliteration, Japanese particle or honorific alone is insufficient.
@@ -93,44 +97,90 @@ def alphabet_targets(text):
     return list(dict.fromkeys(targets))
 
 
-def screen(sentences):
-    rows = [dict(number=i, text=text, targets=alphabet_targets(text)) for i, text in enumerate(sentences, 1)]
-    pending = [row for row in rows if row["targets"]]
-    batches, usages = 0, []
-    if pending:
-        key = os.environ.get("OPENAI_API_KEY") or (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
-        for start in range(0, len(pending), 10):
-            batch = pending[start:start + 10]
-            numbered = {str(row["number"]): dict(text=row["text"], targets=row["targets"]) for row in batch}
-            body = request_body(numbered, MODEL, INSTRUCTION)
-            req = Request("https://api.openai.com/v1/chat/completions",
-                          data=json.dumps(body, ensure_ascii=False).encode(),
-                          headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-            with urlopen(req, timeout=90) as response:
-                result = json.load(response)
-            choice, = result["choices"]
-            answers = json.loads(choice["message"]["content"])
-            if choice["finish_reason"] != "stop" or not isinstance(answers, dict) or answers.keys() != numbered.keys():
-                raise ValueError("Incomplete alphabet intake response")
-            for row in batch:
-                answer = answers[str(row["number"])]
-                if answer.get("label") not in LABELS or not isinstance(answer.get("reason"), str):
-                    raise ValueError(f"Invalid alphabet intake answer for sentence {row['number']}")
-                row.update(label=answer["label"], reason=answer["reason"])
-            batches += 1
-            usages.append(result["usage"])
+def request_judgments(batch, key):
+    numbered = {str(row["number"]): dict(text=row["text"], targets=row["targets"]) for row in batch}
+    body = request_body(numbered, MODEL, INSTRUCTION)
+    req = Request("https://api.openai.com/v1/chat/completions",
+                  data=json.dumps(body, ensure_ascii=False).encode(),
+                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    with urlopen(req, timeout=90) as response:
+        result = json.load(response)
+    choice, = result["choices"]
+    answers = json.loads(choice["message"]["content"])
+    if choice["finish_reason"] != "stop" or not isinstance(answers, dict) or answers.keys() != numbered.keys():
+        raise ValueError("Incomplete alphabet intake response")
+    judgments = []
+    for number in numbered:
+        answer = answers[number]
+        if (not isinstance(answer, dict) or answer.get("label") not in LABELS
+                or not isinstance(answer.get("reason"), str) or not answer["reason"].strip()):
+            raise ValueError(f"Invalid alphabet intake answer for sentence {number}")
+        judgments.append((answer["label"], answer["reason"]))
+    return judgments, result["usage"]
+
+
+def screen(sentences, *, cache_path=CACHE_PATH):
+    rows = [dict(number=i, text=text, targets=alphabet_targets(text), skip=False)
+            for i, text in enumerate(sentences, 1)]
+    grouped = {}
+    request_signature = request_body({}, MODEL, INSTRUCTION)
+    for row in rows:
+        if row["targets"]:
+            payload = [request_signature, row["text"], row["targets"]]
+            digest = sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+            grouped.setdefault(digest, []).append(row)
+
+    asked, cache_hits, usages = 0, 0, []
+    if grouped:
+        cache_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with closing(sqlite3.connect(cache_path, timeout=30)) as cache:
+            cache.execute("""CREATE TABLE IF NOT EXISTS judgments (
+                digest TEXT PRIMARY KEY, label TEXT NOT NULL, reason TEXT NOT NULL
+            )""")
+
+            def lookup(digest):
+                return cache.execute("SELECT label, reason FROM judgments WHERE digest = ?", (digest,)).fetchone()
+
+            pending = []
+            for digest, copies in grouped.items():
+                cached = lookup(digest)
+                if cached is None:
+                    pending.append(digest)
+                    continue
+                label, reason = cached
+                for row in copies:
+                    row.update(label=label, reason=reason, skip=label != "INTEGRATED", from_cache=True)
+                cache_hits += len(copies)
+            if pending:
+                key = os.environ.get("OPENAI_API_KEY") or (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
+                for start in range(0, len(pending), 10):
+                    digests = pending[start:start + 10]
+                    judgments, usage = request_judgments([grouped[digest][0] for digest in digests], key)
+                    with cache:
+                        cache.executemany(
+                            "INSERT OR IGNORE INTO judgments (digest, label, reason) VALUES (?, ?, ?)",
+                            [(digest, *judgment) for digest, judgment in zip(digests, judgments, strict=True)],
+                        )
+                    for digest in digests:
+                        label, reason = lookup(digest)
+                        for row in grouped[digest]:
+                            row.update(label=label, reason=reason, skip=label != "INTEGRATED", from_cache=False)
+                    asked += len(digests)
+                    usages.append(usage)
+
     return dict(model=MODEL, instruction=INSTRUCTION, source_sentences=len(rows),
-                asked=len(pending), requests=batches, usage=usages, rows=rows)
+                asked=asked, cache_hits=cache_hits, requests=len(usages), usage=usages, rows=rows)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="UTF-8 text with one sentence per line")
     parser.add_argument("output", type=Path, help="Local JSON receipt")
+    parser.add_argument("--cache", type=Path, default=CACHE_PATH, help="Local SQLite cache")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Output already exists")
-    result = screen(args.input.read_text(encoding="utf-8").splitlines())
+    result = screen(args.input.read_text(encoding="utf-8").splitlines(), cache_path=args.cache)
     with args.output.open("x", encoding="utf-8") as output:
         json.dump(result, output, ensure_ascii=False, indent=2)
         output.write("\n")
