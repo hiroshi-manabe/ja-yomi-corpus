@@ -3,7 +3,7 @@
 import argparse
 import csv
 from functools import lru_cache
-from hashlib import sha256
+from hashlib import file_digest, sha256
 from importlib.metadata import version
 from importlib.resources import files
 import json
@@ -35,7 +35,10 @@ def build_annotation_dictionary(directory=GENERATED):
 
     revision = sha256(REVIEWED.read_bytes()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
-    destination = directory / f"sudachi-{release}-{revision[:16]}"
+    # A source rebuild can change the native dictionary builder at the same version.
+    with Path(sudachipy.__file__).open("rb") as extension:
+        build = file_digest(extension, "sha256").hexdigest()
+    destination = directory / f"sudachi-{release}-{revision[:16]}-{build[:16]}"
     compiled = destination / "user.dic"
     if compiled.is_file():
         return compiled

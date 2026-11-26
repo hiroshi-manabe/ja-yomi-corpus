@@ -199,7 +199,7 @@ The trial reports candidate shifts and evidence for review.
 
 ### Maintaining Sudachi and ruby together
 
-`lexicon/reviewed.json` is the versioned source for reviewed full readings, disallowed alternatives, and confirmed ruby spans. It also supplies the entries for the annotation Sudachi user dictionary. The builder generates native `user.csv` and compiles it against installed SudachiDict-core into `user.dic`. Annotation opens this overlay over the pinned core. Candidate lookup applies the reviewed reading replacements to both core and user entries. A change to the text source or installed dictionary version selects a new build. [Sudachi user dictionary format](https://github.com/WorksApplications/Sudachi/blob/develop/docs/user_dict_v0.md)
+`lexicon/reviewed.json` is the versioned source for reviewed full readings, disallowed alternatives, and confirmed ruby spans. It also supplies the entries for the annotation Sudachi user dictionary. The builder generates native `user.csv` and compiles it against installed SudachiDict-core into `user.dic`. Annotation opens this overlay over the pinned core. Candidate lookup applies the reviewed reading replacements to both core and user entries. A change to the text source, installed dictionary version, or native SudachiPy build selects a new compiled dictionary. [Sudachi user dictionary format](https://github.com/WorksApplications/Sudachi/blob/develop/docs/user_dict_v0.md)
 
 ```sh
 python scripts/yomi_lexicon.py
@@ -211,6 +211,33 @@ The second command maintains `local-data/lexicon/ruby.jsonl` from Sudachi readin
 For `四ツ谷` and `四ッ谷`, put `ヨ` on `四` and `ヤ` on `谷`, with the written kana visible. For the place name `八ッ場` or `八ツ場` read `ヤンバ`, put the reading over the whole span because the written kana is part of the irregular name. Store the corrected readings `メイセリフ` for `名セリフ` and `アルイハ` for `或いは`. The distinct spelling `名ゼリフ` keeps `メイゼリフ`.
 
 The annotation dictionary also tunes the word costs of existing B entries for `自転車`, `椎間板`, `業者`, and `市長`. Companion adjustments keep `副市長` and `市長選` whole. Entries retain the core part of speech, connection IDs, readings, and registered A splits. On two local FineWeb2 draws totaling 40,000 sentences, 16 lexical spans improved across 14 sentences, with no other changes to the B tokenization or readings in that replay. Checks also preserved address splits such as `水戸市｜長岡町` and compound splits such as `販売業｜者`. The API boundary review handles residual context-dependent cases.
+
+### Building SudachiPy from the local source
+
+The project uses the Apache-2.0 Rust Sudachi engine and its Python bindings. The editable checkout lives at `local-data/vendor/sudachi.rs` on the `ja-yomi` branch, based on upstream `v0.6.11` (commit `90fd6068`). Make engine or binding patches in that checkout and commit them in its Git repository. Keep project-specific word costs and readings in `lexicon/reviewed.json`. SudachiDict-core remains a separately installed dictionary.
+
+To recreate the initial checkout on another machine, run these commands from the corpus repository root.
+
+```sh
+git clone --branch v0.6.11 --single-branch https://github.com/WorksApplications/sudachi.rs.git local-data/vendor/sudachi.rs
+git -C local-data/vendor/sudachi.rs switch -c ja-yomi
+```
+
+With `cargo` and `rustc` on `PATH`, rebuild the wheel after editing the checkout. On this Mac, the Rust 1.85.1 toolchain installed by `sudachi-lookup` is available in `../sudachi-lookup/.tooling/rustup/toolchains/1.85.1-aarch64-apple-darwin/bin`. The release build below disables stripping because macOS 27 can reject a stripped Rust extension at import time. [Rust issue #157750](https://github.com/rust-lang/rust/issues/157750)
+
+```sh
+CARGO_PROFILE_RELEASE_STRIP=none uv build --wheel \
+  --python local-data/runtime/selection-py311/bin/python \
+  --out-dir local-data/runtime/sudachipy-wheel-native ./local-data/vendor/sudachi.rs/python
+uv pip install --python local-data/runtime/selection-py311/bin/python \
+  --reinstall-package SudachiPy --no-deps \
+  local-data/runtime/sudachipy-wheel-native/sudachipy-0.6.11-cp311-cp311-macosx_11_0_arm64.whl
+local-data/runtime/selection-py311/bin/python scripts/yomi_ngram.py segment '特に放置自転車の問題は深刻だ。'
+```
+
+Use the filename printed by `uv build` if the version, Python ABI, or platform changes.
+
+The annotation user dictionary is compiled automatically for each native SudachiPy build, including rebuilds with the same package version. The source checkout and compiled extension stay local. [Sudachi source](https://github.com/WorksApplications/sudachi.rs/tree/v0.6.11)
 
 
 ### Candidate ranking
