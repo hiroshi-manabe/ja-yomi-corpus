@@ -36,6 +36,8 @@ Assess whether a sentence is suitable for reading annotation separately from its
 
 For a pilot, test local evidence for foreign spans and use sentence context for ambiguous script use and grammar. Validate each reason against examples that should remain eligible before letting it trigger an automatic skip.
 
+A 16-sentence GPT-6.2 Sol pilot asked whether every Latin- or Greek-script expression was conventionally used in Japanese in that context. It kept standard abbreviations, mixed-script terms, established service names and notation, including `B to B`, `YouTube` and `μm`. It referred a whole sentence to annotation Skip when any expression had a clearly foreign or opaque use, even if the sentence also contained an established abbreviation. With the refined instruction, nine cases were eligible and seven were skip candidates. The first prompt needed review for `St’Peter` and treated a password example as integrated. The refined prompt required positive evidence of conventional Japanese use for names and distinguished standard notation from literal strings. These hand-picked cases helped tune the prompt. They give no estimate of the skip rate in the corpus.
+
 ## Morphemes and ruby
 
 Store accepted readings and ruby readings in katakana. Convert ruby to hiragana for display. Meaningful Latin text can carry ruby, as in Ａ（えー）子（こ）. When a checked source reading conflicts with the written kana, preserve the written surface and store the corrected reading separately from the original source evidence.
