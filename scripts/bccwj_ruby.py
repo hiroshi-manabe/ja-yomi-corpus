@@ -13,6 +13,7 @@ import unicodedata
 
 from bccwj_benchmark_alignment import KANJI, KANA
 from sample_bccwj_benchmark import LABELS, PREVIEW_LOCATIONS
+from yomi_lexicon import GENERATED, annotation_dictionary, corrected_reading, reviewed_entries
 
 
 # Exact source spellings and accepted readings checked in the 7,000-sentence draw.
@@ -41,6 +42,14 @@ def width_key(surface):
 
 REVIEWED_BY_WIDTH = {(width_key(surface), kana): spans
                      for (surface, kana), spans in REVIEWED_RUBY.items()}
+REVIEWED_BY_WIDTH.update({(width_key(row["surface"]), row["reading"]): tuple(map(tuple, row["ruby"]))
+                          for row in reviewed_entries() if "ruby" in row})
+RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
+
+
+def reviewed_alignment(surface, reading):
+    key = width_key(surface)
+    return REVIEWED_BY_WIDTH.get((key, reading)) if len(key) == len(surface) else None
 
 
 def katakana(value):
@@ -84,11 +93,21 @@ def pieces(surface):
     return result
 
 
+KANA_ANCHOR_ALTERNATIVES = {"ケ": "[ケヶガカ]", "ヶ": "[ケヶガカ]", "ヵ": "[ヵカ]", "ッ": "[ッツ]"}
+
+
+@lru_cache(maxsize=32768)
+def kana_anchor_pattern(visible):
+    return re.compile("".join(KANA_ANCHOR_ALTERNATIVES.get(c, re.escape(c)) for c in katakana(visible)))
+
+
 @lru_cache(maxsize=32768)
 def alignments(surface, kana):
     """Enumerate kana-anchor placements, with every ruby base owning nonempty kana."""
-    groups = pieces(surface)
     kana = katakana(kana)
+    if reviewed := reviewed_alignment(surface, kana):
+        return (reviewed,)
+    groups = pieces(surface)
     if not groups or not KANA.fullmatch(kana):
         return ()
     found = []
@@ -102,10 +121,9 @@ def alignments(surface, kana):
             return
         kind, a, b, value = groups[group]
         if kind == "anchor":
-            anchor = "".join("[ヵヶケカガ]" if c in "ヵヶケ" else re.escape(c) for c in katakana(value))
-            match = re.match(anchor, kana[position:])
+            match = kana_anchor_pattern(value).match(kana, position)
             if match:
-                visit(group+1, position+match.end(), bases)
+                visit(group+1, match.end(), bases)
             return
         endpoints = (len(kana),) if group == len(groups)-1 else range(position+1, len(kana)+1)
         for stop in endpoints:
@@ -115,14 +133,18 @@ def alignments(surface, kana):
     return tuple(found) if len(found) <= 64 else ()
 
 
+def dictionary_readings(surface, lexicon):
+    readings = {corrected_reading(surface, katakana(entry.reading_form()))
+                for key in {surface, width_key(surface)} for entry in lexicon.lookup(key)}
+    return tuple(sorted(reading for reading in readings if KANA.fullmatch(reading)))
+
+
 def collect_dictionary_evidence(surfaces, lexicon):
     evidence = Counter()
     observed = set()
     for surface in sorted(surfaces):
         key = width_key(surface)
-        # Query both spellings because the binary dictionary can index either one.
-        entries = [entry for written in {surface, key} for entry in lexicon.lookup(written)]
-        for reading in {m.reading_form() for m in entries}:
+        for reading in dictionary_readings(surface, lexicon):
             choices = alignments(surface, reading)
             if len(choices) == 1 and (key, reading) not in observed:
                 observed.add((key, reading))
@@ -131,11 +153,22 @@ def collect_dictionary_evidence(surfaces, lexicon):
     return evidence
 
 
-def project(surface, kana, evidence):
-    key = width_key(surface)
-    reviewed = REVIEWED_BY_WIDTH.get((key, katakana(kana))) if len(key) == len(surface) else None
-    if reviewed:
+def load_ruby_dictionary(path=RUBY_DICTIONARY):
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8") as stream:
+        return {(row["surface"], row["reading"]): tuple(map(tuple, row["ruby"]))
+                for line in stream if (row := json.loads(line))["status"] == "unique"}
+
+
+def project(surface, kana, evidence, *, ruby_dictionary=None):
+    kana = katakana(kana)
+    if reviewed := reviewed_alignment(surface, kana):
         return "visually_reviewed", reviewed
+    if ruby_dictionary is not None and (stored := ruby_dictionary.get((surface, kana))):
+        # A regenerated rule or a newly reviewed spelling can supersede a stale entry.
+        if alignments(surface, kana) == (stored,):
+            return "unique", stored
     choices = alignments(surface, kana)
     if len(choices) == 1:
         return "unique", choices[0]
@@ -268,7 +301,6 @@ def render(text, ruby):
 
 
 def main():
-    from sudachipy import dictionary
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input",type=Path)
     parser.add_argument("output",type=Path)
@@ -281,7 +313,8 @@ def main():
     surfaces = {r["text"][slice(*x["span"])] for r in records for x in r["active_readings"]
                 if x["reading"] and (KANJI.search(r["text"][slice(*x["span"])])
                                      or any(map(latin, r["text"][slice(*x["span"])])))}
-    evidence = collect_dictionary_evidence(surfaces,dictionary.Dictionary(dict="core"))
+    evidence = collect_dictionary_evidence(surfaces, annotation_dictionary())
+    ruby_dictionary = load_ruby_dictionary()
     counts = Counter()
     examples = {}
     review = []
@@ -294,7 +327,11 @@ def main():
             surface = text[a:b]
             counts["context_reading_corrections"] += x.get("adjudication") == "context_reading_audit"
             if x["reading"]:
-                x["reading"] = katakana(x["reading"])
+                original = katakana(x["reading"])
+                x["reading"] = corrected_reading(surface, original)
+                if x["reading"] != original:
+                    x["source_reading_before_kana_correction"] = original
+                    counts["visible_kana_corrections"] += 1
             if surface == "物ほしみ" and x["reading"] == "モノオシミ":
                 x["source_reading_before_kana_correction"] = x["reading"]
                 x["reading"] = "モノホシミ"
@@ -305,7 +342,7 @@ def main():
                 continue
             if not KANJI.search(surface) and any(map(latin, surface)) and not KANA.fullmatch(x["reading"]):
                 continue
-            status, aligned = project(surface,x["reading"],evidence)
+            status, aligned = project(surface, x["reading"], evidence, ruby_dictionary=ruby_dictionary)
             counts[status] += 1
             if not aligned:
                 pending.append({"span": [a,b], "status": status})

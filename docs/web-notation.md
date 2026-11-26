@@ -37,8 +37,8 @@ A local audit looked up the **35,978 distinct prepared surfaces** from the 30,00
 | `う〜ん`, `う～ん`, `うーーーん` | `ウウン`, `ウーン`, `ウーーーン` respectively | The deterministic reading is `ウーン` for all three. The source spellings remain distinct. |
 | `ランウェイ`, `ボーっと` | `ランウエイ`, `ボウット` | The visible-kana rule supplies `ランウェイ` and `ボーット`. |
 | `ヶ月`, `関ヶ原`, `市ケ谷` | `カゲツ`, `セキガハラ`, `イチガヤ` | Counters and place names with `ヶ`, `ヵ`, or certain uses of `ケ` need contextual exceptions. Ordinary `ケ` still follows the visible-kana rule. |
-| `八ッ場`, `四ッ谷` | Exact lookup for `八ッ場` was empty. The `八ツ場` spelling has both `ヤンバ` and `ヤツバ`. `四ッ谷` has `ヨツヤ`. | Store any accepted name exception against the exact source spelling and referent. A small `ッ` in ordinary kana still counts as written. |
-| `名セリフ`, `或いは` | `メイゼリフ`, `アルイワ` | These are candidates for explicit exceptions where the reading changes visible kana. The dictionary entries alone do not override the corpus rule. |
+| `八ッ場`, `四ッ谷` | Exact lookup for `八ッ場` was empty. The `八ツ場` spelling has both `ヤンバ` and `ヤツバ`. `四ッ谷` has `ヨツヤ`. | The annotation dictionary supports `ヤンバ` for both spellings. For `四ッ谷`, the visible `ッ` may match `ツ`. |
+| `名セリフ`, `或いは` | `メイゼリフ`, `アルイワ` | The annotation overlay corrects these upstream readings to `メイセリフ` and `アルイハ`. |
 | `いすゞ` | `イスズ` | Kana iteration marks are a separate exception candidate. The original iteration mark remains visible. |
 | `パ・リーグ`, `ドン・キホーテ`, `ダ・ヴィンチ` | The first two readings retain the dot. The third is `ダビンチ`. | The source dot becomes a separator. Treat the dictionary's punctuation or different kana as evidence to inspect. |
 | `β線`, `μm`, `関ジャニ∞` | `ベータセン`, `マイクロメートル`, and no exact entry for `関ジャニ∞` | All are reading targets. Context can supply a reading when the exact spelling is missing from the dictionary. |

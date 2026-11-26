@@ -27,10 +27,15 @@ VARIATION_SELECTORS = re.compile(r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
 
 
-def sudachi_b():
+def sudachi_b(*, reviewed=False):
     from sudachipy import Dictionary, SplitMode
 
-    tokenizer = Dictionary(dict="core").create()
+    if reviewed:
+        from yomi_lexicon import annotation_dictionary
+
+        tokenizer = annotation_dictionary().create()
+    else:
+        tokenizer = Dictionary(dict="core").create()
     return lambda text: tokenizer.tokenize(text, SplitMode.B)
 
 

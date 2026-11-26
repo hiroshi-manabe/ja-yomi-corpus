@@ -13,8 +13,11 @@ import subprocess
 from bccwj_benchmark_alignment import KANA, KANJI
 from bccwj_full_b import EXCEPTIONS, KANJI_NUMERAL_RUN, NUMBER_LIST_OR_RANGE
 from bccwj_manual_cleanup import UNITS, faces
-from bccwj_ruby import latin, katakana, project, collect_dictionary_evidence, render, width_key
+from bccwj_ruby import (
+    collect_dictionary_evidence, dictionary_readings, katakana, latin, load_ruby_dictionary, project, render, width_key,
+)
 from selection_manifest import _publish
+from yomi_lexicon import annotation_dictionary, corrected_reading
 
 
 DIGITS = re.compile(r"[0-9０-９]+(?:[,.，．][0-9０-９]+)*")
@@ -392,7 +395,7 @@ def html_sample(rows, title="FineWeb2 draft readings"):
 
 
 def main():
-    from sudachipy import dictionary,tokenizer
+    from sudachipy import tokenizer
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("input",type=Path)
     p.add_argument("output",type=Path)
@@ -409,13 +412,12 @@ def main():
         if (any(not isinstance(value,str) or not value for value in identifiers)
                 or len(set(identifiers))!=len(rows) or any("fineweb2_row" in r for r in rows)):
             raise ValueError("LLM-jp rows need unique source record IDs and LLM-jp provenance")
-    lex=dictionary.Dictionary(dict="core")
+    lex=annotation_dictionary()
     tok=lex.create()
     mode=tokenizer.Tokenizer.SplitMode.B
     @lru_cache(maxsize=16384)
     def readings(surface):
-        return tuple(sorted({r for key in {surface,width_key(surface)} for m in lex.lookup(key)
-                             if is_kana(r:=katakana(m.reading_form()))}))
+        return dictionary_readings(surface, lex)
     docs=[]; origins=[]
     for r in rows:
         previous=re.sub(r"[\r\n]"," ",r["previous"])
@@ -432,6 +434,7 @@ def main():
             raise ValueError("Draft units do not reproduce the original target")
     surfaces={r["text"][slice(*x["span"])] for r in rows for x in r["active_readings"] if x["reading"]}
     evidence=collect_dictionary_evidence(surfaces,lex)
+    ruby_dictionary = load_ruby_dictionary()
     counts=Counter(); by_reason=Counter()
     for r in rows:
         r["ruby_spans"]=[]; r["reading_review"]=[]
@@ -440,7 +443,13 @@ def main():
             a,b=x["span"]; surface=text[a:b]; kana=x["reading"]
             flags=set(x.get("review",[]))
             if kana and x["method"]!="kaomoji" and not x.get("status"):
-                status,spans=project(surface,kana,evidence)
+                if (corrected := corrected_reading(surface, kana)) != kana:
+                    x["source_reading_before_kana_correction"] = kana
+                    x["reading"] = kana = corrected
+                for key in ("candidates", "accepted_reading_alternatives"):
+                    if key in x:
+                        x[key] = sorted({corrected_reading(surface, option) for option in x[key]} - {kana})
+                status,spans=project(surface, kana, evidence, ruby_dictionary=ruby_dictionary)
                 if not spans and (KANJI.search(surface) or any(map(latin,surface))):
                     flags.add("ruby_alignment")
                 for l,h,k in spans:

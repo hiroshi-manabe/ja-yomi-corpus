@@ -1,0 +1,75 @@
+"""Build the annotation Sudachi user dictionary from the reviewed text source."""
+
+import argparse
+import csv
+from functools import lru_cache
+from hashlib import sha256
+from importlib.metadata import version
+from importlib.resources import files
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+REVIEWED = ROOT / "lexicon" / "reviewed.json"
+GENERATED = ROOT / "local-data" / "lexicon"
+
+
+@lru_cache(maxsize=1)
+def reviewed_entries():
+    return json.loads(REVIEWED.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def reading_corrections():
+    return {(row["surface"], old): row["reading"]
+            for row in reviewed_entries() for old in row.get("replaces", ())}
+
+
+def corrected_reading(surface, reading):
+    return reading_corrections().get((surface, reading), reading)
+
+
+def build_annotation_dictionary(directory=GENERATED):
+    from sudachipy import sudachipy
+
+    revision = sha256(REVIEWED.read_bytes()).hexdigest()
+    release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
+    destination = directory / f"sudachi-{release}-{revision[:16]}"
+    compiled = destination / "user.dic"
+    if compiled.is_file():
+        return compiled
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    system = files("sudachidict_core").joinpath("resources", "system.dic")
+    with TemporaryDirectory(dir=directory) as scratch:
+        staged = Path(scratch) / "dictionary"
+        staged.mkdir()
+        source = staged / "user.csv"
+        with source.open("w", encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, lineterminator="\n")
+            for row in reviewed_entries():
+                if "sudachi" not in row:
+                    continue
+                word, kana, spec = row["surface"], row["reading"], row["sudachi"]
+                writer.writerow([word, spec["connection"], spec["connection"], spec["cost"],
+                                 word, *spec["pos"], kana, spec.get("normalized", word),
+                                 "*", "A", "*", "*", "*", "*"])
+        sudachipy.build_user_dic(system=str(system), lex=[source], output=staged / "user.dic",
+                                 description="ja-yomi-corpus reviewed readings")
+        try:
+            staged.rename(destination)
+        except OSError:
+            if not compiled.is_file():
+                raise
+    return compiled
+
+
+def annotation_dictionary():
+    from sudachipy import Config, Dictionary
+
+    return Dictionary(dict="core", config=Config(user=[str(build_annotation_dictionary())]))
+
+
+if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    print(build_annotation_dictionary())

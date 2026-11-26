@@ -301,7 +301,7 @@ def main():
         print(json.dumps(train(args.inputs, args.output, args.lmplz, args.build_binary, args.memory)))
         return
     if args.command == "segment":
-        tokenize = sudachi_b()
+        tokenize = sudachi_b(reviewed=True)
         for text in input_texts(args.text):
             print(json.dumps(prepare_annotation(text, tokenize), ensure_ascii=False))
         return

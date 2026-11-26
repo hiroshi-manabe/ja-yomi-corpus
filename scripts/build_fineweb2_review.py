@@ -9,9 +9,10 @@ import re
 from pathlib import Path
 
 from bccwj_benchmark_alignment import KANJI, KANA
-from bccwj_ruby import alignments, katakana, latin, pieces, width_key
+from bccwj_ruby import alignments, dictionary_readings, katakana, latin, pieces, width_key
 from selection_manifest import _publish
 from source_snapshot import REVISION
+from yomi_lexicon import annotation_dictionary, corrected_reading
 
 
 def read_records(path):
@@ -33,9 +34,7 @@ def attested_readings(path):
 def candidate_lookup(lexicon):
     @lru_cache(maxsize=32768)
     def lookup(surface):
-        keys = {surface, width_key(surface)}
-        return tuple(sorted({reading for key in keys for item in lexicon.lookup(key)
-                             if KANA.fullmatch(reading := katakana(item.reading_form()))}))
+        return dictionary_readings(surface, lexicon)
     return lookup
 
 
@@ -46,7 +45,7 @@ def project_candidates(form, active, left, right, lookup):
     alternatives.update(active.get("accepted_reading_alternatives", ()))
     if active.get("reading"):
         alternatives.add(active["reading"])
-    for reading in sorted(alternatives):
+    for reading in sorted({corrected_reading(form, katakana(kana)) for kana in alternatives}):
         for alignment in alignments(form, reading):
             for a, b, value in alignment:
                 if (a, b) == (left-scope, right-scope):
@@ -113,7 +112,6 @@ def review_record(record, lookup, attested):
 
 
 def main():
-    from sudachipy import dictionary
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
@@ -128,7 +126,7 @@ def main():
         parser.error("The issue repository must look like owner/repository")
     sha = hashlib.sha256(args.input.read_bytes()).hexdigest()
     attested = attested_readings(args.bccwj)
-    lookup = candidate_lookup(dictionary.Dictionary(dict="core"))
+    lookup = candidate_lookup(annotation_dictionary())
     rows = [review_record(r,lookup,attested) for r in read_records(args.input)]
     if len(rows) != 2000 or len({r["fineweb2_row"] for r in rows}) != len(rows):
         raise ValueError("Expected 2,000 distinct FineWeb2 rows")

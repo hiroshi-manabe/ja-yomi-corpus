@@ -45,7 +45,7 @@ Use source offsets for the morpheme, the ruby base and any proposed replacement.
 | Kana-only | Derive the reading by converting the written kana to katakana after the length-mark normalization below. No API assignment or ruby is needed. For example, `ます` yields `マス` and `こんにちは` yields `コンニチハ`. |
 | Digits, punctuation, emoji, whitespace, or other units with no reading target | Leave them without an assigned reading by default. Preserve the established exceptions for numeric expressions and recognized kaomoji. |
 
-Existing [numeric rules](numbers-and-repair.md) still apply, including the intentional omission for runs of kanji numerals used as numbers. For a unit containing both a reading target and kana, the katakana reading must contain all visible kana runs in order after normalization. Each uninterrupted visible run stays contiguous in the reading. For example, `取扱い` must retain `イ`, and `関ジャニ∞` must retain `ジャニ`. Allow a departure only for an explicit exception tied to the written form and context, such as the place name `八ッ場`. The stored reading follows this orthographic convention. A dictionary can supply alternative pronunciations for investigation.
+Existing [numeric rules](numbers-and-repair.md) still apply, including the intentional omission for runs of kanji numerals used as numbers. For a unit containing both a reading target and kana, the katakana reading must contain all visible kana runs in order after normalization. Each uninterrupted visible run stays contiguous in the reading. For example, `取扱い` must retain `イ`, and `関ジャニ∞` must retain `ジャニ`. For kana anchors, `ケ` and `ヶ` can match `ケ` or `ガ`, with the established `カ` treatment for counters. A visible small `ッ` can also match `ツ`. Allow other departures only for an explicit exception tied to the written form and context, such as the place name written `八ッ場` or `八ツ場`. The stored reading follows this orthographic convention. A dictionary can supply alternative pronunciations for investigation.
 
 Normalize a run of `ー`, its halfwidth equivalent `ｰ`, or wave marks `〜` and `～` to one `ー` when it marks vowel length or is a standalone stretch. Recognize the source wave marks before folding character width. Use the normalized view during processing and retain a mapping back to the source offsets. Restore the exact original spelling in the result. Both `う〜ん` and `う〜〜〜ん` have the derived reading `ウーン`. Standalone stretches such as `ーーー` and `〜〜〜` contribute one `ー` in the normalized reading stream and carry no ruby. A range marker such as the one in `5〜6` has its own numeric role.
 
@@ -196,6 +196,22 @@ python scripts/yomi_context_shift.py "$model" "$cache" "$core/core-dictionary-b-
 The trial reports candidate shifts and evidence for review.
 
 ## Dictionary candidates and rendaku
+
+### Maintaining Sudachi and ruby together
+
+`lexicon/reviewed.json` is the versioned source for reviewed full readings, disallowed alternatives, and confirmed ruby spans. It also supplies the entries for the annotation Sudachi user dictionary. The builder generates native `user.csv` and compiles it against installed SudachiDict-core into `user.dic`. Annotation opens this overlay over the pinned core. Candidate lookup applies the reviewed reading replacements to both core and user entries. A change to the text source or installed dictionary version selects a new build. [Sudachi user dictionary format](https://github.com/WorksApplications/Sudachi/blob/develop/docs/user_dict_v0.md)
+
+```sh
+python scripts/yomi_lexicon.py
+python scripts/update_ruby_dictionary.py local-data/new-words.jsonl
+```
+
+The second command maintains `local-data/lexicon/ruby.jsonl` from Sudachi readings and the reviewed alignments. Supply word JSONL with a `surface` field and optional `reading`, or corpus JSONL with unit spans and optional active readings. The updater retains previously seen spellings and explicitly supplied readings, refreshes dictionary readings, and records ambiguous or unsupported alignments for review. Put confirmed changes in `lexicon/reviewed.json` and regenerate the local files.
+
+For `四ツ谷` and `四ッ谷`, put `ヨ` on `四` and `ヤ` on `谷`, with the written kana visible. For the place name `八ッ場` or `八ツ場` read `ヤンバ`, put the reading over the whole span because the written kana is part of the irregular name. Store the corrected readings `メイセリフ` for `名セリフ` and `アルイハ` for `或いは`. The distinct spelling `名ゼリフ` keeps `メイゼリフ`.
+
+
+### Candidate ranking
 
 Index entries by written form and whole reading, retaining attested alternatives. The linked SudachiDict article uses visible kana as anchors, then uses unambiguous entries to rank possible splits in ambiguous ones. This recovers kanji **groups** such as 鬼滅 in 鬼滅の刃. Per-kanji candidates within a group require additional alignment evidence. Show a whole-group edit for indivisible readings such as 大人（おとな）. If a reading admits multiple plausible placements, preserve the alternatives for review. Regression cases include competing kana anchors in 篠の里, ヶ pronounced が in a place name, and 日々 with its iteration mark inside the lexical span. [Dictionary alignment article](https://hiroshima-pot.hatenablog.jp/entry/2025/08/25/121535) · [Reference alignment cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L99-L146) · [Iteration mark case](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L617)
 
