@@ -7,6 +7,7 @@ import unittest
 from bccwj_ruby import alignments, dictionary_readings, load_ruby_dictionary, project
 from update_ruby_dictionary import update
 from yomi_lexicon import annotation_dictionary
+from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class RubyAlignmentTest(unittest.TestCase):
@@ -65,6 +66,41 @@ class RubyAlignmentTest(unittest.TestCase):
         tokens = lexicon.create().tokenize("八ッ場ダムと八ツ場ダム。", SplitMode.B)
         self.assertEqual([(m.surface(), m.reading_form()) for m in tokens if m.surface().endswith("場")],
                          [("八ッ場", "ヤンバ"), ("八ツ場", "ヤンバ")])
+
+    def test_annotation_dictionary_costs_preserve_contextual_boundaries(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, prefix in (
+            ("特に放置自転車の問題は深刻だ。", ["特に", "放置", "自転車"]),
+            ("胸腰部椎間板ヘルニアを診る。", ["胸", "腰部", "椎間板", "ヘルニア"]),
+            ("悪徳業者ではない。", ["悪徳", "業者"]),
+            ("市長名でお礼状をいただきました。", ["市長", "名"]),
+            ("さくら市長久保を歩いた。", ["さくら市", "長久保"]),
+            ("茨城県水戸市長岡町の交差点を右折する。", ["茨城県", "水戸市", "長岡町"]),
+            ("副市長が市長選に立候補した。", ["副市長", "が", "市長選"]),
+            ("販売業者と製造業者、事業者を対象とします。",
+             ["販売業", "者", "と", "製造業", "者", "、", "事業者"]),
+        ):
+            with self.subTest(text=text):
+                units = [surface for _, _, surface in prepare_annotation(text, tokenize)["units"]]
+                self.assertEqual(units[:len(prefix)], prefix)
+                self.assertEqual("".join(units), text)
+
+    def test_annotation_dictionary_costs_keep_the_core_a_units(self):
+        from sudachipy import Dictionary, SplitMode
+
+        core = Dictionary(dict="core")
+        tokenize = sudachi_b(reviewed=True)
+        for surface in ("椎間板", "副市長", "市長選"):
+            with self.subTest(surface=surface):
+                actual, = tokenize(surface)
+                expected, = core.lookup(surface)
+                self.assertNotEqual(actual.dictionary_id(), expected.dictionary_id())
+                self.assertEqual(actual.reading_form(), expected.reading_form())
+                actual_parts = [(part.surface(), part.part_of_speech(), part.reading_form())
+                                for part in actual.split(SplitMode.A)]
+                core_parts = [(part.surface(), part.part_of_speech(), part.reading_form())
+                              for part in expected.split(SplitMode.A)]
+                self.assertEqual(actual_parts, core_parts)
 
     def test_ruby_dictionary_can_refresh_with_more_words(self):
         with TemporaryDirectory() as scratch:

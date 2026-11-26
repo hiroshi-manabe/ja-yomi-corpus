@@ -51,9 +51,13 @@ def build_annotation_dictionary(directory=GENERATED):
                 if "sudachi" not in row:
                     continue
                 word, kana, spec = row["surface"], row["reading"], row["sudachi"]
-                writer.writerow([word, spec["connection"], spec["connection"], spec["cost"],
+                left = spec["connection"]
+                right = spec.get("right_connection", left)
+                a_units = spec.get("a_units", ())
+                a_split = "/".join(",".join(unit) for unit in a_units) if a_units else "*"
+                writer.writerow([word, left, right, spec["cost"],
                                  word, *spec["pos"], kana, spec.get("normalized", word),
-                                 "*", "A", "*", "*", "*", "*"])
+                                 "*", "B" if a_units else "A", a_split, "*", "*", "*"])
         sudachipy.build_user_dic(system=str(system), lex=[source], output=staged / "user.dic",
                                  description="ja-yomi-corpus reviewed readings")
         try:

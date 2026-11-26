@@ -210,6 +210,8 @@ The second command maintains `local-data/lexicon/ruby.jsonl` from Sudachi readin
 
 For `四ツ谷` and `四ッ谷`, put `ヨ` on `四` and `ヤ` on `谷`, with the written kana visible. For the place name `八ッ場` or `八ツ場` read `ヤンバ`, put the reading over the whole span because the written kana is part of the irregular name. Store the corrected readings `メイセリフ` for `名セリフ` and `アルイハ` for `或いは`. The distinct spelling `名ゼリフ` keeps `メイゼリフ`.
 
+The annotation dictionary also tunes the word costs of existing B entries for `自転車`, `椎間板`, `業者`, and `市長`. Companion adjustments keep `副市長` and `市長選` whole. Entries retain the core part of speech, connection IDs, readings, and registered A splits. On two local FineWeb2 draws totaling 40,000 sentences, 16 lexical spans improved across 14 sentences, with no other changes to the B tokenization or readings in that replay. Checks also preserved address splits such as `水戸市｜長岡町` and compound splits such as `販売業｜者`. The API boundary review handles residual context-dependent cases.
+
 
 ### Candidate ranking
 
