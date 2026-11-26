@@ -28,9 +28,22 @@ The tests exercise these distinctions with both bracket widths and with spaces i
 
 Changes to character width, kana, punctuation and variation selectors can affect the alignment between a reading and the original text. [Waves and punctuation-bearing names](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/WORKING_PIPELINE.md#L220-L236) · [Stored punctuation convention](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/WORKING_PIPELINE.md#L303-L317) · [Letter names and units](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_pipeline.py#L115-L134) · [Greek letters](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_final_review.py#L2144-L2166) · [Iteration marks](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L582) · [Supplementary kanji and Latin ruby](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_final_review.py#L2947-L2973) · [Variation selectors](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_pipeline.py#L162-L178)
 
-## Open representation decision
+## Dictionary check against the reading policy
 
-The new corpus requires no displayed ruby for a standalone number. The representation for nonlexical symbols is open. The benchmark editor should distinguish an intentional no-ruby decision from an unresolved reading. Record the original spelling and span in both cases. Evaluate whether a category such as “symbolic face” belongs in a separate field, whether plain kana can be represented by reference to its surface, and whether an export needs a literal symbol in the reading field. An empty reading, a literal copy and a class label should never silently become interchangeable in scoring.
+A local audit looked up the **35,978 distinct prepared surfaces** from the 30,000-sentence FineWeb2 preflight in SudachiDict-core 20260428, using the original and width-folded spellings. Of the dictionary-attested surfaces, 7,911 were kana-only after length normalization and 5,305 mixed kana with kanji or a Latin or Greek letter. At least one dictionary reading differed from the deterministic reading for **24 kana-only types**. For another **24 mixed types**, at least one dictionary reading failed the visible-kana check. These counts include alternative entries and measure candidate conflicts in this sample. The probes below also include forms queried directly. [Current reading policy](reading-and-review.md#reading-targets-and-visible-kana)
+
+| Case | What the installed dictionary returns | How it fits the corpus |
+| --- | --- | --- |
+| `う〜ん`, `う～ん`, `うーーーん` | `ウウン`, `ウーン`, `ウーーーン` respectively | The deterministic reading is `ウーン` for all three. The source spellings remain distinct. |
+| `ランウェイ`, `ボーっと` | `ランウエイ`, `ボウット` | The visible-kana rule supplies `ランウェイ` and `ボーット`. |
+| `ヶ月`, `関ヶ原`, `市ケ谷` | `カゲツ`, `セキガハラ`, `イチガヤ` | Counters and place names with `ヶ`, `ヵ`, or certain uses of `ケ` need contextual exceptions. Ordinary `ケ` still follows the visible-kana rule. |
+| `八ッ場`, `四ッ谷` | Exact lookup for `八ッ場` was empty. The `八ツ場` spelling has both `ヤンバ` and `ヤツバ`. `四ッ谷` has `ヨツヤ`. | Store any accepted name exception against the exact source spelling and referent. A small `ッ` in ordinary kana still counts as written. |
+| `名セリフ`, `或いは` | `メイゼリフ`, `アルイワ` | These are candidates for explicit exceptions where the reading changes visible kana. The dictionary entries alone do not override the corpus rule. |
+| `いすゞ` | `イスズ` | Kana iteration marks are a separate exception candidate. The original iteration mark remains visible. |
+| `パ・リーグ`, `ドン・キホーテ`, `ダ・ヴィンチ` | The first two readings retain the dot. The third is `ダビンチ`. | The source dot becomes a separator. Treat the dictionary's punctuation or different kana as evidence to inspect. |
+| `β線`, `μm`, `関ジャニ∞` | `ベータセン`, `マイクロメートル`, and no exact entry for `関ジャニ∞` | All are reading targets. Context can supply a reading when the exact spelling is missing from the dictionary. |
+
+Use the examples as regression cases when implementing reading assignment. In the editor and exports, distinguish a derived kana reading, an intentional absence of a reading, and a span still awaiting review. Preserve original source spans for each.
 
 ## Sentence selection and boundaries
 

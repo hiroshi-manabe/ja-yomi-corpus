@@ -37,6 +37,20 @@ For `持ち上げます`, the merge gives one unit with the reading `モチア�
 
 Use source offsets for the morpheme, the ruby base and any proposed replacement. Store offsets in one explicit unit, preferably Unicode code points, and translate them at the browser boundary. Token surfaces must join back to the exact source. Preserve width variants, spaces, tabs and variation selectors. A selector belongs to the preceding character for display and hit testing. Use the same lookup and ruby rules for full-width and half-width variants. Preserve the original surface and code-point offsets in all exported records. Treat Roman numeral symbols such as Ⅰ as their own written forms. Include supplementary characters such as 𠮟 and 𩸽 in selection and editing tests. [Reference source handling](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/SOURCE_SURFACE_MIGRATION.md#L5-L43) · [Reference Unicode cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L30-L57)
 
+### Reading targets and visible kana
+
+| Unit | Reading policy |
+|---|---|
+| Contains a kanji, a Latin letter, or a Greek letter | Assign a reading to the full unit, including mixed spellings such as `関ジャニ∞`, `A子`, and `μm`. Use context to decide how a symbol in the unit contributes to the reading. |
+| Kana-only | Derive the reading by converting the written kana to katakana after the length-mark normalization below. No API assignment or ruby is needed. For example, `ます` yields `マス` and `こんにちは` yields `コンニチハ`. |
+| Digits, punctuation, emoji, whitespace, or other units with no reading target | Leave them without an assigned reading by default. Preserve the established exceptions for numeric expressions and recognized kaomoji. |
+
+Existing [numeric rules](numbers-and-repair.md) still apply, including the intentional omission for runs of kanji numerals used as numbers. For a unit containing both a reading target and kana, the katakana reading must contain all visible kana runs in order after normalization. Each uninterrupted visible run stays contiguous in the reading. For example, `取扱い` must retain `イ`, and `関ジャニ∞` must retain `ジャニ`. Allow a departure only for an explicit exception tied to the written form and context, such as the place name `八ッ場`. The stored reading follows this orthographic convention. A dictionary can supply alternative pronunciations for investigation.
+
+Normalize a run of `ー`, its halfwidth equivalent `ｰ`, or wave marks `〜` and `～` to one `ー` when it marks vowel length or is a standalone stretch. Recognize the source wave marks before folding character width. Use the normalized view during processing and retain a mapping back to the source offsets. Restore the exact original spelling in the result. Both `う〜ん` and `う〜〜〜ん` have the derived reading `ウーン`. Standalone stretches such as `ーーー` and `〜〜〜` contribute one `ー` in the normalized reading stream and carry no ruby. A range marker such as the one in `5〜6` has its own numeric role.
+
+Treat unexpected symbols inside kana as a review or boundary issue. A symbol can stay in the source when its role is clear, as with the middle dot in `サントメ・プリンシペ` or the length marker in `う〜ん`. The reading uses katakana and its approved length mark. A structural separator can sit in its own source unit. [Dictionary discrepancies and exception candidates](web-notation.md#dictionary-check-against-the-reading-policy)
+
 ## Segmentation before API review
 
 Keep the original Sudachi B boundaries, the initial boundaries after the merge pass, and any accepted API or human corrections. The merge pass uses Sudachi's part-of-speech and conjugation information to attach inflectional endings to the verb they belong to. This distinguishes `行かない` from the independent predicate in `お金｜が｜ない`. Keep the copula separate from the preceding noun in `日本人｜です` and `日本人｜でした`. Attach `ませんでした` to the verb as part of the polite negative past.
