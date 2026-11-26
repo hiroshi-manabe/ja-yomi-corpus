@@ -56,6 +56,18 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertFalse(applied)
                 self.assertEqual(blocked[0]["reason"], "omitted_kaomoji_or_source_whitespace")
 
+    def test_boundary_proposals_preserve_grouped_kanji_digits(self):
+        text = "二○二四年。"
+        raw = self.tokenizer.tokenize(text, SplitMode.B)
+        prepared = prepare_annotation(text, lambda _: raw)
+        for proposal in ({"before": ["二○二四"], "after": ["二", "○", "二四"]},
+                         {"before": ["二○二四", "年"], "after": ["二○二四年"]}):
+            with self.subTest(proposal=proposal):
+                units, applied, blocked = apply_proposal(prepared, proposal, self.dictionary, raw)
+                self.assertEqual(units, prepared["units"])
+                self.assertFalse(applied)
+                self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
     def test_overlapping_matches_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "overlapping_matches"):
             self.apply(["あ", "あ", "あ"], ["あ", "あ"], ["ああ"])

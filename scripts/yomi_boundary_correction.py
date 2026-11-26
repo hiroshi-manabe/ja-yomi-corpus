@@ -61,6 +61,12 @@ def supported_split_removed(dictionary, text, units, raw, start, end, removed):
     )
 
 
+def protected_numeric_spans(prepared):
+    _, spans = numeric_postprocess(prepared["text"], prepared["units"])
+    spans.update(tuple(run["span"]) for run in prepared.get("kanji_digit_runs", []))
+    return spans
+
+
 def apply_proposal(prepared, answer, dictionary, raw):
     before, blocks = proposal_parts(answer)
     text, units = prepared["text"], prepared["units"]
@@ -76,7 +82,7 @@ def apply_proposal(prepared, answer, dictionary, raw):
     if any(b > c for (_, b), (c, _) in pairwise(matches)):
         raise ValueError("overlapping_matches")
 
-    _, protected = numeric_postprocess(text, units)
+    protected = protected_numeric_spans(prepared)
     cuts = {0, *(end for _, end, _ in units)}
     applied, blocked = [], []
     for a, b in matches:
@@ -158,8 +164,7 @@ def run(screening, intake=None):
             batch = pending[start:start + 10]
             numbered = {str(s["number"]): {
                 "units": [u[2] for u in boundary_view(s["prepared"])[1] if not u[3]],
-                "protected": [s["prepared"]["text"][a:b] for a, b in sorted(
-                    numeric_postprocess(s["prepared"]["text"], s["prepared"]["units"])[1])],
+                "protected": [s["prepared"]["text"][a:b] for a, b in sorted(protected_numeric_spans(s["prepared"]))],
             } for s in batch}
             answers, usage = ask(cache, numbered, INSTRUCTION)
             calls.append(dict(step="correction", **usage))
@@ -211,7 +216,8 @@ def run(screening, intake=None):
             state.update(status="review", reason="round_limit")
         prepared = state.pop("prepared")
         del state["seen"], state["raw"]
-        rows.append(dict(**state, text=prepared["text"], units=prepared["units"]))
+        rows.append(dict(**state, text=prepared["text"], units=prepared["units"],
+                         kanji_digit_runs=prepared["kanji_digit_runs"]))
     return dict(model=MODEL, instruction=INSTRUCTION, max_rounds=MAX_ROUNDS,
                 intake_skips=excluded, source_review=source_review, calls=calls, rows=rows)
 

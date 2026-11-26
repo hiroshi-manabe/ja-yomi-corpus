@@ -330,6 +330,29 @@ class NgramTests(unittest.TestCase):
                 self.assertIn((2, len(text) - 1, face), result["units"])
         self.assertEqual(prepare_annotation("(笑)", tokenize)["kaomoji_spans"], [])
 
+    def test_annotation_groups_digit_runs_and_records_contextual_exceptions(self):
+        tokenize = sudachi_b()
+        for text, expected in (
+            ("一二三八、二〇二四年、二○二四年、二◯二四年。",
+             {"一二三八": False, "二〇二四": False, "二○二四": False, "二◯二四": False}),
+            ("七五三で加藤一二三に会った。", {"七五三": True, "一二三": True}),
+            ("四六時中、五七五を考える。", {"四六": True, "五七五": True}),
+            ("二千二十四年、十二三日、〇点。", {}),
+            ("第三四半期、七五三縄。〇参加料はいくらですか？", {}),
+            ("二〇\ufe0f二四\ufe0f年。", {"二〇\ufe0f二四\ufe0f": False}),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                self.assertEqual("".join(unit[2] for unit in prepared["units"]), text)
+                runs = {}
+                for record in prepared["kanji_digit_runs"]:
+                    a, b = record["span"]
+                    self.assertIn((a, b, text[a:b]), prepared["units"])
+                    self.assertIsNone(record["reading"])
+                    self.assertIn(record["status"], {"needs_kanji_numeral_context", "intentionally_unannotated_kanji_numeral"})
+                    runs[text[a:b]] = record["status"] == "needs_kanji_numeral_context"
+                self.assertEqual(runs, expected)
+
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()
         for text, expected in (

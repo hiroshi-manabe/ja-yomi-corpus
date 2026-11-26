@@ -10,7 +10,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
 from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 6
-ANNOTATION_POSTPROCESS_VERSION = 3
+ANNOTATION_POSTPROCESS_VERSION = 4
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -23,8 +23,13 @@ LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 LEXICAL_NOUNS = {("名詞", "普通名詞"), ("名詞", "固有名詞")}
 ANNOTATION_DELIMITERS = frozenset('()（）[]［］{}｛｝〔〕〈〉《》「」『』【】〖〗〘〙〚〛｢｣"“”')
-VARIATION_SELECTORS = re.compile(r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]+")
+VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
+KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
+KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
+KANJI_NUMERAL_SEQUENCE = re.compile(fr"(?:[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*)+")
+KANJI_DIGIT_CONTEXT_FORMS = {"一二三", "二八", "五七五", "七五三"}
 
 
 def sudachi_b(*, reviewed=False):
@@ -253,15 +258,39 @@ def prepare_units(text, tokenize, original=None):
     return numeric_postprocess(text, output)[0] if original is None else output
 
 
-def annotation_postprocess(text, units, kaomoji_spans=()):
-    """Isolate visible separators and preserve whole kaomoji at source offsets."""
+def kanji_digit_runs(text):
+    """Yield digit-by-digit numeral spans and their spelling without variation selectors."""
+    for match in KANJI_NUMERAL_SEQUENCE.finditer(text):
+        digits = VARIATION_SELECTORS.sub("", match[0])
+        if len(digits) >= 2 and all(char in KANJI_DIGITS for char in digits):
+            yield match.start(), match.end(), digits
+
+
+def numeral_annotations(text, runs, tokens, kaomoji):
+    # A raw digit match can straddle lexical units, as in 第三｜四半期 or 〇｜参加料.
+    lexical = {(token.begin(), token.end()) for token in tokens
+               if not token.is_oov() and token.part_of_speech()[:2] in LEXICAL_NOUNS}
+    for a, b, digits in runs:
+        if any(a < end and start < b for start, end in kaomoji):
+            continue
+        if any(start < a < end or start < b < end for start, end in lexical):
+            continue
+        needs_context = (digits in KANJI_DIGIT_CONTEXT_FORMS or (a, b) in lexical
+                         or digits == "四六" and text.startswith("時中", b))
+        yield dict(span=(a, b), reading=None,
+                   status="needs_kanji_numeral_context" if needs_context
+                   else "intentionally_unannotated_kanji_numeral")
+
+
+def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
+    """Isolate visible separators and preserve whole numeral and kaomoji spans."""
     cuts = {0, *(end for _, end, _ in units)}
     for pos, char in enumerate(text):
         if char in ANNOTATION_DELIMITERS:
             cuts.update((pos, pos + 1))
     for dot in KATAKANA_MIDDLE_DOT.finditer(text):
         cuts.update(dot.span())
-    for start, end in kaomoji_spans:
+    for start, end in (*numeral_spans, *kaomoji_spans):
         cuts.difference_update(range(start + 1, end))
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):
@@ -292,6 +321,9 @@ def prepare_annotation(text, tokenize):
             kaomoji[-1] = kaomoji[-1][0], max(kaomoji[-1][1], end)
         else:
             kaomoji.append((start, end))
+    digit_runs = list(kanji_digit_runs(text))
+    numeral_runs = list(numeral_annotations(text, digit_runs, tokens, kaomoji)) if digit_runs else []
     prepared = prepare_units(text, lambda _: tokens)
-    return dict(text=text, sudachi_b=raw, units=annotation_postprocess(text, prepared, kaomoji),
-                kaomoji_spans=kaomoji, annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)
+    units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs))
+    return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
+                annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)

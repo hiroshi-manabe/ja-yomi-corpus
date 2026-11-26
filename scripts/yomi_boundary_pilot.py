@@ -160,7 +160,7 @@ def boundary_results(batch, numbered, response, labels_only, grammar):
     for i, row, view, tokens in batch:
         answer = answers[str(i)]
         result = dict(number=i, text=row["text"], api_view=view, kaomoji_spans=row["kaomoji_spans"],
-                      answer=answer)
+                      kanji_digit_runs=row.get("kanji_digit_runs", []), answer=answer)
         if grammar:
             if (not isinstance(answer, dict) or answer.keys() != {"boundary", "grammar"}
                     or any(value not in ("OK", "要確認") for value in answer.values())):

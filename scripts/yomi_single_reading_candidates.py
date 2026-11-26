@@ -7,7 +7,6 @@ import gzip
 from itertools import islice, product
 import json
 from pathlib import Path
-import re
 
 from sudachipy import SplitMode
 
@@ -16,12 +15,9 @@ from bccwj_full_b import EXCEPTIONS
 from bccwj_ruby import dictionary_readings, katakana, width_key
 from yomi_alphabet_intake import alphabet_letter
 from yomi_lexicon import annotation_dictionary, corrected_reading
-from yomi_segmentation import ANNOTATION_POSTPROCESS_VERSION, prepare_annotation, sudachi_versions
+from yomi_segmentation import ANNOTATION_POSTPROCESS_VERSION, kanji_digit_runs, prepare_annotation, sudachi_versions
 
 MAX_READINGS = 16
-KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
-KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
-KANJI_NUMERAL_SEQUENCE = re.compile(f"[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]+")
 
 
 def records(path):
@@ -55,10 +51,8 @@ def merged_readings(lookup, layout):
 
 
 def shortcut_exclusion(surface):
-    for match in KANJI_NUMERAL_SEQUENCE.finditer(surface):
-        sequence = match[0]
-        if len(sequence) >= 2 and all(char in KANJI_DIGITS for char in sequence):
-            return "kanji_digit_sequence"
+    if next(kanji_digit_runs(surface), None) is not None:
+        return "kanji_digit_sequence"
     if any(char == "〆" or not (KANJI.fullmatch(char) or KANA.fullmatch(char) or char in "ゝゞヽヾ〻")
            for char in surface):
         return "non_kanji_or_kana"
