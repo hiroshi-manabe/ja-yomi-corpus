@@ -53,7 +53,7 @@ Treat unexpected symbols inside kana as a review or boundary issue. A symbol can
 
 ## Segmentation before API review
 
-Keep the original Sudachi B boundaries, the initial boundaries after the merge pass, and any accepted API or human corrections. The merge pass uses Sudachi's part-of-speech and conjugation information to attach inflectional endings to the verb they belong to. This distinguishes `行かない` from the independent predicate in `お金｜が｜ない`. Keep the copula separate from the preceding noun in `日本人｜です` and `日本人｜でした`. Attach `ませんでした` to the verb as part of the polite negative past.
+Keep the original Sudachi B boundaries, the initial boundaries after the merge pass, and any accepted API or human corrections. The merge pass uses Sudachi's part-of-speech and conjugation information to attach inflectional endings to the verb they belong to. This distinguishes `行かない` from the independent predicate in `お金｜が｜ない`. Keep the copula separate from the preceding noun in `日本人｜です`, `日本人｜でした`, and `日本人｜だった`. Attach `ませんでした` to the verb as part of the polite negative past.
 
 | Sudachi B or initial boundaries | Unit sent for review |
 |---|---|
@@ -65,6 +65,7 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `行き｜まし｜た` | `行きました` |
 | `行き｜ませ｜ん｜でし｜た` | `行きませんでした` |
 | `日本人｜です` | `日本人｜です` |
+| `日本人｜だっ｜た` | `日本人｜だった` |
 | `切っ｜て｜て` with auxiliary `てる` | `切ってて` |
 | `切っ｜てく` | `切ってく` |
 | `切っ｜とい｜た` | `切っといた` |
@@ -97,7 +98,7 @@ python scripts/yomi_boundary_pilot.py ten-sentences.txt local-boundary-pilot.jso
 
 On ten hand-picked sentences, GPT-5.4 returned eight `OK` responses and two flags. `三 日 月` was a useful flag for ミカヅキ. `水戸市 長岡町` was a false positive because the city and town are already separate. The model returned `OK` for the unresolved `解体 工事 業 者` and for optional compound joins such as `線香 花火`. Both kaomoji were masked. The pilot records flags and leaves every source boundary intact.
 
-A rerun used the same ten sentences, prompt and masked inputs with `--model gpt-6-sol` and `--model gpt-6.2-sol`. GPT-6 Sol with reasoning set to `none` kept both original flags and added `だっ た`. GPT-6.2 Sol with reasoning set to `low` flagged `三 日 月` and `業 者`, accepted the address split, and also flagged `一 日` and `線香 花火`. Those last two joins preserve the reading in these sentences. GPT-6.2 Sol is the stronger candidate for the next trial on this small draw. The pilot results give no population error-rate estimate.
+A rerun used the same ten sentences, prompt and masked inputs with `--model gpt-6-sol` and `--model gpt-6.2-sol`. GPT-6 Sol with reasoning set to `none` kept both original flags and added `だっ た`. The postprocessor now merges this past copula before the API step. GPT-6.2 Sol with reasoning set to `low` flagged `三 日 月` and `業 者`, accepted the address split, and also flagged `一 日` and `線香 花火`. Those last two joins preserve the reading in these sentences. GPT-6.2 Sol is the stronger candidate for the next trial on this small draw. The pilot results give no population error-rate estimate.
 
 ## N-gram corpus and decoding
 

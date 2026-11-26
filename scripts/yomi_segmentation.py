@@ -9,8 +9,8 @@ import unicodedata
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
 from bccwj_manual_cleanup import faces
 
-MERGE_RULE_VERSION = 4
-ANNOTATION_POSTPROCESS_VERSION = 1
+MERGE_RULE_VERSION = 5
+ANNOTATION_POSTPROCESS_VERSION = 2
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -205,7 +205,8 @@ def prepare_units(text, tokenize, original=None):
                         i += 2
                         end = units[i][1]
                         break
-        elif initial is not None and initial[4] == "助動詞-デス" and i + 1 < len(units):
+        elif (initial is not None and initial[4] in {"助動詞-ダ", "助動詞-デス"}
+              and i + 1 < len(units)):
             next_start, next_end, _ = units[i + 1]
             current = tags.get((next_start, next_end))
             if verb_ending(initial, current) and current[4] == "助動詞-タ":
