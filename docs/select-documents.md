@@ -51,6 +51,8 @@ Each line of input has a unique string `id` and a string `text`. Supply `url` wh
 | `social_keyword_roundup` | Omits sentence candidates from two verified social roundup scopes. Original page captures identify the individual accounts and link their posts. |
 | `guarded` | Selects independently acceptable punctuated sentences from the original page and checks both neighbors for plausible unpunctuated lines. Browser, login and paywall prompts, sharing cards, related-content lists, and clipped market-report openings are removed before the five-sentence minimum is applied. |
 | `latin_prose` | Removes sentences with a run of four or more Latin-script words before later quality checks. Repeated substantial Latin-script passages can trigger whole-document exclusion. |
+| `literary_document` | Omits the document when sustained classical grammar is supported by the distribution of historical forms across the page. |
+| `historical_sentence` | Removes individual sentences with clear historical kana, consistently older large `つ` spellings, or identifiable classical quotations. |
 | `polished` | Checks encoding damage, reviewed spam campaigns and sentence quality. A semantic match to a reviewed campaign requires corroborating passages. |
 | `precision` | Checks directory boilerplate. On pages with evidence of repeated wording, the local Rinna fluency model examines whether neighboring passages fit together. Reviewed text-quality exceptions still apply. |
 | `boundary` | Removes a right-hand fragment when a narrowly defined line wrap indicates that the sentence began on the previous line. |
@@ -61,6 +63,8 @@ Each line of input has a unique string `id` and a string `text`. Supply `url` wh
 | `document_minimum` | Omits documents with fewer than five remaining sentences. Documents meeting the minimum contribute all remaining sentences. |
 
 Counts identify the first stage that omitted each occurrence. Reports contain only aggregate stage counts and the surviving occurrences. A physically complete sentence can be lost when its context is too short. For instance, a stand-alone title or a one-sentence input supplies little evidence about its neighbors. This stage selects source sentences for later reading annotation.
+
+The historical-language check uses original spellings. Old glyphs absent from exact SudachiDict-core 20260428 lookup support the page decision alongside grammar. An isolated old glyph or a contemporary phrase such as `おそるべし` has no rejection rule of its own. On a modern page, a sentence containing `してゐた` or a recognizable classical quotation can be removed by itself. The remaining sentences count toward the ordinary document minimum. [Historical-language rules](../scripts/historical_japanese.py)
 
 The sentence rule applies after width normalization and includes titles such as `You Are So Beautiful`. Expressions such as `B to B`, `Q & A`, and `OK` fall below the threshold. Whole-document screening uses runs of at least six words. A fragment contributes toward rejection if these runs contain at least 22 Latin letters and either contain at least 40 Latin letters or contain at least as many Latin letters as Japanese characters. Whole-document rejection requires at least two such fragments and a total of at least 100 Latin letters in six-word runs, amounting to at least one quarter of the page's Japanese character count.
 

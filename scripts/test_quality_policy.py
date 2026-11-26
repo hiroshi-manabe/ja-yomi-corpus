@@ -26,6 +26,41 @@ def cheap_selector():
 
 
 class QualityOnlyTest(unittest.TestCase):
+    def test_sustained_classical_grammar_excludes_the_document(self):
+        text = "\n".join((
+            "その人は海の向こうから現れたりけり。",
+            "天にはまだ星も輝かざりし時なり。",
+            "長い道を越えて、その人はようやく里に出で來れり。",
+            "これを見て人々は嬉しさのあまり喜び給へり。",
+            "目の前のことを夢にやあらむと思ひけむ。",
+            "庭の外には静かな水の流れがあった。",
+        ))
+        counts = Counter()
+        self.assertEqual(cheap_selector().candidates({"text": text}, 1, counts=counts), [])
+        self.assertGreater(counts["literary_document"], 0)
+        self.assertEqual(counts["historical_sentence"], 0)
+        self.assertEqual(counts["fragments"], sum(counts[stage] for stage in quality_policy.STAGES))
+
+    def test_mixed_page_omits_historical_spelling_and_classical_quotes(self):
+        modern = (
+            "この地域では昔の記録を集めて新しい資料館を作りました。",
+            "担当者によると公開の準備は順調に進んでいます。",
+            "ところで、かに星雲はかに座にあらず。",
+            "呼吸はずっと一定で、記録を続けても問題はありません。",
+            "見学を希望する人は資料館に直接問い合わせてください。",
+            "地域出身の國分さんも展示を見に来ていました。",
+        )
+        quote = "資料に「昔、ここに大きな池ありけり」と書いてありました。"
+        old_kana = "この先は元の記録を読んでゐた人の説明です。"
+        legal = "変更があつた事項及び変更の年月日を記入してください。"
+        modern_quote = "担当者は「待ち時間にはもううんざりしています」と説明しました。"
+        text = "\n".join((*modern[:2], quote, old_kana, legal, modern_quote, *modern[2:]))
+        counts = Counter()
+        entries = cheap_selector().candidates({"text": text}, 1, counts=counts)
+        self.assertEqual([e.recover(text) for e in entries], [*modern[:2], modern_quote, *modern[2:]])
+        self.assertEqual(counts["historical_sentence"], 3)
+        self.assertEqual(counts["literary_document"], 0)
+
     def test_hangul_and_cyrillic_are_excluded_but_greek_is_eligible(self):
         for value in ("한", "ᄒ", "ﾻ", "Я", "ꙇ", "𞀰"):
             with self.subTest(value=value):

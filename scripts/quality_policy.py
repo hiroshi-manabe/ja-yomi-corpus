@@ -14,6 +14,7 @@ import campaign_matcher
 import directory_boilerplate
 import encoding_quality
 import fluency_gate
+import historical_japanese
 import line_wrap_profile
 import latin_prose
 import precision_policy
@@ -27,7 +28,7 @@ import surface_polish
 import tutoring_reuse
 
 
-POLICY_VERSION = "ja-yomi-quality-only-v4"
+POLICY_VERSION = "ja-yomi-quality-only-v5"
 MINIMUM_SENTENCES_PER_DOCUMENT = 5
 OMISSIONS_HASH = "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049"
 ROOT = Path(__file__).resolve().parents[1]
@@ -441,8 +442,8 @@ EXCLUDED_SOURCE_ROUTES = {
     "waverunner-fan.com": re.compile(r"/訳あり/?"),
     "zacharisiraj.com": re.compile(r"/forum/welcome-to-the-forum(?:/.*)?"),
 }
-STAGES = (SOURCE_EXCLUSION_STAGE, "guarded", "latin_prose", "polished", "precision", "boundary", "locality",
-          "reviewed_omissions")
+STAGES = (SOURCE_EXCLUSION_STAGE, "guarded", "latin_prose", "literary_document", "historical_sentence",
+          "polished", "precision", "boundary", "locality", "reviewed_omissions")
 
 
 NON_JAPANESE = re.compile(r"[^ぁ-ゖァ-ヺー々〆〇ゝゞヽヾ㐀-䶿一-鿿豈-﫿\U00020000-\U000323af]+")
@@ -484,7 +485,7 @@ def document_exclusions(sentences):
 @cache
 def recipe():
     files = (
-        "quality_policy.py", "select_documents.py", "sample_retained_100k.py", "quality_models.py", "quality_passages.py", "latin_prose.py", "body_selection.py",
+        "quality_policy.py", "select_documents.py", "sample_retained_100k.py", "quality_models.py", "quality_passages.py", "latin_prose.py", "historical_japanese.py", "body_selection.py",
         "body_coherence.py", "body_length.py", "body_recovery.py", "passage_methods.py", "fineweb_pilot.py",
         "bccwj_manual_cleanup.py", "bccwj_benchmark_alignment.py",
         "prose_passages.py", "strict_selection.py", "kanji_pair_pilot.py", "keyword_risk.py", "surface_polish.py",
@@ -549,9 +550,16 @@ class QualitySelector:
         counts["guarded"] += len(parts) - len(allowed)
         kept_indices = latin_prose.keep_indices(parts, allowed)
         counts["latin_prose"] += len(allowed) - len(kept_indices)
-        allowed = kept_indices
-        spans = [(parts[i].start, parts[i].end) for i in sorted(allowed)]
         counts["fragments"] += len(parts)
+        if not kept_indices:
+            return []
+        literary, historical = historical_japanese.exclusions(text, parts)
+        if literary:
+            counts["literary_document"] += len(kept_indices)
+            return []
+        allowed = kept_indices - historical
+        counts["historical_sentence"] += len(kept_indices) - len(allowed)
+        spans = [(parts[i].start, parts[i].end) for i in sorted(allowed)]
         if not spans:
             return []
         digest = hashlib.sha256(text.encode()).hexdigest()
