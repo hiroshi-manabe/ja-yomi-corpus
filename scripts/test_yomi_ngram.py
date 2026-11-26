@@ -148,6 +148,33 @@ class NgramTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual([u[2] for u in prepare_units(text, tokenize)], expected)
 
+    def test_contractions_with_context_dependent_sudachi_tags(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("先に言っとくね", ["先", "に", "言っとく", "ね"]),
+            ("明日はこれ着てくね", ["明日", "は", "これ", "着てく", "ね"]),
+            ("今日は何着てく？", ["今日", "は", "何", "着てく", "？"]),
+            ("まだ見てない", ["まだ", "見てない"]),
+            ("まだ読んでなかった", ["まだ", "読んでなかった"]),
+            ("読んでなくて困った", ["読んでなくて", "困った"]),
+            ("読んどく", ["読んどく"]),
+            ("読んどいたら", ["読んどいたら"]),
+            ("読んどいたり", ["読んどいたり"]),
+            ("読んどいてない", ["読んどいてない"]),
+            ("積んどきます", ["積んどきます"]),
+            ("読んどこう", ["読んどこう"]),
+            ("言っとこう", ["言っとこう"]),
+            ("言うとこうなった", ["言う", "と", "こう", "なった"]),
+            ("学生でなくてよかった", ["学生", "で", "なく", "て", "よかっ", "た"]),
+            ("読んで、なくした", ["読んで", "、", "なくした"]),
+            ("見ていない", ["見て", "いない"]),
+            ("服を二着買った", ["服", "を", "二", "着", "買った"]),
+        ):
+            with self.subTest(text=text):
+                result = prepare_annotation(text, tokenize)
+                self.assertEqual([unit[2] for unit in result["units"]], expected)
+                self.assertTrue(all(text[a:b] == surface for a, b, surface in result["units"]))
+
     def test_hybrid_uses_supported_join_and_keeps_unsupported_word(self):
         text = "市長は水軍。"
         baseline = [(0, 1, "市"), (1, 2, "長"), (2, 3, "は"), (3, 5, "水軍"), (5, 6, "。")]

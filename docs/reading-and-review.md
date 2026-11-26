@@ -73,7 +73,7 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `切っ｜て｜くれ｜た` | `切って｜くれた` |
 | `読ん｜ど｜い｜て` | `読んどいて` |
 
-After a continuative verb form, also join Sudachi-tagged contracted auxiliaries `てる／でる`, `てく／でく`, `とく／どく`, `ちゃう／じゃう`, `ちまう／じまう`, and dialectal `とる／どる`. Include their inflectional endings in the same unit. Keep the separate verb in full forms such as `切って｜いく`. For `読んどいて` and similar forms, also join a verb in `連用形-撥音便` immediately followed by Sudachi’s `ど｜い｜て` analysis, where `い` is tagged as a form of `いる`.
+After a continuative verb form, also join Sudachi-tagged contracted auxiliaries `てる／でる`, `てく／でく`, `とく／どく`, `ちゃう／じゃう`, `ちまう／じまう`, and dialectal `とる／どる`. Include their inflectional endings in the same unit. Keep the separate verb in full forms such as `切って｜いく`. Recover covered `とく／どく` forms when Sudachi analyzes them as separate words. For example, join `読ん｜ど｜い｜た` and `言っ｜と｜こう` when the preceding verb has the appropriate continuative form. Keep `言う｜と｜こう` and independent verbs such as `そこ｜を｜どいて` separate. Recover `着てく` when Sudachi tags `着` as a noun suffix in this context. For contracted negatives such as `見てない` and `読んでなかった`, join the negative to the verb even if Sudachi assigns a conjunctive particle or copula tag to `て／で`. Keep the full form `見て｜いない` separate.
 
 Validate every accepted correction against the original text and its offsets. A reading span must fit inside one resulting unit, while ruby can still target smaller ranges within it. The existing BCCWJ export provides a starting corpus for this pass. [Full Core conversion](bccwj-full-b.md) · [Numeric boundary rules](numbers-and-repair.md)
 

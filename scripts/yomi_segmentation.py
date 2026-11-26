@@ -9,8 +9,8 @@ import unicodedata
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
 from bccwj_manual_cleanup import faces
 
-MERGE_RULE_VERSION = 5
-ANNOTATION_POSTPROCESS_VERSION = 2
+MERGE_RULE_VERSION = 6
+ANNOTATION_POSTPROCESS_VERSION = 3
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -125,15 +125,45 @@ def verb_ending(previous, current):
     return False
 
 
-def contracted_doku_te(initial, trailing, tags):
-    """Recognize どいて after a nasal continuative when Sudachi splits ど｜い｜て."""
-    if (initial is None or initial[0] != "動詞" or initial[5] != "連用形-撥音便"
-            or tuple(unit[2] for unit in trailing) != ("ど", "い", "て")):
-        return False
-    do, i, te = (tags.get(unit[:2]) for unit in trailing)
-    return (do is not None and do[:2] == ("助詞", "接続助詞")
-            and i is not None and i[0] == "動詞" and i[7] == "いる"
-            and te is not None and te[:2] == ("助詞", "接続助詞"))
+def contracted_oku(initial, trailing, tags):
+    """Recognize split とく/どく inflections after a compatible verb stem."""
+    if not initial[5].startswith("連用形") or len(trailing) < 2:
+        return 0
+    connector, stem, *ending = (tags.get(unit[:2]) for unit in trailing)
+    if connector is None or stem is None or connector[:2] != ("助詞", "接続助詞"):
+        return 0
+    expected = "ど" if initial[5] == "連用形-撥音便" else "と"
+    if connector[6] != expected:
+        return 0
+    if stem[0] == "副詞" and stem[6] == "こう":
+        return 2
+    if not ending or ending[0] is None or stem[0] != "動詞":
+        return 0
+    following = ending[0]
+    if stem[6:8] == ("き", "くる") and following[4] == "助動詞-マス":
+        return 2
+    if stem[6:8] == ("い", "いる"):
+        if following[0] == "助動詞" and following[7] == "てる":
+            return 3
+        if following[:2] == ("助詞", "副助詞") and following[6] in {"たり", "だり"}:
+            return 3
+        if (following[4] == "助動詞-タ"
+                or following[6] == "て" and verb_ending(stem, following)):
+            return 2
+    return 0
+
+
+def contracted_negative(previous, connector, following):
+    """Recognize split て/で + ない when Sudachi misses the auxiliary analysis."""
+    return (previous[0] == "動詞" and previous[5].startswith("連用形")
+            and connector is not None and connector[6] in {"て", "で"}
+            and (connector[:2] == ("助詞", "接続助詞") or connector[4] == "助動詞-ダ")
+            and following is not None and following[7] == "ない"
+            and following[0] in {"助動詞", "形容詞"})
+
+
+def clothing_stem(tags):
+    return tags is not None and tags[6] == "着" and tags[:3] == ("接尾辞", "名詞的", "一般")
 
 
 def numeric_postprocess(text, units):
@@ -182,18 +212,24 @@ def prepare_units(text, tokenize, original=None):
     while i < len(units):
         start, end, _ = units[i]
         initial = tags.get((start, end))
-        if contracted_doku_te(initial, units[i + 1:i + 4], tags):
-            i += 3
+        if initial is not None and (initial[0] == "動詞" or clothing_stem(initial)):
+            i += contracted_oku(initial, units[i + 1:i + 4], tags)
             end = units[i][1]
-        elif initial is not None and initial[0] == "動詞":
-            previous = initial
+            previous = tags[units[i][:2]]
             while i + 1 < len(units):
-                next_start, next_end, _ = units[i + 1]
-                current = tags.get((next_start, next_end))
-                if not verb_ending(previous, current):
+                next_unit = units[i + 1]
+                current = tags.get(next_unit[:2])
+                following = tags.get(units[i + 2][:2]) if i + 2 < len(units) else None
+                if contracted_negative(previous, current, following):
+                    i += 1
+                    next_unit = units[i + 1]
+                    current = following
+                elif not (verb_ending(previous, current)
+                          or (clothing_stem(previous) and current is not None
+                              and current[0] == "助動詞" and current[7] in {"てく", "てる"})):
                     break
                 i += 1
-                end = next_end
+                end = next_unit[1]
                 previous = current
                 if current[0] == "助詞":
                     break
