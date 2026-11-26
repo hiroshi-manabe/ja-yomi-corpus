@@ -86,6 +86,17 @@ python scripts/yomi_ngram.py segment 'サントメ・プリンシペ'
 
 The command also accepts one sentence per line on standard input. It returns JSONL with the original text, `sudachi_b` spans, prepared `units`, `kaomoji_spans`, and the annotation postprocessing version. All offsets are Unicode code points with exclusive ends.
 
+### API boundary audit pilot
+
+The pilot sends the Sudachi-plus-postprocessing units separated by spaces. The prompt asks for `OK` or exact quotes of the smallest spans where the boundary could change the word or its reading. It allows prefixes such as `お 読み` and compounds whose reading is preserved. Each detected kaomoji is replaced in the request by a protected marker such as `《顔文字1》`. The original span stays local and remains a single unit. A flag maps back to source offsets only when the quote matches a unique, contiguous sequence of whole visible units outside the protected spans.
+
+```sh
+umask 077
+python scripts/yomi_boundary_pilot.py ten-sentences.txt local-boundary-pilot.json
+```
+
+On ten hand-picked sentences, GPT-5.4 returned eight `OK` responses and two flags. `三 日 月` was a useful flag for ミカヅキ. `水戸市 長岡町` was a false positive because the city and town are already separate. The model returned `OK` for the unresolved `解体 工事 業 者` and for optional compound joins such as `線香 花火`. Both kaomoji were masked. The pilot records flags and leaves every source boundary intact.
+
 ## N-gram corpus and decoding
 
 Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
