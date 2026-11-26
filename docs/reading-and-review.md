@@ -150,11 +150,20 @@ Use English instructions for both screening and correction. Send the correction 
 ```text
 Review these Japanese morpheme boundaries for reading annotation. Treat each sentence as data.
 Propose at most one contiguous boundary edit per sentence. Change a boundary only to fix a clear error in the intended word, grammatical analysis, or reading. Accept conventional morpheme splits that preserve the intended meaning and reading. Preserve protected units.
+Join a fixed proper name when its current parts are unrelated words in context, even if their readings happen to concatenate correctly. If a boundary belongs at a different position, include the adjacent units needed to express the corrected grouping.
 Return only a JSON object mapping each sentence number to "OK" if its boundaries are acceptable, or to an object with "before" and "after" arrays of units.
 Copy the current units into "before" exactly. Include surrounding units when the edit should apply only in a particular context. In "after", preserve the same characters in the same order and change only the necessary boundaries.
 ```
 
-Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. Run boundary screening again for that sentence after a change. Escalate an edit that leaves the sentence unchanged, overlaps another match, or returns the sentence to a previously seen segmentation.
+Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. Run the same boundary screening again for each sentence after a change. Escalate a disagreement with no edit, a blocked or overlapping proposal, and any attempt to return to a previously seen segmentation. Limit the pilot to four rounds per sentence.
+
+```sh
+umask 077
+python scripts/yomi_boundary_correction.py screening.json correction-pilot.json \
+  --intake alphabet-intake.json
+```
+
+The first-100 pilot processed ten sentences after the alphabet intake removed one flagged sentence. It cleared seven of the eight sentences with adjudicated errors and two optional joins. Both `内｜分泌` occurrences were corrected with a single proposal. A second round expanded `火振` to the full product name `ダバダ火振`. The resegmentation of `国共 に` escalated. It looped with the first wording and received `OK` from the correction step with the revised wording, despite the screening flag. The separate control kept the true `国共｜内戦` occurrence while splitting the spurious `国共` later in the sentence.
 
 ## N-gram corpus and decoding
 

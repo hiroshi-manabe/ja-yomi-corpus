@@ -1,0 +1,78 @@
+import unittest
+from itertools import accumulate, pairwise
+from unittest.mock import patch
+
+from sudachipy import SplitMode
+
+from yomi_boundary_correction import apply_proposal, run
+from yomi_boundary_pilot import boundary_view
+from yomi_lexicon import annotation_dictionary
+from yomi_segmentation import prepare_annotation
+
+
+class BoundaryCorrectionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dictionary = annotation_dictionary()
+        cls.tokenizer = cls.dictionary.create()
+
+    def apply(self, original, before, after, faces=()):
+        cuts = accumulate(map(len, original), initial=0)
+        prepared = dict(text="".join(original), kaomoji_spans=faces,
+                        units=[(start, end, word) for (start, end), word in zip(pairwise(cuts), original)])
+        raw = self.tokenizer.tokenize(prepared["text"], SplitMode.B)
+        return apply_proposal(prepared, dict(before=before, after=after), self.dictionary, raw)
+
+    def test_one_proposal_fixes_both_exact_matches(self):
+        units, applied, blocked = self.apply(["内", "分泌", "と", "内", "分泌"], ["内", "分泌"], ["内分泌"])
+        self.assertEqual([s for _, _, s in units], ["内分泌", "と", "内分泌"])
+        self.assertEqual(applied, [[0, 3], [4, 7]])
+        self.assertFalse(blocked)
+
+    def test_identical_redundant_edits_are_accepted_with_their_anchor(self):
+        original = ["内", "分泌", "と", "内", "分泌"]
+        units, applied, _ = self.apply(original, original, ["内分泌", "と", "内分泌"])
+        self.assertEqual([s for _, _, s in units], ["内分泌", "と", "内分泌"])
+        self.assertEqual(applied, [[0, 3], [4, 7]])
+        with self.assertRaisesRegex(ValueError, "no_exact_match"):
+            self.apply(original, ["内", "分泌", "を", "内", "分泌"], ["内分泌", "を", "内分泌"])
+        with self.assertRaisesRegex(ValueError, "multiple_edits"):
+            self.apply(["内", "分泌", "と", "正", "宗"], ["内", "分泌", "と", "正", "宗"],
+                       ["内分泌", "と", "正宗"])
+
+    def test_verified_compound_and_date_stay_intact(self):
+        _, applied, blocked = self.apply(["露天", "風呂", "も", "ありました", "。"],
+                                         ["露天", "風呂"], ["露天風呂"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked[0]["reason"], "dictionary_supported_b_split")
+        _, applied, blocked = self.apply(["1日", "に"], ["1日"], ["1", "日"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
+    def test_whitespace_and_kaomoji_cannot_be_joined_across(self):
+        for middle, faces in [(" ", ()), ("(^_^)", ((1, 6),))]:
+            with self.subTest(middle=middle):
+                _, applied, blocked = self.apply(["前", middle, "後"], ["前", "後"], ["前後"], faces)
+                self.assertFalse(applied)
+                self.assertEqual(blocked[0]["reason"], "omitted_kaomoji_or_source_whitespace")
+
+    def test_overlapping_matches_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "overlapping_matches"):
+            self.apply(["あ", "あ", "あ"], ["あ", "あ"], ["ああ"])
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.ask")
+    def test_loop_returns_the_last_applied_boundaries_for_review(self, ask, _):
+        text = "三日月が山に沈んだ。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="要確認")])
+        ask.side_effect = [
+            ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
+            ({"1": "要確認"}, {}),
+            ({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),
+        ]
+        row, = run(screening)["rows"]
+        self.assertEqual((row["status"], row["reason"]), ("review", "segmentation_loop"))
+        self.assertEqual(row["units"][0], (0, 3, "三日月"))
+        self.assertNotIn("applied", row["rounds"][-1])
+        self.assertEqual(ask.call_count, 3)
