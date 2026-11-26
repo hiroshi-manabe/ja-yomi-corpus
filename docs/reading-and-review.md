@@ -49,7 +49,11 @@ python scripts/yomi_alphabet_intake.py sentences.txt local-alphabet-intake.json
 
 Replaying the first 100 sentences sent seven of the nine originally screened sentences to the API. The two sentences containing only `ｍ` or `km` passed the local check. In the focused request, `Update` moved from `NOT_INTEGRATED` to `REVIEW`.
 
-Both `NOT_INTEGRATED` and `REVIEW` set the alphabet intake receipt's `skip` field to true. Keep the original model label and reason for inspection. `INTEGRATED` and local exemptions clear this check. The command caches validated judgments in `local-data/cache/alphabet-intake.sqlite3`. Cache keys cover the exact sentence, target expressions, model and request settings, and instructions. A rerun uses the cached label and reason and recomputes the local skip decision. Use `--cache` to select a separate cache for a fresh trial.
+Both `NOT_INTEGRATED` and `REVIEW` set the alphabet intake receipt's `skip` field to true. `INTEGRATED` and local exemptions clear this check. Alphabet intake stores each expression's first validated label and reason in `local-data/cache/alphabet-decisions.sqlite3` and reuses them across sentences and prompt revisions. Keys fold width and repeated whitespace and preserve letter case. Consecutive words such as `B to B` get one expression key. `Lobi` is seeded as `INTEGRATED`. The receipt shows the individual judgments for mixed sentences. `--cache` selects a separate expression database.
+
+### Shared API query cache
+
+API clients use `scripts/yomi_api_cache.py` to reuse validated responses to exact requests. Keys hash the endpoint and canonical request body. The local SQLite cache compresses responses and evicts least recently used rows to keep the database within 64 MiB. It stores response data and the digest, and usage reported by the pilots counts only new API calls. The durable alphabet decisions use a separate database and survive eviction from this cache.
 
 ## Morphemes and ruby
 

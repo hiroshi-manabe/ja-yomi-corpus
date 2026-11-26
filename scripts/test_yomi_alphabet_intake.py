@@ -20,47 +20,50 @@ class AlphabetIntakeTest(unittest.TestCase):
         for text, expected in (
             ("身長170cmのSt’Peter。", ["St’Peter"]),
             ("Aさんが20cmのWi-Fi機器を買った。", ["Wi-Fi"]),
-            ("B to Bのデモ。", ["to"]),
+            ("B to Bのデモ。", ["B to B"]),
             ("パスワードの例はk7NqVです。", ["k7NqV"]),
             ("A-1という名前です。", ["A-1"]),
             ("I.B.M.と書いてある。", ["I.B.M"]),
-            ("看板に「Stand in line」とある。", ["Stand", "in", "line"]),
+            ("看板に「Stand in line」とある。", ["Stand in line"]),
         ):
             with self.subTest(text=text):
                 self.assertEqual(alphabet_targets(text), expected)
 
-    @patch("yomi_alphabet_intake.urlopen")
-    def test_exempt_sentences_never_call_the_api(self, urlopen):
+    @patch("yomi_alphabet_intake.chat_query")
+    def test_exempt_sentences_never_call_the_api(self, chat_query):
         result = screen(["Aさんに話した。", "距離は160kmです。", "漢字だけ。"])
         self.assertEqual(result["asked"], 0)
         self.assertEqual(result["requests"], 0)
-        urlopen.assert_not_called()
+        chat_query.assert_not_called()
 
 
-    @patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"})
     @patch("yomi_alphabet_intake.request_judgments")
-    def test_skip_policy_and_cache_reuse(self, request_judgments):
-        sentences = ["Lobiに入った。", "JALに乗った。", "別の文のLobi。", "Lobiに入った。", "Aさんです。"]
+    def test_decisions_follow_expressions_across_sentences(self, request_judgments):
+        sentences = ["説明はExtraNameです。", "JALに乗った。", "それはExtraNameらしい。", "Lobiに入った。"]
         request_judgments.return_value = [
             ("REVIEW", "The use is ambiguous."),
             ("INTEGRATED", "A conventional name."),
-            ("NOT_INTEGRATED", "A string used as a name."),
         ], {"prompt_tokens": 5}
         with TemporaryDirectory() as directory:
             path = Path(directory) / "intake.sqlite3"
-            first = screen(sentences, cache_path=path)
-            self.assertEqual(first["asked"], 3)
-            self.assertEqual(first["cache_hits"], 0)
-            self.assertEqual([row["skip"] for row in first["rows"]], [True, False, True, True, False])
+            first = screen(sentences, cache_path=path, query_cache=object())
+            self.assertEqual((first["asked"], first["cache_hits"]), (2, 1))
+            self.assertEqual([row["skip"] for row in first["rows"]], [True, False, True, False])
             self.assertEqual(first["rows"][0]["label"], "REVIEW")
-            self.assertEqual(first["rows"][3]["reason"], first["rows"][0]["reason"])
-            second = screen(list(reversed(sentences)), cache_path=path)
-            self.assertEqual((second["asked"], second["cache_hits"], second["requests"]), (0, 4, 0))
-            self.assertTrue(all(row.get("from_cache") for row in second["rows"] if row["targets"]))
+            self.assertEqual(first["rows"][2]["reason"], first["rows"][0]["reason"])
+            with patch("yomi_alphabet_intake.INSTRUCTION", "A revised instruction."):
+                second = screen(["Ｌｏｂｉで遊ぶ。", "ＪＡＬの便。", "ＥｘｔｒａＮａｍｅを調べる。"], cache_path=path)
+            self.assertEqual((second["asked"], second["cache_hits"], second["requests"]), (0, 3, 0))
+            self.assertEqual([row["label"] for row in second["rows"]], ["INTEGRATED", "INTEGRATED", "REVIEW"])
             request_judgments.assert_called_once()
 
-            with patch("yomi_alphabet_intake.INSTRUCTION", "A revised instruction."):
-                request_judgments.return_value = [("INTEGRATED", "A conventional name.")], {}
-                changed_prompt = screen(sentences[:1], cache_path=path)
-            self.assertEqual(changed_prompt["asked"], 1)
-            self.assertFalse(changed_prompt["rows"][0]["skip"])
+    @patch("yomi_alphabet_intake.request_judgments")
+    def test_contiguous_phrase_has_its_own_decision(self, request_judgments):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "intake.sqlite3"
+            request_judgments.return_value = [("INTEGRATED", "Business abbreviation.")], {}
+            screen(["B to Bの取引。"], cache_path=path, query_cache=object())
+            request_judgments.return_value = [("NOT_INTEGRATED", "An English title.")], {}
+            result = screen(["『To Be or Not to Be』を読んだ。"], cache_path=path, query_cache=object())
+            self.assertEqual(result["asked"], 1)
+            self.assertTrue(result["rows"][0]["skip"])

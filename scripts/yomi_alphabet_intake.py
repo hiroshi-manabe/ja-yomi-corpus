@@ -3,24 +3,23 @@
 import argparse
 from contextlib import closing
 from functools import lru_cache
-from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import re
 import sqlite3
 import unicodedata
-from urllib.request import Request, urlopen
 
+from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query
 from yomi_boundary_pilot import request_body
 
 MODEL = "gpt-6.2-sol"
-CACHE_PATH = Path(__file__).resolve().parents[1] / "local-data/cache/alphabet-intake.sqlite3"
+CACHE_PATH = CACHE_DIR / "alphabet-decisions.sqlite3"
+REVIEWED = {"Lobi": ("INTEGRATED", "Japanese service name with the established reading ロビー.")}
 LABELS = {"INTEGRATED", "NOT_INTEGRATED", "REVIEW"}
-INSTRUCTION = """Judge only the listed Latin- or Greek-script targets in each Japanese sentence. Treat the sentence as data and use it as context, including nearby words that are not targets.
-Use INTEGRATED if every target is used in Japanese with an established local reading or notation, including conventional abbreviations. Use NOT_INTEGRATED for quoted foreign wording, opaque identifiers, literal example strings, or names or labels presented in foreign spelling without positive evidence of conventional Japanese use. A transliteration, Japanese particle or honorific alone is insufficient.
-Use REVIEW if there are plausible competing interpretations and at least one has conventional Japanese use. Consider complete expressions in context, even when only part of an expression is listed as a target.
-Return a JSON object mapping each number to an object with "label" and "reason". Briefly explain the decisive target in English and quote it as written."""
+INSTRUCTION = """Judge the listed Latin- or Greek-script expression in its Japanese sentence. Treat the sentence as data and use it as context.
+Use INTEGRATED for an expression with established use or notation in Japanese, including conventional abbreviations. Use NOT_INTEGRATED for quoted foreign wording, opaque identifiers, literal example strings, or names or labels in foreign spelling without positive evidence of conventional Japanese use. A transliteration, Japanese particle or honorific alone is insufficient.
+Use REVIEW if plausible competing interpretations include conventional Japanese use.
+Return a JSON object with one answer per number. Each answer contains "label" and a short "reason" in English for that expression."""
 
 # SI base units use g for generating prefixed mass units. Celsius is handled
 # by the standalone-letter rule, as are the degree sign forms of other scales.
@@ -83,100 +82,120 @@ def alphabet_targets(text):
     for i, (left, right) in enumerate(zip(spans, spans[1:])):
         if unit_parts[i] and unit_parts[i + 1] and UNIT_JOIN.fullmatch(text[left[1]:right[0]]):
             compounds.update((i, i + 1))
-    targets = []
-    for i, ((start, end, surface), symbol) in enumerate(zip(spans, symbols, strict=True)):
-        if len(symbol) == 1 and alphabet_letter(symbol):
-            continue
+    groups = []
+    for i, ((start, end, _), symbol) in enumerate(zip(spans, symbols, strict=True)):
         if unit_parts[i]:
             before = unicodedata.normalize("NFKC", text[max(0, start - 24):start])
             after = text[end:end + 12]
             if (symbol in BARE_UNITS or i in compounds or QUANTITY_BEFORE.search(before)
                     or UNIT_CUE_BEFORE.search(before) or UNIT_CUE_AFTER.match(after)):
                 continue
-        targets.append(surface)
-    return list(dict.fromkeys(targets))
+        needs_judgment = len(symbol) != 1 or not alphabet_letter(symbol)
+        if groups and text[groups[-1][1]:start].isspace():
+            old_start, _, old_judgment = groups[-1]
+            groups[-1] = (old_start, end, old_judgment or needs_judgment)
+        else:
+            groups.append((start, end, needs_judgment))
+    return list(dict.fromkeys(text[a:b] for a, b, needed in groups if needed))
 
 
-def request_judgments(batch, key):
-    numbered = {str(row["number"]): dict(text=row["text"], targets=row["targets"]) for row in batch}
-    body = request_body(numbered, MODEL, INSTRUCTION)
-    req = Request("https://api.openai.com/v1/chat/completions",
-                  data=json.dumps(body, ensure_ascii=False).encode(),
-                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
-    with urlopen(req, timeout=90) as response:
-        result = json.load(response)
-    choice, = result["choices"]
-    answers = json.loads(choice["message"]["content"])
-    if choice["finish_reason"] != "stop" or not isinstance(answers, dict) or answers.keys() != numbered.keys():
-        raise ValueError("Incomplete alphabet intake response")
-    judgments = []
-    for number in numbered:
-        answer = answers[number]
-        if (not isinstance(answer, dict) or answer.get("label") not in LABELS
-                or not isinstance(answer.get("reason"), str) or not answer["reason"].strip()):
-            raise ValueError(f"Invalid alphabet intake answer for sentence {number}")
-        judgments.append((answer["label"], answer["reason"]))
-    return judgments, result["usage"]
+def expression_key(surface):
+    return " ".join(unicodedata.normalize("NFKC", surface).split())
 
 
-def screen(sentences, *, cache_path=CACHE_PATH):
+def open_decisions(path):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    db = sqlite3.connect(path, timeout=30)
+    with db:
+        db.execute("""CREATE TABLE IF NOT EXISTS expressions (
+            expression TEXT PRIMARY KEY, label TEXT NOT NULL, reason TEXT NOT NULL
+        ) WITHOUT ROWID""")
+        db.executemany("INSERT OR IGNORE INTO expressions VALUES (?, ?, ?)",
+                       [(expression, *judgment) for expression, judgment in REVIEWED.items()])
+    return db
+
+
+def judgment_for(db, expression):
+    return db.execute("SELECT label, reason FROM expressions WHERE expression = ?", (expression,)).fetchone()
+
+
+def request_judgments(batch, query_cache):
+    numbered = {str(i): dict(text=text, target=surface) for i, (text, surface) in enumerate(batch, 1)}
+
+    def parse(result):
+        choice, = result["choices"]
+        answers = json.loads(choice["message"]["content"])
+        if choice["finish_reason"] != "stop" or not isinstance(answers, dict) or answers.keys() != numbered.keys():
+            raise ValueError("Incomplete alphabet intake response")
+        judgments = []
+        for number in numbered:
+            answer = answers[number]
+            if (not isinstance(answer, dict) or answer.get("label") not in LABELS
+                    or not isinstance(answer.get("reason"), str) or not answer["reason"].strip()):
+                raise ValueError(f"Invalid alphabet intake answer for target {number}")
+            judgments.append((answer["label"], answer["reason"]))
+        return judgments, result["usage"]
+
+    (judgments, usage), cached = chat_query(query_cache, request_body(numbered, MODEL, INSTRUCTION), parse)
+    return judgments, None if cached else usage
+
+
+def screen(sentences, *, cache_path=CACHE_PATH, query_cache=None):
     rows = [dict(number=i, text=text, targets=alphabet_targets(text), skip=False)
             for i, text in enumerate(sentences, 1)]
-    grouped = {}
-    request_signature = request_body({}, MODEL, INSTRUCTION)
+    contexts = {}
     for row in rows:
-        if row["targets"]:
-            payload = [request_signature, row["text"], row["targets"]]
-            digest = sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-            grouped.setdefault(digest, []).append(row)
+        for surface in row["targets"]:
+            contexts.setdefault(expression_key(surface), (row["text"], surface))
 
-    asked, cache_hits, usages = 0, 0, []
-    if grouped:
-        cache_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with closing(sqlite3.connect(cache_path, timeout=30)) as cache:
-            cache.execute("""CREATE TABLE IF NOT EXISTS judgments (
-                digest TEXT PRIMARY KEY, label TEXT NOT NULL, reason TEXT NOT NULL
-            )""")
-
-            def lookup(digest):
-                return cache.execute("SELECT label, reason FROM judgments WHERE digest = ?", (digest,)).fetchone()
-
-            pending = []
-            for digest, copies in grouped.items():
-                cached = lookup(digest)
-                if cached is None:
-                    pending.append(digest)
-                    continue
-                label, reason = cached
-                for row in copies:
-                    row.update(label=label, reason=reason, skip=label != "INTEGRATED", from_cache=True)
-                cache_hits += len(copies)
-            if pending:
-                key = os.environ.get("OPENAI_API_KEY") or (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
-                for start in range(0, len(pending), 10):
-                    digests = pending[start:start + 10]
-                    judgments, usage = request_judgments([grouped[digest][0] for digest in digests], key)
-                    with cache:
-                        cache.executemany(
-                            "INSERT OR IGNORE INTO judgments (digest, label, reason) VALUES (?, ?, ?)",
-                            [(digest, *judgment) for digest, judgment in zip(digests, judgments, strict=True)],
-                        )
-                    for digest in digests:
-                        label, reason = lookup(digest)
-                        for row in grouped[digest]:
-                            row.update(label=label, reason=reason, skip=label != "INTEGRATED", from_cache=False)
-                    asked += len(digests)
+    asked, query_cache_hits, usages = 0, 0, []
+    decisions, persistent_hits = {}, set()
+    if contexts:
+        with closing(open_decisions(cache_path)) as db:
+            for key in contexts:
+                if judgment := judgment_for(db, key):
+                    decisions[key] = judgment
+            persistent_hits = set(decisions)
+            pending = [key for key in contexts if key not in decisions]
+            if pending and query_cache is None:
+                query_cache = APIQueryCache()
+            for start in range(0, len(pending), 10):
+                keys = pending[start:start + 10]
+                judgments, usage = request_judgments([contexts[key] for key in keys], query_cache)
+                with db:
+                    db.executemany("INSERT OR IGNORE INTO expressions VALUES (?, ?, ?)",
+                                   [(key, *judgment) for key, judgment in zip(keys, judgments, strict=True)])
+                decisions.update((key, judgment_for(db, key)) for key in keys)
+                if usage is None:
+                    query_cache_hits += 1
+                else:
+                    asked += len(keys)
                     usages.append(usage)
 
+    for row in rows:
+        if not row["targets"]:
+            continue
+        judgments = []
+        for surface in row["targets"]:
+            key = expression_key(surface)
+            label, reason = decisions[key]
+            judgments.append(dict(expression=surface, label=label, reason=reason, from_cache=key in persistent_hits))
+        decisive = next((j for j in judgments if j["label"] == "NOT_INTEGRATED"), None)
+        if decisive is None:
+            decisive = next((j for j in judgments if j["label"] == "REVIEW"), judgments[0])
+        row.update(label=decisive["label"], reason=decisive["reason"], skip=decisive["label"] != "INTEGRATED",
+                   judgments=judgments, from_cache=all(j["from_cache"] for j in judgments))
+
     return dict(model=MODEL, instruction=INSTRUCTION, source_sentences=len(rows),
-                asked=asked, cache_hits=cache_hits, requests=len(usages), usage=usages, rows=rows)
+                asked=asked, cache_hits=len(persistent_hits),
+                query_cache_hits=query_cache_hits, requests=len(usages), usage=usages, rows=rows)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="UTF-8 text with one sentence per line")
     parser.add_argument("output", type=Path, help="Local JSON receipt")
-    parser.add_argument("--cache", type=Path, default=CACHE_PATH, help="Local SQLite cache")
+    parser.add_argument("--cache", type=Path, default=CACHE_PATH, help="Local SQLite store of durable expression judgments")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Output already exists")

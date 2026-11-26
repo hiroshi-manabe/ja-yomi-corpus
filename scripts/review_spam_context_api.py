@@ -7,7 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from urllib import request
+from yomi_api_cache import APIQueryCache, chat_query
 
 MODEL = "gpt-5.4-2026-03-05"
 PROMPTS = {
@@ -121,26 +121,32 @@ def main():
     if args.output.exists():
         parser.error("Output already exists")
     args.output.mkdir(mode=0o700, parents=True)
-    key = (Path.home()/".api-keys/openai/api-key.txt").read_text().strip()
+    cache = APIQueryCache()
+
     def query(item):
         i, (group, (raw, _)) = item
-        req = request.Request("https://api.openai.com/v1/chat/completions", data=raw,
-                              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        try:
-            with request.urlopen(req, timeout=100) as conn:
-                result = json.load(conn)
+        usage = None
+
+        def parse(result):
+            nonlocal usage
             usage = result["usage"]
             choice = result["choices"][0]
             labels = json.loads(choice["message"]["content"])
             keys = [str(offset) for offset in range(len(group))]
             if choice["finish_reason"] != "stop" or set(labels) != set(keys) or set(labels.values()) - {"A", "B", "C"}:
                 raise ValueError("Invalid classification response")
-            entry = dict(usage=usage, model=result["model"],
-                         rows=[[row["row"], labels[key]] for row, key in zip(group, keys, strict=True)])
+            return dict(usage=usage, model=result["model"],
+                        rows=[[row["row"], labels[key]] for row, key in zip(group, keys, strict=True)])
+
+        try:
+            entry, cached = chat_query(cache, json.loads(raw), parse, timeout=100)
+            entry["cached"] = cached
+            if cached:
+                entry["usage"] = None
         except Exception as exc:
             # No retries after an ambiguous charge. Unknown rows remain unreviewed.
             entry = dict(error=type(exc).__name__, status=getattr(exc, "code", None),
-                         usage=locals().get("usage"), rows=[[r["row"], None] for r in group])
+                         usage=usage, rows=[[r["row"], None] for r in group])
         (args.output/f"batch-{i:04}.json").write_text(json.dumps(entry, ensure_ascii=False))
         return entry
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -154,7 +160,7 @@ def main():
                   runner_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                   request_sha256=hashlib.sha256(b"\n".join(raw for raw, _ in prepared)).hexdigest(),
                   reserved_usd=reserved, measured_usd=cost, prompt_tokens=pin, cached_tokens=cached, output_tokens=out,
-                  failed=sum("error" in r for r in results), rows=[pair for r in results for pair in r["rows"]])
+                  cache_hits=sum(r.get("cached", False) for r in results), failed=sum("error" in r for r in results), rows=[pair for r in results for pair in r["rows"]])
     (args.output/"summary.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
     print(json.dumps({k:v for k,v in report.items() if k!="rows"}), flush=True)
 

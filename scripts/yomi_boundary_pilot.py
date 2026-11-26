@@ -3,10 +3,10 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 from pathlib import Path
-from urllib import error, request
+from urllib import error
 
+from yomi_api_cache import APIQueryCache, chat_query
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation, sudachi_b
 
@@ -117,17 +117,26 @@ def request_body(numbered, model, instruction):
                           {"role": "user", "content": json.dumps(numbered, ensure_ascii=False)}])
 
 
-def review_batch(batch, model, instruction, key, labels_only):
+def review_batch(batch, model, instruction, cache, labels_only):
     numbered = {str(i): view for i, _, view, _ in batch}
-    req = request.Request("https://api.openai.com/v1/chat/completions",
-                          data=json.dumps(request_body(numbered, model, instruction), ensure_ascii=False).encode(),
-                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    body = request_body(numbered, model, instruction)
+
+    def parse(response):
+        return boundary_results(batch, numbered, response, labels_only)
+
     try:
-        with request.urlopen(req, timeout=90) as reply:
-            response = json.load(reply)
+        result, cached = chat_query(cache, body, parse,
+                                    cacheable=lambda result: not any(r.get("format_error") for r in result["rows"]))
     except error.HTTPError as exc:
         detail = json.load(exc)["error"]
         raise RuntimeError(f"API HTTP {exc.code}: {detail.get('message', detail.get('code'))}") from None
+    result["cached"] = cached
+    if cached:
+        result["usage"] = None
+    return result
+
+
+def boundary_results(batch, numbered, response, labels_only):
     choice, = response["choices"]
     content = choice["message"]["content"]
     answers = json.loads(content) if choice["finish_reason"] == "stop" and content else {}
@@ -157,18 +166,17 @@ def run(sentences, model, language, batch_size, workers, *, labels_only=False):
         row = prepare_annotation(text, tokenize)
         items.append((i, row, *boundary_view(row)))
     batches = [items[i:i + batch_size] for i in range(0, len(items), batch_size)]
-    key = os.environ.get("OPENAI_API_KEY")
-    if not key:
-        key = (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
     instruction = (LABEL_INSTRUCTIONS if labels_only else INSTRUCTIONS)[language]
+    cache = APIQueryCache()
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        reports = list(pool.map(lambda batch: review_batch(batch, model, instruction, key, labels_only), batches))
+        reports = list(pool.map(lambda batch: review_batch(batch, model, instruction, cache, labels_only), batches))
     rows = [row for report in reports for row in report["rows"]]
     if not labels_only:
         suppress_supported_b_splits(rows)
     return dict(model=model, reasoning_effort=MODEL_EFFORT[model], language=language, labels_only=labels_only,
-                batch_size=batch_size, instruction=instruction, requests=len(batches),
-                batches=[dict(model=r["model"], usage=r["usage"], numbers=[row["number"] for row in r["rows"]])
+                batch_size=batch_size, instruction=instruction, requests=sum(not r["cached"] for r in reports),
+                cache_hits=sum(r["cached"] for r in reports),
+                batches=[dict(model=r["model"], usage=r["usage"], cached=r["cached"], numbers=[row["number"] for row in r["rows"]])
                          for r in reports], rows=rows)
 
 
