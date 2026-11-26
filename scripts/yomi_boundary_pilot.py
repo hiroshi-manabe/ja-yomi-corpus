@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from urllib import error, request
 
+from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 MODEL = "gpt-5.4-2026-03-05"
@@ -54,6 +55,50 @@ def checked_spans(answer, tokens):
                     break
         results.append({"quote": quote, "span": matches[0] if len(matches) == 1 else None})
     return results
+
+
+def suppress_supported_b_splits(rows):
+    """Remove flags supported by the dictionary's B split and context readings."""
+    from sudachipy import SplitMode
+
+    dictionary = annotation_dictionary()
+    tokenizer = dictionary.create()
+    for row in rows:
+        if not any(flag["span"] for flag in row["flags"]):
+            continue
+        text = row["text"]
+        raw = tokenizer.tokenize(text, SplitMode.B)
+        prepared = prepare_annotation(text, lambda _: raw)["units"]
+        retained, suppressed = [], []
+        for flag in row["flags"]:
+            if flag["span"] and dictionary_split_support(dictionary, text, flag["span"], prepared, raw):
+                suppressed.append(flag)
+            else:
+                retained.append(flag)
+        if suppressed:
+            row["flags"] = retained
+            row["suppressed_dictionary_splits"] = suppressed
+
+
+def dictionary_split_support(dictionary, text, span, prepared, raw):
+    from sudachipy import SplitMode
+
+    start, end = span
+    parts = [(a, b) for a, b, _ in prepared if start <= a < b <= end]
+    if len(parts) < 2 or parts[0][0] != start or parts[-1][1] != end:
+        return False
+    morphemes = [m for m in raw if start <= m.begin() < m.end() <= end]
+    if [(m.begin(), m.end()) for m in morphemes] != parts:
+        return False
+    observed = [(m.surface(), m.reading_form(), m.part_of_speech()) for m in morphemes]
+    reading = "".join(m.reading_form() for m in morphemes)
+    entries = dictionary.lookup(text[start:end])
+    return bool(entries) and all(
+        entry.reading_form() == reading
+        and [(m.surface(), m.reading_form(), m.part_of_speech())
+             for m in entry.split(SplitMode.B)] == observed
+        for entry in entries
+    )
 
 
 def request_body(numbered, model, instruction):
@@ -105,10 +150,12 @@ def run(sentences, model, language, batch_size, workers):
     instruction = INSTRUCTIONS[language]
     with ThreadPoolExecutor(max_workers=workers) as pool:
         reports = list(pool.map(lambda batch: review_batch(batch, model, instruction, key), batches))
+    rows = [row for report in reports for row in report["rows"]]
+    suppress_supported_b_splits(rows)
     return dict(model=model, reasoning_effort=MODEL_EFFORT[model], language=language,
                 batch_size=batch_size, instruction=instruction, requests=len(batches),
                 batches=[dict(model=r["model"], usage=r["usage"], numbers=[row["number"] for row in r["rows"]])
-                         for r in reports], rows=[row for r in reports for row in r["rows"]])
+                         for r in reports], rows=rows)
 
 
 def main():
