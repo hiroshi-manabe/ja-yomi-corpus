@@ -105,6 +105,8 @@ The first 100 prepared FineWeb2 sentences came from four documents. GPT-6.2 Sol 
 
 The pilot drops a compound flag when the annotation dictionary registers the exact existing B split, the contextual morphemes match its surfaces, readings and parts of speech, and every entry agrees on the whole reading. The receipt retains the original model answer and the suppressed flags for inspection. Replaying the saved replies removed seven extra flags across the six configurations, including `露天 風呂` and `置き 土産`. All flags covering the eight manually adjudicated spans were retained, including the unresolved quote for the repeated `内 分泌`. A stricter prompt alone still flagged the example compounds and missed useful cases, so the prompt wording stayed at the original version.
 
+For the sentence-level screening pilot, add `--labels-only` to the Japanese command. GPT-6.2 Sol returns only `OK` or `要確認` for each sentence. It supplies no location or edit, so the dictionary check that depends on a quoted span applies only to the earlier span-reporting pilot. With ten sentences per request, the screening pass returned 85 `OK` and 15 `要確認`, including all seven sentences with substantive errors in the first-100 sample. The finalized pass cost about $0.0194. The disposition of `要確認` is a separate step.
+
 ## N-gram corpus and decoding
 
 Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
