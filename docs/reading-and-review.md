@@ -97,6 +97,8 @@ python scripts/yomi_boundary_pilot.py ten-sentences.txt local-boundary-pilot.jso
 
 On ten hand-picked sentences, GPT-5.4 returned eight `OK` responses and two flags. `三 日 月` was a useful flag for ミカヅキ. `水戸市 長岡町` was a false positive because the city and town are already separate. The model returned `OK` for the unresolved `解体 工事 業 者` and for optional compound joins such as `線香 花火`. Both kaomoji were masked. The pilot records flags and leaves every source boundary intact.
 
+A rerun used the same ten sentences, prompt and masked inputs with `--model gpt-6-sol` and `--model gpt-6.2-sol`. GPT-6 Sol with reasoning set to `none` kept both original flags and added `だっ た`. GPT-6.2 Sol with reasoning set to `low` flagged `三 日 月` and `業 者`, accepted the address split, and also flagged `一 日` and `線香 花火`. Those last two joins preserve the reading in these sentences. GPT-6.2 Sol is the stronger candidate for the next trial on this small draw. The pilot results give no population error-rate estimate.
+
 ## N-gram corpus and decoding
 
 Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
