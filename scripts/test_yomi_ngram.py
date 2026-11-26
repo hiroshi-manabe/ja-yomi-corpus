@@ -8,7 +8,7 @@ from unittest.mock import patch
 from yomi_context_shift import contextual_votes, supported_shift
 from yomi_hybrid import Support, accept, cache_proposals, combine, replay_proposals
 from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, unit_tokens, write_training
-from yomi_segmentation import guarded_dictionary_span, numeric_postprocess, prepare_units, sudachi_b, sudachi_b_tags
+from yomi_segmentation import guarded_dictionary_span, numeric_postprocess, prepare_annotation, prepare_units, sudachi_b, sudachi_b_tags
 
 
 class State:
@@ -275,6 +275,32 @@ class NgramTests(unittest.TestCase):
         examples.append((4, baseline, ("植物", "エキス")))
         self.assertEqual(contextual_votes(row, examples, kind), (2, 1))
         self.assertFalse(supported_shift(*contextual_votes(row, examples, kind)))
+
+    def test_annotation_preparation_isolates_visible_separators(self):
+        tokenize = sudachi_b()
+        for text, expected in (
+            ("サントメ・プリンシペ", ["サントメ", "・", "プリンシペ"]),
+            ("ﾄﾞﾝ･ｷﾎｰﾃ", ["ﾄﾞﾝ", "･", "ｷﾎｰﾃ"]),
+            ("⚫︎「肝」", ["⚫︎", "「", "肝", "」"]),
+            ("騙(かた)る", ["騙", "(", "かた", ")", "る"]),
+            ("14日間、Wi-FiとQ&A。", ["14日", "間", "、", "Wi-Fi", "と", "Q&A", "。"]),
+        ):
+            with self.subTest(text=text):
+                result = prepare_annotation(text, tokenize)
+                self.assertEqual([surface for _, _, surface in result["units"]], expected)
+                self.assertTrue(all(text[a:b] == surface for a, b, surface in result["units"]))
+        self.assertEqual(prepare_annotation("サントメ・プリンシペ", tokenize)["sudachi_b"],
+                         [(0, 10, "サントメ・プリンシペ")])
+
+    def test_annotation_preparation_preserves_dictionary_and_split_kaomoji(self):
+        tokenize = sudachi_b()
+        for face in ("＼(^o^)／", "＼(^^)／", "(>_<)", "(^^)️"):
+            with self.subTest(face=face):
+                text = "はい" + face + "。"
+                result = prepare_annotation(text, tokenize)
+                self.assertEqual(result["kaomoji_spans"], [(2, len(text) - 1)])
+                self.assertIn((2, len(text) - 1, face), result["units"])
+        self.assertEqual(prepare_annotation("(笑)", tokenize)["kaomoji_spans"], [])
 
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()

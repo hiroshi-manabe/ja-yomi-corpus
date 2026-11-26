@@ -12,7 +12,10 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from yomi_segmentation import MERGE_RULE_VERSION, checked_units, guarded_dictionary_span, prepare_units, sudachi_b, sudachi_b_tags, sudachi_versions
+from yomi_segmentation import (
+    MERGE_RULE_VERSION, checked_units, guarded_dictionary_span, prepare_annotation,
+    prepare_units, sudachi_b, sudachi_b_tags, sudachi_versions,
+)
 
 ORDER = 6
 TOKEN_FORMAT = "hex-code-point/hex-utf8-unit/decimal-index-v1"
@@ -297,24 +300,25 @@ def main():
     if args.command == "train":
         print(json.dumps(train(args.inputs, args.output, args.lmplz, args.build_binary, args.memory)))
         return
-    if args.command == "decode":
-        model, vocabulary, new_state = load_model(args.model, sudachi_proposals=args.sudachi)
-        tokenize = sudachi_b() if args.sudachi else None
-        tags = sudachi_b_tags() if args.dictionary_fallback else None
-    else:
+    if args.command == "segment":
         tokenize = sudachi_b()
+        for text in input_texts(args.text):
+            print(json.dumps(prepare_annotation(text, tokenize), ensure_ascii=False))
+        return
+
+    model, vocabulary, new_state = load_model(args.model, sudachi_proposals=args.sudachi)
+    tokenize = sudachi_b() if args.sudachi else None
+    tags = sudachi_b_tags() if args.dictionary_fallback else None
     for text in input_texts(args.text):
         proposal = prepare_units(text, tokenize) if tokenize is not None else ()
-        result = dict(text=text, units=proposal)
-        if args.command == "decode":
-            if tags is None:
-                units, score = decode(text, vocabulary.lattice(text, proposal), model, new_state)
-                result.update(units=units, log10_probability=score)
-            else:
-                candidates = dictionary_candidates(text, vocabulary, tags)
-                units, score, added = decode_with_dictionary(text, vocabulary, candidates, model, new_state,
-                                                             args.dictionary_fallback)
-                result.update(units=units, trial_score=score, dictionary_fallback_units=added)
+        if tags is None:
+            units, score = decode(text, vocabulary.lattice(text, proposal), model, new_state)
+            result = dict(text=text, units=units, log10_probability=score)
+        else:
+            candidates = dictionary_candidates(text, vocabulary, tags)
+            units, score, added = decode_with_dictionary(text, vocabulary, candidates, model, new_state,
+                                                         args.dictionary_fallback)
+            result = dict(text=text, units=units, trial_score=score, dictionary_fallback_units=added)
         print(json.dumps(result, ensure_ascii=False))
 
 

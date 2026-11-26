@@ -7,8 +7,10 @@ import re
 import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
+from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 4
+ANNOTATION_POSTPROCESS_VERSION = 1
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -20,6 +22,9 @@ ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 LEXICAL_NOUNS = {("名詞", "普通名詞"), ("名詞", "固有名詞")}
+ANNOTATION_DELIMITERS = frozenset('()（）[]［］{}｛｝〔〕〈〉《》「」『』【】〖〗〘〙〚〛｢｣"“”')
+VARIATION_SELECTORS = re.compile(r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]+")
+KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
 
 
 def sudachi_b():
@@ -204,3 +209,47 @@ def prepare_units(text, tokenize, original=None):
         output.append((start, end, text[start:end]))
         i += 1
     return numeric_postprocess(text, output)[0] if original is None else output
+
+
+def annotation_postprocess(text, units, kaomoji_spans=()):
+    """Isolate visible separators and preserve whole kaomoji at source offsets."""
+    cuts = {0, *(end for _, end, _ in units)}
+    for pos, char in enumerate(text):
+        if char in ANNOTATION_DELIMITERS:
+            cuts.update((pos, pos + 1))
+    for dot in KATAKANA_MIDDLE_DOT.finditer(text):
+        cuts.update(dot.span())
+    for start, end in kaomoji_spans:
+        cuts.difference_update(range(start + 1, end))
+        cuts.update((start, end))
+    for run in VARIATION_SELECTORS.finditer(text):
+        cuts.difference_update(range(max(1, run.start()), run.end()))
+    return checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+
+
+def prepare_annotation(text, tokenize):
+    """Return original Sudachi B units and the units sent for boundary review."""
+    tokens = tokenize(text)
+    raw, spans = [], []
+    for token in tokens:
+        start, end = token.begin(), token.end()
+        if start == end:
+            continue
+        raw.append((start, end, token.surface()))
+        if token.part_of_speech()[:3] == ("補助記号", "ＡＡ", "顔文字"):
+            spans.append((start, end))
+    for start, end in faces(text):
+        if start and end < len(text) and text[start - 1] in "\\＼" and text[end] in "/／":
+            start, end = start - 1, end + 1
+        spans.append((start, end))
+    kaomoji = []
+    for start, end in sorted(spans):
+        if selectors := VARIATION_SELECTORS.match(text, end):
+            end = selectors.end()
+        if kaomoji and start < kaomoji[-1][1]:
+            kaomoji[-1] = kaomoji[-1][0], max(kaomoji[-1][1], end)
+        else:
+            kaomoji.append((start, end))
+    prepared = prepare_units(text, lambda _: tokens)
+    return dict(text=text, sudachi_b=raw, units=annotation_postprocess(text, prepared, kaomoji),
+                kaomoji_spans=kaomoji, annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)

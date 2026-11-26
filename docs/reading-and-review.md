@@ -2,7 +2,14 @@
 
 ## Initial annotation workflow
 
-Start with Sudachi B and the existing inflection and numeric rules. Have the API review and correct the boundaries, then request readings against the corrected spans. Keep the raw B spans, the prepared spans, the reviewed boundaries and the assigned readings so boundary errors can be traced before they carry over into ruby.
+1. **Sudachi B** proposes the initial source boundaries.
+2. **Deterministic postprocessing** applies the inflection, numeric, punctuation and kaomoji rules to the source spans.
+3. **API boundary correction** reviews those spans in context and returns joins or splits over the original text.
+4. **API reading assignment** supplies katakana readings on the corrected spans. Reading and ruby spans must fit inside their assigned unit.
+5. **API final review** checks boundaries, readings, and their attachment to the original text together. Surface any uncertain or inconsistent spans for review.
+6. **Sampled human review** checks a subset of the results, including cases flagged by the API and a sample of automatically accepted units to estimate missed errors.
+
+Retain the initial and revised spans, decisions and model versions so errors can be traced to the stage where they entered. The local preparation command implements the first two stages. The API and human stages describe the intended workflow.
 
 Keep the N-gram and dictionary-join trials available for research. Revisit the N-gram after the corpus has accumulated more corrected boundaries and readings.
 
@@ -55,7 +62,15 @@ After a continuative verb form, also join Sudachi-tagged contracted auxiliaries 
 
 Validate every accepted correction against the original text and its offsets. A reading span must fit inside one resulting unit, while ruby can still target smaller ranges within it. The existing BCCWJ export provides a starting corpus for this pass. [Full Core conversion](bccwj-full-b.md) · [Numeric boundary rules](numbers-and-repair.md)
 
-Apply the numeric inventory directly to fresh Sudachi segmentation. Merge a listed expression such as `１つ` when its outer edges align with the units, and separate `間` in numeric durations. Keep `6｜日` in `5、6日` and preserve forms such as `1｜本`. The hybrid protects these boundaries from later statistical changes. Imported BCCWJ units retain their existing reading-backed numeric decisions.
+Apply the numeric inventory directly to fresh Sudachi segmentation. Merge a listed expression such as `１つ` when its outer edges align with the units, and separate `間` in numeric durations. Keep `6｜日` in `5、6日` and preserve forms such as `1｜本`. Imported BCCWJ units retain their existing reading-backed numeric decisions.
+
+After the inflection and numeric rules, isolate `・` or `･` between Katakana characters and isolate brackets and quotation marks. For example, use `サントメ｜・｜プリンシペ`, `新開｜（｜しんがい｜）`, and `⚫︎｜「｜肝｜」`. A parenthetical can be source evidence for a reading or ordinary prose. Keep its text and let the API determine its role. A variation selector stays attached to the preceding character, and recognized kaomoji such as `＼(^o^)／` form single spans with the established カオモジ reading policy. The separator inventory preserves units such as `Wi-Fi` and `Q&A`.
+
+```sh
+python scripts/yomi_ngram.py segment 'サントメ・プリンシペ'
+```
+
+The command also accepts one sentence per line on standard input. It returns JSONL with the original text, `sudachi_b` spans, prepared `units`, `kaomoji_spans`, and the annotation postprocessing version. All offsets are Unicode code points with exclusive ends.
 
 ## N-gram corpus and decoding
 

@@ -2,6 +2,8 @@
 
 The local filter selects naturally written Japanese for reading annotation. It applies sentence-quality, spam and sampling rules to complete pages. The output is a private pool of candidates. An LLM and human reviewer judge sensitive disclosures about identifiable non-public individuals at the reading-annotation stage. [Annotation decisions](docs/reading-and-review.md#sensitive-disclosures-at-annotation-time)
 
+For reading annotation, start with Sudachi B and deterministic postprocessing, then use separate API passes for boundary correction, reading assignment, and final review. A human checks a subset of the results. [Annotation workflow and local preparation command](docs/reading-and-review.md#initial-annotation-workflow)
+
 ## Use the filter and sample
 
 - **Draw from Uzushio-processed LLM-jp.** The pinned Japanese Common Crawl `level2` source can supply local candidate batches with upstream word-salad filtering. Uzushio also publishes adult-keyword exclusion rules, so measure erotic-writing coverage and retain a path to supplement it from other sources. The sampler uses bounded Parquet reads and preserves source offsets and context. [Run the direct-source workflow](docs/japanese-web-quality-prior-art.md#direct-batch-at-960-sentences)
