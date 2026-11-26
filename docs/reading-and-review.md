@@ -163,7 +163,7 @@ python scripts/yomi_boundary_correction.py screening.json correction-pilot.json 
   --intake alphabet-intake.json
 ```
 
-The first-100 pilot processed ten sentences after the alphabet intake removed one flagged sentence. It cleared seven of the eight sentences with adjudicated errors and two optional joins. Both `内｜分泌` occurrences were corrected with a single proposal. A second round expanded `火振` to the full product name `ダバダ火振`. The resegmentation of `国共 に` escalated. It looped with the first wording and received `OK` from the correction step with the revised wording, despite the screening flag. The separate control kept the true `国共｜内戦` occurrence while splitting the spurious `国共` later in the sentence.
+The first-100 pilot processed ten sentences after the alphabet intake removed one flagged sentence. It cleared seven of the eight sentences with adjudicated errors and two optional joins. Both `内｜分泌` occurrences were corrected with a single proposal. The first edit fixed `火｜振`. Both `ダバダ｜火振` and `ダバダ火振` are acceptable final units, so the second-round join was optional. Apply the same distinction to other proper names when their components have valid boundaries. The resegmentation of `国共 に` escalated. It looped with the first wording and received `OK` from the correction step with the revised wording, despite the screening flag. The separate control kept the true `国共｜内戦` occurrence while splitting the spurious `国共` later in the sentence.
 
 ## N-gram corpus and decoding
 
