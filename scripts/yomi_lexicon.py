@@ -33,7 +33,7 @@ def corrected_reading(surface, reading):
 def build_annotation_dictionary(directory=GENERATED):
     from sudachipy import sudachipy
 
-    revision = sha256(REVIEWED.read_bytes()).hexdigest()
+    revision = sha256(REVIEWED.read_bytes() + Path(__file__).read_bytes()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
     with Path(sudachipy.__file__).open("rb") as extension:
@@ -50,17 +50,25 @@ def build_annotation_dictionary(directory=GENERATED):
         source = staged / "user.csv"
         with source.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
-            for row in reviewed_entries():
-                if "sudachi" not in row:
-                    continue
+            entries = [row for row in reviewed_entries() if "sudachi" in row]
+            base_forms = {
+                (row["surface"], row["reading"], tuple(row["sudachi"]["pos"][:5])): index
+                for index, row in enumerate(entries)
+                if row["sudachi"]["pos"][-1] == "終止形-一般"
+            }
+            for row in entries:
                 word, kana, spec = row["surface"], row["reading"], row["sudachi"]
                 left = spec["connection"]
                 right = spec.get("right_connection", left)
                 a_units = spec.get("a_units", ())
                 a_split = "/".join(",".join(unit) for unit in a_units) if a_units else "*"
+                form = spec.get("dictionary_form")
+                # Sudachi 0.6.11 reads dictionary-form IDs as offsets in this
+                # lexicon. The U prefix would encode a tagged ID used by splits.
+                form_id = base_forms[(*form, tuple(spec["pos"][:5]))] if form else "*"
                 writer.writerow([word, left, right, spec["cost"],
                                  word, *spec["pos"], kana, spec.get("normalized", word),
-                                 "*", "B" if a_units else "A", a_split, "*", "*", "*"])
+                                 form_id, "B" if a_units else "A", a_split, "*", "*", "*"])
         sudachipy.build_user_dic(system=str(system), lex=[source], output=staged / "user.dic",
                                  description="ja-yomi-corpus reviewed readings")
         try:

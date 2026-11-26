@@ -91,5 +91,65 @@
         ["選", "接尾辞", "名詞的", "一般", "*", "*", "*", "セン"]
       ]
     }
+  },
+  {
+    "surface": "描く",
+    "reading": "カク",
+    "sudachi": {"connection": 1297, "cost": 9071, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "終止形-一般"]}
+  },
+  {
+    "surface": "描く",
+    "reading": "カク",
+    "sudachi": {"connection": 1299, "cost": 8034, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連体形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描か",
+    "reading": "カカ",
+    "sudachi": {"connection": 1295, "cost": 9674, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "未然形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描き",
+    "reading": "カキ",
+    "sudachi": {"connection": 1303, "cost": 7916, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連用形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描い",
+    "reading": "カイ",
+    "sudachi": {"connection": 1301, "cost": 9719, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連用形-イ音便"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描け",
+    "reading": "カケ",
+    "sudachi": {"connection": 1287, "cost": 11276, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "仮定形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描け",
+    "reading": "カケ",
+    "sudachi": {"connection": 1291, "cost": 9706, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "命令形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描こ",
+    "reading": "カコ",
+    "sudachi": {"connection": 1293, "cost": 10372, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "意志推量形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描こう",
+    "reading": "カコウ",
+    "sudachi": {"connection": 1293, "cost": 10371, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "意志推量形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描こっ",
+    "reading": "カコッ",
+    "sudachi": {"connection": 1293, "cost": 10371, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "意志推量形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描きゃ",
+    "reading": "カキャ",
+    "sudachi": {"connection": 1289, "cost": 9531, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "仮定形-融合"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+  },
+  {
+    "surface": "描きゃ",
+    "reading": "カキャ",
+    "sudachi": {"connection": 1306, "cost": 10356, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連用形-融合"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
   }
 ]

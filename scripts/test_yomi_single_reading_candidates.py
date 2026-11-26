@@ -23,7 +23,7 @@ class SingleReadingCandidateTest(unittest.TestCase):
     def test_inflection_can_have_multiple_compatible_stems(self):
         self.assertEqual(self.readings("勝って"), {"カッテ", "マサッテ"})
 
-    def test_draw_verb_adds_missing_dictionary_variant(self):
+    def test_draw_verb_has_both_dictionary_variants(self):
         self.assertEqual(self.readings("描く"), {"エガク", "カク"})
         self.assertEqual(self.readings("描いて"), {"エガイテ", "カイテ"})
 
@@ -31,5 +31,5 @@ class SingleReadingCandidateTest(unittest.TestCase):
         self.assertEqual(self.readings("変えました"), {"カエマシタ"})
 
     def test_a_kanji_token_without_reading_evidence_stays_unresolved(self):
-        part = ("未知", ("名詞", "普通名詞"), "*", "", "未知")
+        part = ("未知", ("名詞", "普通名詞"), "*", "")
         self.assertFalse(component_candidates(lambda _: (), part))

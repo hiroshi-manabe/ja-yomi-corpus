@@ -18,7 +18,6 @@ from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_segmentation import ANNOTATION_POSTPROCESS_VERSION, prepare_annotation, sudachi_versions
 
 MAX_READINGS = 16
-DRAW_LEMMAS = {"描く", "描ける"}
 
 
 def records(path):
@@ -31,11 +30,11 @@ def component(m):
     pos = m.part_of_speech()
     surface = m.surface()
     observed = "" if m.is_oov() else corrected_reading(surface, katakana(m.reading_form()))
-    return surface, pos[:2], pos[5], observed, m.dictionary_form()
+    return surface, pos[:2], pos[5], observed
 
 
 def component_candidates(lookup, part):
-    surface, role, inflection, observed, lemma = part
+    surface, role, inflection, observed = part
     written = katakana(surface)
     if KANA.fullmatch(written):
         return (written,)
@@ -43,9 +42,6 @@ def component_candidates(lookup, part):
     values = {observed}
     values.update(reading for entry_role, form, reading in lookup(surface)
                   if entry_role == role and form == inflection)
-    # SudachiDict-core supplies エガ- for 描く but omits the ordinary カ- variant.
-    if lemma in DRAW_LEMMAS and surface.startswith("描"):
-        values.update("カ" + reading[2:] for reading in tuple(values) if reading.startswith("エガ"))
     return tuple(sorted(reading for reading in values if KANA.fullmatch(reading)))
 
 

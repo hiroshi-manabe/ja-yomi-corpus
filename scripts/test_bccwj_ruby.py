@@ -67,6 +67,25 @@ class RubyAlignmentTest(unittest.TestCase):
         self.assertEqual([(m.surface(), m.reading_form()) for m in tokens if m.surface().endswith("場")],
                          [("八ッ場", "ヤンバ"), ("八ツ場", "ヤンバ")])
 
+    def test_annotation_dictionary_keeps_both_draw_verb_readings(self):
+        from sudachipy import SplitMode
+
+        dictionary = annotation_dictionary()
+        model = dictionary.create()
+        for surface, modern_form, readings in (
+            ("描く", "終止形-一般", {"エガク", "カク"}),
+            ("描き", "連用形-一般", {"エガキ", "カキ"}),
+            ("描い", "連用形-イ音便", {"エガイ", "カイ"}),
+            ("描け", "仮定形-一般", {"エガケ", "カケ"}),
+        ):
+            with self.subTest(surface=surface, inflection=modern_form):
+                entries = [m for m in dictionary.lookup(surface)
+                           if m.part_of_speech()[4:] == ("五段-カ行", modern_form)]
+                self.assertEqual({m.reading_form() for m in entries}, readings)
+                self.assertTrue(all(m.dictionary_form() == "描く" for m in entries))
+        word, = [m for m in model.tokenize("将来像を描く。", SplitMode.B) if m.surface() == "描く"]
+        self.assertEqual(word.reading_form(), "エガク")
+
     def test_annotation_dictionary_costs_preserve_contextual_boundaries(self):
         tokenize = sudachi_b(reviewed=True)
         for text, prefix in (
