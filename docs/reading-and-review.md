@@ -181,7 +181,7 @@ python scripts/yomi_reading_pilot.py screening.json correction.json alphabet-int
   --html readings.html
 ```
 
-GPT‑6.2 Sol assigned draft readings to all 709 numbered units in 95 sentences from the first-100 draw. Two alphabet skips and three confirmed source-text skips stayed out of the requests. Three readings carried a model `?` and the kana check caught `柔らかく → ヤワラク`. Accept `Lobi → ロビ` in sentence 5 because the same source page uses `ロビ` for the service in sentence 8. The launch announcement gives ロビー as the official reading. The pilot used 7,648 input tokens and 5,078 output tokens across ten calls. The drafts preserve the API answers for comparison with final review. [KAYAC launch announcement](https://www.value-press.com/pressrelease/111142)
+GPT‑6.2 Sol assigned draft readings to all 709 numbered units in 95 sentences from the first-100 draw. Two alphabet skips and three confirmed source-text skips stayed out of the requests. Three readings carried a model `?` and the kana check caught `柔らかく → ヤワラク`. Prefer the official ロビー for the Latin spelling `Lobi` in sentence 5. The same page's `ロビ` in sentence 8 supports the model's ロビ as a colloquial variant. The pilot used 7,648 input tokens and 5,078 output tokens across ten calls. The drafts preserve the API answers for comparison with final review. [KAYAC launch announcement](https://www.value-press.com/pressrelease/111142)
 
 ## N-gram corpus and decoding
 
