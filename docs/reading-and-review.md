@@ -314,7 +314,13 @@ For `四ツ谷` and `四ッ谷`, put `ヨ` on `四` and `ヤ` on `谷`, with the
 
 The annotation dictionary also tunes the word costs of existing B entries for `自転車`, `椎間板`, `業者`, and `市長`. Companion adjustments keep `副市長` and `市長選` whole. Entries retain the core part of speech, connection IDs, readings, and registered A splits. On two local FineWeb2 draws totaling 40,000 sentences, 16 lexical spans improved across 14 sentences, with no other changes to the B tokenization or readings in that replay. Checks also preserved address splits such as `水戸市｜長岡町` and compound splits such as `販売業｜者`. The API boundary review handles residual context-dependent cases.
 
-The overlay registers `なんらか／何らか／何等か` as `ナンラカ` and `おしきせ／お仕着せ／御仕着せ` as `オシキセ`. The written kana remains visible in ruby.
+### Planned dictionary registration from annotation
+
+At corpus scale, collect candidate dictionary entries from accepted boundary and reading corrections. Keep each correction on its sentence while collecting evidence. Use recurring corrections across independent documents to identify entries that would generalize to new text. Record the exact spellings, readings, parts of speech, and supporting occurrences. When a correction depends on context, retain it as a sentence-level correction.
+
+Build a candidate Sudachi overlay and ruby dictionary from the same versioned source. Before promoting a batch of entries, replay it against held-out sentences to check that it fixes the intended cases and avoids unrelated joins or reading changes. Record the dictionary version used for each annotation batch so earlier results can be reproduced or reprocessed.
+
+Automatic candidate collection, validation, and registration are future work. The temporary entries for `なんらか／何らか／何等か` and `おしきせ／お仕着せ／御仕着せ` were reverted while this workflow is pending.
 
 ### Building SudachiPy from the local source
 

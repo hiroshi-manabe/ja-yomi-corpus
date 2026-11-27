@@ -87,20 +87,6 @@ class RubyAlignmentTest(unittest.TestCase):
         word, = [m for m in model.tokenize("将来像を描く。", SplitMode.B) if m.surface() == "描く"]
         self.assertEqual(word.reading_form(), "エガク")
 
-    def test_annotation_dictionary_registers_nannraka_and_oshikise(self):
-        tokenize = sudachi_b(reviewed=True)
-        for surface, reading in (
-            ("なんらか", "ナンラカ"), ("何らか", "ナンラカ"), ("何等か", "ナンラカ"),
-            ("おしきせ", "オシキセ"), ("お仕着せ", "オシキセ"), ("御仕着せ", "オシキセ"),
-        ):
-            with self.subTest(surface=surface):
-                first = tokenize(surface + "の例。")[0]
-                self.assertEqual((first.surface(), first.reading_form()), (surface, reading))
-        self.assertEqual(project("何等か", "ナンラカ", Counter()),
-                         ("visually_reviewed", ((0, 1, "ナン"), (1, 2, "ラ"))))
-        self.assertEqual(project("お仕着せ", "オシキセ", Counter()),
-                         ("visually_reviewed", ((1, 3, "シキ"),)))
-
     def test_annotation_dictionary_costs_preserve_contextual_boundaries(self):
         tokenize = sudachi_b(reviewed=True)
         for text, prefix in (

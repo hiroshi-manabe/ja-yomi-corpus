@@ -79,40 +79,6 @@
     }
   },
   {
-    "surface": "何らか",
-    "reading": "ナンラカ",
-    "ruby": [[0, 1, "ナン"]],
-    "sudachi": {"connection": 1, "cost": 6200, "pos": ["代名詞", "*", "*", "*", "*", "*"]}
-  },
-  {
-    "surface": "なんらか",
-    "reading": "ナンラカ",
-    "sudachi": {"connection": 1, "cost": 6200, "pos": ["代名詞", "*", "*", "*", "*", "*"], "normalized": "何らか"}
-  },
-  {
-    "surface": "何等か",
-    "reading": "ナンラカ",
-    "ruby": [[0, 1, "ナン"], [1, 2, "ラ"]],
-    "sudachi": {"connection": 1, "cost": 6800, "pos": ["代名詞", "*", "*", "*", "*", "*"], "normalized": "何らか"}
-  },
-  {
-    "surface": "お仕着せ",
-    "reading": "オシキセ",
-    "ruby": [[1, 3, "シキ"]],
-    "sudachi": {"connection": 5139, "cost": 7000, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}
-  },
-  {
-    "surface": "おしきせ",
-    "reading": "オシキセ",
-    "sudachi": {"connection": 5139, "cost": 7000, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "お仕着せ"}
-  },
-  {
-    "surface": "御仕着せ",
-    "reading": "オシキセ",
-    "ruby": [[0, 1, "オ"], [1, 3, "シキ"]],
-    "sudachi": {"connection": 5139, "cost": 9000, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "お仕着せ"}
-  },
-  {
     "surface": "市長選",
     "reading": "シチョウセン",
     "sudachi": {
