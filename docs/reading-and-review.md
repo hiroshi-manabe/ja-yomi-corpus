@@ -1,5 +1,7 @@
 # Reading annotation and review
 
+The [corpus reader and review app design](corpus-review-app.md) specifies the generated HTML, review queues, editor, search and issue submission.
+
 ## Initial annotation workflow
 
 1. **Sudachi B** proposes the initial source boundaries.

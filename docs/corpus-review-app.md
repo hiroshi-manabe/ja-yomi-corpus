@@ -1,0 +1,100 @@
+# Corpus reader and review app
+
+The reader displays selected FineWeb2 documents with ruby and gives reviewers two paths. **In progress** contains bulk reading review and detailed repair. **Completed** contains the growing, searchable set of reviewed documents. The same generator produces the local preview and the assets for either hosting option.
+
+## Generated documents and identifiers
+
+Build a static HTML, CSS and JavaScript bundle from versioned annotation data. Use the current four-document pilot as the first input fixture. Join the reading assignments, accepted rendaku decisions and saved boundary changes by document, sentence and source span before projecting ruby. Reuse the [Sudachi-derived ruby projection](reading-and-review.md#candidate-ranking). Keep adjacent kanji together according to that projection, as in `携帯（けいたい）`, and leave visible kana in the text, as in `割（わ）り振（ふ）る`.
+
+Assign each document a permanent display number when it enters the review collection. A manifest maps document 1, document 2 and subsequent numbers to stable source IDs. The current pilot happened to take the first rows from the FineWeb2 preflight. Future manifests can assign numbers to any selected documents in any order. Store the pinned FineWeb2 revision and row or the equivalent identity for another source, stable sentence IDs, original spans and the annotation revision. Retain source offsets in Unicode code points. A document never gets a new display number because of reordering, reprocessing, Skip or Exclude.
+
+Generate a compact document index and load text and candidate readings for the selected documents on demand. The same document data can supply a read-only view and an editable view. Preserve original source surfaces and record raw Sudachi B boundaries, postprocessing, API changes and accepted human changes as separate evidence. Issue submissions refer to the displayed annotation revision so stale edits can be detected.
+
+## Display and navigation
+
+Use larger Japanese text than the pilot preview, with Mincho as the initial typeface. Identify sections by document number. Stack selected documents in one continuous reading view with modest document separators. Keep the document selector small above the reader. A reviewer can toggle individual documents, select the next N unselected documents in the current order, or clear the selection. Apply the same interaction to bulk review, detailed review and completed documents.
+
+Remember display settings locally.
+
+| Control | Behavior |
+| --- | --- |
+| Text size | Scale body text with ruby alongside it. |
+| Typeface | Mincho, Gothic, or Mincho kana with Gothic on non-kana. |
+| Non-kana scale | Adjust non-kana size independently while keeping ruby aligned. |
+| Boundary spaces | Insert visual gaps at annotation-unit boundaries. Source spaces stay part of the original text. |
+| Highlight changes | Mark spans affected by postprocessing, boundary changes, or reading changes relative to their recorded baseline. Use a subtle marker and expose the stage and offsets on focus or inspection. |
+| Changed sentences only | Show sentences with at least one marked span in the selected documents. Keep document selection and pending edits. |
+
+For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.
+
+## In progress
+
+| State | When it appears | What advances it |
+| --- | --- | --- |
+| Bulk review | Automated annotation has produced a reviewable document. Keep roughly 1,000 ready documents in the queue and refill it as submissions are applied. | Apply selected readings and skip decisions. Send cleared readings to contextual model review. A document with no unresolved items becomes completed. |
+| Awaiting model review | A bulk submission cleared readings, or a detailed submission sent reviewer comments for another model pass. | The model returns per-span readings and Japanese notes. |
+| Detailed review | Model review has returned for at least one span. | Approve or edit the returned items. A reviewer comment sends its item back for another pass. The document becomes completed when its detailed items are resolved. |
+
+A successful submission is one the importer or server has validated and applied. The static client can show that an issue draft was prepared or a link was recorded. The regenerated index removes the document from the ready queue when the submission has been applied. Keep candidate snapshots on completion so the same interactions remain available later.
+
+### Bulk review
+
+Tap or click a ruby group to cycle through its reading candidates. Show the current reading first. Obtain candidates from the ruby dictionary, the annotation result and accepted correction history. Rank the remaining candidates by historical use, preferring history for the same word and contextual pattern when available. A proposed or cleared reading does not add to that history.
+
+Keep corresponding voiced and unvoiced candidates adjacent even when their ordinary ranks differ. If the current reading is the voiced member, put its unvoiced counterpart next. Otherwise place the voiced form next to the corresponding unvoiced one. Keep a semivoiced option in that group when present. Use a non-color-only cue for the differing initial kana, such as a slightly larger initial kana plus a marked underline. Show the full candidate and its position in the cycle on focus. The exact visual treatment can be tuned with the pilot.
+
+After the last candidate, one more click clears the reading. Long-press clears it directly, and the release from a long-press does not trigger a second action. Make the clear action available to keyboard users. A clear is a request for another opinion. Preserve the reading that was shown before the clear and the exact target span for the model.
+
+Provide **Skip** and **Exclude** at both document and sentence level. Skip retains the original and the reason, and can be undone from the document list. Exclude is intended for sensitive material. Confirm its scope before applying it. A committed Exclude is irreversible through the app. An excluded sentence and its associated readings, notes and identifying context leave the corpus, exported bundles, search indexes and reviewer-facing history. Keep only the opaque exclusion record needed to prevent reimport. A document-level exclusion covers all its sentences. Prioritize Exclude over any reading edits in the same scope, and keep ordinary clear or Skip actions reversible before submission. [Sensitive disclosures and Skip](reading-and-review.md#sensitive-disclosures-at-annotation-time)
+
+### Model review and detailed repair
+
+Send the stronger model the cleared span, its previous reading and enough nearby context to resolve it. The reviewer may have cleared a correct reading because they lacked context. For example, if a reviewer questions `南風` in the context of a train name, the model must decide from context and can keep the previous reading. The request should explicitly invite that outcome. The model supplies its reading or proposed span changes and a short Japanese explanation for every result, including when it keeps the reading. Record whether web search was used and attach source references when available.
+
+The first detailed review shows only sentences containing a clear from bulk review. Display the returned reading, whether it changed, and the Japanese explanation at the exact span. Offer surrounding sentences as context without expanding the set of items awaiting approval. Apply ordinary reading selections made in bulk when the bulk submission is applied.
+
+Allow reviewers to edit readings and to join or split source spans. After a split, first try to reconstruct the original whole reading using the dictionary and visible kana. For `露天風呂（ロテンブロ）` split in the middle, match dictionary-supported `露天（ロテン）` and `風呂（ブロ）` against the original reading. If only one side has a supported prefix or suffix, give the other side the remaining kana when the resulting split passes validation. If more than one split fits, show the alternatives for the reviewer to choose. Keep the unchanged source visible.
+
+Each detailed item has a reviewer comment field for a follow-up request. On explicit submission, approve untouched items in the loaded review set, apply direct edits, and resubmit items with a new comment to the model with the current proposal and context. Approved items disappear from the detailed queue. Commented items return when the model supplies its next result. Navigation away from a document only saves the local draft.
+
+## Completed documents
+
+The completed list supports multiselect, the shared display settings and search. It keeps the accepted boundaries, readings, candidate snapshot and change history. If a reviewer starts another bulk pass and submits changes, reopen those documents for processing. Apply the same cycle, clear and escalation rules used in the bulk queue. Skip can be undone from the list. Excluded rows contain no text and have no restore action.
+
+### Direct sentence editing
+
+A subtle wrench beside each completed sentence opens an inline editor underneath the original line. Show a compact editing string such as `処理/ショリ 済み/ズミ`. Confirm with **OK** or **Enter**. Keep the original rendered line visible and display the confirmed editing string beneath it. Subsequent edits start from the latest confirmed edit. **Cancel** discards the current unsubmitted change. The provisional **Revert** behavior restores the pre-edit annotation for that line and records the revert in history. A subdued badge can show how many direct edits have been saved. A direct edit leaves the document completed.
+
+In the editor, unescaped spaces separate units, the first unescaped slash in each unit separates its surface from its reading, and backslash escapes a literal space, slash or backslash. A unit with no assigned reading can show its surface alone. Parse before comparing surfaces. Require the reconstructed text to equal the original character-for-character, including real spaces, slash characters, width and variation selectors. A mismatch blocks confirmation.
+
+Normalize received readings to katakana. The ordinary validator checks that visible kana occur in order and that each reading-bearing ruby base receives at least one kana, while respecting approved grouped readings and intentional no-ruby classes. Show a prominent warning when a reading violates the ordinary alignment. Allow a deliberate override with a reason and an explicit ruby range, for readings such as the stylized title `その着せ替え人形は恋をする`. Record the override and keep the original surface validation mandatory. [Reading targets and visible kana](reading-and-review.md#reading-targets-and-visible-kana)
+
+### Search
+
+| Query | Match |
+| --- | --- |
+| `処理済み` | Contiguous surface text, including across annotation boundaries. |
+| `処理 済み` | Adjacent units with those surfaces in order. |
+| `処理/しょり 済み/ずみ` | Adjacent units with those surfaces and readings in order. |
+
+Use the same literal-space and slash escapes for tokenized queries. Search readings in hiragana or katakana against normalized katakana. Index the latest confirmed annotation when a direct edit is applied. Surface searches preserve the original spelling. An excluded occurrence contributes no searchable text.
+
+## Submissions and hosting
+
+Use one versioned submission format for both hosts. Include the submission ID, document and sentence IDs, base revisions, original offsets or stable span IDs, and the operations. The importer validates the source offsets and original text, checks the base revisions, and applies the submission once. Edits to the same span from an older revision need conflict review. Keep free-text notes in the private workflow and use opaque IDs for exclusions, without copying the excluded text into issue bodies or logs.
+
+| Host | Submission path |
+| --- | --- |
+| GitHub Pages | **Prepare issue** copies a paste-ready payload to the clipboard and opens the configured repository's new-issue form in a new tab with a meaningful title. The reviewer pastes the body and files the issue. If the clipboard is unavailable, show the payload in a selectable box. A local importer or later automated worker reads the issue and republishes the generated state. |
+| Self-hosted review app | Serve the same generated reader on the existing Lightsail host behind authentication. A server endpoint can validate and submit an issue directly, using server-held credentials scoped to the configured repository, and return a link and application status. Keep the current conversion API independent of this service. The server can enqueue model work and refresh queues without waiting for a static rebuild. |
+
+GitHub Pages serves static assets. GitHub's private Pages visibility requires an Enterprise Cloud organization, so the visibility of a private Issues repository cannot protect the generated corpus assets. Use public Pages for fixtures or release-approved content. Keep unreleased review text on an authenticated host or local copy unless private Pages access is available. A static site's search shards, candidate lists and embedded JSON have the same audience as its HTML. GitHub supports issue form titles via URL query parameters and direct issue creation via its REST API. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) · [Pages visibility](https://docs.github.com/en/enterprise-cloud@latest/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site) · [Issue form URL](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-an-issue#creating-an-issue-from-a-url-query) · [Issues API](https://docs.github.com/en/rest/issues/issues#create-an-issue)
+
+The review app, published corpus snapshots and issue destination can use separate repositories. Keep the repository decision open. Make the issue destination and deployment path configuration inputs, and keep the annotation history and document-number manifest independent of the host. If a separate public corpus repository is created, publish approved snapshots there while the private review state continues to feed the generator.
+
+## Build sequence
+
+1. Generate a local bundle from the existing pilot and verify group ruby, document numbers, display controls, candidate order and bulk issue export.
+2. Add submission import and state changes, then connect detailed editing and Japanese model notes to the same store. Test that a replayed issue cannot apply an edit twice and that exclusion survives regeneration from the source.
+3. Add completed-document search, direct inline edits and revision history. Check exact source round-trips for literal spaces, slashes and width variants.
+4. Publish only the chosen audience's bundle. Automate intake, refill, API review, issue import and rebuild after the manual workflow has been exercised.
