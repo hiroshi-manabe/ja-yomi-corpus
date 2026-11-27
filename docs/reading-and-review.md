@@ -343,6 +343,15 @@ Index entries by written form and whole reading, retaining attested alternatives
 
 Flag a dictionary-attested rendaku candidate even when two models agree. Keep the compound context and the source of each candidate. Show voiced and unvoiced alternatives where attested, including contrasts such as 沿い（そい／ぞい）. Give the benchmark separate counts for missed voicing, spurious voicing and missed review flags. Measure this class before allowing automatic acceptance. [Reference rendaku cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/WORKING_PIPELINE.md#L685-L690)
 
+After draft assignment, find dictionary alternatives that change only the initial kana's voicing or semi-voicing. For each candidate, mark `⟦preceding unit｜target unit⟧` in the original sentence. Sentence starts and punctuation boundaries do not form pairs. Sol first classifies the marked pair as compound, separate or uncertain. Astra sees the sentence and candidates only for a compound verdict. Store the draft, compound verdict and verification reading together for review. Already merged compounds have no internal pair in this pass.
+
+```sh
+umask 077
+python scripts/yomi_rendaku_review.py readings.json rendaku-review.json
+```
+
+On the 95-sentence reading pilot, Sol classified nine of 59 candidate pairs as compounds. Astra agreed with the draft on seven and proposed ジョウチュウ for both occurrences of `栗｜焼酎`. The trial retains these proposals for review. In a targeted control with `メンテナンス｜不足 → フソク` as the draft, Sol confirmed the compound and Astra proposed ブソク. The sentence-initial `不足` control did not form a pair.
+
 ### Readings eligible to skip lookup
 
 This section records the exploratory shortlist. Reading assignment sends all eligible units to the API and uses the same numbered form for common and uncommon readings.
