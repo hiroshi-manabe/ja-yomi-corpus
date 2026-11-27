@@ -190,7 +190,7 @@ def propose(text, tokenize, lm, vocabulary, state, *, match_orders=False):
     raw = [(m.begin(), m.end(), m.surface(), m.part_of_speech())
            for m in morphemes if m.begin() != m.end()]
     baseline = prepare_units(text, lambda _: morphemes)
-    _, numeric_spans = numeric_postprocess(text, baseline)
+    _, numeric_spans = numeric_postprocess(text, baseline, morphemes)
     preferred, score = decode(text, vocabulary.lattice(text, baseline), lm, state)
     orders = None
     if match_orders:

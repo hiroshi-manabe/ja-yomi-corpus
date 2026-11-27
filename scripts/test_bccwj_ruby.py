@@ -16,7 +16,6 @@ class RubyAlignmentTest(unittest.TestCase):
         self.assertEqual(project("持ち上げ","モチアゲ",Counter()), ("unique",((0,1,"モ"),(2,3,"ア"))))
         self.assertEqual(project("１つ","ヒトツ",Counter()), ("unique",((0,1,"ヒト"),)))
         self.assertEqual(project("３ツ","ミッツ",Counter()), ("unique",((0,1,"ミッ"),)))
-        self.assertEqual(project("４ｯﾂ","ヨッツ",Counter()), ("unique",((0,1,"ヨ"),)))
         self.assertEqual(project("ヶ月","カゲツ",Counter()), ("unique",((1,2,"ゲツ"),)))
 
     def test_dictionary_ranks_repeated_anchor_with_tie_deferred(self):

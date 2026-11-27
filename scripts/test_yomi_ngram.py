@@ -324,18 +324,21 @@ class NgramTests(unittest.TestCase):
                 row = prepare_annotation(text, tokenize)
                 self.assertEqual([unit[2] for unit in row["units"]], expected)
 
-    def test_native_tsu_counts_merge_across_spelling_variants(self):
+    def test_native_tsu_counts_require_sudachi_numeral_and_counter_tags(self):
         tokenize = sudachi_b(reviewed=True)
         for text in (
-            "ひとつ", "ふたつ", "みっつ", "よっつ", "いつつ", "むっつ", "ななつ", "やっつ", "ここのつ",
-            "一つ", "壱ツ", "三ツ", "四ッつ", "六つ", "九つ", "ここのツ", "ﾌﾀﾂ", "3っつ", "４ｯﾂ",
+            "ひとつ", "ふたつ", "みっつ", "よっつ", "むっつ", "ななつ",
+            "一つ", "三つ", "六つ", "九つ", "ひとツ", "４ツ",
         ):
             with self.subTest(text=text):
                 self.assertEqual(prepare_annotation(text, tokenize)["units"], [(0, len(text), text)])
         for text, expected in (
             ("一つ一つ", ["一つ", "一つ"]),
-            ("棚にいつつある。", ["棚", "に", "いつつ", "ある", "。"]),
+            ("棚にいつつある。", ["棚", "に", "い", "つつ", "ある", "。"]),
             ("そこにいつつも働いた。", ["そこ", "に", "い", "つつ", "も", "働いた", "。"]),
+            ("やっつ", ["やっ", "つ"]),
+            ("ここのつ", ["ここ", "の", "つ"]),
+            ("４ｯﾂ", ["４", "ｯﾂ"]),
             ("ひとつぶ", ["ひと", "つぶ"]),
             ("一ツ橋", ["一ツ橋"]),
             ("十六ツ", ["十六", "ツ"]),

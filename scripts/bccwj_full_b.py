@@ -31,13 +31,12 @@ EXCEPTIONS.update({
     "4つ星": ("ヨツボシ",),
 })
 NUMBER_LIST_OR_RANGE = re.compile(r"[0-9０-９][ \t　]*[、，,〜～~–—−－‑-][ \t　]*$")
-NUMERAL_FORMS = re.compile(r"(?<!\d)([0-9０-９]+)([つツﾂ]星|日|人|[っッｯ]?[つツﾂ])")
-COUNTER_WIDTH = str.maketrans("０１２３４５６７８９ツﾂッｯ", "0123456789つつっっ")
+NUMERAL_FORMS = re.compile(r"(?<!\d)([0-9０-９]+)([つツﾂ]星|日|人|[つツﾂ])")
+COUNTER_WIDTH = str.maketrans("０１２３４５６７８９ツﾂ", "0123456789つつ")
 
 
 def numeric_form_key(surface):
-    key = surface.translate(COUNTER_WIDTH)
-    return re.sub(r"^([3468])っつ$", r"\1つ", key)
+    return surface.translate(COUNTER_WIDTH)
 
 
 def numeric_readings(text, readings, units=()):

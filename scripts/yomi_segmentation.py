@@ -9,8 +9,8 @@ import unicodedata
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
 
-MERGE_RULE_VERSION = 8
-ANNOTATION_POSTPROCESS_VERSION = 7
+MERGE_RULE_VERSION = 9
+ANNOTATION_POSTPROCESS_VERSION = 8
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -32,13 +32,8 @@ VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
 KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
-TSU_COUNTERS = re.compile(
-    r"(?:[ひヒﾋ][とトﾄ]|[ふフﾌ][たタﾀ]|[みミﾐよヨﾖむムﾑやヤﾔ][っッｯ]"
-    r"|[いイｲ][つツﾂ]|[なナﾅ]{2}|[こコｺ]{2}[のノﾉ])[つツﾂ]"
-    rf"|(?<![\d第{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}])"
-    r"(?:[一二三四五六七八九壱弐参壹貳參]|[三四六八参參][っッｯ])[つツﾂ]"
-)
-ITSUTSU_QUANTITY_CONTEXT = re.compile(r"(?:も)?(?:あ[るりっれ]|の|ずつ|分)")
+TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六七八九壱弐参壹貳參")
+TSU_NATIVE_READINGS = {"ヒト", "フタ", "ミッ", "ヨッ", "イツ", "ムッ", "ナナ", "ヤッ", "ココノ"}
 KANJI_NUMERAL_SEQUENCE = re.compile(fr"(?:[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*)+")
 KANJI_DIGIT_CONTEXT_FORMS = {"一二三", "二八", "五七五", "七五三"}
 
@@ -182,10 +177,29 @@ def clothing_stem(tags):
     return tags is not None and tags[6] == "着" and tags[:3] == ("接尾辞", "名詞的", "一般")
 
 
-def numeric_postprocess(text, units):
+def tsu_counter_spans(text, morphemes):
+    """Find native counts analyzed as a numeral followed by the counter つ."""
+    for number, counter in pairwise(morphemes):
+        if counter.surface() not in ("つ", "ツ", "ﾂ") or number.end() != counter.begin():
+            continue
+        if (number.part_of_speech()[:2] != ("名詞", "数詞")
+                or counter.part_of_speech()[:3] != ("接尾辞", "名詞的", "助数詞")):
+            continue
+        if number.surface() not in TSU_NUMERALS and number.reading_form() not in TSU_NATIVE_READINGS:
+            continue
+        start = number.begin()
+        if (start and (text[start - 1] in KANJI_DIGITS + KANJI_NUMERAL_UNITS + "第"
+                       or text[start - 1].isdecimal())
+                or start >= 2 and text[start - 1] in ".．・" and text[start - 2].isdecimal()):
+            continue
+        yield start, counter.end()
+
+
+def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
     protected = set()
+    tsu_spans = set(tsu_counter_spans(text, morphemes))
     for start, end, surface in units:
         if (DAY_DURATION.fullmatch(surface)
                 and (surface != "日間" or start and NUMBER_CHARACTER.fullmatch(text[start - 1]))):
@@ -194,8 +208,8 @@ def numeric_postprocess(text, units):
     for match in NUMERAL_FORMS.finditer(text):
         start, end = match.span()
         key = numeric_form_key(match[0])
-        if key.endswith("つ星") and key not in EXCEPTIONS:
-            key, end = key[:-1], end - 1
+        if key.endswith("つ") or (key.endswith("つ星") and (start, end - 1) not in tsu_spans):
+            continue
         if start not in cuts or end not in cuts:
             continue
         if key not in EXCEPTIONS:
@@ -209,12 +223,7 @@ def numeric_postprocess(text, units):
             cuts.add(end - 1)
         else:
             cuts.difference_update(range(start + 1, end))
-    for match in TSU_COUNTERS.finditer(text):
-        start, end = match.span()
-        # After locative に, hiragana いつつ can be the verb いる plus つつ.
-        if (match[0] == "いつつ" and start and text[start - 1] == "に"
-                and not ITSUTSU_QUANTITY_CONTEXT.match(text, end)):
-            continue
+    for start, end in tsu_spans:
         if start in cuts and end in cuts:
             protected.add((start, end))
             cuts.difference_update(range(start + 1, end))
@@ -228,8 +237,9 @@ def numeric_postprocess(text, units):
 
 def prepare_units(text, tokenize, original=None):
     """Merge inflections while keeping source offsets and validated BCCWJ units."""
+    morphemes = tuple(tokenize(text))
     raw = [(m.begin(), m.end(), m.surface(), (*m.part_of_speech(), m.surface(), m.dictionary_form()))
-           for m in tokenize(text) if m.begin() != m.end()]
+           for m in morphemes if m.begin() != m.end()]
     tags = {(start, end): pos for start, end, _, pos in raw}
     units = checked_units(text, original if original is not None else (row[:3] for row in raw))
     output = []
@@ -275,7 +285,7 @@ def prepare_units(text, tokenize, original=None):
                 end = next_end
         output.append((start, end, text[start:end]))
         i += 1
-    return numeric_postprocess(text, output)[0] if original is None else output
+    return numeric_postprocess(text, output, morphemes)[0] if original is None else output
 
 
 def kanji_digit_runs(text):

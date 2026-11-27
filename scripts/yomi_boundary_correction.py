@@ -58,8 +58,8 @@ def supported_split_removed(dictionary, text, units, raw, start, end, removed):
     )
 
 
-def protected_numeric_spans(prepared):
-    _, spans = numeric_postprocess(prepared["text"], prepared["units"])
+def protected_numeric_spans(prepared, raw=()):
+    _, spans = numeric_postprocess(prepared["text"], prepared["units"], raw)
     spans.update(tuple(run["span"]) for run in prepared.get("kanji_digit_runs", []))
     return spans
 
@@ -79,7 +79,7 @@ def apply_proposal(prepared, answer, dictionary, raw):
     if any(b > c for (_, b), (c, _) in pairwise(matches)):
         raise ValueError("overlapping_matches")
 
-    protected = protected_numeric_spans(prepared)
+    protected = protected_numeric_spans(prepared, raw)
     cuts = {0, *(end for _, end, _ in units)}
     applied, blocked = [], []
     for a, b in matches:
@@ -161,7 +161,8 @@ def run(screening, intake=None):
             batch = pending[start:start + 10]
             numbered = {str(s["number"]): {
                 "units": [u[2] for u in boundary_view(s["prepared"])[1] if not u[3]],
-                "protected": [s["prepared"]["text"][a:b] for a, b in sorted(protected_numeric_spans(s["prepared"]))],
+                "protected": [s["prepared"]["text"][a:b]
+                              for a, b in sorted(protected_numeric_spans(s["prepared"], s["raw"]))],
             } for s in batch}
             answers, usage = ask(cache, numbered, INSTRUCTION)
             calls.append(dict(step="correction", **usage))
