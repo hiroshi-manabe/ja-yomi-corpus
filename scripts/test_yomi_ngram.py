@@ -151,6 +151,9 @@ class NgramTests(unittest.TestCase):
     def test_contractions_with_context_dependent_sudachi_tags(self):
         tokenize = sudachi_b(reviewed=True)
         for text, expected in (
+            ("お方は居られませんか？", ["お", "方", "は", "居られません", "か", "？"]),
+            ("直接つけられないとは", ["直接", "つけられない", "と", "は"]),
+            ("叱られませんでした", ["叱られませんでした"]),
             ("先に言っとくね", ["先", "に", "言っとく", "ね"]),
             ("明日はこれ着てくね", ["明日", "は", "これ", "着てく", "ね"]),
             ("今日は何着てく？", ["今日", "は", "何", "着てく", "？"]),

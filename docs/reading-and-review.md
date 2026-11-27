@@ -94,6 +94,8 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `行き｜ます` | `行きます` |
 | `行き｜まし｜た` | `行きました` |
 | `行き｜ませ｜ん｜でし｜た` | `行きませんでした` |
+| `居｜られ｜ませ｜ん` | `居られません` |
+| `つけ｜られ｜ない` | `つけられない` |
 | `日本人｜です` | `日本人｜です` |
 | `日本人｜だっ｜た` | `日本人｜だった` |
 | `切っ｜て｜て` with auxiliary `てる` | `切ってて` |

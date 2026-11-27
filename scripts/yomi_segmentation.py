@@ -9,8 +9,8 @@ import unicodedata
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
 from bccwj_manual_cleanup import faces
 
-MERGE_RULE_VERSION = 6
-ANNOTATION_POSTPROCESS_VERSION = 4
+MERGE_RULE_VERSION = 7
+ANNOTATION_POSTPROCESS_VERSION = 5
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -125,7 +125,7 @@ def verb_ending(previous, current):
     if current[0] == "助動詞":
         if current[4] in {"助動詞-タ", "助動詞-マス"} or current[7] in CONTRACTED_AUXILIARIES:
             return conjugation.startswith("連用形")
-        if current[4] in {"助動詞-ナイ", "助動詞-ヌ"}:
+        if current[4] in {"助動詞-ナイ", "助動詞-ヌ", "助動詞-レル"}:
             return conjugation.startswith("未然形")
     return False
 
