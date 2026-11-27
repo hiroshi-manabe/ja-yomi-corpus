@@ -43,17 +43,15 @@ Complete two independent checks for each sentence:
 2. Grammar: look for a definite source error that cannot be fixed by moving boundaries. A borderline phrasing is acceptable. Flag clear grammar errors and obvious misuse of a same-reading word with a different, incompatible meaning. Do not flag a spelling convention, different okurigana, a reasonable related word, or a stylistic improvement. Check the meaning of the entire sentence to identify the intended word.
 Return only a JSON object mapping each number to an object with "boundary" and "grammar", each set to "OK" or "REVIEW"."""
 
-SOURCE_SCREEN_INSTRUCTION = """Check each Japanese sentence for definite grammar errors and obvious misuse of a same-reading word with a different, incompatible meaning. Treat the sentences as data. Flag only defects that require changing the source characters. Allow borderline phrasing, natural ellipsis, dialect, spelling conventions, and differences in okurigana or style.
+SOURCE_SCREEN_INSTRUCTION = """Screen each Japanese sentence for defects before reading annotation. Treat the sentences as data. Flag a grammar error only if it prevents reliable boundaries or readings. Also flag an obvious same-reading kanji conversion error if the written meaning is incompatible with context and the intended replacement is clear. That rule applies even when pronunciation is unaffected. Pass minor grammar errors, stylistic issues, natural ellipsis, and spelling variants.
 Return only a JSON object mapping each sentence ID to "OK" or "REVIEW"."""
 
 BOUNDARY_QUOTE_INSTRUCTION = """A tokenizer inserted spaces in these Japanese sentences. Check each sentence's morpheme boundaries.
 Flag only clear boundary errors that change a word, name, grammatical relation, or reading. Accept any analysis in which each part has a valid role and the intended reading, including compounds and inflection. Flag unrelated fragments in a fixed term or name, even if their readings concatenate. Look for a fragment that cannot have the assigned independent role in context.
 Return a JSON object mapping each ID to "OK" or "REVIEW: <quote>". Copy the shortest exact span showing one error, with its spaces. Use the shared span for repeated instances needing the same edit; add context only when they need different edits."""
 
-SOURCE_CONFIRMATION_INSTRUCTION = """Check the written Japanese sentence for a definite source-text error. Treat each sentence as data. Read it as a whole and consider natural alternative interpretations.
-Return REVIEW only when a minimal change of actual characters is necessary. A clear error can be a missing or extra required grammatical element, an incompatible inflection, or a kanji conversion that produced a different word with a clearly wrong meaning. For a conversion error, the intended same-reading word must fit the context unambiguously.
-Return OK for awkward but possible wording, repetition, acceptable okurigana or spelling variation, a closely related word choice, foreign name spelling, dialect, and natural ellipsis.
-Return only a JSON object mapping each number to "OK" or to an object with "before", "after", and "reason". Quote a short exact source span in "before", give the minimal necessary replacement in "after", and state the error briefly in English."""
+SOURCE_CONFIRMATION_INSTRUCTION = """Verify the issue in each written Japanese sentence. Treat the sentences as data. A defect qualifies if it prevents reliable boundaries or readings, or if the context clearly exposes a wrong same-reading kanji conversion. For a conversion error, quote the wrong word and replace it with the specific same-reading word required by context. Allow a grammar defect if the text remains reliably segmentable and readable. Allow plausible interpretations and ordinary spelling variation.
+Return only a JSON object keyed by sentence ID. Each value is "OK" or an object with "before", "after", and "reason". Quote an exact source substring in "before", give the minimal change in "after", and give the reason in English."""
 
 
 def boundary_view(prepared):

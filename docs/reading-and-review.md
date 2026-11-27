@@ -34,7 +34,7 @@ The first command prints the Japanese instruction for the reading model. The sec
 Assess whether a sentence is suitable for reading annotation separately from its segmentation. An annotation skip keeps the original sentence and a reason. The first candidates for automatic skips are:
 
 - **Foreign text embedded in Japanese.** Skip a sentence containing a Latin-script sequence that lacks an established Japanese reading in context, such as the foreign name in `JST 1のSt’Peterです。`. Established uses such as `それはOKです` and `B to B` remain eligible.
-- **A clear defect in the source text.** Skip a sentence that would require adding, deleting, or changing characters to resolve a clear grammatical error, such as the missing `と` in `去ってしまったいうこと`. Allow dialect, conversational omission, and grammatical fragments when the reading is clear. Leave uncertain cases eligible for review.
+- **A clear defect in the source text.** Skip a confirmed grammar error when it prevents reliable segmentation or reading. Also skip an obvious same-reading kanji conversion error when context makes the intended replacement clear, such as `吸われました → 座れました` in a restaurant review. Allow dialect, conversational omission, and grammatical errors that leave the boundaries and readings clear.
 
 For a pilot, test local evidence for foreign spans and use sentence context for ambiguous script use and grammar. Validate each reason against examples that should remain eligible before letting it trigger an automatic skip.
 
@@ -161,11 +161,13 @@ On the same first 100 sentences, the combined prompt caught all seven adjudicate
 
 #### Boundary-only screening after grammar review
 
-Run the annotation screening pipeline with the following command. The first pass checks the source sentence for grammar and clear kanji conversion errors. Confirm flagged sentences with the source-only evidence check. Only sentences that pass this gate enter boundary screening. The receipt records the grammar, confirmation, and boundary batches separately.
+Run the annotation screening pipeline with the following command. The source screen flags grammar errors that prevent reliable boundaries or readings, and obvious homophonic kanji conversion errors. The confirmation pass applies the same criteria and records the exact source span and proposed replacement as evidence. Only sentences that pass this gate enter boundary screening. The receipt records the grammar, confirmation, and boundary batches separately.
 
 ```sh
 python scripts/yomi_boundary_pilot.py sentences.txt screening.json --language en --labels-only --grammar
 ```
+
+On the ten-document rerun, the source gate confirmed three skips among 178 sentences sent to it. It retained the two previously confirmed conversions `吸われました → 座れました` and `国共 → 国境`, restored six previously skipped sentences, and added `聴いて → 聞いて` in a sentence about asking at a hotel desk. The focused 24-sentence test had passed that spelling.
 
 In the 180-sentence pilot, the saved grammar pass and source confirmation held back six sentences. The 174 remaining inputs kept their original tokenization and included 18 sentences with adjudicated boundary errors. The previous combined prompt with quotes found all 18 and returned three unnecessary flags.
 
