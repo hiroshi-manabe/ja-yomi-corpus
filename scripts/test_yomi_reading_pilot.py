@@ -5,6 +5,12 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_native_count_spelling_variants_use_the_expected_reading_path(self):
+        prepared = prepare_annotation("３ツとよっつ。", sudachi_b(reviewed=True))
+        view, units = reading_view(prepared, prepared["units"])
+        self.assertIn("[1:３ツ]", view)
+        self.assertEqual(next(unit for unit in units if unit["surface"] == "よっつ")["reading"], "ヨッツ")
+
     def test_number_only_reading_targets_and_preserve_original_text(self):
         text = "Ａ子と二○二四年に会った(^^)。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

@@ -314,6 +314,8 @@ For `四ツ谷` and `四ッ谷`, put `ヨ` on `四` and `ヤ` on `谷`, with the
 
 The annotation dictionary also tunes the word costs of existing B entries for `自転車`, `椎間板`, `業者`, and `市長`. Companion adjustments keep `副市長` and `市長選` whole. Entries retain the core part of speech, connection IDs, readings, and registered A splits. On two local FineWeb2 draws totaling 40,000 sentences, 16 lexical spans improved across 14 sentences, with no other changes to the B tokenization or readings in that replay. Checks also preserved address splits such as `水戸市｜長岡町` and compound splits such as `販売業｜者`. The API boundary review handles residual context-dependent cases.
 
+The overlay registers `なんらか／何らか／何等か` as `ナンラカ` and `おしきせ／お仕着せ／御仕着せ` as `オシキセ`. The written kana remains visible in ruby.
+
 ### Building SudachiPy from the local source
 
 The project uses the Apache-2.0 Rust Sudachi engine and its Python bindings. The editable checkout lives at `local-data/vendor/sudachi.rs` on the `ja-yomi` branch, based on upstream `v0.6.11` (commit `90fd6068`). Make engine or binding patches in that checkout and commit them in its Git repository. Keep project-specific word costs and readings in `lexicon/reviewed.json`. SudachiDict-core remains a separately installed dictionary.

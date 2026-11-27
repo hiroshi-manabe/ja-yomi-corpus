@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 from bccwj_benchmark_alignment import KANJI
-from bccwj_full_b import EXCEPTIONS
+from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query
@@ -48,7 +48,7 @@ def reading_view(prepared, units):
             display = ""
         elif span in numeral_status:
             record.update(method=numeral_status[span])
-        elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or width_key(surface) in EXCEPTIONS:
+        elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
             numbered += 1
             record.update(number=str(numbered), method="api")
             display = f"[{numbered}:{surface}]"

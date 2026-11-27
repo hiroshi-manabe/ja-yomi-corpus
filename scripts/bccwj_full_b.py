@@ -31,7 +31,13 @@ EXCEPTIONS.update({
     "4つ星": ("ヨツボシ",),
 })
 NUMBER_LIST_OR_RANGE = re.compile(r"[0-9０-９][ \t　]*[、，,〜～~–—−－‑-][ \t　]*$")
-NUMERAL_FORMS = re.compile(r"(?<!\d)([0-9０-９]+)(つ星|日|人|つ)")
+NUMERAL_FORMS = re.compile(r"(?<!\d)([0-9０-９]+)([つツﾂ]星|日|人|[っッｯ]?[つツﾂ])")
+COUNTER_WIDTH = str.maketrans("０１２３４５６７８９ツﾂッｯ", "0123456789つつっっ")
+
+
+def numeric_form_key(surface):
+    key = surface.translate(COUNTER_WIDTH)
+    return re.sub(r"^([3468])っつ$", r"\1つ", key)
 
 
 def numeric_readings(text, readings, units=()):
@@ -39,7 +45,7 @@ def numeric_readings(text, readings, units=()):
     result = []
     for match in NUMERAL_FORMS.finditer(text):
         a, b = match.span()
-        key = unicodedata.normalize("NFKC", match[0])
+        key = numeric_form_key(match[0])
         if key not in EXCEPTIONS:
             continue
         covered = [i for i, item in enumerate(readings) if item["span"][0] < b and a < item["span"][1]]

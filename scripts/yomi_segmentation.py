@@ -6,11 +6,11 @@ from itertools import pairwise
 import re
 import unicodedata
 
-from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
+from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
 
-MERGE_RULE_VERSION = 7
-ANNOTATION_POSTPROCESS_VERSION = 6
+MERGE_RULE_VERSION = 8
+ANNOTATION_POSTPROCESS_VERSION = 7
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -32,6 +32,13 @@ VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
 KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
+TSU_COUNTERS = re.compile(
+    r"(?:[ひヒﾋ][とトﾄ]|[ふフﾌ][たタﾀ]|[みミﾐよヨﾖむムﾑやヤﾔ][っッｯ]"
+    r"|[いイｲ][つツﾂ]|[なナﾅ]{2}|[こコｺ]{2}[のノﾉ])[つツﾂ]"
+    rf"|(?<![\d第{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}])"
+    r"(?:[一二三四五六七八九壱弐参壹貳參]|[三四六八参參][っッｯ])[つツﾂ]"
+)
+ITSUTSU_QUANTITY_CONTEXT = re.compile(r"(?:も)?(?:あ[るりっれ]|の|ずつ|分)")
 KANJI_NUMERAL_SEQUENCE = re.compile(fr"(?:[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*)+")
 KANJI_DIGIT_CONTEXT_FORMS = {"一二三", "二八", "五七五", "七五三"}
 
@@ -186,7 +193,7 @@ def numeric_postprocess(text, units):
             protected.add((end - 2, end))
     for match in NUMERAL_FORMS.finditer(text):
         start, end = match.span()
-        key = unicodedata.normalize("NFKC", match[0])
+        key = numeric_form_key(match[0])
         if key.endswith("つ星") and key not in EXCEPTIONS:
             key, end = key[:-1], end - 1
         if start not in cuts or end not in cuts:
@@ -201,6 +208,15 @@ def numeric_postprocess(text, units):
         if key.endswith("日") and NUMBER_LIST_OR_RANGE.search(text[:start]):
             cuts.add(end - 1)
         else:
+            cuts.difference_update(range(start + 1, end))
+    for match in TSU_COUNTERS.finditer(text):
+        start, end = match.span()
+        # After locative に, hiragana いつつ can be the verb いる plus つつ.
+        if (match[0] == "いつつ" and start and text[start - 1] == "に"
+                and not ITSUTSU_QUANTITY_CONTEXT.match(text, end)):
+            continue
+        if start in cuts and end in cuts:
+            protected.add((start, end))
             cuts.difference_update(range(start + 1, end))
     # Protect duration cuts even when they were already applied to the baseline.
     for match in re.finditer("日間", text):

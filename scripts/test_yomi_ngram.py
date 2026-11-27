@@ -324,6 +324,25 @@ class NgramTests(unittest.TestCase):
                 row = prepare_annotation(text, tokenize)
                 self.assertEqual([unit[2] for unit in row["units"]], expected)
 
+    def test_native_tsu_counts_merge_across_spelling_variants(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text in (
+            "ひとつ", "ふたつ", "みっつ", "よっつ", "いつつ", "むっつ", "ななつ", "やっつ", "ここのつ",
+            "一つ", "壱ツ", "三ツ", "四ッつ", "六つ", "九つ", "ここのツ", "ﾌﾀﾂ", "3っつ", "４ｯﾂ",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(prepare_annotation(text, tokenize)["units"], [(0, len(text), text)])
+        for text, expected in (
+            ("一つ一つ", ["一つ", "一つ"]),
+            ("棚にいつつある。", ["棚", "に", "いつつ", "ある", "。"]),
+            ("そこにいつつも働いた。", ["そこ", "に", "い", "つつ", "も", "働いた", "。"]),
+            ("ひとつぶ", ["ひと", "つぶ"]),
+            ("一ツ橋", ["一ツ橋"]),
+            ("十六ツ", ["十六", "ツ"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([u[2] for u in prepare_annotation(text, tokenize)["units"]], expected)
+
     def test_annotation_preparation_isolates_visible_separators(self):
         tokenize = sudachi_b()
         for text, expected in (

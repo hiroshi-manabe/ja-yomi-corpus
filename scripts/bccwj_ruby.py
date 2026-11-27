@@ -12,6 +12,7 @@ import tempfile
 import unicodedata
 
 from bccwj_benchmark_alignment import KANJI, KANA
+from bccwj_full_b import numeric_form_key
 from sample_bccwj_benchmark import LABELS, PREVIEW_LOCATIONS
 from yomi_lexicon import GENERATED, annotation_dictionary, corrected_reading, reviewed_entries
 
@@ -70,7 +71,7 @@ def pieces(surface):
             r"[A-Za-z0-9.?!&'’‐‑-]+", width_key(surface)):
         return [("latin_base", 0, len(surface), surface)]
     kinds = []
-    allow_digits = bool(KANJI.search(surface)) or bool(re.fullmatch(r"[0-9０-９]+つ", surface))
+    allow_digits = bool(KANJI.search(surface)) or bool(re.fullmatch(r"[0-9]+つ", numeric_form_key(surface)))
     for c in surface:
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
