@@ -74,6 +74,28 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
+    def test_review_continues_until_both_boundary_edits_clear(self, ask, _):
+        text = "三日月が山に沈んだとき、熾天使が現れた。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        screening = dict(grammar=True, rows=[
+            dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                 answer={"boundary": "REVIEW", "grammar": "OK"}),
+        ])
+        ask.side_effect = [
+            ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
+            ({"1": {"boundary": "REVIEW", "grammar": "OK"}}, {}),
+            ({"1": {"before": ["熾天", "使"], "after": ["熾天使"]}}, {}),
+            ({"1": {"boundary": "OK", "grammar": "OK"}}, {}),
+        ]
+        row, = run(screening)["rows"]
+        self.assertEqual(row["status"], "cleared")
+        self.assertEqual(len(row["rounds"]), 2)
+        self.assertEqual(ask.call_count, 4)
+        self.assertIn("三日月", ask.call_args_list[2].args[1]["1"]["units"])
+        self.assertIn("熾天使", ask.call_args_list[3].args[1]["1"].split())
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.ask")
     def test_loop_returns_the_last_applied_boundaries_for_review(self, ask, _):
         text = "三日月が山に沈んだ。"
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))

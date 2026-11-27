@@ -50,8 +50,8 @@ class BoundaryPilotTest(unittest.TestCase):
     def test_grammar_labels_stay_independent_of_boundary_labels(self):
         numbered = {"1": "資料 を を 置いた", "2": "三 日 月", "3": "例"}
         answer = {
-            "1": {"boundary": "OK", "grammar": "要確認"},
-            "2": {"boundary": "要確認", "grammar": "OK"},
+            "1": {"boundary": "OK", "grammar": "REVIEW"},
+            "2": {"boundary": "REVIEW", "grammar": "OK"},
             "3": {"boundary": "OK"},
         }
         batch = [(int(number), {"text": view, "kaomoji_spans": []}, view, [])

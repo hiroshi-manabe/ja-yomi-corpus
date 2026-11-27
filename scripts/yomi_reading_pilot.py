@@ -13,7 +13,7 @@ from bccwj_full_b import EXCEPTIONS
 from bccwj_ruby import collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query
-from yomi_boundary_pilot import boundary_view, request_body
+from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import checked_units, prepare_annotation, sudachi_b
 
@@ -75,7 +75,7 @@ def prepare_rows(screening, correction, intake, tokenize):
             raise ValueError(f"Receipts disagree on source sentence {number}")
         if intake_row["skip"]:
             current.update(status="skip_alphabet")
-        elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") == "要確認"
+        elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") in REVIEW_LABELS
               and screened.get("source_confirmation")):
             current.update(status="skip_source", reason=screened["source_confirmation"])
         elif (screened.get("format_error") or

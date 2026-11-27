@@ -9,7 +9,7 @@ from sudachipy import SplitMode
 
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
-    GRAMMAR_INSTRUCTION, LABEL_INSTRUCTIONS, boundary_view, dictionary_split_support, request_body,
+    GRAMMAR_INSTRUCTION, LABEL_INSTRUCTIONS, REVIEW_LABELS, boundary_view, dictionary_split_support, request_body,
 )
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
@@ -135,11 +135,11 @@ def run(screening, intake=None):
         if row.get("format_error"):
             continue
         if isinstance(answer, dict):
-            if answer.get("grammar") == "要確認":
+            if answer.get("grammar") in REVIEW_LABELS:
                 source_review.append(row["number"])
                 continue
             answer = answer.get("boundary")
-        if answer != "要確認":
+        if answer not in REVIEW_LABELS:
             continue
         number, text = row["number"], row["text"]
         if number in intake_rows:
@@ -207,7 +207,7 @@ def run(screening, intake=None):
                         label = label.get("boundary")
                     if label == "OK":
                         state["status"] = "cleared"
-                    elif label != "要確認":
+                    elif label not in REVIEW_LABELS:
                         state.update(status="review", reason="invalid_screening_label")
 
     rows = []
