@@ -96,8 +96,8 @@ Keep the generator, review app source and annotation pipeline in `ja-yomi-corpus
 
 ## Build sequence
 
-1. Initialize `ja-yomi-corpus-data` with a short README and enable Issues so the generator has a stable destination for submissions. Start with repository metadata. Publish the first Pages bundle after its contents are approved for public display.
+1. The public `ja-yomi-corpus-data` repository is initialized with a README and Issues enabled. Publish the first Pages bundle after its contents are approved for public display. [Corpus repository](https://github.com/hiroshi-manabe/ja-yomi-corpus-data)
 2. Generate a local bundle from the existing pilot and verify group ruby, document numbers, display controls, candidate order and bulk issue export.
-3. Add submission import and state changes, then connect detailed editing and Japanese model notes to the same store. Test that a replayed issue cannot apply an edit twice and that exclusion survives regeneration from the source.
+3. Run submission import and state updates on the Mac. Verify that preparing an issue, importing it and regenerating the reader preserves the expected revision, including when the same issue is replayed. Connect detailed editing and Japanese model notes to the same local store. Test that exclusion survives regeneration from the source.
 4. Add completed-document search, direct inline edits and revision history. Check exact source round-trips for literal spaces, slashes and width variants.
-5. Publish the approved bundle. Automate intake, refill, API review, issue import and rebuild after the manual workflow has been exercised.
+5. Publish the approved bundle. Once the Mac pipeline works end to end, evaluate moving the unattended worker to Lightsail. Reuse the same importer and generator with a server-side project key, GitHub webhook and catch-up import. Move the private review state required by the worker at that point.
