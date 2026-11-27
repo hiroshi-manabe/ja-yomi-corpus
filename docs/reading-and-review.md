@@ -350,9 +350,9 @@ umask 077
 python scripts/yomi_rendaku_review.py readings.json rendaku-review.json
 ```
 
-On the 95-sentence reading pilot, Sol classified nine of 59 candidate pairs as compounds. Astra agreed with the draft on seven and proposed ジョウチュウ for both occurrences of `栗｜焼酎`. The trial retains these proposals for review. In a targeted control with `メンテナンス｜不足 → フソク` as the draft, Sol confirmed the compound and Astra proposed ブソク. The sentence-initial `不足` control did not form a pair.
+On the 95-sentence reading pilot, Sol classified nine of 59 candidate pairs as compounds. Astra agreed with the draft on seven and supplied ジョウチュウ for both occurrences of `栗｜焼酎`. Both changes are accepted at the rendaku stage. In a targeted control with `メンテナンス｜不足 → フソク` as the draft, Sol confirmed the compound and Astra proposed ブソク. The sentence-initial `不足` control did not form a pair.
 
-Persist Sol's compound verdict and Astra's full reading proposal, including its uncertainty flags. Record a separate voicing decision for each Astra proposal. An unchanged reading and a change limited to the initial kana's voicing are recorded as distinct outcomes. A valid reading that differs beyond initial voicing sets `escalation_pending` for a later stage. A response without a usable reading is `unresolved`. The saved draft remains available alongside these decisions.
+Persist Sol's compound verdict and Astra's full reading proposal, including its uncertainty flags. Record a separate voicing decision for each Astra proposal. An unchanged reading and a change limited to the initial kana's voicing are recorded as distinct outcomes. If the proposal has no review flags, store it as `accepted_reading` for this stage. Final proofreading can revisit it. A valid reading that differs beyond initial voicing sets `escalation_pending` for a later stage. A response without a usable reading is `unresolved`. The saved draft remains available alongside these decisions.
 
 ### Readings eligible to skip lookup
 

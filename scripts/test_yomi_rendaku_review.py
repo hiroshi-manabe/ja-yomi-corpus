@@ -25,9 +25,11 @@ class RendakuReviewTest(unittest.TestCase):
 
     def test_a_change_beyond_initial_voicing_is_pending_escalation(self):
         self.assertEqual(voicing_decision("ショウチュウ", {"reading": "ジョウチュウ"}),
-                         {"status": "initial_voicing_variant", "initial_voicing": "voiced"})
+                         {"status": "initial_voicing_variant", "initial_voicing": "voiced",
+                          "accepted_reading": "ジョウチュウ"})
         self.assertEqual(voicing_decision("フソク", {"reading": "フソク"}),
-                         {"status": "same_reading", "initial_voicing": "unvoiced"})
+                         {"status": "same_reading", "initial_voicing": "unvoiced",
+                          "accepted_reading": "フソク"})
         self.assertEqual(voicing_decision("フソク", {"reading": "ブソウ"}),
                          {"status": "escalation_pending", "reason": "reading_differs_beyond_initial_voicing"})
         self.assertEqual(voicing_decision("フソク", {"reading": None}), {"status": "unresolved"})

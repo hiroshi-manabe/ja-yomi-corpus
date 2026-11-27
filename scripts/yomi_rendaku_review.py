@@ -44,7 +44,10 @@ def voicing_decision(draft, proposal):
         status = "initial_voicing_variant"
     else:
         return dict(status="escalation_pending", reason="reading_differs_beyond_initial_voicing")
-    return dict(status=status, initial_voicing=INITIAL_VOICING[reading[0]])
+    decision = dict(status=status, initial_voicing=INITIAL_VOICING[reading[0]])
+    if not proposal.get("review"):
+        decision["accepted_reading"] = reading
+    return decision
 
 
 def candidate_pairs(rows, lookup):
