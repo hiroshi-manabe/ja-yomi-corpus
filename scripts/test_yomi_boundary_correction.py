@@ -5,7 +5,7 @@ from unittest.mock import patch
 from sudachipy import SplitMode
 
 from yomi_boundary_correction import INSTRUCTION, apply_proposal, ask, run
-from yomi_boundary_pilot import boundary_view
+from yomi_boundary_pilot import LABEL_INSTRUCTIONS, boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation
 
@@ -83,14 +83,16 @@ class BoundaryCorrectionTest(unittest.TestCase):
         ])
         ask.side_effect = [
             ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
-            ({"1": {"boundary": "REVIEW", "grammar": "OK"}}, {}),
+            ({"1": "REVIEW"}, {}),
             ({"1": {"before": ["熾天", "使"], "after": ["熾天使"]}}, {}),
-            ({"1": {"boundary": "OK", "grammar": "OK"}}, {}),
+            ({"1": "OK"}, {}),
         ]
         row, = run(screening)["rows"]
         self.assertEqual(row["status"], "cleared")
         self.assertEqual(len(row["rounds"]), 2)
         self.assertEqual(ask.call_count, 4)
+        for call in ask.call_args_list[1::2]:
+            self.assertEqual(call.args[2], LABEL_INSTRUCTIONS["en"])
         self.assertIn("三日月", ask.call_args_list[2].args[1]["1"]["units"])
         self.assertIn("熾天使", ask.call_args_list[3].args[1]["1"].split())
 

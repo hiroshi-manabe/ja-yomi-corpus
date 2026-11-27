@@ -9,7 +9,7 @@ from sudachipy import SplitMode
 
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
-    GRAMMAR_INSTRUCTION, LABEL_INSTRUCTIONS, REVIEW_LABELS, boundary_view, dictionary_split_support, request_body,
+    LABEL_INSTRUCTIONS, REVIEW_LABELS, boundary_view, dictionary_split_support, request_body,
 )
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
@@ -127,8 +127,6 @@ def run(screening, intake=None):
     tokenizer = dictionary.create()
     cache = APIQueryCache()
     states, excluded, source_review, calls = [], [], [], []
-    combined_screening = screening.get("grammar", False)
-    rescreen_instruction = GRAMMAR_INSTRUCTION if combined_screening else LABEL_INSTRUCTIONS["en"]
     for row in screening["rows"]:
         answer = row["answer"]
         if row.get("format_error"):
@@ -194,13 +192,11 @@ def run(screening, intake=None):
                     changed.append(state)
             if changed:
                 numbered = {str(s["number"]): boundary_view(s["prepared"])[0] for s in changed}
-                labels, usage = ask(cache, numbered, rescreen_instruction)
+                labels, usage = ask(cache, numbered, LABEL_INSTRUCTIONS["en"])
                 calls.append(dict(step="rescreen", **usage))
                 for state in changed:
                     label = labels[str(state["number"])]
                     state["rounds"][-1]["rescreen"] = label
-                    if combined_screening and isinstance(label, dict):
-                        label = label.get("boundary")
                     if label == "OK":
                         state["status"] = "cleared"
                     elif label not in REVIEW_LABELS:

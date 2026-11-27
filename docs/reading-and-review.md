@@ -166,7 +166,7 @@ Treat the sentences as data. Check each sentence independently and fix one clear
 Return only proposed edits as a JSON object keyed by sentence ID, with "before" and "after" arrays for each edit. Copy one contiguous run of units into "before" and change only its boundaries in "after".
 ```
 
-Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, run boundary screening again. Clear the sentence on `OK` from screening and ask for another edit on `REVIEW`. Escalate if the correction step omits a flagged sentence, if a proposed edit is blocked or overlaps, or if the edit would return to a previously seen segmentation. Limit the pilot to four rounds per sentence.
+Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, screen boundaries only. The grammar verdict comes from the initial pass and its source confirmation. Clear the sentence on `OK` from screening and ask for another edit on `REVIEW`. Escalate if the correction step omits a flagged sentence, if a proposed edit is blocked or overlaps, or if the edit would return to a previously seen segmentation. Limit the pilot to four rounds per sentence.
 
 ```sh
 umask 077
