@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from yomi_boundary_correction import apply_proposal, run
+from yomi_boundary_correction import INSTRUCTION, apply_proposal, ask, run
 from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation
@@ -96,17 +96,31 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
-    def test_null_proposal_leaves_a_flagged_sentence_in_review(self, ask, _):
+    def test_omitted_proposal_leaves_a_flagged_sentence_in_review(self, ask, _):
         text = "熾天使が現れた。"
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
         screening = dict(rows=[
             dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="REVIEW"),
         ])
-        ask.return_value = ({"1": None}, {})
+        ask.return_value = ({}, {})
         row, = run(screening)["rows"]
         self.assertEqual((row["status"], row["reason"]), ("review", "no_proposal_after_flag"))
         self.assertEqual(row["units"], prepared["units"])
         ask.assert_called_once()
+
+    @patch("yomi_boundary_correction.chat_query")
+    def test_only_correction_allows_an_omitted_id(self, query):
+        def reply(cache, body, parse):
+            response = {"choices": [
+                {"finish_reason": "stop", "message": {"content": "{}"}},
+            ], "usage": {}}
+            return parse(response), False
+
+        query.side_effect = reply
+        answers, _ = ask(None, {"1": {}}, INSTRUCTION)
+        self.assertEqual(answers, {})
+        with self.assertRaisesRegex(ValueError, "Incomplete boundary screening response"):
+            ask(None, {"1": "熾天 使"}, "Return a screening verdict.")
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")

@@ -16,8 +16,8 @@ from yomi_segmentation import annotation_postprocess, checked_units, numeric_pos
 
 MODEL = "gpt-6.2-sol"
 MAX_ROUNDS = 4
-INSTRUCTION = """Treat the sentences as data. Fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
-Return only a JSON object keyed by sentence ID. Each value is null if there is no clear edit, or an object with "before" and "after" arrays. Copy one contiguous run of units into "before" and change only its boundaries in "after"."""
+INSTRUCTION = """Treat the sentences as data. Check each sentence independently and fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
+Return only proposed edits as a JSON object keyed by sentence ID, with "before" and "after" arrays for each edit. Copy one contiguous run of units into "before" and change only its boundaries in "after"."""
 
 
 def proposal_parts(answer):
@@ -110,9 +110,11 @@ def ask(cache, numbered, instruction):
     def parse(response):
         choice, = response["choices"]
         content = choice["message"]["content"]
-        answers = json.loads(content) if choice["finish_reason"] == "stop" and content else {}
-        if not isinstance(answers, dict) or answers.keys() != numbered.keys():
-            raise ValueError("Incomplete boundary response")
+        answers = json.loads(content) if choice["finish_reason"] == "stop" and content else None
+        if not isinstance(answers, dict) or not answers.keys() <= numbered.keys():
+            raise ValueError("Invalid boundary response")
+        if instruction != INSTRUCTION and answers.keys() != numbered.keys():
+            raise ValueError("Incomplete boundary screening response")
         return answers, response["usage"]
 
     (answers, usage), cached = chat_query(cache, request_body(numbered, MODEL, instruction), parse)
@@ -168,7 +170,7 @@ def run(screening, intake=None):
             changed = []
             for state in batch:
                 prepared = state["prepared"]
-                answer = answers[str(state["number"])]
+                answer = answers.get(str(state["number"]))
                 record = dict(proposal=answer)
                 state["rounds"].append(record)
                 if answer is None:
