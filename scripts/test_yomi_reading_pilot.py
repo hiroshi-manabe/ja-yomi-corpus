@@ -1,0 +1,30 @@
+import unittest
+
+from yomi_reading_pilot import attach_reading, reading_view
+from yomi_segmentation import prepare_annotation, sudachi_b
+
+
+class ReadingPilotTest(unittest.TestCase):
+    def test_number_only_reading_targets_and_preserve_original_text(self):
+        text = "Ａ子と二○二四年に会った(^^)。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        view, records = reading_view(prepared, prepared["units"])
+        self.assertEqual("".join(u["surface"] for u in records), text)
+        self.assertNotIn("(^^)", view)
+        self.assertIn("二○二四", view)
+        self.assertNotIn("二○二四]", view)
+        self.assertTrue(all("number" in u for u in records if "Ａ" in u["surface"]))
+        self.assertEqual(next(u for u in records if u["surface"] == "(^^)")["reading"], "カオモジ")
+
+    def test_check_katakana_and_preserve_uncertain_reading_as_a_suggestion(self):
+        for surface, answer, reading, flags in (
+            ("健康", "タケヤス?", "タケヤス", ["uncertain_reading"]),
+            ("健康", None, None, ["no_candidate"]),
+            ("健康", "けんこう", None, ["invalid_reading"]),
+            ("読み", "ヨム", "ヨム", ["visible_kana_mismatch"]),
+            ("四ツ谷", "ヨツヤ", "ヨツヤ", []),
+        ):
+            with self.subTest(surface=surface, answer=answer):
+                unit = dict(surface=surface, reading=None)
+                attach_reading(unit, answer)
+                self.assertEqual((unit["reading"], unit["review"]), (reading, flags))

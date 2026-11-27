@@ -171,6 +171,18 @@ python scripts/yomi_boundary_correction.py screening.json correction-pilot.json 
 
 The first-100 pilot processed ten sentences after the alphabet intake removed one flagged sentence. It cleared all seven sentences with adjudicated boundary errors and two optional joins. Both `内｜分泌` occurrences were corrected with a single proposal. The first edit fixed `火｜振`. Both `ダバダ｜火振` and `ダバダ火振` are acceptable final units, so the second-round join was optional. Apply the same distinction to other proper names when their components have valid boundaries. Sentence 95 escalated in the correction run. Its resegmentation looped with the first wording and received `OK` from the correction step with the revised wording, despite the screening flag. It was subsequently adjudicated as a source-text Skip. The separate control kept the true `国共｜内戦` occurrence while splitting the spurious `国共` later in the sentence.
 
+### Numbered API reading pilot
+
+Send ten corrected sentences at a time. Within each sentence, number every unit that needs a reading, including ordinary words with a familiar reading. Keep the other units visible as context and derive kana-only readings locally. The model returns full katakana readings keyed by sentence and unit number. A trailing `?` marks a usable suggestion for verification, including when a targeted web search could resolve a doubt. A return value of `null` requests review without a suggested reading. The pilot retains the original offsets, checks visible kana, and projects the draft reading onto ruby bases separately. The saved alphabet and confirmed source-text skips are applied before the requests.
+
+```sh
+umask 077
+python scripts/yomi_reading_pilot.py screening.json correction.json alphabet-intake.json readings.json \
+  --html readings.html
+```
+
+GPT‑6.2 Sol assigned draft readings to all 709 numbered units in 95 sentences from the first-100 draw. Two alphabet skips and three confirmed source-text skips stayed out of the requests. Three readings carried a model `?` and the kana check caught `柔らかく → ヤワラク`. A spot check also found the unflagged `Lobi → ロビ`, which differs from the established ロビー in the alphabet record. The pilot used 7,648 input tokens and 5,078 output tokens across ten calls. The drafts preserve the API answers for comparison with final review.
+
 ## N-gram corpus and decoding
 
 Periodically rebuild the N-gram training corpus from a versioned snapshot of the existing corpus. Use accepted boundaries where available and the deterministic merge pass for other eligible records. Include accepted API and human boundary corrections in the next rebuild. Record the corpus snapshot, Sudachi dictionary edition, merge-rule version, token vocabulary and N-gram settings so each model can be reproduced.
@@ -332,6 +344,8 @@ Index entries by written form and whole reading, retaining attested alternatives
 Flag a dictionary-attested rendaku candidate even when two models agree. Keep the compound context and the source of each candidate. Show voiced and unvoiced alternatives where attested, including contrasts such as 沿い（そい／ぞい）. Give the benchmark separate counts for missed voicing, spurious voicing and missed review flags. Measure this class before allowing automatic acceptance. [Reference rendaku cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/docs/WORKING_PIPELINE.md#L685-L690)
 
 ### Readings eligible to skip lookup
+
+This section records the exploratory shortlist. Reading assignment sends all eligible units to the API and uses the same numbered form for common and uncommon readings.
 
 Consider a list of about 100,000 entries whose readings can be assigned without case-by-case lookup. Each entry would give the written form and its approved katakana reading. Start with candidates such as `義務 → ギム` and `国際 → コクサイ`. Treat a spelling like `健康` as ambiguous on its own because it also occurs as a personal name. If a reading is safe only in a specific use, require positive evidence for that use before skipping lookup. An uncertain match follows the ordinary reading workflow.
 
