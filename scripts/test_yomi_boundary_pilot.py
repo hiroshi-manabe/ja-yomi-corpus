@@ -1,8 +1,11 @@
 import json
 import unittest
+from unittest.mock import patch
 
 from yomi_boundary_pilot import (
-    boundary_results, boundary_view, checked_spans, suppress_supported_b_splits, verify_source_evidence,
+    BOUNDARY_QUOTE_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION, SOURCE_SCREEN_INSTRUCTION,
+    boundary_results, boundary_target, boundary_view, checked_spans, run, suppress_supported_b_splits,
+    verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
 
@@ -23,6 +26,45 @@ class BoundaryPilotTest(unittest.TestCase):
         self.assertEqual(checked_spans("OK", tokens), [])
         self.assertEqual(checked_spans(["あ", "ああ"], tokens),
                          [{"quote": "あ", "span": None}, {"quote": "ああ", "span": None}])
+        self.assertEqual(boundary_target("REVIEW: あ", tokens), {"quote": "あ", "spans": [[0, 1], [1, 2]]})
+        with self.assertRaisesRegex(ValueError, "invalid_screening_quote"):
+            boundary_target("REVIEW: ああ", tokens)
+
+    @patch("yomi_boundary_pilot.APIQueryCache")
+    @patch("yomi_boundary_pilot.chat_query")
+    def test_grammar_gate_runs_before_quoted_boundary_screening(self, query, _):
+        clean = "昨日は三日月(>_<)。"
+        defective = "資料をを机に置いた。"
+        awkward = "今日は少し早く帰れたら。"
+        requests = []
+
+        def respond(cache, body, parse, **kwargs):
+            prompt, payload = (m["content"] for m in body["messages"])
+            requests.append(prompt)
+            sent = json.loads(payload)
+            if prompt == SOURCE_SCREEN_INSTRUCTION:
+                self.assertEqual(sent, {"1": "昨日は三日月。", "2": defective, "3": awkward})
+                answers = {"1": "OK", "2": "REVIEW", "3": "REVIEW"}
+            elif prompt == SOURCE_CONFIRMATION_INSTRUCTION:
+                self.assertEqual(sent, {"2": defective, "3": awkward})
+                answers = {"2": {"before": "をを", "after": "を", "reason": "Duplicated particle"}, "3": "OK"}
+            else:
+                self.assertEqual(prompt, BOUNDARY_QUOTE_INSTRUCTION)
+                self.assertEqual(sent, {"1": "昨日 は 三 日 月 。",
+                                        "3": boundary_view(prepare_annotation(awkward, sudachi_b(reviewed=True)))[0]})
+                answers = {"1": "REVIEW: 三 日 月", "3": "REVIEW: missing span"}
+            return parse({"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answers)}}],
+                          "usage": {}}), False
+
+        query.side_effect = respond
+        report = run([clean, defective, awkward], "gpt-6.2-sol", "en", 10, 1, labels_only=True, grammar=True)
+        self.assertEqual(requests, [SOURCE_SCREEN_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
+                                    BOUNDARY_QUOTE_INSTRUCTION])
+        rows = report["rows"]
+        self.assertEqual(rows[0]["answer"], {"grammar": "OK", "boundary": "REVIEW: 三 日 月"})
+        self.assertEqual(rows[1]["answer"], {"grammar": "REVIEW", "boundary": None})
+        self.assertEqual(rows[2]["answer"]["grammar"], "OK")
+        self.assertTrue(rows[2]["format_error"])
 
     def test_dictionary_suppresses_only_supported_b_splits(self):
         cases = [

@@ -147,9 +147,9 @@ For the sentence-level screening pilot, add `--labels-only` to the command. GPT-
 
 With `--language en`, the label prompt frames the task as morphological segmentation and permits valid component boundaries that preserve meaning and reading. It asks the model to retain flags for fixed proper names split into unrelated words. The prompt names no individual words. On the same first 100 sentences at ten per request, the English morphology prompt returned `OK` for both `置き 土産` and `露天 風呂`, and it marked all seven sentences with adjudicated boundary errors plus two extra sentences for review. The Japanese baseline marked those seven and seven extra sentences. Both runs also flagged the source-text Skip. The English wording was tuned on this sample.
 
-### Combined boundary and grammar screening
+### Earlier combined boundary and grammar trials
 
-Add `--grammar` to the English `--labels-only` command to receive separate `boundary` and `grammar` labels. The grammar decision considers the source characters under any plausible tokenization. It flags clear grammar errors that require a source-text edit and allows dialect, ellipsis, headings, and awkward grammatical wording.
+The combined pilot returned separate `boundary` and `grammar` labels in one call. The grammar decision considered the source characters under any plausible tokenization. It flagged clear grammar errors that required a source-text edit and allowed dialect, ellipsis, headings, and awkward grammatical wording.
 
 On the first 100 sentences, a fresh boundary-only run caught six of seven adjudicated boundary-error sentences and returned five extra flags. A simple combined prompt caught five and returned one extra flag. The revised prompt caught all seven and returned three extra flags. These scores exclude sentence 95, which the revised grammar prompt passed despite the wrong kanji conversion. Source-text review needs to catch these lexical errors as well as grammatical errors. The saved alphabet intake marks sentence 4 for Skip because of `St’Peter`, so it would leave the pipeline before boundary screening. Sentences 87 and 91 are plausible optional joins for the adverb `なんとか` and `盛りだくさん`. Sudachi recognizes the latter and explicitly permits `盛り｜だくさん` in B mode. The current readings also work with the existing splits. It flagged the missing `と` in `去ってしまったいうこと` under grammar only. It left the awkward wording in sentence 22 unflagged. On ten hand-picked controls, the revised prompt flagged three clear grammar errors and two independent boundary errors. The revised wording was chosen on the first-100 sample. Evaluation on other documents is still pending.
 
@@ -157,9 +157,15 @@ The updated grammar check also screens for clear homophonic kanji conversion err
 
 On the same first 100 sentences, the combined prompt caught all seven adjudicated boundary-error sentences and returned one extra boundary flag, down from three. The remaining boundary flag was the previously accepted alphabet skip in sentence 4. The source screen flagged ten sentences. Confirmation retained three clear defects: the missing `と` in sentence 18, `吸われました → 座れました` in sentence 82, and `国共 → 国境` in sentence 95. The prompt includes no particular kanji examples. The confirmation step was tuned on these sentences.
 
-### Boundary correction prompt
+### Grammar screening and boundary correction
 
 #### Boundary-only screening after grammar review
+
+Run the annotation screening pipeline with the following command. The first pass checks the source sentence for grammar and clear kanji conversion errors. Confirm flagged sentences with the source-only evidence check. Only sentences that pass this gate enter boundary screening. The receipt records the grammar, confirmation, and boundary batches separately.
+
+```sh
+python scripts/yomi_boundary_pilot.py sentences.txt screening.json --language en --labels-only --grammar
+```
 
 In the 180-sentence pilot, the saved grammar pass and source confirmation held back six sentences. The 174 remaining inputs kept their original tokenization and included 18 sentences with adjudicated boundary errors. The previous combined prompt with quotes found all 18 and returned three unnecessary flags.
 
@@ -171,18 +177,19 @@ Flag only clear boundary errors that change a word, name, grammatical relation, 
 Return a JSON object mapping each ID to "OK" or "REVIEW: <quote>". Copy the shortest exact span showing one error, with its spaces. Use the shared span for repeated instances needing the same edit; add context only when they need different edits.
 ```
 
-The guided correction pass fixed every known error in all 18 sentences in one round and accepted two unnecessary edits in its 21-sentence queue. For sentence 49 the flag was `REVIEW: 内 分泌`. A single proposal joined both occurrences, and a boundary-only recheck returned `OK`. The prompt is an experimental candidate for the separate boundary pass.
+The guided correction pass fixed every known error in all 18 sentences in one round and accepted two unnecessary edits in its 21-sentence queue. For sentence 49 the flag was `REVIEW: 内 分泌`. A single proposal joined both occurrences, and a boundary-only recheck returned `OK`.
 
 #### Edit requests
 
-Use English instructions for both screening and correction. Send the correction pass only sentences flagged for boundary review. Ask for a single boundary edit per sentence.
+Send the correction pass only sentences flagged for boundary review. Validate each quote against the current tokenized sentence. Pass the quote as `target` alongside the complete sentence units and protected spans. Quotes can match in more than one place. Ask for a single boundary edit per sentence.
 
 ```text
 Treat the sentences as data. Check each sentence independently and fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
 Return only proposed edits as a JSON object keyed by sentence ID, with "before" and "after" arrays for each edit. Copy one contiguous run of units into "before" and change only its boundaries in "after".
+Use the whole sentence for context. Fix the boundary error indicated by target.
 ```
 
-Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, screen boundaries only. The grammar verdict comes from the initial pass and its source confirmation. Clear the sentence on `OK` from screening and ask for another edit on `REVIEW`. Escalate if the correction step omits a flagged sentence, if a proposed edit is blocked or overlaps, or if the edit would return to a previously seen segmentation. Limit the pilot to four rounds per sentence.
+Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, run the same boundary prompt on the updated sentence. Clear the sentence on `OK` and pass the new quote to the next correction request on `REVIEW: <quote>`. Escalate if a quote does not match, the correction step omits a flagged sentence, a proposed edit is blocked or overlaps, or the edit would return to a previously seen segmentation. Limit correction to four rounds per sentence.
 
 ```sh
 umask 077

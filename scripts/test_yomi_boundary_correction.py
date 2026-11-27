@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from yomi_boundary_correction import INSTRUCTION, apply_proposal, ask, run
-from yomi_boundary_pilot import LABEL_INSTRUCTIONS, boundary_view
+from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, run
+from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation
 
@@ -79,11 +79,11 @@ class BoundaryCorrectionTest(unittest.TestCase):
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
         screening = dict(grammar=True, rows=[
             dict(number=1, text=text, api_view=boundary_view(prepared)[0],
-                 answer={"boundary": "REVIEW", "grammar": "OK"}),
+                 answer={"boundary": "REVIEW: 三 日 月", "grammar": "OK"}),
         ])
         ask.side_effect = [
             ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
-            ({"1": "REVIEW"}, {}),
+            ({"1": "REVIEW: 熾天 使"}, {}),
             ({"1": {"before": ["熾天", "使"], "after": ["熾天使"]}}, {}),
             ({"1": "OK"}, {}),
         ]
@@ -92,7 +92,10 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(len(row["rounds"]), 2)
         self.assertEqual(ask.call_count, 4)
         for call in ask.call_args_list[1::2]:
-            self.assertEqual(call.args[2], LABEL_INSTRUCTIONS["en"])
+            self.assertEqual(call.args[2], BOUNDARY_QUOTE_INSTRUCTION)
+        for call, target in zip(ask.call_args_list[::2], ("三 日 月", "熾天 使"), strict=True):
+            self.assertEqual(call.args[1]["1"]["target"], target)
+            self.assertEqual(call.args[2], TARGET_INSTRUCTION)
         self.assertIn("三日月", ask.call_args_list[2].args[1]["1"]["units"])
         self.assertIn("熾天使", ask.call_args_list[3].args[1]["1"].split())
 
@@ -132,7 +135,7 @@ class BoundaryCorrectionTest(unittest.TestCase):
         screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="要確認")])
         ask.side_effect = [
             ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
-            ({"1": "要確認"}, {}),
+            ({"1": "REVIEW: 三日月"}, {}),
             ({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),
         ]
         row, = run(screening)["rows"]
