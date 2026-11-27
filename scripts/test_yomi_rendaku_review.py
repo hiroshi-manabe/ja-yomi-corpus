@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import candidate_pairs, initial_alternatives, run
+from yomi_rendaku_review import candidate_pairs, initial_alternatives, run, voicing_decision
 
 
 def draft(number, left, target, reading):
@@ -23,6 +23,15 @@ class RendakuReviewTest(unittest.TestCase):
         self.assertEqual(pair["id"], "3.1")
         self.assertEqual(pair["marked"], "⟦人手｜不足⟧")
 
+    def test_a_change_beyond_initial_voicing_is_pending_escalation(self):
+        self.assertEqual(voicing_decision("ショウチュウ", {"reading": "ジョウチュウ"}),
+                         {"status": "initial_voicing_variant", "initial_voicing": "voiced"})
+        self.assertEqual(voicing_decision("フソク", {"reading": "フソク"}),
+                         {"status": "same_reading", "initial_voicing": "unvoiced"})
+        self.assertEqual(voicing_decision("フソク", {"reading": "ブソウ"}),
+                         {"status": "escalation_pending", "reason": "reading_differs_beyond_initial_voicing"})
+        self.assertEqual(voicing_decision("フソク", {"reading": None}), {"status": "unresolved"})
+
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")
     def test_only_compound_labels_are_forwarded(self, ask, _):
@@ -33,4 +42,6 @@ class RendakuReviewTest(unittest.TestCase):
         self.assertEqual(first["draft"], "フソク")
         self.assertEqual(first["astra"]["reading"], "ブソク")
         self.assertEqual(first["astra"]["review"], ["uncertain_reading"])
+        self.assertEqual(first["voicing"], {"status": "initial_voicing_variant", "initial_voicing": "voiced"})
         self.assertNotIn("astra", second)
+        self.assertEqual((first["compound"], second["compound"]), ("COMPOUND", "SEPARATE"))
