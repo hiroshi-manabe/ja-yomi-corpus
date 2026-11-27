@@ -159,6 +159,22 @@ On the same first 100 sentences, the combined prompt caught all seven adjudicate
 
 ### Boundary correction prompt
 
+#### Boundary-only screening after grammar review
+
+In the 180-sentence pilot, the saved grammar pass and source confirmation held back six sentences. The 174 remaining inputs kept their original tokenization and included 18 sentences with adjudicated boundary errors. The previous combined prompt with quotes found all 18 and returned three unnecessary flags.
+
+Of 33 boundary-only prompts tested, the following 115-word prompt matched that result with the sentences batched in source order and again after shuffling. Eight of the 18 error sentences involved the same character name, so the result is specific to this sample. The prompt also flagged both clear errors and passed all five acceptable splits in a separate set of existing controls.
+
+```text
+A tokenizer inserted spaces in these Japanese sentences. Check each sentence's morpheme boundaries.
+Flag only clear boundary errors that change a word, name, grammatical relation, or reading. Accept any analysis in which each part has a valid role and the intended reading, including compounds and inflection. Flag unrelated fragments in a fixed term or name, even if their readings concatenate. Look for a fragment that cannot have the assigned independent role in context.
+Return a JSON object mapping each ID to "OK" or "REVIEW: <quote>". Copy the shortest exact span showing one error, with its spaces. Use the shared span for repeated instances needing the same edit; add context only when they need different edits.
+```
+
+The guided correction pass fixed every known error in all 18 sentences in one round and accepted two unnecessary edits in its 21-sentence queue. For sentence 49 the flag was `REVIEW: 内 分泌`. A single proposal joined both occurrences, and a boundary-only recheck returned `OK`. The prompt is an experimental candidate for the separate boundary pass.
+
+#### Edit requests
+
 Use English instructions for both screening and correction. Send the correction pass only sentences flagged for boundary review. Ask for a single boundary edit per sentence.
 
 ```text
