@@ -10,7 +10,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS
 from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 7
-ANNOTATION_POSTPROCESS_VERSION = 5
+ANNOTATION_POSTPROCESS_VERSION = 6
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -23,6 +23,10 @@ LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 LEXICAL_NOUNS = {("名詞", "普通名詞"), ("名詞", "固有名詞")}
 ANNOTATION_DELIMITERS = frozenset('()（）[]［］{}｛｝〔〕〈〉《》「」『』【】〖〗〘〙〚〛｢｣"“”')
+CONNECTIVES = re.compile(
+    r"ので(?![はも]|あれば|あろう|(?:ある|あった)(?=[、。！？]|$))"
+    r"|にもかかわらず(?!に)"
+)
 VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
@@ -298,6 +302,18 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
     return checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
 
 
+def join_connectives(text, units):
+    """Join across existing boundaries so adjacent words keep their original spans."""
+    matches = [match.span() for match in CONNECTIVES.finditer(text)]
+    if not matches:
+        return units
+    cuts = {0, *(end for _, end, _ in units)}
+    for start, end in matches:
+        if start in cuts and end in cuts:
+            cuts.difference_update(range(start + 1, end))
+    return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))]
+
+
 def prepare_annotation(text, tokenize):
     """Return original Sudachi B units and the units sent for boundary review."""
     tokens = tokenize(text)
@@ -323,7 +339,7 @@ def prepare_annotation(text, tokenize):
             kaomoji.append((start, end))
     digit_runs = list(kanji_digit_runs(text))
     numeral_runs = list(numeral_annotations(text, digit_runs, tokens, kaomoji)) if digit_runs else []
-    prepared = prepare_units(text, lambda _: tokens)
+    prepared = join_connectives(text, prepare_units(text, lambda _: tokens))
     units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs))
     return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
                 annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)

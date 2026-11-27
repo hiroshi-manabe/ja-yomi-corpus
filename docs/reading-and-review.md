@@ -104,6 +104,10 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `切っ｜ちゃっ｜た` | `切っちゃった` |
 | `切っ｜て｜くれ｜た` | `切って｜くれた` |
 | `読ん｜ど｜い｜て` | `読んどいて` |
+| `貰ってた｜の｜で` | `貰ってた｜ので` |
+| `雨｜に｜も｜かかわらず` | `雨｜にもかかわらず` |
+
+During annotation preparation, join the kana connectives `ので` and `にもかかわらず` when their endpoints already align with unit boundaries. Keep the existing splits in forms such as `の｜で｜は`, `の｜で｜あれば`, `の｜で｜あろう`, and `に｜も｜かかわらず｜に`.
 
 After a continuative verb form, also join Sudachi-tagged contracted auxiliaries `てる／でる`, `てく／でく`, `とく／どく`, `ちゃう／じゃう`, `ちまう／じまう`, and dialectal `とる／どる`. Include their inflectional endings in the same unit. Keep the separate verb in full forms such as `切って｜いく`. Recover covered `とく／どく` forms when Sudachi analyzes them as separate words. For example, join `読ん｜ど｜い｜た` and `言っ｜と｜こう` when the preceding verb has the appropriate continuative form. Keep `言う｜と｜こう` and independent verbs such as `そこ｜を｜どいて` separate. Recover `着てく` when Sudachi tags `着` as a noun suffix in this context. For contracted negatives such as `見てない` and `読んでなかった`, join the negative to the verb even if Sudachi assigns a conjunctive particle or copula tag to `て／で`. Keep the full form `見て｜いない` separate.
 

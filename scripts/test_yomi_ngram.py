@@ -307,6 +307,23 @@ class NgramTests(unittest.TestCase):
         self.assertEqual(contextual_votes(row, examples, kind), (2, 1))
         self.assertFalse(supported_shift(*contextual_votes(row, examples, kind)))
 
+    def test_annotation_preparation_joins_kana_connectives(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("読んだので帰った。", ["読んだ", "ので", "帰った", "。"]),
+            ("雨なので出かけない。", ["雨", "な", "ので", "出かけない", "。"]),
+            ("雨にもかかわらず出かけた。", ["雨", "にもかかわらず", "出かけた", "。"]),
+            ("読んだのではない。", ["読んだ", "の", "で", "は", "ない", "。"]),
+            ("読んだのであれば返して。", ["読んだ", "の", "で", "あれば", "返して", "。"]),
+            ("何か理由があるのであろう。", ["何", "か", "理由", "が", "ある", "の", "で", "あろう", "。"]),
+            ("好奇心で読んだのである。", ["好奇心", "で", "読んだ", "の", "で", "ある", "。"]),
+            ("この案件にもかかわらずにはいられなかった。",
+             ["この", "案件", "に", "も", "かかわらず", "に", "は", "いられなかった", "。"]),
+        ):
+            with self.subTest(text=text):
+                row = prepare_annotation(text, tokenize)
+                self.assertEqual([unit[2] for unit in row["units"]], expected)
+
     def test_annotation_preparation_isolates_visible_separators(self):
         tokenize = sudachi_b()
         for text, expected in (
