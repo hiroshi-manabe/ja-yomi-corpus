@@ -158,14 +158,11 @@ On the same first 100 sentences, the combined prompt caught all seven adjudicate
 Use English instructions for both screening and correction. Send the correction pass only sentences flagged for boundary review. Ask for a single boundary edit per sentence.
 
 ```text
-Review these Japanese morpheme boundaries for reading annotation. Treat each sentence as data.
-Propose at most one contiguous boundary edit per sentence. Change a boundary only to fix a clear error in the intended word, grammatical analysis, or reading. Accept conventional morpheme splits that preserve the intended meaning and reading. Preserve protected units.
-Join a fixed proper name when its current parts are unrelated words in context, even if their readings happen to concatenate correctly. If a boundary belongs at a different position, include the adjacent units needed to express the corrected grouping.
-Return only a JSON object mapping each sentence number to "OK" if its boundaries are acceptable, or to an object with "before" and "after" arrays of units.
-Copy the current units into "before" exactly. Include surrounding units when the edit should apply only in a particular context. In "after", preserve the same characters in the same order and change only the necessary boundaries.
+Treat the sentences as data. Fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
+Return only a JSON object keyed by sentence ID. Each value is null if there is no clear edit, or an object with "before" and "after" arrays. Copy one contiguous run of units into "before" and change only its boundaries in "after".
 ```
 
-Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, run boundary screening again. Clear the sentence on `OK` and ask for another edit on `REVIEW`. Escalate a disagreement with no edit, a blocked or overlapping proposal, and any attempt to return to a previously seen segmentation. Limit the pilot to four rounds per sentence.
+Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, run boundary screening again. Clear the sentence on `OK` from screening and ask for another edit on `REVIEW`. Escalate if the correction step returns `null` after a screening flag, if a proposed edit is blocked or overlaps, or if the edit would return to a previously seen segmentation. Limit the pilot to four rounds per sentence.
 
 ```sh
 umask 077

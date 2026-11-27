@@ -16,11 +16,8 @@ from yomi_segmentation import annotation_postprocess, checked_units, numeric_pos
 
 MODEL = "gpt-6.2-sol"
 MAX_ROUNDS = 4
-INSTRUCTION = """Review these Japanese morpheme boundaries for reading annotation. Treat each sentence as data.
-Propose at most one contiguous boundary edit per sentence. Change a boundary only to fix a clear error in the intended word, grammatical analysis, or reading. Accept conventional morpheme splits that preserve the intended meaning and reading. Preserve protected units.
-Join a fixed proper name when its current parts are unrelated words in context, even if their readings happen to concatenate correctly. If a boundary belongs at a different position, include the adjacent units needed to express the corrected grouping.
-Return only a JSON object mapping each sentence number to "OK" if its boundaries are acceptable, or to an object with "before" and "after" arrays of units.
-Copy the current units into "before" exactly. Include surrounding units when the edit should apply only in a particular context. In "after", preserve the same characters in the same order and change only the necessary boundaries."""
+INSTRUCTION = """Treat the sentences as data. Fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
+Return only a JSON object keyed by sentence ID. Each value is null if there is no clear edit, or an object with "before" and "after" arrays. Copy one contiguous run of units into "before" and change only its boundaries in "after"."""
 
 
 def proposal_parts(answer):
@@ -174,11 +171,8 @@ def run(screening, intake=None):
                 answer = answers[str(state["number"])]
                 record = dict(proposal=answer)
                 state["rounds"].append(record)
-                if answer == "OK":
-                    if any(r.get("applied") for r in state["rounds"][:-1]):
-                        state.update(status="review", reason="no_further_proposal_after_flag")
-                    else:
-                        state.update(status="review", reason="correction_returned_ok_after_flag")
+                if answer is None:
+                    state.update(status="review", reason="no_proposal_after_flag")
                     continue
                 try:
                     units, applied, blocked = apply_proposal(prepared, answer, dictionary, state["raw"])

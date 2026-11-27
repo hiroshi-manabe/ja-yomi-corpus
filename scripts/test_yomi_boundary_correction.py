@@ -96,6 +96,20 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
+    def test_null_proposal_leaves_a_flagged_sentence_in_review(self, ask, _):
+        text = "熾天使が現れた。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        screening = dict(rows=[
+            dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="REVIEW"),
+        ])
+        ask.return_value = ({"1": None}, {})
+        row, = run(screening)["rows"]
+        self.assertEqual((row["status"], row["reason"]), ("review", "no_proposal_after_flag"))
+        self.assertEqual(row["units"], prepared["units"])
+        ask.assert_called_once()
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.ask")
     def test_loop_returns_the_last_applied_boundaries_for_review(self, ask, _):
         text = "三日月が山に沈んだ。"
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
