@@ -106,7 +106,7 @@ function readingChoice(doc, sentence, unit, indexAt) {
   const displayed = existing?.op === "clear" ? null : existing?.reading ?? unit.reading;
   const choices = unit.choices.map(choice => choice.reading);
   function change(reading) {
-    if (reading === unit.reading) record(key, null);
+    if (reading !== null && reading === unit.reading) record(key, null);
     else record(key, {op: reading === null ? "clear" : "reading", doc: doc.number, sentence: sentence.number,
       span: [unit.start, unit.end], prior: unit.reading, reading});
     draw(key + ":" + indexAt);
@@ -115,6 +115,9 @@ function readingChoice(doc, sentence, unit, indexAt) {
     if (choices.length) {
       const current = choices.indexOf(displayed);
       change(current + 1 >= choices.length ? null : choices[current + 1]);
+    } else if (existing?.op === "clear") {
+      record(key, null);
+      draw(key + ":" + indexAt);
     } else change(null);
   }};
 }
