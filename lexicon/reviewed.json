@@ -24,6 +24,16 @@
     "sudachi": {"connection": 4793, "cost": 1887, "pos": ["名詞", "固有名詞", "地名", "国", "*", "*"]}
   },
   {
+    "surface": "3D",
+    "reading": "スリーディー",
+    "sudachi": {"connection": 5144, "cost": 3854, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}
+  },
+  {
+    "surface": "3d",
+    "reading": "スリーディー",
+    "sudachi": {"connection": 5144, "cost": 3854, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "3D"}
+  },
+  {
     "surface": "四ツ谷",
     "reading": "ヨツヤ",
     "ruby": [[0, 1, "ヨ"], [2, 3, "ヤ"]]

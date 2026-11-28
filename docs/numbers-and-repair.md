@@ -13,6 +13,8 @@ These decisions describe the visible annotation. A bare number may have several 
 
 For new annotations, split ordinary Arabic numerals from following text at a numeral's end, keeping the other Sudachi boundaries. This gives `23｜万｜円` and `1｜度` even if Sudachi joins the digits to `万` or has an entry for `1度（イチド）`. Use `1｜度｜に` for `1度に` as well. Preserve width, decimal points and thousands separators within the numeral. The digit portion gets no ruby. Keep English ordinals such as `1st`, `3rd` and `21st` as single units, even if Sudachi splits them. Treat the suffix as part of the ordinal during alphabet screening.
 
+Keep a digit-and-letter word such as `3D（スリーディー）` together when it is registered in the reviewed Sudachi dictionary. For other forms encountered during annotation, use accepted boundary corrections as evidence in the regular dictionary-candidate workflow.
+
 Apply this rule to runs such as `十二三`, `十三`, `二十五`, and `二〇一〇` in numeric use. The same written sequence can take a reading in a lexical use, such as `一二三` in the name `加藤一二三`. Preserve any BCCWJ source kana as evidence. An intentionally unannotated run does not count as a missing benchmark reading. For context, the reference project recognizes digit-style strings such as `二〇〇二` and handles unit-bearing strings such as `十三` on its ordinary lexical path. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58)
 
 ## Special numeric reading units

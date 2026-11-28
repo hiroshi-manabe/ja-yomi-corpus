@@ -5,6 +5,20 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, surfaces in (
+            ("3Dプリンター", ["3D", "プリンター"]),
+            ("３Ｄ映像", ["３Ｄ", "映像"]),
+            ("13D", ["13", "D"]),
+            ("10kg", ["10", "kg"]),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                self.assertEqual([surface for _, _, surface in prepared["units"]], surfaces)
+                _, units = reading_view(prepared, prepared["units"])
+                self.assertEqual("number" in units[0], text.startswith(("3D", "３Ｄ")))
+
     def test_native_count_spelling_variants_use_the_expected_reading_path(self):
         prepared = prepare_annotation("３ツとよっつ。", sudachi_b(reviewed=True))
         view, units = reading_view(prepared, prepared["units"])

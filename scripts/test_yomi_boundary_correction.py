@@ -81,6 +81,12 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
+    def test_digit_letter_word_can_enter_the_dictionary_candidate_workflow(self):
+        units, applied, blocked = self.apply(["4", "K", "映像"], ["4", "K"], ["4K"])
+        self.assertEqual([surface for _, _, surface in units], ["4K", "映像"])
+        self.assertTrue(applied)
+        self.assertFalse(blocked)
+
     def test_boundary_proposals_preserve_grouped_kanji_digits(self):
         text = "二○二四年。"
         raw = self.tokenizer.tokenize(text, SplitMode.B)

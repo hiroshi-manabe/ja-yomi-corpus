@@ -10,7 +10,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 11
+ANNOTATION_POSTPROCESS_VERSION = 12
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -22,6 +22,7 @@ ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0
 ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
+DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 LEXICAL_NOUNS = {("名詞", "普通名詞"), ("名詞", "固有名詞")}
 ANNOTATION_DELIMITERS = frozenset('()（）[]［］{}｛｝〔〕〈〉《》「」『』【】〖〗〘〙〚〛｢｣"“”')
@@ -214,6 +215,8 @@ def numeric_postprocess(text, units, morphemes=()):
     cuts = {0, *(end for _, end, _ in units)}
     protected = set()
     fused_starts = set()
+    registered_words = {m.begin(): m.end() for m in morphemes
+                        if DIGIT_LATIN_WORD.fullmatch(m.surface()) and m.dictionary_id() > 0}
     tsu_spans = set(tsu_counter_spans(text, morphemes))
     for start, end, surface in units:
         if (DAY_DURATION.fullmatch(surface)
@@ -248,14 +251,22 @@ def numeric_postprocess(text, units, morphemes=()):
         start, end = match.span()
         if start not in cuts or start in fused_starts:
             continue
+        if (registered_end := registered_words.get(start)) is not None and registered_end in cuts:
+            protected.add((start + 1, registered_end - 1))
+            continue
         ordinal_end = end + 2
         if ordinal_end in cuts and has_english_ordinal_suffix(text, start, end):
             cuts.difference_update(range(start + 1, ordinal_end))
             protected.add((start + 1, ordinal_end - 1))
             continue
+        # A dictionary hit inside a numeral (13D analyzed as 1 + 3D)
+        # must not fragment the digits.
+        if any(i in registered_words for i in range(start + 1, end)):
+            cuts.difference_update(range(start + 1, end))
         if end < len(text) and text[end].isalpha():
             cuts.add(end)
-            protected.add((end, end))
+            if not LATIN_LETTER.match(text, end):
+                protected.add((end, end))
         if end in cuts and start + 1 < end and cuts.isdisjoint(range(start + 1, end)):
             protected.add((start + 1, end - 1))
     # Protect duration cuts even when they were already applied to the baseline.
