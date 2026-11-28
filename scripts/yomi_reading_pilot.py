@@ -17,6 +17,7 @@ from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
+from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_segmentation import checked_units, prepare_annotation
 
 
@@ -210,13 +211,15 @@ def project_drafts(rows, *, evidence_rows=None):
 
 def run(screening, correction, intake):
     rows = prepare_rows(screening, correction, intake, annotation_dictionary().create())
+    masking = screen_masking(rows)
+    apply_skips(rows, masking)
     targets = [row for row in rows if any("number" in u for u in row.get("units", ()))]
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     cache = APIQueryCache()
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]
     project_drafts(rows)
-    return dict(model=MODEL, instruction=INSTRUCTION, calls=calls, rows=rows)
+    return dict(model=MODEL, instruction=INSTRUCTION, masking=masking, calls=calls, rows=rows)
 
 
 def preview(rows):

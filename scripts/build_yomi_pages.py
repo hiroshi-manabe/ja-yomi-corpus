@@ -18,7 +18,7 @@ from yomi_segmentation import ARABIC_NUMERAL, checked_units, has_english_ordinal
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
-VISIBLE = {"draft", "skip_alphabet", "skip_source", "boundary_review"}
+VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 
 
 def ranked(readings, current, history):

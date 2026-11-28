@@ -7,10 +7,11 @@ The [corpus reader and review app design](corpus-review-app.md) specifies the ge
 1. **Sudachi B** proposes the initial source boundaries.
 2. **Deterministic postprocessing** applies the inflection, numeric, punctuation and kaomoji rules to the source spans.
 3. **API boundary correction** reviews those spans in context and returns joins or splits over the original text.
-4. **API reading assignment** supplies katakana readings on the corrected spans. Reading and ruby spans must fit inside their assigned unit.
-5. **Rendaku and targeted reading review** apply accepted rendaku decisions, then use Sol to resolve flagged readings in context or to look up specific evidence on the web.
-6. **API final review** checks boundaries, readings, and their attachment to the original text together. Surface any uncertain or inconsistent spans for review.
-7. **Sampled human review** checks a subset of the results, including cases flagged by the API and a sample of automatically accepted units to estimate missed errors.
+4. **Masking intake** sends Sol individual corrected units that contain both a masking candidate symbol and a letter or number. Standalone symbols, kaomoji, and units handled by the kanji-numeral rules bypass it. Cache each verdict by width-normalized unit using the shared API cache. A clear masking verdict skips the sentence and preserves its original text. The reading receipt records decisions under `masking`.
+5. **API reading assignment** supplies katakana readings on the corrected spans. Reading and ruby spans must fit inside their assigned unit.
+6. **Rendaku and targeted reading review** apply accepted rendaku decisions, then use Sol to resolve flagged readings in context or to look up specific evidence on the web.
+7. **API final review** checks boundaries, readings, and their attachment to the original text together. Surface any uncertain or inconsistent spans for review.
+8. **Sampled human review** checks a subset of the results, including cases flagged by the API and a sample of automatically accepted units to estimate missed errors.
 
 Retain the initial and revised spans, decisions and model versions so errors can be traced to the stage where they entered. The local preparation command implements the first two stages. The API and human stages describe the intended workflow.
 
@@ -349,7 +350,7 @@ Sudachi core already lists `ワタシ` for the pronoun `私` and `ニホン` for
 
 ### Dictionary candidates from annotation
 
-Run the pipeline on sentence rows with privacy decisions and a document manifest with aligned source offsets. It runs alphabet intake, grammar and boundary review, boundary correction, reading assignment, rendaku and reading review before extracting dictionary candidates.
+Run the pipeline on sentence rows with privacy decisions and a document manifest with aligned source offsets. It runs alphabet intake, grammar and boundary review, boundary correction, masking intake, reading assignment, rendaku and reading review before extracting dictionary candidates.
 
 ```sh
 umask 077
