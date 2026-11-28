@@ -11,9 +11,10 @@ const notes = {
 };
 const voiceGroups = "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド ハバパ ヒビピ フブプ ヘベペ ホボポ".split(" ");
 const escapedKey = "ja-yomi-review-v1";
+const previewKey = escapedKey + "-preview:" + new URL("./", import.meta.url).pathname;
 const perPage = 40;
 let mode = "in-progress", queue = "bulk", page = 0, renderVersion = 0;
-let showSearch = null, index, notesURL;
+let showSearch = null, searchQuery = "", preferences = {}, index, notesURL;
 const selected = new Set(), documents = new Map(), edits = new Map(), editors = new Map();
 let sessionStore, sessions = [], activeSession, preparedId, pendingNavigation, positionTimer, reviewLoaded = false;
 
@@ -68,6 +69,16 @@ function loadDoc(number) {
 function notice(message = "") {
   $("session-notice").textContent = message;
   $("session-notice").hidden = !message;
+}
+
+function savePreferences(values) {
+  if (!sessionStore?.writable) return;
+  preferences = {...preferences, ...values};
+  try { localStorage.setItem(previewKey, JSON.stringify(preferences)); } catch {}
+}
+
+function rememberPreview() {
+  if (!activeSession) savePreferences({mode, queue, page, searchQuery, selected: [...selected]});
 }
 
 function writeSessions(next) {
@@ -498,6 +509,7 @@ async function draw(focus) {
   reviewLoaded = false;
   reader.setAttribute("aria-busy", "true");
   renderIndex();
+  rememberPreview();
   renderWorkControls();
   renderSavedSessions();
   try {
@@ -529,6 +541,7 @@ function updateMode(next, name = queue) {
   queue = name;
   page = 0;
   showSearch = null;
+  searchQuery = "";
   $("query").value = "";
   $("queues").hidden = mode === "completed";
   $("search").hidden = mode !== "completed";
@@ -616,11 +629,19 @@ async function resumeWork(id) {
 
 function discardSavedWork(session) {
   if (!confirm("文書 " + selectionDescription(session.docs) + " の保存した作業を破棄しますか？")) return;
+  removeSavedWork(session);
+}
+
+function removeSavedWork(session) {
   if (!writeSessions(sessions.filter(item => item.id !== session.id))) return;
   if (preparedId === session.id) {
     preparedId = undefined;
     $("payload-box").hidden = true;
+    $("payload").value = "";
     if (notesURL) URL.revokeObjectURL(notesURL);
+    notesURL = undefined;
+    $("private-notes").removeAttribute("href");
+    $("issue-link").removeAttribute("href");
   }
   notice();
   draw();
@@ -732,6 +753,50 @@ function showPreparedIssue(session, open = false) {
   }
 }
 
+async function searchCompleted(query, {restore = false} = {}) {
+  const searchVersion = ++renderVersion;
+  $("status").textContent = "検索中です。";
+  try {
+    const hits = new Map();
+    const entries = index.documents.filter(doc => doc.state === "completed");
+    for (let i = 0; i < entries.length; i += 12) {
+      const batch = await Promise.all(entries.slice(i, i + 12).map(doc => loadDoc(doc.number)));
+      if (searchVersion !== renderVersion || activeSession) return;
+      for (const doc of batch) {
+        const ids = new Set(doc.sentences.filter(sentence => matches(sentence, query)).map(sentence => sentence.number));
+        if (ids.size) hits.set(doc.number, ids);
+      }
+    }
+    showSearch = hits;
+    searchQuery = query;
+    if (restore) {
+      for (const number of selected) if (!hits.has(number)) selected.delete(number);
+    } else {
+      page = 0;
+      selected.clear();
+    }
+    draw();
+  } catch (error) {
+    if (searchVersion !== renderVersion) return;
+    if (restore) await draw();
+    notice(error.message);
+  }
+}
+
+function restorePreview() {
+  updateMode(preferences.mode === "completed" ? "completed" : "in-progress",
+    preferences.queue === "detail" ? "detail" : "bulk");
+  page = Number.isInteger(preferences.page) ? Math.max(0, preferences.page) : 0;
+  const savedSelection = new Set(Array.isArray(preferences.selected) ? preferences.selected : []);
+  for (const doc of activeEntries()) if (savedSelection.has(doc.number)) selected.add(doc.number);
+  if (mode === "completed" && typeof preferences.searchQuery === "string" && preferences.searchQuery) {
+    $("query").value = preferences.searchQuery;
+    searchCompleted(preferences.searchQuery, {restore: true});
+  } else {
+    draw();
+  }
+}
+
 function configure() {
   let stored;
   try { stored = JSON.parse(localStorage.getItem(escapedKey + "-display")); } catch { stored = null; }
@@ -744,11 +809,24 @@ function configure() {
     node.addEventListener("input", () => { settings(); if (id === "changed") draw(); });
   }
   settings();
+  $("display").open = preferences.displayOpen === true;
+  $("display").addEventListener("toggle", () => savePreferences({displayOpen: $("display").open}));
+  if (Number.isInteger(preferences.nextCount) && preferences.nextCount >= 1 && preferences.nextCount <= 100) {
+    $("next-count").value = preferences.nextCount;
+  }
+  function nextCount() {
+    return Math.min(100, Math.max(1, Math.trunc(Number($("next-count").value)) || 1));
+  }
+  $("next-count").addEventListener("input", () => {
+    if ($("next-count").validity.valid && $("next-count").value) savePreferences({nextCount: nextCount()});
+  });
   $("in-progress").addEventListener("click", () => changeMode("in-progress"));
   $("completed").addEventListener("click", () => changeMode("completed"));
   for (const node of document.querySelectorAll("[data-queue]")) node.addEventListener("click", () => changeMode("in-progress", node.dataset.queue));
   $("select-next").addEventListener("click", () => {
-    const limit = Math.min(100, Math.max(1, Number($("next-count").value) || 1));
+    const limit = nextCount();
+    $("next-count").value = limit;
+    savePreferences({nextCount: limit});
     navigateSelection(() => {
       for (const doc of activeEntries().filter(doc => !selected.has(doc.number) && !reserved(doc.number) &&
         doc.state !== "excluded").slice(0, limit)) selected.add(doc.number);
@@ -772,8 +850,8 @@ function configure() {
       $("document-" + number)?.scrollIntoView();
     });
   });
-  $("prev-page").addEventListener("click", () => { page--; renderIndex(); });
-  $("next-page").addEventListener("click", () => { page++; renderIndex(); });
+  $("prev-page").addEventListener("click", () => { page--; renderIndex(); rememberPreview(); });
+  $("next-page").addEventListener("click", () => { page++; renderIndex(); rememberPreview(); });
   $("start-work").addEventListener("click", startWork);
   $("pause-work").addEventListener("click", () => { if (leaveWork("paused")) draw(); });
   $("discard-work").addEventListener("click", () => {
@@ -794,8 +872,15 @@ function configure() {
   });
   $("cancel-issue").addEventListener("click", () => $("confirm-issue").close());
   $("copy-payload").addEventListener("click", copyIssueText);
+  $("issue-submitted").addEventListener("click", () => {
+    const session = sessions.find(item => item.id === preparedId && item.phase === "prepared");
+    if (session && confirm("GitHub にイシューを提出しましたか？ 保存したイシュー本文と非公開コメントをこのブラウザーから削除します。")) {
+      removeSavedWork(session);
+    }
+  });
   $("reset-search").addEventListener("click", () => navigateSelection(() => {
     showSearch = null;
+    searchQuery = "";
     $("query").value = "";
     page = 0;
     draw();
@@ -804,26 +889,7 @@ function configure() {
     event.preventDefault();
     const query = $("query").value;
     if (!query.trim()) return;
-    navigateSelection(async () => {
-      const searchVersion = ++renderVersion;
-      $("status").textContent = "検索中です。";
-      try {
-        const hits = new Map();
-        const entries = index.documents.filter(doc => doc.state === "completed");
-        for (let i = 0; i < entries.length; i += 12) {
-          const batch = await Promise.all(entries.slice(i, i + 12).map(doc => loadDoc(doc.number)));
-          if (searchVersion !== renderVersion || activeSession) return;
-          for (const doc of batch) {
-            const ids = new Set(doc.sentences.filter(sentence => matches(sentence, query)).map(sentence => sentence.number));
-            if (ids.size) hits.set(doc.number, ids);
-          }
-        }
-        showSearch = hits;
-        page = 0;
-        selected.clear();
-        draw();
-      } catch (error) { $("status").textContent = error.message; }
-    });
+    navigateSelection(() => searchCompleted(query));
   });
   window.addEventListener("scroll", () => {
     clearTimeout(positionTimer);
@@ -853,11 +919,8 @@ try {
   }
   sessions = sessionStore.sessions;
   if (sessionStore.writable) activeSession = sessions.find(session => session.phase === "active");
+  try { preferences = JSON.parse(localStorage.getItem(previewKey)) ?? {}; } catch {}
   configure();
   if (activeSession) showActiveWork();
-  else {
-    const first = activeEntries()[0];
-    if (first) selected.add(first.number);
-    draw();
-  }
+  else restorePreview();
 } catch (error) { $("status").textContent = error.message; }

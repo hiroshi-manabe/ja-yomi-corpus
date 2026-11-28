@@ -16,7 +16,7 @@ Generate a compact document index and load text and candidate readings for the s
 
 Use larger Japanese text than the pilot preview, with Mincho as the initial typeface. Identify sections by document number. Stack selected documents in one continuous reading view with modest document separators. Keep the document selector small above the reader. A reviewer can toggle individual documents, select the next N unselected documents in the current order, or clear the selection. Apply the same interaction to bulk review, detailed review and completed documents.
 
-Remember display settings locally.
+Remember display settings, the next-document count, preview selections, mode, queue, and completed-document search locally. A first visit opens with no documents selected.
 
 | Control | Behavior |
 | --- | --- |
@@ -35,7 +35,7 @@ Document selection starts in a read-only preview. **作業開始** fixes the sel
 
 An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
 
-Before preparing an issue, choose which documents are ready to submit. An in-progress document can be approved with no edits. The remaining documents and their edits stay active. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at their submitted revisions until the published revisions change or the reviewer discards the saved issue.
+Before preparing an issue, choose which documents are ready to submit. An in-progress document can be approved with no edits. The remaining documents and their edits stay active. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at those revisions while the draft is saved. After filing the issue on GitHub, use **提出済みにする** to delete the local issue draft, including any private notes. The Pages client cannot tell whether the separate GitHub form was submitted.
 
 This state lives in the current browser. On browsers with Web Locks, one tab at a time can manage review sessions for this site. The app checks for updated document revisions when resuming and preparing an issue, and blocks edits and submissions from an active session with stale revisions.
 
