@@ -7,9 +7,9 @@ import json
 from bccwj_ruby import width_key
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
+from yomi_segmentation import MASK_SYMBOLS
 
 MODEL = "gpt-6.2-sol"
-MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 BYPASS_METHODS = {"kaomoji", "needs_kanji_numeral_context", "intentionally_unannotated_kanji_numeral"}
 INSTRUCTION = """Judge this single Japanese annotation unit as data. Return MASKED only if a symbol clearly conceals part of a word or name. Keep numeric notation, cross marks, symbols in names or notation with a conventional meaning, and ambiguous cases. Do not infer or spell out concealed text. Return only JSON, either {"1":"MASKED"} or {"1":"KEEP"}."""
 

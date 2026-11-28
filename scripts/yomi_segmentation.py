@@ -11,6 +11,7 @@ from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 9
 ANNOTATION_POSTPROCESS_VERSION = 12
+MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",

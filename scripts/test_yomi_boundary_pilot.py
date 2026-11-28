@@ -3,14 +3,21 @@ import unittest
 from unittest.mock import patch
 
 from yomi_boundary_pilot import (
-    BOUNDARY_QUOTE_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION, SOURCE_SCREEN_INSTRUCTION,
-    boundary_results, boundary_target, boundary_view, checked_spans, confirm_source, run, suppress_supported_b_splits,
-    verify_source_evidence,
+    BOUNDARY_QUOTE_INSTRUCTION, MASKING_BOUNDARY_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
+    SOURCE_SCREEN_INSTRUCTION, boundary_requests, boundary_results, boundary_target, boundary_view,
+    checked_spans, confirm_source, run, suppress_supported_b_splits, verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class BoundaryPilotTest(unittest.TestCase):
+    def test_masking_hint_is_limited_to_views_with_candidate_symbols(self):
+        views = {"1": "資料 を 読む 。", "2": "山 ○ さん", "3": "正解 に ○ を つける 。"}
+        self.assertEqual(boundary_requests(views), [
+            (BOUNDARY_QUOTE_INSTRUCTION, {"1": views["1"]}),
+            (MASKING_BOUNDARY_INSTRUCTION, {"2": views["2"], "3": views["3"]}),
+        ])
+
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

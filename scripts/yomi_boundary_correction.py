@@ -9,8 +9,8 @@ from sudachipy import SplitMode
 
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
-    BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, REVIEW_LABELS, boundary_target, boundary_view,
-    dictionary_split_support, request_body,
+    BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, MASKING_BOUNDARY_INSTRUCTION, REVIEW_LABELS,
+    boundary_requests, boundary_target, boundary_view, dictionary_split_support, request_body,
 )
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
@@ -224,7 +224,11 @@ def run(screening, intake=None):
             if changed:
                 views = {str(s["number"]): boundary_view(s["prepared"]) for s in changed}
                 numbered = {number: view for number, (view, _) in views.items()}
-                labels, failed = ask_isolated(cache, numbered, BOUNDARY_QUOTE_INSTRUCTION, calls, "rescreen")
+                labels, failed = {}, set()
+                for rescreen_instruction, group in boundary_requests(numbered):
+                    partial_labels, invalid = ask_isolated(cache, group, rescreen_instruction, calls, "rescreen")
+                    labels.update(partial_labels)
+                    failed.update(invalid)
                 for state in changed:
                     number = str(state["number"])
                     if number in failed:
@@ -250,6 +254,7 @@ def run(screening, intake=None):
                          kanji_digit_runs=prepared["kanji_digit_runs"]))
     return dict(model=MODEL, instruction=INSTRUCTION, max_rounds=MAX_ROUNDS,
                 target_instruction=TARGET_INSTRUCTION, rescreen_instruction=BOUNDARY_QUOTE_INSTRUCTION,
+                rescreen_masking_instruction=MASKING_BOUNDARY_INSTRUCTION,
                 intake_skips=excluded, source_review=source_review, calls=calls, rows=rows)
 
 

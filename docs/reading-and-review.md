@@ -6,7 +6,7 @@ The [corpus reader and review app design](corpus-review-app.md) specifies the ge
 
 1. **Sudachi B** proposes the initial source boundaries.
 2. **Deterministic postprocessing** applies the inflection, numeric, punctuation and kaomoji rules to the source spans.
-3. **API boundary correction** reviews those spans in context and returns joins or splits over the original text.
+3. **API boundary correction** reviews those spans in context and returns joins or splits over the original text. When the boundary view contains a masking candidate symbol, the initial check and correction recheck remind Sol to flag splits within a masked word and preserve standalone marks.
 4. **Masking intake** sends Sol individual corrected units that contain both a masking candidate symbol and a letter or number. Standalone symbols, kaomoji, and units handled by the kanji-numeral rules bypass it. Cache each verdict by width-normalized unit using the shared API cache. A clear masking verdict skips the sentence and preserves its original text. The reading receipt records decisions under `masking`.
 5. **API reading assignment** supplies katakana readings on the corrected spans. Reading and ruby spans must fit inside their assigned unit.
 6. **Rendaku and targeted reading review** apply accepted rendaku decisions, then use Sol to resolve flagged readings in context or to look up specific evidence on the web.
