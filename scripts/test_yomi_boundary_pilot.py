@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION, SOURCE_SCREEN_INSTRUCTION,
-    boundary_results, boundary_target, boundary_view, checked_spans, run, suppress_supported_b_splits,
+    boundary_results, boundary_target, boundary_view, checked_spans, confirm_source, run, suppress_supported_b_splits,
     verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
@@ -65,6 +65,23 @@ class BoundaryPilotTest(unittest.TestCase):
         self.assertEqual(rows[1]["answer"], {"grammar": "REVIEW", "boundary": None})
         self.assertEqual(rows[2]["answer"]["grammar"], "OK")
         self.assertTrue(rows[2]["format_error"])
+
+    @patch("yomi_boundary_pilot.chat_query")
+    def test_invalid_source_confirmation_leaves_only_that_sentence_for_review(self, query):
+        def respond(cache, body, parse, *, cacheable):
+            answers = {"1": "OK", "2": "REVIEW"}
+            result = parse({"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answers)}}],
+                            "usage": {}})
+            self.assertFalse(cacheable(result))
+            return result, False
+
+        query.side_effect = respond
+        rows = [dict(number=n, text="原文です。", kaomoji_spans=[], answer={"grammar": "REVIEW"})
+                for n in (1, 2)]
+        confirm_source(None, "gpt-6.2-sol", rows)
+        self.assertEqual(rows[0]["answer"]["grammar"], "OK")
+        self.assertTrue(rows[1]["format_error"])
+        self.assertNotIn("source_confirmation", rows[1])
 
     def test_dictionary_suppresses_only_supported_b_splits(self):
         cases = [

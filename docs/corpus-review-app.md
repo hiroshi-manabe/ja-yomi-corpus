@@ -96,7 +96,9 @@ Keep the generator, review app source and annotation pipeline in `ja-yomi-corpus
 
 ## Running the Pages pilot
 
-Generate a fresh bundle from the final reviewed readings, draft readings, cleared source rows and stable numbering manifest. Draft receipts store the prepared Sudachi baseline taken before API edits. For older receipts, supply the corresponding prepared units and Sudachi metadata in the source rows. The manifest can include held documents for numbering continuity. The generator omits those documents and their IDs from the public index. Publish only the resulting bundle.
+Generate a fresh bundle from the final reviewed readings, draft readings, cleared source rows and stable numbering manifest. Draft receipts store the prepared Sudachi baseline taken before API edits. For older receipts, supply the corresponding prepared units and Sudachi metadata in the source rows. Publish only the resulting bundle.
+
+An excluded document keeps its display number and shows `この文書は除外されました。` in place of its contents. An excluded sentence in an otherwise visible document leaves a neutral marker in its original position. These placeholders contain no source text, reading, source link, or exclusion reason. They are unavailable for search and correction. An unresolved private hold remains outside the public index. The same display rules apply to intake decisions and later issue-based exclusions.
 
 ```sh
 umask 077

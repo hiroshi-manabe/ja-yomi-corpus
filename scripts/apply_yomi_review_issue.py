@@ -131,7 +131,12 @@ def apply(bundle, issue, private, state, request=request_reviews):
         if op["op"] not in ACTIONS:
             raise ValueError("Unknown operation")
         number, sid = op["doc"], op.get("sentence")
-        if sid is not None and (type(sid) is not int or sid not in {s["number"] for s in docs[number]["sentences"]}):
+        doc = docs[number]
+        if doc["state"] == "excluded":
+            raise ValueError("Excluded documents cannot be edited")
+        if sid is not None and (type(sid) is not int or sid not in {
+            s["number"] for s in doc["sentences"] if s["status"] != "excluded"
+        }):
             raise ValueError("Sentence does not belong to the specified document")
     originals = state.setdefault("original_sentences", {})
     exclusions = set(state.get("exclusions", ()))
@@ -141,7 +146,11 @@ def apply(bundle, issue, private, state, request=request_reviews):
             if sid is None or item["number"] == sid:
                 exclusions.add(sha256(f'{number}:{item["number"]}'.encode()).hexdigest())
                 originals.pop(f'{number}:{item["number"]}', None)
-        doc["sentences"] = [s for s in doc["sentences"] if sid is not None and s["number"] != sid]
+        if sid is None:
+            doc["sentences"] = []
+        else:
+            doc["sentences"] = [dict(number=sid, status="excluded") if s["number"] == sid else s
+                               for s in doc["sentences"]]
     state["exclusions"] = sorted(exclusions)
 
     dictionary = annotation_dictionary()
@@ -240,8 +249,8 @@ def apply(bundle, issue, private, state, request=request_reviews):
             i = doc["sentences"].index(row)
             cases[key] = dict(sentence=marked(row["text"], unit["start"], unit["end"]),
                               prior_reading=unit["reading"], choices=[c["reading"] for c in unit["choices"]],
-                              before=[r["text"] for r in doc["sentences"][max(0, i-2):i]],
-                              after=[r["text"] for r in doc["sentences"][i+1:i+3]],
+                              before=[r["text"] for r in doc["sentences"][max(0, i-2):i] if "text" in r],
+                              after=[r["text"] for r in doc["sentences"][i+1:i+3] if "text" in r],
                               comment=comment)
         for key, answer in request(cases).items():
             doc, row, unit, _ = pending[key]
@@ -258,17 +267,18 @@ def apply(bundle, issue, private, state, request=request_reviews):
             doc["state"] = "detail"
 
     for number, doc in docs.items():
-        if not doc["sentences"]:
-            entries.pop(number)
-            continue
-        if any(doc_number == number for doc_number, _ in excluded):
+        count = sum(row["status"] != "excluded" for row in doc["sentences"])
+        if not count:
+            doc.clear()
+            doc.update(number=number, state="excluded", sentences=[], split_readings={})
+        elif any(doc_number == number for doc_number, _ in excluded):
             surviving = {part for row in doc["sentences"] for unit in row.get("units", ())
                          if unit["target"] for word in [unit["surface"]] if len(word) <= 16
                          for cut in range(1, len(word)) for part in (word[:cut], word[cut:])}
             doc["split_readings"] = {part: reading for part, reading in doc["split_readings"].items()
                                      if part in surviving}
         revision(doc)
-        entries[number] = dict(number=number, state=doc["state"], count=len(doc["sentences"]),
+        entries[number] = dict(number=number, state=doc["state"], count=count,
                                revision=doc["revision"])
     index["documents"] = list(entries.values())
     submissions[identifier] = dict(digest=digest)

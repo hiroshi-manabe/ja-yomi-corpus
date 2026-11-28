@@ -84,6 +84,9 @@ def build(reviewed, drafts, source, numbering, destination):
         lines, split_readings = [], {}
         for number in doc["sentences"]:
             row = rows[number]
+            if row["status"] == "excluded":
+                lines.append(dict(number=number, status="excluded"))
+                continue
             if row["status"] not in VISIBLE or source_rows[number]["status"] != "ready_for_reading":
                 continue
             text = row["text"]
@@ -132,10 +135,12 @@ def build(reviewed, drafts, source, numbering, destination):
                                           changes=changes, review=unit.get("review", [])))
         if not lines:
             continue
-        public = dict(number=doc["number"], state="bulk", sentences=lines, split_readings=split_readings)
+        count = sum(line["status"] != "excluded" for line in lines)
+        public = dict(number=doc["number"], state="bulk" if count else "excluded",
+                      sentences=lines if count else [], split_readings=split_readings)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
-        index.append(dict(number=public["number"], state=public["state"], count=len(lines),
+        index.append(dict(number=public["number"], state=public["state"], count=count,
                           revision=public["revision"]))
     for name in ("index.html", "style.css", "review.js", "syntax.js"):
         copyfile(APP / name, destination / name)

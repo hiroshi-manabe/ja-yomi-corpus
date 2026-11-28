@@ -236,14 +236,24 @@ def confirm_source(cache, model, rows):
             answers = json.loads(content) if choice["finish_reason"] == "stop" and content else {}
             if not isinstance(answers, dict) or answers.keys() != numbered.keys():
                 raise ValueError("Incomplete source confirmation response")
-            return [(answers[n], verify_source_evidence(text, answers[n]))
-                    for n, text in numbered.items()], response["usage"]
+            confirmed = []
+            for number, text in numbered.items():
+                evidence = answers[number]
+                try:
+                    confirmed.append((evidence, verify_source_evidence(text, evidence)))
+                except ValueError:
+                    confirmed.append((None, None))
+            return confirmed, response["usage"]
 
         (confirmed, usage), cached = chat_query(
-            cache, request_body(numbered, model, SOURCE_CONFIRMATION_INSTRUCTION), parse
+            cache, request_body(numbered, model, SOURCE_CONFIRMATION_INSTRUCTION), parse,
+            cacheable=lambda result: all(keep is not None for _, keep in result[0]),
         )
         for row, (evidence, keep) in zip(batch, confirmed, strict=True):
             row["grammar_screen"] = row["answer"]["grammar"]
+            if keep is None:
+                row["format_error"] = True
+                continue
             row["source_confirmation"] = evidence
             row["answer"]["grammar"] = "REVIEW" if keep else "OK"
         reports.append(dict(numbers=[r["number"] for r in batch], cached=cached,
