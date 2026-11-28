@@ -41,7 +41,7 @@ def ranked(readings, current, history):
 
 def prepared_readings(source_row, lookup=lambda _: ()):
     """Read the deterministic units using Sudachi and the numeric rules."""
-    raw = {start: (end, katakana(meta["reading"])) for (start, end, _), meta in
+    raw = {start: (end, katakana(meta.get("prepared_reading", meta["reading"]))) for (start, end, _), meta in
            zip(source_row.get("sudachi_b", ()), source_row.get("sudachi_meta", ()))}
     numeric_suffixes = {}
     for start, end, surface in source_row.get("sudachi_b", ()):

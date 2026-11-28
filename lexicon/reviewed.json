@@ -14,16 +14,6 @@
     "sudachi": {"connection": 5930, "cost": 6610, "pos": ["接続詞", "*", "*", "*", "*", "*"]}
   },
   {
-    "surface": "私",
-    "reading": "ワタシ",
-    "sudachi": {"connection": 1, "cost": 5367, "pos": ["代名詞", "*", "*", "*", "*", "*"]}
-  },
-  {
-    "surface": "日本",
-    "reading": "ニホン",
-    "sudachi": {"connection": 4793, "cost": 1887, "pos": ["名詞", "固有名詞", "地名", "国", "*", "*"]}
-  },
-  {
     "surface": "3D",
     "reading": "スリーディー",
     "sudachi": {"connection": 5144, "cost": 3854, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}

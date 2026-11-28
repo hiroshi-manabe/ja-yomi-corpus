@@ -1,11 +1,28 @@
 import unittest
 from unittest.mock import patch
 
-from yomi_reading_pilot import assign_isolated, attach_reading, reading_view
+from sudachipy import SplitMode
+
+from yomi_lexicon import annotation_dictionary
+from yomi_reading_pilot import assign_isolated, attach_reading, reading_view, sudachi_baseline_metadata
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_reading_defaults_preserve_dictionary_provenance_and_compounds(self):
+        dictionary = annotation_dictionary()
+        tokenizer = dictionary.create()
+        text = "私には、日本の日本銀行が見えます。"
+        tokens = tokenizer.tokenize(text, SplitMode.B)
+        meta = sudachi_baseline_metadata(text, tokens, tokenizer)
+        self.assertEqual([(m["reading"], m.get("prepared_reading"), m["user_dictionary"])
+                          for token, m in zip(tokens, meta) if token.surface() in {"私", "日本"}],
+                         [("ワタクシ", "ワタシ", False), ("ニッポン", "ニホン", False), ("ニッポン", None, False)])
+        for surface, readings in (("私", {"ワタシ", "ワタクシ", "アタシ"}), ("日本", {"ニホン", "ニッポン"})):
+            entries = dictionary.lookup(surface)
+            self.assertTrue(all(entry.dictionary_id() == 0 for entry in entries))
+            self.assertLessEqual(readings, {entry.reading_form() for entry in entries})
+
     @patch("yomi_reading_pilot.assign_batch")
     def test_invalid_reading_batches_keep_valid_sentences(self, assign_batch):
         rows = [dict(number=i, units=[dict(number="1", surface="漢字", reading=None)]) for i in (1, 2, 3)]

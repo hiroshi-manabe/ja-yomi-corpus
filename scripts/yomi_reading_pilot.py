@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 import re
 
+from sudachipy import SplitMode
+
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
@@ -15,7 +17,7 @@ from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
-from yomi_segmentation import checked_units, prepare_annotation, sudachi_b
+from yomi_segmentation import checked_units, prepare_annotation
 
 
 MODEL = "gpt-6.2-sol"
@@ -66,7 +68,28 @@ def reading_view(prepared, units):
     return " ".join(view), records
 
 
-def prepare_rows(screening, correction, intake, tokenize):
+BASELINE_READING_DEFAULTS = {
+    ("私", ("代名詞", "*", "*", "*")): "ワタシ",
+    ("日本", ("名詞", "固有名詞", "地名", "国")): "ニホン",
+}
+
+
+def sudachi_baseline_metadata(text, tokens, tokenizer):
+    """Prefer the corpus readings for independent words, preserving compound readings."""
+    tokens = [token for token in tokens if token.begin() != token.end()]
+    defaults = [BASELINE_READING_DEFAULTS.get((token.surface(), token.part_of_speech()[:4]))
+                for token in tokens]
+    standalone = {(token.begin(), token.end()) for token in tokenizer.tokenize(text, SplitMode.C)} if any(defaults) else set()
+    metadata = []
+    for token, default in zip(tokens, defaults, strict=True):
+        record = dict(reading=token.reading_form(), user_dictionary=token.dictionary_id() > 0)
+        if default and default != record["reading"] and (token.begin(), token.end()) in standalone:
+            record["prepared_reading"] = default
+        metadata.append(record)
+    return metadata
+
+
+def prepare_rows(screening, correction, intake, tokenizer):
     repairs, intake_rows = indexed(correction), indexed(intake)
     rows = []
     for number, screened in indexed(screening).items():
@@ -87,7 +110,7 @@ def prepare_rows(screening, correction, intake, tokenize):
                and (not repair or repair["status"] != "cleared"))):
             current.update(status="boundary_review")
         else:
-            raw = tokenize(text)
+            raw = tokenizer.tokenize(text, SplitMode.B)
             prepared = prepare_annotation(text, lambda _: raw)
             if boundary_view(prepared)[0] != screened["api_view"]:
                 raise ValueError(f"Prepared boundaries differ for sentence {number}")
@@ -99,8 +122,7 @@ def prepare_rows(screening, correction, intake, tokenize):
                 units = prepared["units"]
             view, units = reading_view(prepared, units)
             baseline = {key: prepared[key] for key in ("units", "sudachi_b", "annotation_postprocess_version")}
-            baseline["sudachi_meta"] = [dict(reading=token.reading_form(), user_dictionary=token.dictionary_id() > 0)
-                                        for token in raw if token.begin() != token.end()]
+            baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
             current.update(status="draft", api_view=view, units=units,
                            boundary_corrected=repair is not None, sudachi_baseline=baseline)
     return rows
@@ -187,7 +209,7 @@ def project_drafts(rows, *, evidence_rows=None):
 
 
 def run(screening, correction, intake):
-    rows = prepare_rows(screening, correction, intake, sudachi_b(reviewed=True))
+    rows = prepare_rows(screening, correction, intake, annotation_dictionary().create())
     targets = [row for row in rows if any("number" in u for u in row.get("units", ()))]
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     cache = APIQueryCache()
