@@ -10,7 +10,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 9
+ANNOTATION_POSTPROCESS_VERSION = 10
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -196,6 +196,16 @@ def tsu_counter_spans(text, morphemes):
         yield start, counter.end()
 
 
+def fused_english_ordinal(text, start, end, cuts):
+    if end in cuts or end + 1 in cuts or end + 2 not in cuts or not text[start:end].isdecimal():
+        return False
+    digits = numeric_form_key(text[start:end])
+    suffix = "th"
+    if digits[-2:] not in {"11", "12", "13"}:
+        suffix = {"1": "st", "2": "nd", "3": "rd"}.get(digits[-1], suffix)
+    return unicodedata.normalize("NFKC", text[end:end + 2]).lower() == suffix
+
+
 def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
@@ -234,6 +244,9 @@ def numeric_postprocess(text, units, morphemes=()):
     for match in ARABIC_NUMERAL.finditer(text):
         start, end = match.span()
         if start not in cuts or start in fused_starts:
+            continue
+        if fused_english_ordinal(text, start, end, cuts):
+            protected.add((start + 1, end + 1))
             continue
         if end < len(text) and text[end].isalpha():
             cuts.add(end)
