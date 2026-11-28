@@ -94,6 +94,25 @@ GitHub Pages can serve the public in-progress and completed views. Apply the cor
 
 Keep the generator, review app source and annotation pipeline in `ja-yomi-corpus`. Use the separate public repository `ja-yomi-corpus-data` for approved corpus snapshots, generated GitHub Pages assets and correction Issues. Private review state continues to feed the generator. Configure the issue destination and deployment path independently, and keep the authoritative annotation history and document-number manifest independent of the host.
 
+## Running the Pages pilot
+
+Generate a fresh bundle from the final reviewed readings, draft readings, cleared baseline tokenization and stable numbering manifest. The manifest can include held documents for numbering continuity. The generator omits those documents and their IDs from the public index. Publish only the resulting bundle.
+
+```sh
+umask 077
+python scripts/build_yomi_pages.py receipts/06-reading-review.json receipts/04-reading.json \
+    publication-source.json numbering.json pages
+```
+
+Apply issues on the Mac after reviewing them. The importer validates the document revision, span and previous reading, then stages a new bundle. Reusing the same submission is a no-op. A stale revision requires review. Keep the local ledger alongside the latest bundle. It stores issue attribution, applied submission identifiers, reversible direct edits and opaque exclusion markers. The issue form offers a separate download when a detailed comment or exception reason must reach the operator privately.
+
+```sh
+gh issue view ISSUE_NUMBER --repo hiroshi-manabe/ja-yomi-corpus-data --json body,number,author > issue.json
+python scripts/apply_yomi_review_issue.py pages issue.json next-pages private-review-state.json
+```
+
+Republish the resulting bundle after review. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
+
 ## Build sequence
 
 1. The public `ja-yomi-corpus-data` repository is initialized with a README and Issues enabled. Publish the first Pages bundle after its contents are approved for public display. [Corpus repository](https://github.com/hiroshi-manabe/ja-yomi-corpus-data)

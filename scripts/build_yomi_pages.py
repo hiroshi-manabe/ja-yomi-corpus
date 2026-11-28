@@ -1,0 +1,144 @@
+"""Build the public Pages reader from cleared annotation receipts."""
+import argparse
+from collections import Counter
+from functools import cache
+from hashlib import sha256
+import json
+from pathlib import Path
+from shutil import copyfile
+
+from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, load_ruby_dictionary, project
+from fineweb_pilot import REVISION
+from yomi_api_cache import json_bytes
+from yomi_lexicon import annotation_dictionary
+from yomi_reading_pilot import indexed
+from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
+from yomi_segmentation import checked_units
+
+APP = Path(__file__).resolve().parents[1] / "review-app"
+ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
+VISIBLE = {"draft", "skip_alphabet", "skip_source", "boundary_review"}
+
+
+def ranked(readings, current, history):
+    pending = sorted(set(readings) - {current}, key=lambda kana: (-history[kana], kana))
+    result = [current] if current else []
+    while pending or result:
+        head = result[-1] if result else pending.pop(0)
+        if not result:
+            result.append(head)
+        variants = [kana for kana in pending if kana[1:] == head[1:]
+                    and kana[0] in VOICING_ALTERNATIVES.get(head[0], ())]
+        variants.sort(key=lambda kana: ("unvoiced", "voiced", "semi_voiced").index(INITIAL_VOICING[kana[0]]))
+        result.extend(variants)
+        pending = [kana for kana in pending if kana not in variants]
+        if not pending:
+            break
+        result.append(pending.pop(0))
+    return result
+
+
+def build(reviewed, drafts, source, numbering, destination):
+    rows, initial = indexed(reviewed), indexed(drafts)
+    source_rows = indexed(source)
+    numbers = [n for doc in numbering for n in doc["sentences"]]
+    document_numbers = [doc["number"] for doc in numbering]
+    if (len(numbers) != len(set(numbers)) or set(numbers) != rows.keys()
+            or len(set(document_numbers)) != len(document_numbers)
+            or any(type(n) is not int or n < 1 for n in document_numbers)):
+        raise ValueError("Numbering must cover each sentence exactly once with unique document numbers")
+    dictionary = annotation_dictionary()
+    lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+    all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
+    evidence = collect_dictionary_evidence({u["surface"] for u in all_units if "number" in u}, dictionary)
+    ruby_dictionary = load_ruby_dictionary()
+    history = Counter((u["surface"], u["reading"]) for u in all_units
+                      if u["reading"] and u.get("review_correction"))
+
+    @cache
+    def projection(surface, reading):
+        return project(surface, reading, evidence, ruby_dictionary=ruby_dictionary)[1]
+
+    index = []
+    destination.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (destination / "documents").mkdir()
+    for doc in numbering:
+        lines, split_readings = [], {}
+        for number in doc["sentences"]:
+            row = rows[number]
+            if row["status"] not in VISIBLE or source_rows[number]["status"] != "ready_for_reading":
+                continue
+            text = row["text"]
+            if text != source_rows[number]["text"]:
+                raise ValueError(f"Unmatched source for sentence {number}")
+            line = dict(number=number, text=text, status=row["status"])
+            lines.append(line)
+            if row["status"] != "draft":
+                continue
+            source_row = source_rows[number]
+            before = {(a, b) for a, b, _ in source_row["sudachi_b"]}
+            raw_readings = {(a, b): meta["reading"] for (a, b, _), meta in
+                            zip(source_row["sudachi_b"], source_row.get("sudachi_meta", ()))}
+            prepared = {(a, b) for a, b, _ in source_row["units"]}
+            draft = {tuple(u["span"]): u["reading"] for u in initial[number]["units"]}
+            units, line["units"] = row["units"], []
+            checked_units(text, [(*u["span"], u["surface"]) for u in units])
+            for unit in units:
+                start, end = unit["span"]
+                span = start, end
+                surface, reading = unit["surface"], unit["reading"]
+                target = "number" in unit
+                ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
+                        for a, b in [item["span"]] if start <= a < b <= end]
+                changes = []
+                if span not in before and span in prepared:
+                    changes.append("Postprocessing")
+                if span not in prepared:
+                    changes.append("Boundary correction")
+                if target and reading and raw_readings.get(span, reading) != reading:
+                    changes.append("Reading differs from Sudachi")
+                if reading != draft.get(span, reading):
+                    changes.append("Reading review")
+                reading_choices = []
+                if target:
+                    candidates = {alt["reading"] for alt in unit.get("reading_alternatives", ())}
+                    candidates.update(lookup(surface))
+                    frequencies = {kana: history[surface, kana] for kana in candidates}
+                    for kana in ranked(candidates, reading, Counter(frequencies)):
+                        bases = ruby if kana == reading and ruby else projection(surface, kana)
+                        if bases or kana == reading:
+                            reading_choices.append(dict(reading=kana, ruby=bases))
+                    if 1 < len(surface) <= 16:
+                        for cut in range(1, len(surface)):
+                            for part in (surface[:cut], surface[cut:]):
+                                if part not in split_readings and (known := lookup(part)):
+                                    split_readings[part] = list(known)
+                line["units"].append(dict(start=start, end=end, surface=surface, reading=reading,
+                                          target=target, ruby=ruby, choices=reading_choices,
+                                          changes=changes, review=unit.get("review", [])))
+        if not lines:
+            continue
+        public = dict(number=doc["number"], state="bulk", sentences=lines, split_readings=split_readings)
+        public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
+        (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
+        index.append(dict(number=public["number"], state=public["state"], count=len(lines),
+                          revision=public["revision"]))
+    for name in ("index.html", "style.css", "review.js", "syntax.js"):
+        copyfile(APP / name, destination / name)
+    (destination / ".nojekyll").touch()
+    (destination / "index.json").write_bytes(json_bytes(dict(
+        documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")))
+    return dict(documents=len(index), sentences=sum(doc["count"] for doc in index))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("reviewed", "drafts", "source", "numbering", "destination"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    load = lambda path: json.loads(path.read_bytes())
+    print(build(load(args.reviewed), load(args.drafts), load(args.source), load(args.numbering), args.destination))
+
+
+if __name__ == "__main__":
+    main()
