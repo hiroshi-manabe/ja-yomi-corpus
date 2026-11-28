@@ -340,17 +340,26 @@ For `四ツ谷` and `四ッ谷`, put `ヨ` on `四` and `ヤ` on `谷`, with the
 
 The annotation dictionary also tunes the word costs of existing B entries for `自転車`, `椎間板`, `業者`, and `市長`. Companion adjustments keep `副市長` and `市長選` whole. Entries retain the core part of speech, connection IDs, readings, and registered A splits. On two local FineWeb2 draws totaling 40,000 sentences, 16 lexical spans improved across 14 sentences, with no other changes to the B tokenization or readings in that replay. Checks also preserved address splits such as `水戸市｜長岡町` and compound splits such as `販売業｜者`. The API boundary review handles residual context-dependent cases.
 
-### Planned dictionary registration from annotation
+### Dictionary candidates from annotation
 
-At corpus scale, collect candidate dictionary entries from accepted boundary and reading corrections. Keep each correction on its sentence while collecting evidence. Use recurring corrections across independent documents to identify entries that would generalize to new text. Record the exact spellings, readings, parts of speech, and supporting occurrences. When a correction depends on context, retain it as a sentence-level correction.
+Run the pipeline on sentence rows with privacy decisions and a document manifest with aligned source offsets. It runs alphabet intake, grammar and boundary review, boundary correction, reading assignment, rendaku and reading review before extracting dictionary candidates.
+
+```sh
+umask 077
+python scripts/yomi_annotation_pipeline.py source-sentences.json source-documents.json receipts
+```
+
+The sentence input contains `rows` with unique numeric `number` values, a privacy `status`, and `text` on `ready_for_reading` rows. The document manifest contains `documents` with `sentences` listing each `number`, `start`, and `end` in source coordinates. Include the full document and its URL when cleared for targeted reading lookup. The pipeline writes one local receipt per stage.
+
+The dictionary receipt includes final units created by cleared boundary edits and units whose readings changed during review. Units with a reading flag are deferred. It groups evidence by exact spelling and reading, records the sentence and document occurrences, and sends up to three marked examples per candidate. An exact Sudachi spelling and reading match clears the candidate locally before classification. The report records proposals for inspection. Corrections also stay on their original sentences.
 
 The candidate prompt can return `普通名詞`, `固有名詞`, `サ変名詞`, `形容動詞`, `五段動詞`, `一段動詞`, `形容詞`, `副詞`, `間投詞`, or `null` when no entry is warranted. Classify by the word’s use in the sentence. For adverbs and interjections, propose established forms, including kana-only entries when their boundaries matter. Leave one-off stretched cries and expressive spellings to sentence-level handling.
 
-Map those labels to Sudachi POS in the registration code. Use `副詞,*,*,*,*,*` for `副詞` and `感動詞,一般,*,*,*,*` for ordinary `間投詞`. Use `感動詞,フィラー,*,*,*,*` for fillers when supported by the usage. Check the mapped POS together with the spelling and reading for existing entries, and choose the connection IDs and cost from comparable Sudachi entries before replaying the overlay.
+The receipt maps classification labels to provisional Sudachi POS. It maps `副詞` to `副詞,*,*,*,*,*` and `間投詞` to `感動詞,一般,*,*,*,*`. At registration, refine interjections to `感動詞,フィラー,*,*,*,*` when supported by the usage and verify any inferred conjugation or generic proper-noun tag. The receipt checks the mapped POS, lemma and reading for existing entries.
 
-Build a candidate Sudachi overlay and ruby dictionary from the same versioned source. Before promoting a batch of entries, replay it against held-out sentences to check that it fixes the intended cases and avoids unrelated joins or reading changes. Record the dictionary version used for each annotation batch so earlier results can be reproduced or reprocessed.
+Use recurring corrections across independent documents to identify entries that generalize. When registration is implemented, choose connection IDs and costs from comparable Sudachi entries and build a candidate overlay and ruby dictionary from the same versioned source. Before promoting a batch, replay it against held-out sentences to check for intended fixes and unrelated boundary or reading changes. Record the dictionary version used for each annotation batch so earlier results can be reproduced or reprocessed.
 
-Automatic candidate collection, validation, and registration are future work. The temporary entries for `なんらか／何らか／何等か` and `おしきせ／お仕着せ／御仕着せ` were reverted while this workflow is pending.
+Automatic overlay validation and registration are future work. The temporary entries for `なんらか／何らか／何等か` and `おしきせ／お仕着せ／御仕着せ` remain reverted.
 
 ### Building SudachiPy from the local source
 
