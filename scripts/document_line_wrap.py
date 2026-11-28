@@ -1,12 +1,15 @@
 """Find documents with evidence that physical line breaks cut Japanese prose."""
 
 import argparse
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
 from itertools import pairwise
 import json
 from pathlib import Path
 import re
+from threading import local
+import unicodedata
 
 from strict_selection import has_sentence_end, is_japanese_letter
 
@@ -19,6 +22,59 @@ CLAUSE_END = re.compile(r"(?:[、，]|[てで]も|ないと|ので|けれど(?:�
 HIRAGANA = re.compile(r"[ぁ-ゖ]")
 LEXICAL_POS = {"名詞", "動詞", "形容詞", "形状詞", "副詞", "接続詞", "連体詞", "助動詞"}
 CONTEXT_SIZE = 24
+SUDACHI_INPUT_LIMIT = 49149
+LONG_DOCUMENT_CONTEXT = 256
+JAPANESE_MARKS = "ーｰ々〻ゝゞヽヾ"
+KATAKANA_MARKS = "ーｰヽヾ"
+_thread = local()
+
+
+def _katakana(char):
+    return char in KATAKANA_MARKS or unicodedata.name(char, "").startswith(
+        ("KATAKANA LETTER ", "HALFWIDTH KATAKANA LETTER ")
+    )
+
+
+def _joinable(left, right):
+    return ((is_japanese_letter(left) or left in JAPANESE_MARKS)
+            and (is_japanese_letter(right) or right in JAPANESE_MARKS)
+            and not (_katakana(left) and _katakana(right)))
+
+
+def has_joined_token(text):
+    """Check whether a Sudachi token spans a removable source newline."""
+    pieces, boundaries = [], []
+    start = deleted = 0
+    for gap in NEWLINE.finditer(text):
+        left, right = gap.span()
+        if not left or right == len(text) or not _joinable(text[left - 1], text[right]):
+            continue
+        pieces.append(text[start:left])
+        boundaries.append(left - deleted)
+        start = right
+        deleted += right - left
+    if not boundaries:
+        return False
+    pieces.append(text[start:])
+    joined = "".join(pieces)
+
+    if not hasattr(_thread, "tokenize"):
+        _thread.tokenize = tokenizer()
+    tokenize = _thread.tokenize
+    if len(joined.encode("utf-8")) > SUDACHI_INPUT_LIMIT:
+        # Cover every eligible break even when Sudachi cannot accept the whole page.
+        for cut in boundaries:
+            lo = max(0, cut - LONG_DOCUMENT_CONTEXT)
+            hi = cut + LONG_DOCUMENT_CONTEXT
+            if any(token.begin() < cut - lo < token.end() for token in tokenize(joined[lo:hi])):
+                return True
+        return False
+
+    for token in tokenize(joined):
+        i = bisect_right(boundaries, token.begin())
+        if i < len(boundaries) and boundaries[i] < token.end():
+            return True
+    return False
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from functools import cache
 import hashlib
+from importlib.metadata import version
 import json
 from pathlib import Path
 import platform
@@ -12,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 import assemble_selection as assembly
 import campaign_matcher
 import directory_boilerplate
+import document_line_wrap
 import encoding_quality
 import fluency_gate
 import historical_japanese
@@ -28,11 +30,12 @@ import surface_polish
 import tutoring_reuse
 
 
-POLICY_VERSION = "ja-yomi-quality-only-v5"
+POLICY_VERSION = "ja-yomi-quality-only-v6"
 MINIMUM_SENTENCES_PER_DOCUMENT = 5
 OMISSIONS_HASH = "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049"
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_EXCLUSION_STAGE = "corpus_source_exclusion"
+DOCUMENT_LINE_WRAP_STAGE = "document_line_wrap"
 EXCLUDED_SOURCE_DOMAINS = frozenset({
     "1-rs.com",
     "1001videogamesyoumustplay.com",
@@ -442,7 +445,7 @@ EXCLUDED_SOURCE_ROUTES = {
     "waverunner-fan.com": re.compile(r"/訳あり/?"),
     "zacharisiraj.com": re.compile(r"/forum/welcome-to-the-forum(?:/.*)?"),
 }
-STAGES = (SOURCE_EXCLUSION_STAGE, "guarded", "latin_prose", "literary_document", "historical_sentence",
+STAGES = (SOURCE_EXCLUSION_STAGE, DOCUMENT_LINE_WRAP_STAGE, "guarded", "latin_prose", "literary_document", "historical_sentence",
           "polished", "precision", "boundary", "locality", "reviewed_omissions")
 
 
@@ -492,7 +495,7 @@ def recipe():
         "encoding_quality.py", "directory_boilerplate.py", "refine_selection.py", "precision_policy.py",
         "semantic_spam_study.py", "semantic_prefilter.py", "campaign_matcher.py", "spun_text.py",
         "fluency_gate.py", "fluency_calibration.json", "projected_lm.py", "collect_precision_nospin.py",
-        "line_wrap_profile.py", "line_wrap_candidate.py", "tutoring_reuse.py",
+        "document_line_wrap.py", "line_wrap_profile.py", "line_wrap_candidate.py", "tutoring_reuse.py",
         "assemble_selection.py", "selection_manifest.py", "reviewed_precision_pages.json",
         "reviewed_spam_sha256.json", "fluency_reviewed_spans.json",
     )
@@ -501,6 +504,8 @@ def recipe():
     return {"version": POLICY_VERSION, "source": source.REVISION,
             "runtime": {"python": platform.python_version(), "unicode": unicodedata.unidata_version},
             "rules_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
+            "line_wrap": {"sudachipy": version("SudachiPy"), "dictionary": version("SudachiDict-core"),
+                          "split_mode": "C"},
             "semantic": campaign_matcher.settings(),
             "fluency": {"model": fluency_gate.MODEL_SHA, "tokenizer": fluency_gate.TOKENIZER_SHA,
                         "calibration": fluency_gate.CALIBRATION_SHA, "libraries": fluency_gate.VERSIONS},
@@ -539,6 +544,11 @@ class QualitySelector:
             fragments = sum(1 for _ in source_fragments(text))
             counts["fragments"] += fragments
             counts[SOURCE_EXCLUSION_STAGE] += fragments
+            return []
+        if document_line_wrap.has_joined_token(text):
+            fragments = sum(1 for _ in source_fragments(text))
+            counts["fragments"] += fragments
+            counts[DOCUMENT_LINE_WRAP_STAGE] += fragments
             return []
         try:
             urlsplit(url).hostname

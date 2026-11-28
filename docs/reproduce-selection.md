@@ -40,7 +40,8 @@ done
 py="$work/py311/bin/python"
 if [ ! -x "$py" ]; then uv venv --python 3.11.13 "$work/py311"; fi
 uv pip install --python "$py" 'pyarrow==18.1.0' 'requests==2.34.2' 'numpy==1.26.4' \
-  'tokenizers==0.21.4' 'onnxruntime==1.23.2' 'onnx==1.17.0' 'ahocorasick-rs==1.0.3'
+  'tokenizers==0.21.4' 'onnxruntime==1.23.2' 'onnx==1.17.0' 'ahocorasick-rs==1.0.3' \
+  'SudachiPy==0.6.11' 'SudachiDict-core==20260428'
 ```
 
 Fetch the four model assets. Together the four verified assets use 85,117,717 bytes. The runners check their recorded hashes. The polished stage also recovers six reference documents from the pinned FineWeb2 snapshot to initialize its campaign detector. [Ruri model export](https://huggingface.co/onnx-community/ruri-v3-30m-ONNX/tree/1b41a27f31213fc55a9c4653c067770e39406408/onnx) · [Ruri tokenizer](https://huggingface.co/cl-nagoya/ruri-v3-30m/tree/24899e5de370b56d179604a007c0d727bf144504) · [Rinna model export and tokenizer](https://huggingface.co/saldra/rinna-japanese-gpt2-xsmall-onnx/tree/4180cde312d4f516e375e069320c8d163985d991)

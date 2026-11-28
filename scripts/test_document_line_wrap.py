@@ -1,6 +1,6 @@
 import unittest
 
-from document_line_wrap import detect, tokenizer
+from document_line_wrap import SUDACHI_INPUT_LIMIT, detect, has_joined_token, tokenizer
 
 
 class DocumentLineWrapTest(unittest.TestCase):
@@ -13,6 +13,20 @@ class DocumentLineWrapTest(unittest.TestCase):
             with self.subTest(newline=newline):
                 text = "先生の説明を聞きながらずっと一生懸" + newline + "命に書き写していた。"
                 self.assertEqual(detect(text, self.tokenize)["split_word"], [dict(line=1, word="一生懸命")])
+                self.assertTrue(has_joined_token(text))
+
+    def test_join_only_eligible_adjacent_japanese_characters(self):
+        for text in ("ノウ\nハウを活かす。", "メニュー\nカニピラフ", "そう思い、\n記事を書いた。",
+                     "書込番号：7010805\n0点", "一生懸\n\n命に書く。"):
+            with self.subTest(text=text):
+                self.assertFalse(has_joined_token(text))
+
+    def test_checks_eligible_breaks_near_both_ends_of_oversized_document(self):
+        body = "ここは長い文書です。\n" * (SUDACHI_INPUT_LIMIT // 20)
+        split = "資料の整理を一生懸\n命に続けた。\n"
+        self.assertFalse(has_joined_token(body))
+        self.assertTrue(has_joined_token(split + body))
+        self.assertTrue(has_joined_token(body + split))
 
     def test_blank_line_and_complete_sentences_are_barriers(self):
         text = "先生の説明を聞きながらずっと作業した。\n翌日は朝から作業した。\n\n資料を受け取った。"

@@ -49,6 +49,20 @@ class LocalSelectionTest(unittest.TestCase):
         self.assertEqual(selected, [])
         self.assertEqual(counts["selected"], 0)
 
+    def test_joined_token_rejects_whole_document_before_window_selection(self):
+        from passage_methods import source_fragments
+
+        clean = "先生が説明してくれました。\n詳しい資料も受け取りました。"
+        wrapped = clean + "\n参考資料を一生懸\n命に書き写していた。"
+        control = clean + "\nノウ\nハウ"
+        docs = [{"id": "wrapped", "text": wrapped}, {"id": "control", "text": control}]
+        selector = quality_policy.QualitySelector(SimpleNamespace(matches=lambda *args: False),
+                                                 SimpleNamespace(flags=lambda *args: False))
+        with patch("quality_policy.load_quality_selector", return_value=selector):
+            selected, summary = select.select_documents(docs, ".", document_window=True)
+        self.assertEqual({row["id"] for row in selected}, {"control"})
+        self.assertEqual(summary["omitted_by_stage"]["document_line_wrap"], len(list(source_fragments(wrapped))))
+
     def test_document_window_samples_eligible_order_and_reconciles_counts(self):
         from passage_methods import source_fragments
 
