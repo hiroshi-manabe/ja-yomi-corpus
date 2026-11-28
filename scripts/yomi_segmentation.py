@@ -10,7 +10,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 10
+ANNOTATION_POSTPROCESS_VERSION = 11
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -19,6 +19,7 @@ CONTRACTED_AUXILIARIES = {
 DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
 NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
 ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
+ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
@@ -196,8 +197,10 @@ def tsu_counter_spans(text, morphemes):
         yield start, counter.end()
 
 
-def fused_english_ordinal(text, start, end, cuts):
-    if end in cuts or end + 1 in cuts or end + 2 not in cuts or not text[start:end].isdecimal():
+def has_english_ordinal_suffix(text, start, end):
+    if (not text[start:end].isdecimal()
+            or start and ORDINAL_NEIGHBOR.fullmatch(text[start - 1])
+            or ORDINAL_NEIGHBOR.match(text, end + 2)):
         return False
     digits = numeric_form_key(text[start:end])
     suffix = "th"
@@ -245,8 +248,10 @@ def numeric_postprocess(text, units, morphemes=()):
         start, end = match.span()
         if start not in cuts or start in fused_starts:
             continue
-        if fused_english_ordinal(text, start, end, cuts):
-            protected.add((start + 1, end + 1))
+        ordinal_end = end + 2
+        if ordinal_end in cuts and has_english_ordinal_suffix(text, start, end):
+            cuts.difference_update(range(start + 1, ordinal_end))
+            protected.add((start + 1, ordinal_end - 1))
             continue
         if end < len(text) and text[end].isalpha():
             cuts.add(end)

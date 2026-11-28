@@ -76,6 +76,11 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
+    def test_boundary_proposals_cannot_split_an_ordinal(self):
+        _, applied, blocked = self.apply(["21st", "シーズン"], ["21st"], ["2", "1st"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
     def test_boundary_proposals_preserve_grouped_kanji_digits(self):
         text = "二○二四年。"
         raw = self.tokenizer.tokenize(text, SplitMode.B)

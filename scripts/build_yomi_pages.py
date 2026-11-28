@@ -14,7 +14,7 @@ from yomi_api_cache import json_bytes
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
-from yomi_segmentation import ARABIC_NUMERAL, checked_units
+from yomi_segmentation import ARABIC_NUMERAL, checked_units, has_english_ordinal_suffix
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -56,6 +56,12 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     result = {}
     for i, (start, end, surface) in enumerate(units):
         span = start, end
+        # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
+        if (start not in raw or raw[start][0] != end) and (numeral := ARABIC_NUMERAL.match(surface)):
+            if numeral.end() + 2 == len(surface) and has_english_ordinal_suffix(surface, 0, numeral.end()):
+                if len(candidates := lookup(surface)) == 1:
+                    result[span] = candidates[0]
+                continue
         cursor, readings = start, []
         while cursor < end and cursor in raw:
             stop, reading = raw[cursor]

@@ -12,6 +12,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             "Aさんとn個を数えた。", "Ａさんにα版を見せる。", "80ｍと160km。", "流量は20 μL/minです。",
             "厚さは10µm。密度はkg/m³で表す。", "単位はHz。", "圧力は1 mmHg。",
             "長さは3 Ymと160km。", "容量は8 GiB。", "測定は3 qPaと4 QPa。",
+            "２ｎｄアルバムと21stシーズンを確認した。",
         ):
             with self.subTest(text=text):
                 self.assertEqual(alphabet_targets(text), [])
@@ -23,6 +24,8 @@ class AlphabetIntakeTest(unittest.TestCase):
             ("B to Bのデモ。", ["B to B"]),
             ("パスワードの例はk7NqVです。", ["k7NqV"]),
             ("A-1という名前です。", ["A-1"]),
+            ("21stGenという名前です。", ["stGen"]),
+            ("11ndという表記を使っている。", ["nd"]),
             ("I.B.M.と書いてある。", ["I.B.M"]),
             ("看板に「Stand in line」とある。", ["Stand in line"]),
         ):

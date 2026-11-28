@@ -23,6 +23,7 @@ class PagesExclusionTests(unittest.TestCase):
             ("１日。", {"１日": "ツイタチ"}),
             ("23万円。", {"万": "マン", "円": "エン"}),
             ("1度。", {"度": "ド"}),
+            ("21stシーズン。", {"21st": "トゥエンティーファースト"}),
         ), 1):
             raw = tokenize(text)
             prepared = prepare_annotation(text, lambda _: raw)
@@ -39,7 +40,7 @@ class PagesExclusionTests(unittest.TestCase):
 
         with TemporaryDirectory() as temporary:
             output = Path(temporary) / "pages"
-            build(reviewed, draft, dict(rows=sources), [dict(number=1, sentences=list(range(1, 6)))], output)
+            build(reviewed, draft, dict(rows=sources), [dict(number=1, sentences=list(range(1, len(rows) + 1)))], output)
             lines = json.loads((output / "documents/1.json").read_bytes())["sentences"]
 
         self.assertEqual([(unit["surface"], unit["reading"], unit["ruby"]) for unit in lines[1]["units"][:2]],
