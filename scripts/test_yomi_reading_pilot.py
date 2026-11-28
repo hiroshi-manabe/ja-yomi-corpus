@@ -1,10 +1,29 @@
 import unittest
+from unittest.mock import patch
 
-from yomi_reading_pilot import attach_reading, reading_view
+from yomi_reading_pilot import assign_isolated, attach_reading, reading_view
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class ReadingPilotTest(unittest.TestCase):
+    @patch("yomi_reading_pilot.assign_batch")
+    def test_invalid_reading_batches_keep_valid_sentences(self, assign_batch):
+        rows = [dict(number=i, units=[dict(number="1", surface="漢字", reading=None)]) for i in (1, 2, 3)]
+
+        def respond(batch, _):
+            numbers = [str(row["number"]) for row in batch]
+            if "2" in numbers:
+                raise ValueError("Incomplete readings")
+            for row in batch:
+                attach_reading(row["units"][0], "カンジ")
+            return dict(numbers=numbers, cached=False)
+
+        assign_batch.side_effect = respond
+        calls = assign_isolated(rows, None)
+        self.assertEqual([row["units"][0]["reading"] for row in rows], ["カンジ", None, "カンジ"])
+        self.assertEqual(rows[1]["units"][0]["review"], ["no_candidate"])
+        self.assertIn(dict(numbers=["2"], format_error=True), calls)
+
     def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
         tokenize = sudachi_b(reviewed=True)
         for text, surfaces in (

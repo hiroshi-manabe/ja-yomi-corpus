@@ -149,6 +149,20 @@ def assign_batch(batch, cache):
     return dict(numbers=list(views), cached=cached, usage=usage)
 
 
+def assign_isolated(batch, cache):
+    try:
+        return [assign_batch(batch, cache)]
+    except ValueError:
+        failure = dict(numbers=[str(row["number"]) for row in batch], format_error=True)
+        if len(batch) == 1:
+            for unit in batch[0]["units"]:
+                if "number" in unit:
+                    attach_reading(unit, None)
+            return [failure]
+        middle = len(batch) // 2
+        return [failure, *assign_isolated(batch[:middle], cache), *assign_isolated(batch[middle:], cache)]
+
+
 def project_drafts(rows, *, evidence_rows=None):
     source = rows if evidence_rows is None else evidence_rows
     surfaces = {u["surface"] for r in source for u in r.get("units", ()) if "number" in u and u["reading"]}
@@ -178,7 +192,7 @@ def run(screening, correction, intake):
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     cache = APIQueryCache()
     with ThreadPoolExecutor(max_workers=4) as pool:
-        calls = list(pool.map(lambda batch: assign_batch(batch, cache), batches))
+        calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]
     project_drafts(rows)
     return dict(model=MODEL, instruction=INSTRUCTION, calls=calls, rows=rows)
 
