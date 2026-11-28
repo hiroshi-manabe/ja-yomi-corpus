@@ -123,6 +123,23 @@ def ask(cache, numbered, instruction):
     return answers, dict(cached=cached, usage=None if cached else usage)
 
 
+def ask_isolated(cache, numbered, instruction, calls, step):
+    """Preserve valid work when a single item breaks a batched response."""
+    try:
+        answers, usage = ask(cache, numbered, instruction)
+    except ValueError:
+        calls.append(dict(step=step, numbers=list(map(int, numbered)), format_error=True))
+        if len(numbered) == 1:
+            return {}, set(numbered)
+        items = list(numbered.items())
+        middle = len(items) // 2
+        left, left_failed = ask_isolated(cache, dict(items[:middle]), instruction, calls, step)
+        right, right_failed = ask_isolated(cache, dict(items[middle:]), instruction, calls, step)
+        return left | right, left_failed | right_failed
+    calls.append(dict(step=step, **usage))
+    return answers, set()
+
+
 def run(screening, intake=None):
     intake_rows = {row["number"]: row for row in intake["rows"]} if intake else {}
     dictionary = annotation_dictionary()
@@ -176,16 +193,17 @@ def run(screening, intake=None):
                     item["target"] = state["target"]["quote"]
                 numbered[str(state["number"])] = item
             instruction = TARGET_INSTRUCTION if any("target" in item for item in numbered.values()) else INSTRUCTION
-            answers, usage = ask(cache, numbered, instruction)
-            calls.append(dict(step="correction", **usage))
+            answers, failed = ask_isolated(cache, numbered, instruction, calls, "correction")
             changed = []
             for state in batch:
                 prepared = state["prepared"]
-                answer = answers.get(str(state["number"]))
+                number = str(state["number"])
+                answer = answers.get(number)
                 record = dict(proposal=answer, target=state["target"])
                 state["rounds"].append(record)
                 if answer is None:
-                    state.update(status="review", reason="no_proposal_after_flag")
+                    reason = "invalid_correction_response" if number in failed else "no_proposal_after_flag"
+                    state.update(status="review", reason=reason)
                     continue
                 try:
                     units, applied, blocked = apply_proposal(prepared, answer, dictionary, state["raw"])
@@ -206,10 +224,12 @@ def run(screening, intake=None):
             if changed:
                 views = {str(s["number"]): boundary_view(s["prepared"]) for s in changed}
                 numbered = {number: view for number, (view, _) in views.items()}
-                labels, usage = ask(cache, numbered, BOUNDARY_QUOTE_INSTRUCTION)
-                calls.append(dict(step="rescreen", **usage))
+                labels, failed = ask_isolated(cache, numbered, BOUNDARY_QUOTE_INSTRUCTION, calls, "rescreen")
                 for state in changed:
                     number = str(state["number"])
+                    if number in failed:
+                        state.update(status="review", reason="invalid_rescreen_response")
+                        continue
                     label = labels[number]
                     state["rounds"][-1]["rescreen"] = label
                     if label == "OK":

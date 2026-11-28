@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, run
+from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_isolated, run
 from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation
@@ -28,6 +28,21 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual([s for _, _, s in units], ["内分泌", "と", "内分泌"])
         self.assertEqual(applied, [[0, 3], [4, 7]])
         self.assertFalse(blocked)
+
+    @patch("yomi_boundary_correction.ask")
+    def test_invalid_batch_isolated_to_the_failing_sentence(self, query):
+        def respond(cache, numbered, instruction):
+            if "2" in numbered:
+                raise ValueError("Invalid boundary response")
+            return {key: "OK" for key in numbered}, dict(cached=True, usage=None)
+
+        query.side_effect = respond
+        calls = []
+        labels, failed = ask_isolated(None, {"1": "一。", "2": "二。", "3": "三。"},
+                                      BOUNDARY_QUOTE_INSTRUCTION, calls, "rescreen")
+        self.assertEqual(labels, {"1": "OK", "3": "OK"})
+        self.assertEqual(failed, {"2"})
+        self.assertTrue(any(c.get("numbers") == [2] for c in calls))
 
     def test_identical_redundant_edits_are_accepted_with_their_anchor(self):
         original = ["内", "分泌", "と", "内", "分泌"]
