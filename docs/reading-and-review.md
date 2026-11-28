@@ -18,17 +18,16 @@ Keep the N-gram and dictionary-join trials available for research. Revisit the N
 
 ## Sensitive disclosures at annotation time
 
-The frozen selection is a private set of candidates awaiting annotation. The model assesses the target sentence and may consult its neighbors to resolve names, pronouns and attribution. Use `keep` for a suitable sentence, `exclude` for a disclosure of sensitive information about an identifiable non-public person, and `review` when any part of that judgment is uncertain. A human can confirm or override a model decision. A general explanation of 容疑 or 退院 can receive readings. A passage using the same word to disclose a specific private person's history calls for an assessment of what that sentence actually says.
+The frozen selection is a private set of candidates awaiting annotation. At annotation intake, screen individual sentences for disclosures of an arrest, conviction or criminal record of an identifiable private person. Sudachi's personal-name tags, honorifics and handles flag possible names. A sensitive cue can also qualify a sentence when a neighboring fragment has a possible name. A name match is a reason to ask the model, and the result applies to that sentence.
 
-The [annotation decision handler](../scripts/annotation_privacy.py) accepts private JSONL containing the selected `candidate` (`id`, `start`, `end`, `text`) and an optional `model_judgment` and `human_judgment`. It emits the original occurrence for `ready_for_reading`. An undecided, referred or excluded occurrence produces only an opaque occurrence key and its status. The private reviewer can use the candidate key to submit a subsequent judgment on the same occurrence. Use version-qualified document IDs when assembling the input from several sources.
+Sol receives the selected sentence and up to two neighboring fragments on each side. The first pass returns `KEEP`, `REVIEW` or `EXCLUDE`. For `REVIEW` only, a second pass receives the full source with the target marked and returns `KEEP` or `EXCLUDE`. The second pass requires affirmative contextual support for exclusion. On the 100-document pilot the local gate selected 322 of 2,611 sentences. All received `KEEP`, so the pilot measured restoration of previous holds and contained no confirmed positive case. Revisit the rule if a disclosure reaches review or publication. [Intake prompts and gate](../scripts/yomi_privacy_intake.py)
 
 ```sh
 umask 077
-python3 scripts/annotation_privacy.py --instruction
-python3 scripts/annotation_privacy.py < private-reading-decisions.jsonl > private-reading-intake.jsonl
+python scripts/yomi_annotation_pipeline.py source-sentences.json source-documents.json receipts --screen-privacy
 ```
 
-The first command prints the Japanese instruction for the reading model. The second applies supplied decisions locally. A confirmed exclusion drops the original, readings and identifying context from the annotation corpus. Use the opaque exclusion key when rebuilding working copies or exports. Apply the decision to any separately distributed context that would reproduce the disclosure. Annotation Skip is a different outcome and retains the original sentence with its skip reason. Reading-model calls, the review interface and persistent storage are later parts of the annotation workflow.
+With `--screen-privacy`, supply new selected rows with `number` and `text`, and complete source documents with verified sentence offsets. The command records `00-privacy.json` with counts and API usage. A confirmed exclusion leaves the sentence number and status in annotation receipts. Its source text and URL are unavailable to the subsequent full-document lookup for that page. Annotation Skip retains the original sentence and reason. [Annotation decision handler](../scripts/annotation_privacy.py) remains available for applying separately supplied decisions and human overrides.
 
 ### Automatic annotation skips
 

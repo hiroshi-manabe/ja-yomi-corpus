@@ -8,6 +8,7 @@ import yomi_alphabet_intake as alphabet
 import yomi_boundary_correction as correction
 import yomi_boundary_pilot as boundary
 import yomi_dictionary_candidates as dictionary_candidates
+import yomi_privacy_intake as privacy
 import yomi_reading_pilot as reading
 import yomi_reading_review as review
 import yomi_rendaku_review as rendaku
@@ -19,7 +20,12 @@ def write_receipt(directory, name, value):
         stream.write("\n")
 
 
-def run(source, documents, directory):
+def run(source, documents, directory, *, screen_privacy=False):
+    if directory.exists():
+        raise FileExistsError(directory)
+    privacy_receipt = None
+    if screen_privacy:
+        source, documents, privacy_receipt = privacy.run(source, documents)
     source_rows = reading.indexed(source)
     eligible = [row for row in source_rows.values() if row["status"] == "ready_for_reading"]
     if any(row["status"] != "ready_for_reading"
@@ -38,6 +44,8 @@ def run(source, documents, directory):
         print(name, flush=True)
         return value
 
+    if privacy_receipt is not None:
+        record("00-privacy", privacy_receipt)
     intake = alphabet.screen([row["text"] for row in eligible])
     for row, original in zip(intake["rows"], eligible, strict=True):
         row["number"] = original["number"]
@@ -73,8 +81,11 @@ def main():
     parser.add_argument("sentences", type=Path, help="JSON rows with stable sentence IDs and privacy status")
     parser.add_argument("documents", type=Path, help="JSON document manifest with source offsets")
     parser.add_argument("directory", type=Path, help="New local receipt directory")
+    parser.add_argument("--screen-privacy", action="store_true",
+                        help="Screen new selected sentences with their full source documents")
     args = parser.parse_args()
-    print(run(json.loads(args.sentences.read_bytes()), json.loads(args.documents.read_bytes()), args.directory))
+    print(run(json.loads(args.sentences.read_bytes()), json.loads(args.documents.read_bytes()),
+              args.directory, screen_privacy=args.screen_privacy))
 
 
 if __name__ == "__main__":
