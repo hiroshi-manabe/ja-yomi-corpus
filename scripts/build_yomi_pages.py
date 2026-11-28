@@ -214,7 +214,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
         index.append(dict(number=public["number"], state=public["state"], count=count,
                           revision=public["revision"]))
-    for name in ("index.html", "style.css", "review.js", "syntax.js"):
+    for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()
     (destination / "index.json").write_bytes(json_bytes(dict(

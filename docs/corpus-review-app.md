@@ -29,6 +29,16 @@ Remember display settings locally.
 
 For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.
 
+## Review sessions
+
+Document selection starts in a read-only preview. **作業開始** fixes the selected documents and their revisions for the session. The **作業中** header shows that scope, and the reading and correction controls become available. Changing the scope or switching queues prompts the reviewer to continue, pause with **作業を中断**, or discard the session.
+
+An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
+
+Before preparing an issue, choose which documents are ready to submit. An in-progress document can be approved with no edits. The remaining documents and their edits stay active. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at their submitted revisions until the published revisions change or the reviewer discards the saved issue.
+
+This state lives in the current browser. On browsers with Web Locks, one tab at a time can manage review sessions for this site. The app checks for updated document revisions when resuming and preparing an issue, and blocks edits and submissions from an active session with stale revisions.
+
 ## In progress
 
 | State | When it appears | What advances it |
