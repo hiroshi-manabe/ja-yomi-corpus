@@ -1,6 +1,6 @@
 """Build the public Pages reader from cleared annotation receipts."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import cache
 from hashlib import sha256
 import json
@@ -93,7 +93,21 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     return result
 
 
-def build(reviewed, drafts, source, numbering, destination):
+def registration_proposals(report):
+    proposals = defaultdict(dict)
+    for candidate in report["candidates"].values():
+        if candidate["status"] != "proposed":
+            continue
+        answer = candidate["answer"]
+        for item in candidate["evidence"]:
+            key = tuple(item["span"]), candidate["surface"], candidate["reading"]
+            proposals[item["number"]][key] = dict(kind="proposed", span=item["span"],
+                                                 surface=candidate["surface"], lemma=answer["lemma"],
+                                                 reading=answer["reading"])
+    return proposals
+
+
+def build(reviewed, drafts, source, numbering, destination, *, dictionary_candidates=None):
     rows, initial = indexed(reviewed), indexed(drafts)
     source_rows = indexed(source)
     numbers = [n for doc in numbering for n in doc["sentences"]]
@@ -109,6 +123,7 @@ def build(reviewed, drafts, source, numbering, destination):
     ruby_dictionary = load_ruby_dictionary()
     history = Counter((u["surface"], u["reading"]) for u in all_units
                       if u["reading"] and u.get("review_correction"))
+    proposals = registration_proposals(dictionary_candidates) if dictionary_candidates is not None else {}
 
     @cache
     def projection(surface, reading):
@@ -139,6 +154,16 @@ def build(reviewed, drafts, source, numbering, destination):
             draft = {tuple(u["span"]): u["reading"] for u in initial[number]["units"]}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
+            registrations = [dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"])
+                             for (a, b, surface), meta in zip(baseline.get("sudachi_b", ()),
+                                                             baseline.get("sudachi_meta", ()))
+                             if meta.get("user_dictionary") and text[a:b] == surface]
+            for unit in units:
+                key = tuple(unit["span"]), unit["surface"], unit["reading"]
+                if proposal := proposals.get(number, {}).get(key):
+                    registrations.append(proposal)
+            if registrations:
+                line["dictionary"] = sorted(registrations, key=lambda item: (tuple(item["span"]), item["kind"]))
             for unit in units:
                 if unit.get("one_day_duration"):
                     start, end = unit["span"]
@@ -201,9 +226,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("reviewed", "drafts", "source", "numbering", "destination"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--dictionary-candidates", type=Path)
     args = parser.parse_args()
     load = lambda path: json.loads(path.read_bytes())
-    print(build(load(args.reviewed), load(args.drafts), load(args.source), load(args.numbering), args.destination))
+    print(build(load(args.reviewed), load(args.drafts), load(args.source), load(args.numbering), args.destination,
+                dictionary_candidates=load(args.dictionary_candidates) if args.dictionary_candidates else None))
 
 
 if __name__ == "__main__":

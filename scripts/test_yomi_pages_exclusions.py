@@ -24,10 +24,12 @@ class PagesExclusionTests(unittest.TestCase):
             ("23万円。", {"万": "マン", "円": "エン"}),
             ("1度。", {"度": "ド"}),
             ("21stシーズン。", {"21st": "トゥエンティーファースト"}),
+            ("3D画像。", {"3D": "スリーディー", "画像": "ガゾウ"}),
         ), 1):
             raw = tokenize(text)
             prepared = prepare_annotation(text, lambda _: raw)
-            prepared["sudachi_meta"] = [{"reading": token.reading_form()} for token in raw]
+            prepared["sudachi_meta"] = [dict(reading=token.reading_form(), user_dictionary=token.dictionary_id() > 0)
+                                         for token in raw]
             _, units = reading_view(prepared, prepared["units"])
             for unit in units:
                 if "number" in unit:
@@ -37,15 +39,23 @@ class PagesExclusionTests(unittest.TestCase):
         project_drafts(rows)
         draft = dict(rows=rows)
         reviewed = run(draft, {"pairs": []}, {"documents": []})
+        proposal = dict(status="proposed", surface="度", reading="ド", answer=dict(lemma="度", reading="ド"),
+                        evidence=[dict(number=5, span=[1, 2]), dict(number=6, span=[1, 2])])
 
         with TemporaryDirectory() as temporary:
             output = Path(temporary) / "pages"
-            build(reviewed, draft, dict(rows=sources), [dict(number=1, sentences=list(range(1, len(rows) + 1)))], output)
+            build(reviewed, draft, dict(rows=sources), [dict(number=1, sentences=list(range(1, len(rows) + 1)))],
+                  output, dictionary_candidates=dict(candidates={"1": proposal}))
             lines = json.loads((output / "documents/1.json").read_bytes())["sentences"]
 
         self.assertEqual([(unit["surface"], unit["reading"], unit["ruby"]) for unit in lines[1]["units"][:2]],
                          [("１", None, []), ("日", "ニチ", [[0, 1, "ニチ"]])])
         self.assertEqual(lines[2]["units"][0]["surface"], "１日")
+        self.assertEqual(lines[4]["dictionary"], [
+            dict(kind="proposed", span=[1, 2], surface="度", lemma="度", reading="ド")])
+        self.assertNotIn("dictionary", lines[5])
+        self.assertEqual(lines[6]["dictionary"], [
+            dict(kind="registered", span=[0, 2], surface="3D", reading="スリーディー")])
         self.assertFalse([change for line in lines for unit in line["units"] for change in unit["changes"]])
 
     def test_public_bundle_and_issue_importer_keep_only_opaque_markers(self):

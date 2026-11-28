@@ -99,7 +99,7 @@ def prepare_rows(screening, correction, intake, tokenize):
                 units = prepared["units"]
             view, units = reading_view(prepared, units)
             baseline = {key: prepared[key] for key in ("units", "sudachi_b", "annotation_postprocess_version")}
-            baseline["sudachi_meta"] = [{"reading": token.reading_form()}
+            baseline["sudachi_meta"] = [dict(reading=token.reading_form(), user_dictionary=token.dictionary_id() > 0)
                                         for token in raw if token.begin() != token.end()]
             current.update(status="draft", api_view=view, units=units,
                            boundary_corrected=repair is not None, sudachi_baseline=baseline)
