@@ -7,6 +7,7 @@ from pathlib import Path
 import yomi_alphabet_intake as alphabet
 import yomi_boundary_correction as correction
 import yomi_boundary_pilot as boundary
+import yomi_content_intake as content
 import yomi_dictionary_candidates as dictionary_candidates
 import yomi_privacy_intake as privacy
 import yomi_reading_pilot as reading
@@ -37,6 +38,9 @@ def run(source, documents, directory, *, screen_privacy=False):
         row["number"] not in context or not row["text"].strip() for row in eligible
     ):
         raise ValueError("Every cleared sentence must have nonblank text and a document occurrence")
+    source, documents, content_receipt = content.run(source, documents)
+    source_rows = reading.indexed(source)
+    eligible = [row for row in source_rows.values() if row["status"] == "ready_for_reading"]
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)
 
     def record(name, value):
@@ -46,6 +50,7 @@ def run(source, documents, directory, *, screen_privacy=False):
 
     if privacy_receipt is not None:
         record("00-privacy", privacy_receipt)
+    record("00-content", content_receipt)
     intake = alphabet.screen([row["text"] for row in eligible])
     for row, original in zip(intake["rows"], eligible, strict=True):
         row["number"] = original["number"]

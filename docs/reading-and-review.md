@@ -29,6 +29,12 @@ python scripts/yomi_annotation_pipeline.py source-sentences.json source-document
 
 With `--screen-privacy`, supply new selected rows with `number` and `text`, and complete source documents with verified sentence offsets. The command records `00-privacy.json` with counts and API usage. A confirmed exclusion leaves the sentence number and status in annotation receipts. Its source text and URL are unavailable to the subsequent full-document lookup for that page. Annotation Skip retains the original sentence and reason. [Annotation decision handler](../scripts/annotation_privacy.py) remains available for applying separately supplied decisions and human overrides.
 
+### Document content screening
+
+Before alphabet intake and reading annotation, Sol checks the selected, privacy-cleared sentences of each document together. For a windowed draw, this is the selected window. The model receives one decision target per document, and requests can group up to five independent documents. Original page text outside the selected sentences stays outside this request.
+
+The check excludes a document for clear sexual depictions involving minors or actionable instructions for serious physical harm, such as making weapons or producing dangerous agents. Adult sexual content, unclear ages, ordinary mentions of minors, and non-actionable reporting remain eligible. The `00-content.json` receipt records verdict counts and API usage. Excluded text and source URLs stay out of later stages and Pages exports. [Intake prompt](../scripts/yomi_content_intake.py)
+
 ### Automatic annotation skips
 
 Assess whether a sentence is suitable for reading annotation separately from its segmentation. An annotation skip keeps the original sentence and a reason. The first candidates for automatic skips are:
