@@ -7,13 +7,14 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
+from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
-from yomi_segmentation import checked_units
+from yomi_segmentation import ARABIC_NUMERAL, checked_units
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -38,12 +39,23 @@ def ranked(readings, current, history):
     return result
 
 
-def prepared_readings(source_row):
-    """Carry raw Sudachi readings into the deterministic units when they tile exactly."""
+def prepared_readings(source_row, lookup=lambda _: ()):
+    """Read the deterministic units using Sudachi and the numeric rules."""
     raw = {start: (end, katakana(meta["reading"])) for (start, end, _), meta in
            zip(source_row.get("sudachi_b", ()), source_row.get("sudachi_meta", ()))}
+    numeric_suffixes = {}
+    for start, end, surface in source_row.get("sudachi_b", ()):
+        if start not in raw:
+            continue
+        if (numeral := ARABIC_NUMERAL.match(surface)) and numeral.end() < len(surface):
+            numeric_suffixes[start + numeral.end(), end] = raw[start][1]
+        if surface.endswith("日間") and (surface == "日間" or ARABIC_NUMERAL.match(surface)):
+            numeric_suffixes[end - 1, end] = raw[start][1]
+    units = source_row["units"]
+    text = "".join(surface for _, _, surface in units)
     result = {}
-    for start, end, _ in source_row["units"]:
+    for i, (start, end, surface) in enumerate(units):
+        span = start, end
         cursor, readings = start, []
         while cursor < end and cursor in raw:
             stop, reading = raw[cursor]
@@ -52,7 +64,26 @@ def prepared_readings(source_row):
             readings.append(reading)
             cursor = stop
         if cursor == end:
-            result[start, end] = "".join(readings)
+            result[span] = "".join(readings)
+        if (allowed := EXCEPTIONS.get(numeric_form_key(surface))) and result.get(span) not in allowed:
+            if len(allowed) == 1:
+                result[span] = allowed[0]
+            else:
+                result.pop(span, None)
+        elif span in numeric_suffixes:
+            candidates = lookup(surface)
+            compatible = [kana for kana in candidates if numeric_suffixes[span].endswith(kana)]
+            if len(compatible) == 1:
+                result[span] = compatible[0]
+            elif len(candidates) == 1:
+                result[span] = candidates[0]
+        if surface == "日" and i:
+            before, _, numeral = units[i - 1]
+            if (ARABIC_NUMERAL.fullmatch(numeral)
+                    and (numeric_form_key(numeral + "日") in EXCEPTIONS
+                         or span in numeric_suffixes)
+                    and NUMBER_LIST_OR_RANGE.search(text, 0, before)):
+                result[span] = "ニチ"
     return result
 
 
@@ -98,10 +129,20 @@ def build(reviewed, drafts, source, numbering, destination):
                 continue
             baseline = initial[number].get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
-            baseline_readings = prepared_readings(baseline)
+            baseline_readings = prepared_readings(baseline, lookup)
             draft = {tuple(u["span"]): u["reading"] for u in initial[number]["units"]}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
+            for unit in units:
+                if unit.get("one_day_duration"):
+                    start, end = unit["span"]
+                    whole, digit, day = (start - 1, end), (start - 1, start), (start, end)
+                    if whole in prepared:
+                        prepared.remove(whole)
+                        prepared.update((digit, day))
+                        baseline_readings[day] = "ニチ"
+                    if whole in draft:
+                        draft[day] = "ニチ" if draft[whole] == "イチニチ" else draft[whole]
             for unit in units:
                 start, end = unit["span"]
                 span = start, end

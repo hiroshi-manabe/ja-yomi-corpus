@@ -71,6 +71,11 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertFalse(applied)
                 self.assertEqual(blocked[0]["reason"], "omitted_kaomoji_or_source_whitespace")
 
+    def test_boundary_proposals_cannot_attach_an_ordinary_numeral(self):
+        _, applied, blocked = self.apply(["1", "度"], ["1", "度"], ["1度"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
     def test_boundary_proposals_preserve_grouped_kanji_digits(self):
         text = "二○二四年。"
         raw = self.tokenizer.tokenize(text, SplitMode.B)

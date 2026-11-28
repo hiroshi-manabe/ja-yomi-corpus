@@ -10,7 +10,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 8
+ANNOTATION_POSTPROCESS_VERSION = 9
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
     "てる", "でる", "てく", "でく", "とく", "どく",
@@ -18,6 +18,7 @@ CONTRACTED_AUXILIARIES = {
 }
 DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
 NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
+ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
@@ -199,6 +200,7 @@ def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
     protected = set()
+    fused_starts = set()
     tsu_spans = set(tsu_counter_spans(text, morphemes))
     for start, end, surface in units:
         if (DAY_DURATION.fullmatch(surface)
@@ -208,11 +210,11 @@ def numeric_postprocess(text, units, morphemes=()):
     for match in NUMERAL_FORMS.finditer(text):
         start, end = match.span()
         key = numeric_form_key(match[0])
-        if key.endswith("つ") or (key.endswith("つ星") and (start, end - 1) not in tsu_spans):
+        if start not in cuts or end not in cuts or key not in EXCEPTIONS:
             continue
-        if start not in cuts or end not in cuts:
-            continue
-        if key not in EXCEPTIONS:
+        already_fused = cuts.isdisjoint(range(start + 1, end))
+        if not already_fused and (key.endswith("つ") or
+                                  key.endswith("つ星") and (start, end - 1) not in tsu_spans):
             continue
         protected.add((start, end))
         if (start and text[start - 1] == "第"
@@ -223,10 +225,21 @@ def numeric_postprocess(text, units, morphemes=()):
             cuts.add(end - 1)
         else:
             cuts.difference_update(range(start + 1, end))
+            fused_starts.add(start)
     for start, end in tsu_spans:
         if start in cuts and end in cuts:
             protected.add((start, end))
             cuts.difference_update(range(start + 1, end))
+            fused_starts.add(start)
+    for match in ARABIC_NUMERAL.finditer(text):
+        start, end = match.span()
+        if start not in cuts or start in fused_starts:
+            continue
+        if end < len(text) and text[end].isalpha():
+            cuts.add(end)
+            protected.add((end, end))
+        if end in cuts and start + 1 < end and cuts.isdisjoint(range(start + 1, end)):
+            protected.add((start + 1, end - 1))
     # Protect duration cuts even when they were already applied to the baseline.
     for match in re.finditer("日間", text):
         start, end = match.span()

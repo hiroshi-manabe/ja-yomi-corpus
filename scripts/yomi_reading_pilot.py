@@ -35,6 +35,10 @@ def kana_view(surface):
     return katakana(STRETCH.sub("ー", surface))
 
 
+def is_one_day_duration(unit):
+    return width_key(unit["surface"]) == "1日" and unit["reading"] == "イチニチ"
+
+
 def reading_view(prepared, units):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
@@ -157,8 +161,7 @@ def project_drafts(rows, *, evidence_rows=None):
         for unit in row["units"]:
             if "number" not in unit or not unit["reading"] or "visible_kana_mismatch" in unit["review"]:
                 continue
-            if width_key(unit["surface"]) == "1日" and unit["reading"] == "イチニチ":
-                unit["review"].append("reading_dependent_boundary")
+            if is_one_day_duration(unit):
                 continue
             alignment, bases = project(unit["surface"], unit["reading"], evidence, ruby_dictionary=ruby_dictionary)
             unit["alignment"] = alignment

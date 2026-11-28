@@ -3,12 +3,50 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from uuid import uuid4
+from unittest.mock import patch
 
 from apply_yomi_review_issue import apply
 from build_yomi_pages import build
+from yomi_reading_pilot import attach_reading, project_drafts, reading_view
+from yomi_reading_review import run
+from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    @patch("yomi_reading_review.APIQueryCache")
+    def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):
+        tokenize = sudachi_b(reviewed=True)
+        rows, sources = [], []
+        for number, (text, readings) in enumerate((
+            ("7日。", {"7日": "ナノカ"}),
+            ("１日。", {"１日": "イチニチ"}),
+            ("１日。", {"１日": "ツイタチ"}),
+            ("23万円。", {"万": "マン", "円": "エン"}),
+            ("1度。", {"度": "ド"}),
+        ), 1):
+            raw = tokenize(text)
+            prepared = prepare_annotation(text, lambda _: raw)
+            prepared["sudachi_meta"] = [{"reading": token.reading_form()} for token in raw]
+            _, units = reading_view(prepared, prepared["units"])
+            for unit in units:
+                if "number" in unit:
+                    attach_reading(unit, readings[unit["surface"]])
+            rows.append(dict(number=number, text=text, status="draft", units=units, sudachi_baseline=prepared))
+            sources.append(dict(number=number, text=text, status="ready_for_reading"))
+        project_drafts(rows)
+        draft = dict(rows=rows)
+        reviewed = run(draft, {"pairs": []}, {"documents": []})
+
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "pages"
+            build(reviewed, draft, dict(rows=sources), [dict(number=1, sentences=list(range(1, 6)))], output)
+            lines = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+
+        self.assertEqual([(unit["surface"], unit["reading"], unit["ruby"]) for unit in lines[1]["units"][:2]],
+                         [("１", None, []), ("日", "ニチ", [[0, 1, "ニチ"]])])
+        self.assertEqual(lines[2]["units"][0]["surface"], "１日")
+        self.assertFalse([change for line in lines for unit in line["units"] for change in unit["changes"]])
+
     def test_public_bundle_and_issue_importer_keep_only_opaque_markers(self):
         rows = [
             dict(number=1, status="skip_alphabet", text="公開する原文。"),
