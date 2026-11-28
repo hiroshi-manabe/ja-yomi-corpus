@@ -83,7 +83,8 @@ def prepare_rows(screening, correction, intake, tokenize):
                and (not repair or repair["status"] != "cleared"))):
             current.update(status="boundary_review")
         else:
-            prepared = prepare_annotation(text, tokenize)
+            raw = tokenize(text)
+            prepared = prepare_annotation(text, lambda _: raw)
             if boundary_view(prepared)[0] != screened["api_view"]:
                 raise ValueError(f"Prepared boundaries differ for sentence {number}")
             if repair:
@@ -93,7 +94,11 @@ def prepare_rows(screening, correction, intake, tokenize):
             else:
                 units = prepared["units"]
             view, units = reading_view(prepared, units)
-            current.update(status="draft", api_view=view, units=units, boundary_corrected=repair is not None)
+            baseline = {key: prepared[key] for key in ("units", "sudachi_b", "annotation_postprocess_version")}
+            baseline["sudachi_meta"] = [{"reading": token.reading_form()}
+                                        for token in raw if token.begin() != token.end()]
+            current.update(status="draft", api_view=view, units=units,
+                           boundary_corrected=repair is not None, sudachi_baseline=baseline)
     return rows
 
 

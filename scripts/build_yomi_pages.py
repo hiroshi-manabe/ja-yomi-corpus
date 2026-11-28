@@ -7,11 +7,11 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
-from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, load_ruby_dictionary, project
+from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import indexed
+from yomi_reading_pilot import READING_KANA, indexed
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
 from yomi_segmentation import checked_units
 
@@ -35,6 +35,24 @@ def ranked(readings, current, history):
         if not pending:
             break
         result.append(pending.pop(0))
+    return result
+
+
+def prepared_readings(source_row):
+    """Carry raw Sudachi readings into the deterministic units when they tile exactly."""
+    raw = {start: (end, katakana(meta["reading"])) for (start, end, _), meta in
+           zip(source_row.get("sudachi_b", ()), source_row.get("sudachi_meta", ()))}
+    result = {}
+    for start, end, _ in source_row["units"]:
+        cursor, readings = start, []
+        while cursor < end and cursor in raw:
+            stop, reading = raw[cursor]
+            if not cursor < stop <= end or not READING_KANA.fullmatch(reading):
+                break
+            readings.append(reading)
+            cursor = stop
+        if cursor == end:
+            result[start, end] = "".join(readings)
     return result
 
 
@@ -75,11 +93,9 @@ def build(reviewed, drafts, source, numbering, destination):
             lines.append(line)
             if row["status"] != "draft":
                 continue
-            source_row = source_rows[number]
-            before = {(a, b) for a, b, _ in source_row["sudachi_b"]}
-            raw_readings = {(a, b): meta["reading"] for (a, b, _), meta in
-                            zip(source_row["sudachi_b"], source_row.get("sudachi_meta", ()))}
-            prepared = {(a, b) for a, b, _ in source_row["units"]}
+            baseline = initial[number].get("sudachi_baseline", source_rows[number])
+            prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
+            baseline_readings = prepared_readings(baseline)
             draft = {tuple(u["span"]): u["reading"] for u in initial[number]["units"]}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
@@ -91,12 +107,10 @@ def build(reviewed, drafts, source, numbering, destination):
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []
-                if span not in before and span in prepared:
-                    changes.append("Postprocessing")
                 if span not in prepared:
                     changes.append("Boundary correction")
-                if target and reading and raw_readings.get(span, reading) != reading:
-                    changes.append("Reading differs from Sudachi")
+                if target and reading and baseline_readings.get(span, reading) != reading:
+                    changes.append("Reading differs from prepared Sudachi")
                 if reading != draft.get(span, reading):
                     changes.append("Reading review")
                 reading_choices = []

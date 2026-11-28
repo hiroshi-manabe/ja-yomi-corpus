@@ -24,7 +24,7 @@ Remember display settings locally.
 | Typeface | Mincho, Gothic, or Mincho kana with Gothic on non-kana. |
 | Non-kana scale | Adjust non-kana size independently while keeping ruby aligned. |
 | Boundary spaces | Insert visual gaps at annotation-unit boundaries. Source spaces stay part of the original text. |
-| Highlight changes | Mark spans affected by postprocessing, boundary changes, or reading changes relative to their recorded baseline. Use a subtle marker and expose the stage and offsets on focus or inspection. |
+| Highlight changes | Use Sudachi B with deterministic postprocessing as the baseline, including inflection joins such as `行って`. Mark subsequent boundary and reading changes. Expose the stage and offsets on focus or inspection. |
 | Changed sentences only | Show sentences with at least one marked span in the selected documents. Keep document selection and pending edits. |
 
 For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.
@@ -96,7 +96,7 @@ Keep the generator, review app source and annotation pipeline in `ja-yomi-corpus
 
 ## Running the Pages pilot
 
-Generate a fresh bundle from the final reviewed readings, draft readings, cleared baseline tokenization and stable numbering manifest. The manifest can include held documents for numbering continuity. The generator omits those documents and their IDs from the public index. Publish only the resulting bundle.
+Generate a fresh bundle from the final reviewed readings, draft readings, cleared source rows and stable numbering manifest. Draft receipts store the prepared Sudachi baseline taken before API edits. For older receipts, supply the corresponding prepared units and Sudachi metadata in the source rows. The manifest can include held documents for numbering continuity. The generator omits those documents and their IDs from the public index. Publish only the resulting bundle.
 
 ```sh
 umask 077

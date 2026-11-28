@@ -1,48 +1,61 @@
 import unittest
 from unittest.mock import patch
 
-from yomi_privacy_intake import FIRST, SECOND, run
+from yomi_privacy_intake import PROMPT, run
+
+
+def fixture(specifications):
+    rows, documents = [], []
+    for prefix, sentences in specifications:
+        text, items = prefix, []
+        for sentence in sentences:
+            number = len(rows) + 1
+            start = len(text)
+            text += sentence
+            items.append(dict(number=number, start=start, end=len(text)))
+            rows.append(dict(number=number, text=sentence))
+        documents.append(dict(text=text, url="https://example.invalid", sentences=items))
+    return dict(rows=rows), dict(documents=documents)
 
 
 class PrivacyIntakeTests(unittest.TestCase):
-    def test_only_referrals_get_full_context_and_exclusion_scrubs_context(self):
-        first = "山田太郎さんは逮捕された。"
-        next_sentence = "同じ記事の一般的な説明です。"
-        trailing = "この記事の末尾です。"
-        full = first + next_sentence + trailing
-        rows = {"rows": [{"number": 1, "text": first}, {"number": 2, "text": next_sentence}]}
-        documents = {"documents": [{"text": full, "url": "https://example.invalid",
-                                    "sentences": [{"number": 1, "start": 0, "end": len(first)},
-                                                  {"number": 2, "start": len(first),
-                                                   "end": len(first + next_sentence)}]}]}
+    def test_document_keyword_gate_and_exclusion_threshold_across_batches(self):
+        source, documents = fixture([
+            ("逮捕の報道です。", ["短い本文です。", "別の文です。"]),
+            ("少年院についてです。", ["一つ目の文です。", "二つ目の文です。", "一般論です。"]),
+            ("一般の記事です。", ["山田太郎さんの話です。"]),
+        ])
+        seen = set()
 
         def classify(data, ids, prompt, allowed, api_cache):
-            self.assertEqual(ids, ["1"])
-            if prompt == FIRST:
-                self.assertEqual(data["1"]["sentence"], first)
-                return {"1": "REVIEW"}, {}
-            self.assertEqual(prompt, SECOND)
-            self.assertEqual(data["document"], f"⟦1⟧{first}⟦/1⟧{next_sentence}{trailing}")
-            self.assertNotIn("REVIEW", allowed)
-            return {"1": "EXCLUDE"}, {}
+            seen.update(ids)
+            self.assertEqual(prompt, PROMPT)
+            self.assertEqual(allowed, ("KEEP", "EXCLUDE"))
+            self.assertTrue(data["document"].startswith(("逮捕", "少年院")))
+            self.assertIn(f"⟦{ids[0]}⟧", data["document"])
+            return {key: "EXCLUDE" if key in {"1", "3", "4"} else "KEEP" for key in ids}, {}
 
-        with patch("yomi_privacy_intake.classify", side_effect=classify) as called:
-            cleared, safe_documents, receipt = run(rows, documents)
-        self.assertEqual(called.call_count, 2)
-        self.assertEqual(cleared["rows"][0], {"number": 1, "status": "excluded"})
-        self.assertEqual(cleared["rows"][1]["status"], "ready_for_reading")
-        self.assertIsNone(safe_documents["documents"][0]["text"])
-        self.assertIsNone(safe_documents["documents"][0]["url"])
-        self.assertEqual(receipt["excluded"], 1)
-        self.assertNotIn(first, str(receipt))
+        with (patch("yomi_privacy_intake.BATCH_SIZE", 1),
+              patch("yomi_privacy_intake.classify", side_effect=classify)):
+            cleared, safe, receipt = run(source, documents)
+        self.assertEqual(seen, {"1", "2", "3", "4", "5"})
+        self.assertEqual([r["number"] for r in cleared["rows"] if r["status"] == "excluded"], [1, 3, 4, 5])
+        for index in (0, 1):
+            self.assertIsNone(safe["documents"][index]["text"])
+            self.assertIsNone(safe["documents"][index]["url"])
+        self.assertEqual(safe["documents"][2], documents["documents"][2])
+        self.assertEqual(receipt["keyword_matched_documents"], 2)
+        self.assertEqual(receipt["sentence_verdicts"], {"EXCLUDE": 3, "KEEP": 2})
+        self.assertEqual(receipt["excluded"], 4)
+        self.assertEqual(receipt["excluded_documents"], 1)
+        self.assertNotIn("短い本文", str(receipt))
 
     def test_incorrect_source_offsets_fail_before_requests(self):
-        rows = {"rows": [{"number": 1, "text": "別の文です。"}]}
-        documents = {"documents": [{"text": "置換前の文です。",
-                                    "sentences": [{"number": 1, "start": 0, "end": 6}]}]}
+        source, documents = fixture([("逮捕の報道です。", ["元の文です。"])])
+        source["rows"][0]["text"] = "別の文です。"
         with patch("yomi_privacy_intake.classify") as called:
             with self.assertRaises(ValueError):
-                run(rows, documents)
+                run(source, documents)
         called.assert_not_called()
 
 

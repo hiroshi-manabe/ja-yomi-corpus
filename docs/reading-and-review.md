@@ -18,9 +18,9 @@ Keep the N-gram and dictionary-join trials available for research. Revisit the N
 
 ## Sensitive disclosures at annotation time
 
-The frozen selection is a private set of candidates awaiting annotation. At annotation intake, screen individual sentences for disclosures of an arrest, conviction or criminal record of an identifiable private person. Sudachi's personal-name tags, honorifics and handles flag possible names. A sensitive cue can also qualify a sentence when a neighboring fragment has a possible name. A name match is a reason to ask the model, and the result applies to that sentence.
+The frozen selection is a private set of candidates awaiting annotation. At annotation intake, check each complete source for literal terms such as `少年院`, `警察`, `容疑`, `逮捕`, `前科`, `送検`, and `服役`. For a matching source, Sol receives the whole document with each selected sentence marked. Every selected sentence in that document is judged individually, including those without an apparent name.
 
-Sol receives the selected sentence and up to two neighboring fragments on each side. The first pass returns `KEEP`, `REVIEW` or `EXCLUDE`. For `REVIEW` only, a second pass receives the full source with the target marked and returns `KEEP` or `EXCLUDE`. The second pass requires affirmative contextual support for exclusion. On the 100-document pilot the local gate selected 322 of 2,611 sentences. All received `KEEP`, so the pilot measured restoration of previous holds and contained no confirmed positive case. Revisit the rule if a disclosure reaches review or publication. [Intake prompts and gate](../scripts/yomi_privacy_intake.py)
+The model returns `EXCLUDE` when the source identifies a private person and the marked sentence discloses that person's arrest, conviction, criminal record, or juvenile detention. A recognizable incident alone leaves the verdict at `KEEP`. One `EXCLUDE` removes that sentence. Two or more remove all selected sentences from the document, including when the verdicts came from separate API batches. The keyword gate found 100 matches across the 4,791 source documents behind the 100,000-sentence sample. The stricter identity prompt retained 43 of 61 previous exclusions in a limited recheck. [Intake prompt and gate](../scripts/yomi_privacy_intake.py)
 
 ```sh
 umask 077
