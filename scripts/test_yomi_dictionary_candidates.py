@@ -1,9 +1,46 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from yomi_dictionary_candidates import candidate_groups, sudachi_pos
+from yomi_dictionary_candidates import candidate_groups, completed_reading_groups, sudachi_pos
 
 
 class DictionaryCandidateTests(unittest.TestCase):
+    def test_post_review_pass_uses_current_readings_from_completed_documents(self):
+        def sentence(number, surface, reading, alternate, status="draft"):
+            return dict(number=number, text=surface, status=status, units=[
+                dict(start=0, end=len(surface), surface=surface, reading=reading, target=True,
+                     choices=[dict(reading=reading), dict(reading=alternate)])])
+
+        documents = [
+            dict(number=1, revision="approved", state="completed", sentences=[
+                sentence(1, "手続き", "テツヅキ", "テツズキ"),
+                sentence(2, "社名", "ヤシロナ", "シャメイ"),
+                sentence(3, "地名", "チメ", "チメイ", "skip_human"),
+            ]),
+            dict(number=2, revision="draft", state="bulk", sentences=[
+                sentence(4, "手続き", "テツズキ", "テツヅキ"),
+            ]),
+            dict(number=3, revision="skipped", state="completed", skipped=True, sentences=[
+                sentence(5, "地名", "チメ", "チメイ"),
+            ]),
+        ]
+        known = {"手続き": ("テツヅキ",), "社名": ("シャメイ",), "地名": ("チメイ",)}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "documents").mkdir()
+            index = [{key: doc[key] for key in ("number", "revision", "state")} for doc in documents]
+            (root / "index.json").write_text(json.dumps({"documents": index}))
+            for doc in documents:
+                (root / "documents" / f'{doc["number"]}.json').write_text(json.dumps(doc))
+            groups, rows = completed_reading_groups(root, known.get)
+
+        self.assertEqual(list(rows), [1, 2])
+        self.assertEqual(groups, {
+            ("社名", "ヤシロナ"): [dict(number=2, span=(0, 2), document=1, revision="approved")],
+        })
+
     def test_final_boundary_and_resolved_reading_are_evidence(self):
         def unit(start, end, surface, reading, review=()):
             return dict(span=[start, end], surface=surface, reading=reading, method="api", review=review)

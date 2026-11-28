@@ -361,6 +361,13 @@ The sentence input contains `rows` with unique numeric `number` values, a privac
 
 The dictionary receipt includes final units created by cleared boundary edits and units whose readings changed during review. Units with a reading flag are deferred. It groups evidence by exact spelling and reading, records the sentence and document occurrences, and sends up to three marked examples per candidate. An exact Sudachi spelling and reading match clears the candidate locally before classification. The report records proposals for inspection. Corrections also stay on their original sentences.
 
+Run a separate pass after human review to find accepted readings absent from the dictionary entries for the same spelling. This pass uses the current reading on each completed sentence. Draft and alternate readings are excluded.
+
+```sh
+umask 077
+python scripts/yomi_dictionary_candidates.py pages completed-reading-candidates.json
+```
+
 The candidate prompt can return `普通名詞`, `固有名詞`, `サ変名詞`, `形容動詞`, `五段動詞`, `一段動詞`, `形容詞`, `副詞`, `間投詞`, or `null` when no entry is warranted. Classify by the word’s use in the sentence. For adverbs and interjections, propose established forms, including kana-only entries when their boundaries matter. Leave one-off stretched cries and expressive spellings to sentence-level handling.
 
 The receipt maps classification labels to provisional Sudachi POS. It maps `副詞` to `副詞,*,*,*,*,*` and `間投詞` to `感動詞,一般,*,*,*,*`. At registration, refine interjections to `感動詞,フィラー,*,*,*,*` when supported by the usage and verify any inferred conjugation or generic proper-noun tag. The receipt checks the mapped POS, lemma and reading for existing entries.

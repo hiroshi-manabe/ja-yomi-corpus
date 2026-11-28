@@ -1,9 +1,12 @@
 """Propose dictionary candidates from accepted annotation corrections."""
+import argparse
 from functools import cache
 import json
+from pathlib import Path
 
 from sudachipy import SplitMode
 
+from bccwj_ruby import dictionary_readings
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
@@ -115,8 +118,43 @@ def classify(batch, api_cache):
 
 def run(drafts, reviewed, correction, documents):
     groups = candidate_groups(drafts, reviewed, correction, documents)
-    rows = indexed(reviewed)
-    lookup = cache(annotation_dictionary().lookup)
+    return classify_groups(groups, indexed(reviewed), cache(annotation_dictionary().lookup))
+
+
+def completed_reading_groups(bundle, known_readings):
+    index = json.loads((bundle / "index.json").read_bytes())
+    groups, rows = {}, {}
+    for entry in index["documents"]:
+        if entry["state"] != "completed":
+            continue
+        number = entry["number"]
+        document = json.loads((bundle / "documents" / f"{number}.json").read_bytes())
+        if (document["number"], document["revision"], document["state"]) != (number, entry["revision"], "completed"):
+            raise ValueError(f"Review bundle disagrees with its index for document {number}")
+        if document.get("skipped"):
+            continue
+        for row in document["sentences"]:
+            if row["status"] != "draft":
+                continue
+            sentence = row["number"]
+            if sentence in rows:
+                raise ValueError(f"Duplicate completed sentence {sentence}")
+            rows[sentence] = row
+            for unit in row["units"]:
+                surface, reading = unit["surface"], unit["reading"]
+                if (not unit["target"] or not reading or not READING_KANA.fullmatch(reading)
+                        or not any(char.isalpha() for char in surface)
+                        or not (known := known_readings(surface)) or reading in known):
+                    continue
+                start, end = unit["start"], unit["end"]
+                if not 0 <= start < end <= len(row["text"]) or row["text"][start:end] != surface:
+                    raise ValueError(f"Candidate source differs for sentence {sentence}")
+                groups.setdefault((surface, reading), []).append(
+                    dict(number=sentence, span=(start, end), document=number, revision=entry["revision"]))
+    return groups, rows
+
+
+def classify_groups(groups, rows, lookup):
     candidates, payload = {}, {}
     for number, ((surface, reading), occurrences) in enumerate(groups.items(), 1):
         key = str(number)
@@ -156,3 +194,25 @@ def run(drafts, reviewed, correction, documents):
                                        "proposed" if pos else "pos_review")
 
     return dict(model=SOL, instruction=PROMPT, candidates=candidates, calls=calls)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Propose new readings from completed human reviews in a Pages bundle.")
+    parser.add_argument("bundle", type=Path, help="Review bundle after issue submissions have been applied")
+    parser.add_argument("output", type=Path, help="New local candidate receipt")
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error("Output already exists")
+    dictionary = annotation_dictionary()
+    known_readings = cache(lambda surface: dictionary_readings(surface, dictionary))
+    groups, rows = completed_reading_groups(args.bundle, known_readings)
+    result = classify_groups(groups, rows, cache(dictionary.lookup))
+    result.update(source="completed_review", completed_sentences=len(rows))
+    with args.output.open("x", encoding="utf-8") as stream:
+        json.dump(result, stream, ensure_ascii=False, indent=2)
+        stream.write("\n")
+    print(f"Checked {len(rows)} completed sentences and found {len(groups)} candidate readings.")
+
+
+if __name__ == "__main__":
+    main()
