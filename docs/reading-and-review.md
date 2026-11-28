@@ -8,8 +8,9 @@ The [corpus reader and review app design](corpus-review-app.md) specifies the ge
 2. **Deterministic postprocessing** applies the inflection, numeric, punctuation and kaomoji rules to the source spans.
 3. **API boundary correction** reviews those spans in context and returns joins or splits over the original text.
 4. **API reading assignment** supplies katakana readings on the corrected spans. Reading and ruby spans must fit inside their assigned unit.
-5. **API final review** checks boundaries, readings, and their attachment to the original text together. Surface any uncertain or inconsistent spans for review.
-6. **Sampled human review** checks a subset of the results, including cases flagged by the API and a sample of automatically accepted units to estimate missed errors.
+5. **Rendaku and targeted reading review** apply accepted rendaku decisions, then use Sol to resolve flagged readings in context or to look up specific evidence on the web.
+6. **API final review** checks boundaries, readings, and their attachment to the original text together. Surface any uncertain or inconsistent spans for review.
+7. **Sampled human review** checks a subset of the results, including cases flagged by the API and a sample of automatically accepted units to estimate missed errors.
 
 Retain the initial and revised spans, decisions and model versions so errors can be traced to the stage where they entered. The local preparation command implements the first two stages. The API and human stages describe the intended workflow.
 
@@ -391,6 +392,20 @@ python scripts/yomi_rendaku_review.py readings.json rendaku-review.json
 On the 95-sentence reading pilot, Sol classified nine of 59 candidate pairs as compounds. Astra agreed with the draft on seven and supplied ジョウチュウ for both occurrences of `栗｜焼酎`. Both changes are accepted at the rendaku stage. In a targeted control with `メンテナンス｜不足 → フソク` as the draft, Sol confirmed the compound and Astra proposed ブソク. The sentence-initial `不足` control did not form a pair.
 
 Persist Sol's compound verdict and Astra's full reading proposal, including its uncertainty flags. Record a separate voicing decision for each Astra proposal. An unchanged reading and a change limited to the initial kana's voicing are recorded as distinct outcomes. If the proposal has no review flags, store it as `accepted_reading` for this stage. Final proofreading can revisit it. A valid reading that differs beyond initial voicing sets `escalation_pending` for a later stage. A response without a usable reading is `unresolved`. The saved draft remains available alongside these decisions.
+
+### Targeted reading review and web lookup
+
+Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.
+
+```sh
+umask 077
+python scripts/yomi_reading_review.py readings.json rendaku-review.json source-documents.json reviewed-readings.json \
+  --html reviewed-readings.html
+```
+
+The source manifest contains a `documents` array. Each document has a `sentences` array of `{"number": ..., "start": ..., "end": ...}` entries, using the draft sentence IDs and Unicode code-point offsets. Provide the original full `text` and optional `url` for documents cleared for lookup. A document can carry sentence offsets alone for contextual review. If the full text is unavailable or the document has a privacy hold, a lookup request stays in review.
+
+The output preserves the original reading response and saves the triage reason, Japanese search findings, citations, and actual search actions. Page opens are counted separately from search queries. A provisional search reading ending in `?` stays in review. Before updating a draft, the stage checks visible kana and rebuilds ruby for the affected sentences.
 
 ### Readings eligible to skip lookup
 

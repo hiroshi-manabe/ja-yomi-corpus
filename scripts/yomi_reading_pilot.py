@@ -140,8 +140,9 @@ def assign_batch(batch, cache):
     return dict(numbers=list(views), cached=cached, usage=usage)
 
 
-def project_drafts(rows):
-    surfaces = {u["surface"] for r in rows for u in r.get("units", ()) if "number" in u and u["reading"]}
+def project_drafts(rows, *, evidence_rows=None):
+    source = rows if evidence_rows is None else evidence_rows
+    surfaces = {u["surface"] for r in source for u in r.get("units", ()) if "number" in u and u["reading"]}
     evidence = collect_dictionary_evidence(surfaces, annotation_dictionary())
     ruby_dictionary = load_ruby_dictionary()
     for row in rows:

@@ -1,0 +1,72 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from yomi_reading_review import parse_search, run
+
+
+def draft(number, surface, reading):
+    return dict(number=number, text=surface, status="draft",
+                units=[dict(surface=surface, span=[0, len(surface)], number="1",
+                            reading=reading, api_reading=reading+"?", review=["uncertain_reading"])])
+
+
+class ReadingReviewTest(unittest.TestCase):
+    @patch("yomi_reading_review.APIQueryCache")
+    @patch("yomi_reading_review.search")
+    @patch("yomi_reading_review.triage_batch")
+    def test_search_receives_the_full_document_only_for_a_search_verdict(self, triage, search, _):
+        readings = {"rows": [draft(1, "飯", "メシ"), draft(2, "勝", "マサル"), draft(3, "行き", "イキ")]}
+        documents = {"documents": [{"text": "飯\n未選定\n勝\n行き", "url": "https://example.test",
+                                    "sentences": [{"number": 1, "start": 0, "end": 1},
+                                                  {"number": 2, "start": 6, "end": 7},
+                                                  {"number": 3, "start": 8, "end": 10}]}]}
+        triage.return_value = ({
+            "1.1": dict(decision="DECIDE", reading="メシ", reason="Context", search=None),
+            "2.1": dict(decision="SEARCH", reading=None, reason="Name", search="Find ruby for the character"),
+            "3.1": dict(decision="REVIEW", reading=None, reason="Insufficient context", search=None),
+        }, {})
+        search.return_value = {"reading": "マサル?", "findings_ja": "読みを確認できなかった。"}
+        result = run(readings, {"pairs": []}, documents)
+        batch = triage.call_args.args[0]
+        self.assertEqual(batch["2.1"]["preceding"], ["飯"])
+        self.assertEqual(batch["2.1"]["following"], ["行き"])
+        self.assertEqual(batch["2.1"]["sentence"], "⟦勝⟧")
+        search.assert_called_once()
+        payload = search.call_args.args[0]
+        self.assertEqual(payload["document"], "飯\n未選定\n⟦勝⟧\n行き")
+        self.assertEqual(payload["search_lead"], "Find ruby for the character")
+        self.assertEqual(result["reading_review"]["counts"], {"resolved": 1, "review": 2})
+        self.assertEqual(result["rows"][0]["units"][0]["api_reading"], "メシ?")
+        self.assertEqual(result["rows"][0]["units"][0]["review"], [])
+        self.assertEqual(result["rows"][1]["units"][0]["review"], ["uncertain_reading"])
+        self.assertEqual(readings["rows"][0]["units"][0]["review"], ["uncertain_reading"])
+
+    def test_search_count_comes_from_trace_and_uncited_answer_stays_provisional(self):
+        message = {"type": "output_text", "text": json.dumps(
+            dict(reading="マサル", search_count=2, findings_ja="原作を調べた。")), "annotations": []}
+        response = {"status": "completed", "model": "gpt-6.2-sol", "usage": {}, "output": [
+            {"type": "web_search_call", "status": "completed", "action": {"type": "search"}},
+            {"type": "web_search_call", "status": "completed", "action": {"type": "open_page"}},
+            {"type": "message", "content": [message]},
+        ]}
+        parsed = parse_search(response)
+        self.assertEqual((parsed["search_count"], parsed["reported_search_count"]), (1, 2))
+        self.assertEqual(parsed["reading"], "マサル?")
+        message["annotations"].append({"type": "url_citation", "url": "https://example.test/source"})
+        self.assertEqual(parse_search(response)["reading"], "マサル")
+
+    @patch("yomi_reading_review.APIQueryCache")
+    @patch("yomi_reading_review.search")
+    @patch("yomi_reading_review.triage_batch")
+    def test_held_source_is_omitted_from_review_context(self, triage, search, _):
+        readings = {"rows": [draft(1, "勝", "マサル"), {"number": 2, "status": "privacy_review"}]}
+        documents = {"documents": [{"text": "勝\n非公開", "url": "https://example.test",
+                                    "sentences": [{"number": 1, "start": 0, "end": 1},
+                                                  {"number": 2, "start": 2, "end": 5}]}]}
+        triage.return_value = ({"1.1": dict(decision="SEARCH", reading=None, reason="Name", search="Find ruby")}, {})
+        result = run(readings, {"pairs": []}, documents)
+        case = triage.call_args.args[0]["1.1"]
+        self.assertEqual((case["source_url"], case["following"]), (None, []))
+        search.assert_not_called()
+        self.assertEqual(result["reading_review"]["decisions"]["1.1"]["search_error"], "source_document_unavailable")

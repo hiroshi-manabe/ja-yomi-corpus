@@ -13,6 +13,7 @@ import zlib
 CACHE_DIR = Path(__file__).resolve().parents[1] / "local-data/cache"
 CACHE_PATH = CACHE_DIR / "api-queries.sqlite3"
 CHAT_ENDPOINT = "https://api.openai.com/v1/chat/completions"
+RESPONSES_ENDPOINT = "https://api.openai.com/v1/responses"
 MAX_BYTES = 64 * 1024 * 1024
 
 
@@ -77,11 +78,19 @@ class APIQueryCache:
 
 
 def chat_query(cache, body, parse, *, timeout=90, cacheable=None):
+    return _api_query(cache, CHAT_ENDPOINT, body, parse, timeout=timeout, cacheable=cacheable)
+
+
+def responses_query(cache, body, parse, *, timeout=90, cacheable=None):
+    return _api_query(cache, RESPONSES_ENDPOINT, body, parse, timeout=timeout, cacheable=cacheable)
+
+
+def _api_query(cache, endpoint, body, parse, *, timeout, cacheable):
     def fetch():
         key = os.environ.get("OPENAI_API_KEY") or (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
-        req = Request(CHAT_ENDPOINT, data=json_bytes(body),
+        req = Request(endpoint, data=json_bytes(body),
                       headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
         with urlopen(req, timeout=timeout) as response:
             return json.load(response)
 
-    return cache.query(CHAT_ENDPOINT, body, fetch, parse, cacheable=cacheable)
+    return cache.query(endpoint, body, fetch, parse, cacheable=cacheable)
