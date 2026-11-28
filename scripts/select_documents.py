@@ -11,6 +11,25 @@ from pathlib import Path
 import sys
 
 
+DOCUMENT_WINDOW_SIZE = 20
+DOCUMENT_WINDOW_SEED = 20261126
+
+
+def sample_document_windows(sentences):
+    """Choose one fixed-seed window from each document's ordered eligible sentences."""
+    by_document = defaultdict(list)
+    for sentence in sentences:
+        by_document[sentence["id"]].append(sentence)
+    selected = []
+    for identifier, rows in by_document.items():
+        rows.sort(key=lambda row: (row["start"], row["end"]))
+        last_start = max(0, len(rows) - DOCUMENT_WINDOW_SIZE)
+        key = hashlib.sha256(f"ja-yomi-document-window:{DOCUMENT_WINDOW_SEED}:{identifier}".encode()).digest()
+        start = int.from_bytes(key, "big") % (last_start + 1)
+        selected.extend(rows[start:start + DOCUMENT_WINDOW_SIZE])
+    return selected
+
+
 def checked_documents(documents):
     from source_snapshot import POPULATION
     rows, ids, used = [], set(), set()
@@ -195,7 +214,8 @@ def screen_documents(rows, *, word_salad=None, publisher_blocklist=None, spam_fa
 
 
 def select_documents(documents, models, *, campaign_references=None, word_salad=None, publisher_blocklist=None,
-                     spam_families=None, locality_templates=None, unrouted_review=None, document_review=None, spam_workers=1):
+                     spam_families=None, locality_templates=None, unrouted_review=None, document_review=None,
+                     spam_workers=1, document_window=False):
     """Return kept {id,start,end,text} occurrences and aggregate selection-stage counts."""
     import assemble_selection as assemble
     from passage_methods import source_fragments
@@ -274,6 +294,10 @@ def select_documents(documents, models, *, campaign_references=None, word_salad=
     counts["japanese_repeat_document"] = len(selected) - len(retained)
     selected = [sentence for sentence in retained if sentence["id"] not in below_minimum]
     counts["document_minimum"] = len(retained) - len(selected)
+    if document_window:
+        windowed = sample_document_windows(selected)
+        counts["document_window"] = len(selected) - len(windowed)
+        selected = windowed
     omitted = {k: v for k, v in counts.items() if k != "fragments"}
     if sum(omitted.values()) + len(selected) != counts["fragments"]:
         raise ValueError("Stage counts do not reconcile to the original source fragments")
@@ -304,6 +328,8 @@ def select_documents(documents, models, *, campaign_references=None, word_salad=
         summary["unrouted_spam"] = {**unrouted_review.receipt(), "pages": len(evidence["unrouted_pages"])}
     if document_review is not None:
         summary["spam_document"] = {**document_review.receipt(), "pages": len(evidence["document_flags"])}
+    if document_window:
+        summary["document_window"] = {"seed": DOCUMENT_WINDOW_SEED, "maximum": DOCUMENT_WINDOW_SIZE}
     return selected, summary
 
 
@@ -322,6 +348,8 @@ def main():
     parser.add_argument("--spam-locality-archive", type=Path,
                         help="Check locality pages against a local archive of captured sibling URLs")
     parser.add_argument("--spam-workers", type=int, default=1, help="Processes for local spam models")
+    parser.add_argument("--document-window", action="store_true",
+                        help="Draw one fixed-seed window of up to 20 eligible sentences per document")
     args = parser.parse_args()
     if args.spam_workers < 1:
         parser.error("--spam-workers must be positive")
@@ -366,7 +394,7 @@ def main():
             kept, summary = select_documents(
                 docs, args.models, word_salad=word_salad, spam_families=spam_families,
                 locality_templates=locality_templates, unrouted_review=unrouted_review,
-                document_review=document_review, spam_workers=args.spam_workers)
+                document_review=document_review, spam_workers=args.spam_workers, document_window=args.document_window)
     except (ValueError, FileNotFoundError) as exc:
         parser.exit(1, f"{exc}\n")
     for item in kept:

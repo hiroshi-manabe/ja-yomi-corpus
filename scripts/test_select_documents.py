@@ -49,6 +49,34 @@ class LocalSelectionTest(unittest.TestCase):
         self.assertEqual(selected, [])
         self.assertEqual(counts["selected"], 0)
 
+    def test_document_window_samples_eligible_order_and_reconciles_counts(self):
+        from passage_methods import source_fragments
+
+        places = "旭川 札幌 函館 青森 盛岡 仙台 秋田 山形 福島 水戸 宇都宮 前橋 浦和 千葉 新宿 横浜 新潟 富山 金沢 福井 甲府 長野 岐阜 静岡 名古屋 津 大津 京都 大阪 神戸".split()
+        lines = [f"{place}で講習会を開催しました。" for place in places]
+        docs = [{"id": "long", "text": "\n".join(lines)},
+                {"id": "short", "text": "明日は図書館に行く予定です。"}]
+
+        def passing_candidates(record, row, *, counts):
+            for fragment in source_fragments(record["text"]):
+                counts["fragments"] += 1
+                yield SimpleNamespace(row=row, start=fragment.start, end=fragment.end, digest=fragment.text)
+
+        selector = SimpleNamespace(candidates=passing_candidates)
+        with patch("quality_policy.load_quality_selector", return_value=selector):
+            full, _ = select.select_documents(docs, ".")
+            chosen, counts = select.select_documents(docs, ".", document_window=True)
+            reordered, _ = select.select_documents(list(reversed(docs)), ".", document_window=True)
+        self.assertEqual(len(full), 31)
+        self.assertEqual(len(chosen), 21)
+        self.assertEqual(counts["omitted_by_stage"]["document_window"], 10)
+        self.assertEqual(counts["fragments"], sum(counts["omitted_by_stage"].values()) + len(chosen))
+        long = [row for row in chosen if row["id"] == "long"]
+        start = full.index(long[0])
+        self.assertEqual(long, full[start:start + 20])
+        self.assertEqual(sorted(chosen, key=lambda row: (row["id"], row["start"])),
+                         sorted(reordered, key=lambda row: (row["id"], row["start"])))
+
     def test_corpus_source_scopes_are_excluded_before_spam_screening(self):
         docs = [{"id": str(i), "url": url, "text": "本文です。"} for i, url in enumerate((
             "https://www.placehub.co./places/1", "http://PLACEHUB.CO/lists/2?ref=3",

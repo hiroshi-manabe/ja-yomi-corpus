@@ -30,10 +30,12 @@ export PYTHONPATH="$state/runtime/spam-native:$spam_runtime/classifier-deps${PYT
   --spam-family-config "$spam_config/family-additional.json" \
   --spam-unrouted-config "$spam_config/fallback-config.json" \
   --spam-document-config "$spam_config/document-config.json" --spam-workers 6 \
-  --summary counts.json > selected.jsonl
+  --document-window --summary counts.json > selected.jsonl
 ```
 
 The model configs, classifier dependencies, review and archive are project-local inputs. See [throughput setup](#local-spam-screening-throughput) to build the optional hashing accelerator or adjust the worker count. The [100,000-sentence collector](../scripts/sample_retained_100k.py) is a separate tool for sentence-quality sampling over a larger fixed frame.
+
+For an annotation batch, `--document-window` draws up to 20 consecutive entries from each document's quality-passing sentences in source order. Source passages that failed quality checks can lie between those selected sentences. When more than 20 are eligible, a hash of the fixed seed and document ID chooses the start independently of the order in which other documents are processed. The uncapped output remains available for quality and coverage diagnostics.
 
 In a local replay of 677 documents, including previously reviewed spam examples, the slow models rejected 16 additional pages. Three of those pages had sentences that would otherwise have reached annotation. The 23 omitted sentences came from a comment thread, a monthly blog archive, and a short personal blog post. The last two contained natural prose. A model-based exclusion is a corpus-selection decision. Confirming spam still requires checking the page.
 
@@ -60,7 +62,8 @@ Each line of input has a unique string `id` and a string `text`. Supply `url` wh
 | `reviewed_omissions` | Checks previously adjudicated malformed occurrences by their signed FineWeb2 identity and surface. |
 | `identical_surface_cap` | Limits each exact sentence to three contexts across this batch, preferring different documents. The production limit competes across its full inventory. |
 | `japanese_repeat_document` | Omits all selected sentences from a document if two share the same Japanese-only text after normalization. |
-| `document_minimum` | Omits documents with fewer than five remaining sentences. Documents meeting the minimum contribute all remaining sentences. |
+| `document_minimum` | Omits documents with fewer than five remaining sentences. |
+| `document_window` | For annotation batches, omits the eligible sentences outside the document's selected window. |
 
 Counts identify the first stage that omitted each occurrence. Reports contain only aggregate stage counts and the surviving occurrences. A physically complete sentence can be lost when its context is too short. For instance, a stand-alone title or a one-sentence input supplies little evidence about its neighbors. This stage selects source sentences for later reading annotation.
 
