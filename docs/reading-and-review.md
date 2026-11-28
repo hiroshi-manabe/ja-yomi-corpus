@@ -344,6 +344,10 @@ The annotation dictionary also tunes the word costs of existing B entries for `�
 
 At corpus scale, collect candidate dictionary entries from accepted boundary and reading corrections. Keep each correction on its sentence while collecting evidence. Use recurring corrections across independent documents to identify entries that would generalize to new text. Record the exact spellings, readings, parts of speech, and supporting occurrences. When a correction depends on context, retain it as a sentence-level correction.
 
+The candidate prompt can return `普通名詞`, `固有名詞`, `サ変名詞`, `形容動詞`, `五段動詞`, `一段動詞`, `形容詞`, `副詞`, `間投詞`, or `null` when no entry is warranted. Classify by the word’s use in the sentence. For adverbs and interjections, propose established forms, including kana-only entries when their boundaries matter. Leave one-off stretched cries and expressive spellings to sentence-level handling.
+
+Map those labels to Sudachi POS in the registration code. Use `副詞,*,*,*,*,*` for `副詞` and `感動詞,一般,*,*,*,*` for ordinary `間投詞`. Use `感動詞,フィラー,*,*,*,*` for fillers when supported by the usage. Check the mapped POS together with the spelling and reading for existing entries, and choose the connection IDs and cost from comparable Sudachi entries before replaying the overlay.
+
 Build a candidate Sudachi overlay and ruby dictionary from the same versioned source. Before promoting a batch of entries, replay it against held-out sentences to check that it fixes the intended cases and avoids unrelated joins or reading changes. Record the dictionary version used for each annotation batch so earlier results can be reproduced or reprocessed.
 
 Automatic candidate collection, validation, and registration are future work. The temporary entries for `なんらか／何らか／何等か` and `おしきせ／お仕着せ／御仕着せ` were reverted while this workflow is pending.
