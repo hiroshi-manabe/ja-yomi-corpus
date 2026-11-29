@@ -78,6 +78,23 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([highlights[s] for s in ("M", "t", "m")], [[], [], []])
         self.assertEqual(highlights["V"], ["Reading differs from prepared Sudachi"])
 
+    def test_unskip_records_a_sentence_change_without_changing_its_reading(self):
+        row = dict(number=1, text="A", status="skip_alphabet", restorable=dict(status="draft", units=[
+            dict(start=0, end=1, surface="A", reading="エー", target=True, ruby=[[0, 1, "エー"]],
+                 choices=[], changes=[], review=[]),
+        ]))
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "documents").mkdir()
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r")])))
+            (bundle / "documents/1.json").write_text(json.dumps(dict(number=1, state="bulk", sentences=[row])))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r"},
+                         operations=[dict(op="unskip", doc=1, sentence=1)])
+            _, updated = apply(bundle, issue, {}, {})
+        restored, = updated[1]["sentences"]
+        self.assertEqual(restored, dict(number=1, text="A", status="draft", units=row["restorable"]["units"],
+                                        unskipped=True))
+
     def test_public_bundle_and_issue_importer_keep_only_opaque_markers(self):
         rows = [
             dict(number=1, status="skip_alphabet", text="公開する原文。"),

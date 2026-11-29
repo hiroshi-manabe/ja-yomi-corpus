@@ -154,6 +154,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             if text != source_rows[number]["text"]:
                 raise ValueError(f"Unmatched source for sentence {number}")
             line = dict(number=number, text=text, status=row["status"])
+            if row.get("unskipped"):
+                line["unskipped"] = True
             lines.append(line)
             original_draft = None
             if row["status"].startswith("skip_") and (restore := row.get("restorable")):

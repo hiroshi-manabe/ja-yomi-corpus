@@ -350,6 +350,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 row.setdefault("status_before_skip", row["status"])
                 row["status"] = "skip_human"
             else:
+                if row["status"].startswith("skip_"):
+                    row["unskipped"] = True
                 if row.get("status_before_skip"):
                     row["status"] = row.pop("status_before_skip")
                 elif restore := row.get("restorable"):
