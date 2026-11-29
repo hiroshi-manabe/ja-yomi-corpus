@@ -112,9 +112,9 @@ Generate a fresh bundle from the final reviewed readings, draft readings, cleare
 
 Line badges show entries used from the reviewed Sudachi dictionary (`辞書登録済み`) and new additions proposed by the dictionary-candidate stage (`登録候補`). Add the candidate receipt when building the bundle to include proposals.
 
-When an unchanged Sudachi B unit receives a different reading absent from the dictionary for that spelling, offer a split if two dictionary-backed readings concatenate to it and Sudachi A supports the boundary or the dictionary lists the right part as a suffix with that reading. Rank Sudachi A boundaries first. The inline toggle starts at `[=]` to retain the original unit. Switching it to `[/]` previews separate ruby and submits the split for that occurrence only.
+When an unchanged Sudachi B unit receives a different reading absent from the dictionary for that spelling, offer a split if two dictionary-backed readings concatenate to it and Sudachi A supports the boundary or the dictionary lists the right part as a suffix with that reading. Rank Sudachi A boundaries first. The inline toggle starts at `=` to retain the original unit. Switching it to `/` previews separate ruby and submits the split for that occurrence only.
 
-Lines with a join toggle carry ruby on the tentative split. Choosing `[=]` previews one joined unit with both saved readings. Importing the issue retains the split for `[/]` or concatenates the saved readings and ruby ranges for `[=]`. Older review bundles without saved readings still run reading assignment on import.
+Lines with a join toggle carry ruby on the tentative split. Choosing `=` previews one joined unit with both saved readings and keeps the marker between the original parts. Importing the issue retains the split for `/` or concatenates the saved readings and ruby ranges for `=`. Older review bundles without saved readings still run reading assignment on import.
 
 Once a tentative line has saved readings, show ordinary ruby with short, muted boundary ticks. During review, keep the note, the subtle underline on the flagged span, and any split or join control. Completed documents retain the boundary ticks on any tentative line and use the ordinary reading display.
 
