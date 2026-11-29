@@ -222,7 +222,11 @@ function renderDictionaryFindings(findings) {
   const box = element("div", undefined, "dictionary-history-findings");
   const changes = element("dl");
   for (const finding of findings ?? []) {
-    const tokens = units => units.map(([surface, reading]) => reading ? surface + "（" + reading + "）" : surface).join("｜");
+    const tokens = units => units.map(unit => {
+      if (typeof unit === "string") return unit;
+      const [surface, reading] = unit;
+      return reading ? surface + "（" + reading + "）" : surface;
+    }).join("｜");
     changes.append(element("dt", "文書 " + displayNumber(finding.document) + " · 文 " + finding.sentence),
       element("dd", "登録前　" + tokens(finding.before)),
       element("dd", "登録後　" + tokens(finding.after)),

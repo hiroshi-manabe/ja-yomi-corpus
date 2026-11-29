@@ -16,10 +16,15 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 
 class DictionaryRegistrationTest(unittest.TestCase):
     def test_unchanged_sudachi_analysis_does_not_request_a_review(self):
-        tokenizer = annotation_dictionary().create()
+        before, after = Mock(), Mock()
+        tokens = [("本", "ホン"), ("または", "マタハ"), ("冊子を選ぶ。", "サッシヲエラブ。")]
+        for tokenizer, middle_reading in ((before, "マタハ"), (after, "マタワ")):
+            tokenizer.tokenize.return_value = [Mock(**{"surface.return_value": surface, "reading_form.return_value":
+                                                      middle_reading if surface == "または" else reading})
+                                               for surface, reading in tokens]
         review = Mock()
         corpus = [dict(document=1, sentence=1, text="本または冊子を選ぶ。")]
-        self.assertEqual(compare_group(corpus, [{"surface": "または"}], [], tokenizer, tokenizer, review), [])
+        self.assertEqual(compare_group(corpus, [{"surface": "または"}], [], before, after, review), [])
         review.assert_not_called()
 
     def test_rejected_registration_keeps_comparison_and_can_be_explicitly_enabled(self):
@@ -68,7 +73,7 @@ class DictionaryRegistrationTest(unittest.TestCase):
             self.assertTrue(entry["disabled"])
             finding, = entry["events"][0]["findings"]
             self.assertEqual(finding["reason"], "テスト用の比較理由。")
-            self.assertIn(["または", "マタハ"], finding["after"])
+            self.assertIn("または", finding["after"])
             self.assertFalse(annotation_dictionary(source=lexicon, directory=root / "compiled").lookup(surface))
             destination = root / "next"
             write_bundle(root, destination, index, docs)
