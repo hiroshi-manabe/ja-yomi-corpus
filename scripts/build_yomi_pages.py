@@ -14,6 +14,7 @@ from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import proposal_catalog, proposal_key
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
+from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, has_english_ordinal_suffix
 
@@ -125,6 +126,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     history = Counter((u["surface"], u["reading"]) for u in all_units
                       if u["reading"] and u.get("review_correction"))
     proposals = registration_proposals(dictionary_candidates) if dictionary_candidates is not None else {}
+    search_evidence = web_evidence_index(reviewed)
 
     @cache
     def projection(surface, reading):
@@ -207,6 +209,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 line["units"].append(dict(start=start, end=end, surface=surface, reading=reading,
                                           target=target, ruby=ruby, choices=reading_choices,
                                           changes=changes, review=unit.get("review", [])))
+                if target and not unit.get("review") and (note := search_evidence.get((number, (start, end), surface, reading))):
+                    line["units"][-1]["web_evidence"] = note
         if not lines:
             continue
         count = sum(line["status"] != "excluded" for line in lines)

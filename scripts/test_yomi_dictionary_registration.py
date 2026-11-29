@@ -22,6 +22,8 @@ class DictionaryRegistrationTest(unittest.TestCase):
             catalog[proposal_key(badge)] = pos
             unit = dict(surface=surface, reading=reading, start=0, end=len(surface), target=True,
                         choices=[dict(reading="ベツヨミ", ruby=[])])
+            if number == 4:
+                unit["web_evidence"] = dict(reading=reading, note_ja="元の読みの根拠", sources=[])
             rows.append(dict(number=number, status="draft", text=surface, units=[unit], dictionary=[badge]))
         disabled = proposal_key(rows[1]["dictionary"][0])
         with TemporaryDirectory() as temporary:
@@ -42,6 +44,7 @@ class DictionaryRegistrationTest(unittest.TestCase):
             self.assertEqual(index["documents"][0]["display_number"], 2)
             self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["kind"], "registered")
             self.assertTrue(all("dictionary" not in row for row in docs[1]["sentences"][1:]))
+            self.assertNotIn("web_evidence", docs[1]["sentences"][3]["units"][0])
             additions = state["submissions"][issue["submission"]]["dictionary_entries"]
             self.assertEqual([(row["surface"], row["reading"]) for row in additions], [allow])
             store_registrations(lexicon, additions, root / "compiled")

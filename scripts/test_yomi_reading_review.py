@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from yomi_reading_review import parse_search, run
+from yomi_reading_review import parse_search, run, web_evidence_index
 
 
 def draft(number, surface, reading):
@@ -12,6 +12,18 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    def test_public_evidence_requires_a_resolved_cited_reading(self):
+        result = dict(reading="マサル", search_count=1,
+                      findings_ja="原作にルビがあります。 ([例](https://example.test/book))",
+                      citations=[dict(url="https://example.test/book", title="原作"),
+                                 dict(url="javascript:alert(1)")])
+        record = dict(number=2, span=[4, 5], surface="勝", reading="マサル", status="resolved", web=result)
+        provisional = dict(record, number=3, status="review", web=dict(result, reading="マサル?"))
+        evidence = web_evidence_index(dict(reading_review=dict(decisions={"2.1": record, "3.1": provisional})))
+        self.assertEqual(evidence, {(2, (4, 5), "勝", "マサル"): dict(
+            reading="マサル", note_ja="原作にルビがあります。",
+            sources=[dict(url="https://example.test/book", title="原作")])})
+
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.search")
     @patch("yomi_reading_review.triage_batch")

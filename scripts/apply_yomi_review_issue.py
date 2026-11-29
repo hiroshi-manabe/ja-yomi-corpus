@@ -22,7 +22,7 @@ from yomi_boundary_pilot import request_body
 from yomi_dictionary_registration import TEMPLATES, proposal_key, registration_rows
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, kana_view
-from yomi_reading_review import marked, search
+from yomi_reading_review import confirmed_search_evidence, marked, search
 from yomi_rendaku_review import ASTRA
 
 ACTIONS = {"reading", "clear", "skip", "exclude", "unskip", "replace_units", "revert",
@@ -63,6 +63,7 @@ def request_reviews(cases):
             answer["note_ja"] = result["findings_ja"]
             if not result["reading"].endswith("?"):
                 answer["reading"] = result["reading"]
+                answer["web_evidence"] = confirmed_search_evidence(result, answer["reading"])
             answer["web_search"] = result["search_count"]
     return answers
 
@@ -235,6 +236,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 choice = next((choice for choice in unit["choices"] if choice["reading"] == op["reading"]), None)
                 if not choice:
                     raise ValueError("Reading is absent from the candidate snapshot")
+                if choice["reading"] != unit["reading"]:
+                    unit.pop("web_evidence", None)
                 unit.update(**choice, changes=["Human review"], review=[])
             else:
                 pending[f'{key}:{unit["start"]}'] = (doc, row, unit, None)
@@ -316,11 +319,19 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if reading and reading != unit["reading"]:
                 bases = project(unit["surface"], reading, Counter())[1]
                 if bases:
+                    unit.pop("web_evidence", None)
                     unit.update(reading=reading, ruby=bases, changes=["Model review"], review=[])
                     unit["choices"] = [dict(reading=reading, ruby=bases),
                                        *(c for c in unit["choices"] if c["reading"] != reading)]
+            note = answer.get("web_evidence")
+            if note and note["reading"] == unit["reading"]:
+                unit["web_evidence"] = note
+                unit["review"] = []
+                explanation = note["note_ja"]
+            else:
+                explanation = answer["note_ja"]
             row.setdefault("detail", []).append(dict(span=[unit["start"], unit["end"]],
-                                                     note_ja=answer["note_ja"],
+                                                     note_ja=explanation,
                                                      web_search=answer.get("web_search", 0)))
             doc["state"] = "detail"
 

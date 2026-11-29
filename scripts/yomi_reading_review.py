@@ -7,6 +7,7 @@ from functools import cache
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 from bccwj_ruby import dictionary_readings
 from yomi_api_cache import APIQueryCache, chat_query, responses_query
@@ -155,6 +156,36 @@ def search(payload, api_cache):
                 tool_choice="required", max_tool_calls=12, max_output_tokens=4096)
     decision, cached = responses_query(api_cache, body, parse_search)
     return {**decision, "cached": cached}
+
+
+def confirmed_search_evidence(result, reading):
+    if not reading or not READING_KANA.fullmatch(reading) or result.get("reading") != reading or not result.get("search_count"):
+        return None
+    sources = {}
+    for citation in result.get("citations", ()):
+        url = citation.get("url", "")
+        try:
+            address = urlsplit(url)
+            if address.scheme not in {"https", "http"} or not address.hostname or address.username is not None:
+                continue
+        except ValueError:
+            continue
+        sources.setdefault(url, dict(url=url, title=citation.get("title") or address.hostname))
+    note = result.get("findings_ja", "").strip()
+    # Source links are exported separately from the annotation text.
+    note = re.sub(r"\s*\(\s*\[[^\]]*\]\(https?://[^\s)]+\)\s*\)\s*$", "", note)
+    return dict(reading=reading, note_ja=note, sources=list(sources.values())) if note and sources else None
+
+
+def web_evidence_index(reviewed):
+    evidence = {}
+    for record in reviewed.get("reading_review", {}).get("decisions", {}).values():
+        if record["status"] != "resolved" or "web" not in record:
+            continue
+        if note := confirmed_search_evidence(record["web"], record["reading"]):
+            key = record["number"], tuple(record["span"]), record["surface"], record["reading"]
+            evidence[key] = note
+    return evidence
 
 
 def finalize_numeric_units(row):
