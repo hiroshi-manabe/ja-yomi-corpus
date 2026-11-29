@@ -74,6 +74,18 @@ def alphabet_spans(text):
         yield start, end, text[start:end]
 
 
+def has_long_latin_run(text):
+    run = 0
+    for char in text:
+        if char.isalpha() and "LATIN" in unicodedata.name(char, ""):
+            run += 1
+            if run == 3:
+                return True
+        elif not unicodedata.category(char).startswith("M"):
+            run = 0
+    return False
+
+
 def alphabet_targets(text):
     ordinal_suffixes = {(end, end + 2) for start, end in (match.span() for match in ARABIC_NUMERAL.finditer(text))
                         if has_english_ordinal_suffix(text, start, end)}
@@ -95,7 +107,7 @@ def alphabet_targets(text):
             if (symbol in BARE_UNITS or i in compounds or QUANTITY_BEFORE.search(before)
                     or UNIT_CUE_BEFORE.search(before) or UNIT_CUE_AFTER.match(after)):
                 continue
-        needs_judgment = len(symbol) != 1 or not alphabet_letter(symbol)
+        needs_judgment = has_long_latin_run(symbol)
         if groups and text[groups[-1][1]:start].isspace():
             old_start, _, old_judgment = groups[-1]
             groups[-1] = (old_start, end, old_judgment or needs_judgment)

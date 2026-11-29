@@ -1,18 +1,22 @@
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_alphabet_intake import alphabet_targets, screen
+from yomi_alphabet_intake import alphabet_targets, open_decisions, screen
 
 
 class AlphabetIntakeTest(unittest.TestCase):
-    def test_exempt_units_and_single_letters(self):
+    def test_exempt_units_and_short_runs(self):
         for text in (
             "Aさんとn個を数えた。", "Ａさんにα版を見せる。", "80ｍと160km。", "流量は20 μL/minです。",
             "厚さは10µm。密度はkg/m³で表す。", "単位はHz。", "圧力は1 mmHg。",
             "長さは3 Ymと160km。", "容量は8 GiB。", "測定は3 qPaと4 QPa。",
             "２ｎｄアルバムと21stシーズンを確認した。", "E-3とＴ３を比較した。",
+            "Ｎo.145Nのテープです。", "XDとAFを比較した。", "A1 BC、AB-1、I.B.M.と書いた。",
+            "B to Bのデモ。", "Wi-Fi機器を買った。", "11ndという表記を使った。",
+            "ギリシャ文字はαβγです。", "表記例はαbCです。",
         ):
             with self.subTest(text=text):
                 self.assertEqual(alphabet_targets(text), [])
@@ -20,15 +24,12 @@ class AlphabetIntakeTest(unittest.TestCase):
     def test_mixed_sentences_keep_unfamiliar_expressions_in_scope(self):
         for text, expected in (
             ("身長170cmのSt’Peter。", ["St’Peter"]),
-            ("Aさんが20cmのWi-Fi機器を買った。", ["Wi-Fi"]),
-            ("B to Bのデモ。", ["B to B"]),
             ("パスワードの例はk7NqVです。", ["k7NqV"]),
-            ("AB-1という名前です。", ["AB-1"]),
             ("E-3と RareBrand を比較した。", ["RareBrand"]),
             ("T3.pngを開いた。", ["T3.png"]),
             ("21stGenという名前です。", ["stGen"]),
-            ("11ndという表記を使っている。", ["nd"]),
-            ("I.B.M.と書いてある。", ["I.B.M"]),
+            ("Ｎo.145NとＡＢＣ123を比べた。", ["ＡＢＣ123"]),
+            ("製品名はÉtéです。", ["Été"]),
             ("看板に「Stand in line」とある。", ["Stand in line"]),
         ):
             with self.subTest(text=text):
@@ -66,9 +67,20 @@ class AlphabetIntakeTest(unittest.TestCase):
     def test_contiguous_phrase_has_its_own_decision(self, request_judgments):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "intake.sqlite3"
-            request_judgments.return_value = [("INTEGRATED", "Business abbreviation.")], {}
-            screen(["B to Bの取引。"], cache_path=path, query_cache=object())
             request_judgments.return_value = [("NOT_INTEGRATED", "An English title.")], {}
             result = screen(["『To Be or Not to Be』を読んだ。"], cache_path=path, query_cache=object())
             self.assertEqual(result["asked"], 1)
             self.assertTrue(result["rows"][0]["skip"])
+            self.assertEqual(result["rows"][0]["targets"], ["To Be or Not to Be"])
+
+    @patch("yomi_alphabet_intake.request_judgments")
+    def test_short_runs_bypass_an_existing_negative_cache_entry(self, request_judgments):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "intake.sqlite3"
+            with closing(open_decisions(path)) as db, db:
+                db.execute("INSERT INTO expressions VALUES (?, ?, ?)",
+                           ("No.145N", "NOT_INTEGRATED", "A product identifier."))
+            result = screen(["Ｎo.145Nのテープです。"], cache_path=path)
+        self.assertFalse(result["rows"][0]["skip"])
+        self.assertEqual(result["rows"][0]["targets"], [])
+        request_judgments.assert_not_called()
