@@ -132,6 +132,7 @@ def reading_view(prepared, units, *, target_spans=None):
 BASELINE_READING_DEFAULTS = {
     ("私", ("代名詞", "*", "*", "*")): "ワタシ",
     ("日本", ("名詞", "固有名詞", "地名", "国")): "ニホン",
+    ("言う", ("動詞", "一般", "*", "*")): "イウ",
 }
 
 

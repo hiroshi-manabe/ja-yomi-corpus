@@ -28,7 +28,12 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertEqual([(m["reading"], m.get("prepared_reading"), m["user_dictionary"])
                           for token, m in zip(tokens, meta) if token.surface() in {"私", "日本"}],
                          [("ワタクシ", "ワタシ", False), ("ニッポン", "ニホン", False), ("ニッポン", None, False)])
-        for surface, readings in (("私", {"ワタシ", "ワタクシ", "アタシ"}), ("日本", {"ニホン", "ニッポン"})):
+        text = "そう言う。"
+        tokens = tokenizer.tokenize(text, SplitMode.B)
+        meta = sudachi_baseline_metadata(text, tokens, tokenizer)
+        self.assertEqual(meta[1], dict(reading="ユウ", prepared_reading="イウ", user_dictionary=False))
+        for surface, readings in (("私", {"ワタシ", "ワタクシ", "アタシ"}), ("日本", {"ニホン", "ニッポン"}),
+                                  ("言う", {"イウ", "ユウ"})):
             entries = dictionary.lookup(surface)
             self.assertTrue(all(entry.dictionary_id() == 0 for entry in entries))
             self.assertLessEqual(readings, {entry.reading_form() for entry in entries})
