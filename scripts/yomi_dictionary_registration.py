@@ -27,8 +27,7 @@ def proposal_catalog(reports, published_keys):
 
 def registration_rows(entry, pos, dictionary, templates):
     lemma, reading = entry["lemma"], entry["reading"]
-    if any(m.reading_form() == reading and tuple(m.part_of_speech()) == tuple(pos)
-           for m in dictionary.lookup(lemma)):
+    if any(m.reading_form() == reading for m in dictionary.lookup(lemma)):
         return []
     template = templates["templates"].get("/".join(pos))
     if template is None:

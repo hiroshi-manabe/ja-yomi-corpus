@@ -1,8 +1,10 @@
 import json
+from importlib.metadata import version
 from pathlib import Path
 from shutil import copy2
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from apply_yomi_review_issue import apply, store_registrations
@@ -11,6 +13,46 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_later_suffix_proposal_does_not_add_existing_spelling_and_reading(self):
+        surface, reading = "ならでは", "ナラデハ"
+        existing_pos = ["接尾辞", "名詞的", "一般", "*", "*", "*"]
+        later_pos = ["接尾辞", "形状詞的", "*", "*", "*", "*"]
+        proposal = dict(lemma=surface, reading=reading, pos=later_pos)
+        key = proposal_key(proposal)
+        badge = dict(kind="candidate", surface=surface, reading=reading, span=[0, len(surface)],
+                     decision=dict(label="接尾辞", reason="形状詞的な用法。", proposal=proposal))
+        row = dict(number=1, status="draft", text=surface, dictionary=[badge], units=[
+            dict(surface=surface, reading=reading, start=0, end=len(surface), target=False)])
+        issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r"},
+                     operations=[dict(op="approve_bulk", doc=1)],
+                     dictionary_review={"disabled": [], "enabled": {key: proposal}})
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "documents").mkdir()
+            (root / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r")])))
+            (root / "documents/1.json").write_text(json.dumps(dict(
+                number=1, state="bulk", revision="r", sentences=[row])))
+            lexicon = root / "reviewed.json"
+            existing = dict(surface=surface, reading=reading,
+                            sudachi=dict(connection=5139, cost=7750, pos=existing_pos))
+            lexicon.write_text(json.dumps([existing]))
+            templates = root / "templates.json"
+            templates.write_text(json.dumps(dict(core=version("SudachiDict-core"), templates={
+                "/".join(later_pos): {"rows": [["", "", "*", 5139, 5139, 7750]]},
+            })))
+            state = {}
+            with patch("apply_yomi_review_issue.TEMPLATES", templates):
+                _, docs = apply(root, issue, {}, state, lexicon=lexicon)
+            receipt = state["submissions"][issue["submission"]]
+            self.assertEqual(receipt["dictionary_entries"], [])
+            self.assertEqual(receipt["dictionary_deferred"], [])
+            self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["kind"], "registered")
+            store_registrations(lexicon, receipt["dictionary_entries"], root / "compiled")
+            self.assertEqual(json.loads(lexicon.read_bytes()), [existing])
+            dictionary = annotation_dictionary(source=lexicon, directory=root / "compiled")
+            self.assertEqual([list(m.part_of_speech()) for m in dictionary.lookup(surface)
+                              if m.reading_form() == reading], [existing_pos])
+
     def test_document_vote_override_requires_a_supported_proposal(self):
         surface, reading = "試験ぬめ石", "シケンヌメイシ"
         key = json.dumps([surface, reading], ensure_ascii=False, separators=(",", ":"))
