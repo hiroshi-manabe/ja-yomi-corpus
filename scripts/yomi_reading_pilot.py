@@ -7,13 +7,14 @@ from html import escape
 import json
 from pathlib import Path
 import re
+import unicodedata
 
 from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
-from yomi_alphabet_intake import alphabet_letter
+from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_joins import RULES, join_matches
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
@@ -43,9 +44,51 @@ def is_one_day_duration(unit):
     return width_key(unit["surface"]) == "1日" and unit["reading"] == "イチニチ"
 
 
+
+LATIN_LETTER_READINGS = dict(zip(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー "
+    "ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット".split(),
+    strict=True,
+))
+QUANTITY_READINGS = {
+    "mm": "ミリメートル", "cm": "センチメートル", "m": "メートル", "km": "キロメートル",
+    "mg": "ミリグラム", "g": "グラム", "kg": "キログラム", "t": "トン",
+    "mL": "ミリリットル", "ml": "ミリリットル", "L": "リットル", "l": "リットル",
+}
+COMPOUND_OR_ARITHMETIC = re.compile(r"\s*[+=＋＝−*/×÷^²³／<>＜＞-]")
+LEXICAL_H = re.compile(r"\s*(?:な(?!ど|ら|の|ん|に)|する|をする|の(?:話|こと))")
+
+
+def prepared_alphabet_readings(text):
+    """Return deterministic baselines for whole letters and common quantity symbols."""
+    readings = {}
+    previous_quantity_unit = None
+    for start, end, surface in alphabet_spans(text):
+        symbol = unicodedata.normalize("NFKC", surface)
+        before = unicodedata.normalize("NFKC", text[max(0, start - 24):start])
+        after = text[end:]
+        linked = previous_quantity_unit is not None and UNIT_JOIN.fullmatch(text[previous_quantity_unit:start])
+        if symbol in UNIT_SYMBOLS and (linked or QUANTITY_BEFORE.search(before)):
+            previous_quantity_unit = end
+            if linked:
+                continue
+            if symbol == "pt" and after.startswith(("高", "安", "上昇", "下落")):
+                readings[start, end] = "ポイント"
+            elif symbol in QUANTITY_READINGS and not COMPOUND_OR_ARITHMETIC.match(after):
+                readings[start, end] = QUANTITY_READINGS[symbol]
+            continue
+        previous_quantity_unit = None
+        # A trailing letter in a digit-first identifier is not a standalone letter.
+        if (len(symbol) == 1 and symbol.upper() in LATIN_LETTER_READINGS
+                and not before[-1:].isdecimal() and not (symbol == "H" and LEXICAL_H.match(after))):
+            readings[start, end] = LATIN_LETTER_READINGS[symbol.upper()]
+    return readings
+
 def reading_view(prepared, units):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
+    defaults = prepared_alphabet_readings(prepared["text"])
     numbered, view, records = 0, [], []
     for start, end, surface in units:
         span = (start, end)
@@ -59,6 +102,8 @@ def reading_view(prepared, units):
         elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
             numbered += 1
             record.update(number=str(numbered), method="api")
+            if span in defaults:
+                record["prepared_reading"] = defaults[span]
             display = f"[{numbered}:{surface}]"
         elif READING_KANA.fullmatch(kana := kana_view(surface)):
             record.update(reading=kana, method="visible_kana")
@@ -164,9 +209,13 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
 def attach_reading(unit, raw):
     unit["api_reading"] = raw
     if raw is None:
+        if "prepared_reading" in unit:
+            unit["reading"] = unit["prepared_reading"]
         unit["review"] = ["no_candidate"]
         return
     if not isinstance(raw, str) or not READING_KANA.fullmatch(reading := raw.removesuffix("?")):
+        if "prepared_reading" in unit:
+            unit["reading"] = unit["prepared_reading"]
         unit["review"] = ["invalid_reading"]
         return
     flags = ["uncertain_reading"] if raw.endswith("?") else []

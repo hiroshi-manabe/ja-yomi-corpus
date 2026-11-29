@@ -4,7 +4,7 @@ from unittest.mock import patch
 from sudachipy import SplitMode
 
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import assign_isolated, attach_reading, reading_view, sudachi_baseline_metadata, tentative_boundary
+from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
@@ -70,6 +70,26 @@ class ReadingPilotTest(unittest.TestCase):
         view, units = reading_view(prepared, prepared["units"])
         self.assertIn("[1:３ツ]", view)
         self.assertEqual(next(unit for unit in units if unit["surface"] == "よっつ")["reading"], "ヨッツ")
+
+    def test_common_letters_and_quantity_readings_preserve_source_units(self):
+        text = "Ｍを購入し、２．５ｔの荷物を10 m運ぶ。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        self.assertEqual("".join(unit["surface"] for unit in units), text)
+        self.assertEqual({unit["surface"]: unit["prepared_reading"] for unit in units
+                          if "prepared_reading" in unit},
+                         {"Ｍ": "エム", "ｔ": "トン", "m": "メートル"})
+        self.assertTrue(all("number" not in unit for unit in units if unit["surface"] in {"２．５", "10"}))
+        unit = next(u for u in units if u["surface"] == "Ｍ")
+        attach_reading(unit, None)
+        self.assertEqual((unit["reading"], unit["review"]), ("エム", ["no_candidate"]))
+        attach_reading(unit, "メートル")
+        self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
+
+    def test_short_symbols_keep_contextual_uses_available(self):
+        text = "145NとLow-E、Ｈな話、2m+3=7と80 m/sを例示し、Hなどの文字を書く。"
+        readings = prepared_alphabet_readings(text)
+        self.assertEqual([(text[a:b], kana) for (a, b), kana in readings.items()], [("H", "エイチ")])
 
     def test_number_only_reading_targets_and_preserve_original_text(self):
         text = "Ａ子と二○二四年に会った(^^)。"

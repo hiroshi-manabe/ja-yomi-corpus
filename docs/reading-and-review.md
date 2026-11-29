@@ -51,6 +51,8 @@ In the first 100 prepared sentences, nine contained Latin or Greek letters and f
 
 The [alphabet intake command](../scripts/yomi_alphabet_intake.py) exempts standalone Latin and Greek letters, including uses such as `Aさん` and `n個`. It checks a case-sensitive catalogue of SI units and prefixes, along with common non-SI and information units. It folds width for local matching and accepts familiar unit symbols and recognizable measurement notation, including quantities and compound units. A sentence whose alphabetic expressions are all exempt needs no API call. For mixed sentences, the prompt receives the whole sentence for context and a list of only the expressions that need judgment. [BIPM SI Brochure](https://www.bipm.org/en/si-brochure-9) · [NIST conversion tables](https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8) · [IEC information units](https://webstore.iec.ch/en/publication/87379)
 
+Reading preparation gives standalone Latin letters their standard Japanese letter names, such as `M（エム）`. It also gives common case-sensitive quantity symbols their conventional readings, such as `5t` with `トン` and `10 m` with `メートル`. The original spacing and width are preserved and the digits stay without ruby. These readings are part of the comparison baseline. The API still receives the targets and can propose a contextual reading. If it returns no usable reading, the local default is available with the review flag retained.
+
 ```sh
 umask 077
 python scripts/yomi_alphabet_intake.py sentences.txt local-alphabet-intake.json

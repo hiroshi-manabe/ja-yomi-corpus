@@ -14,7 +14,7 @@ from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import proposal_catalog, proposal_key
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import READING_KANA, indexed
+from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, has_english_ordinal_suffix
@@ -56,9 +56,13 @@ def prepared_readings(source_row, lookup=lambda _: ()):
             numeric_suffixes[end - 1, end] = raw[start][1]
     units = source_row["units"]
     text = "".join(surface for _, _, surface in units)
+    alphabet_defaults = prepared_alphabet_readings(text)
     result = {}
     for i, (start, end, surface) in enumerate(units):
         span = start, end
+        if span in alphabet_defaults:
+            result[span] = alphabet_defaults[span]
+            continue
         # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
         if (start not in raw or raw[start][0] != end) and (numeral := ARABIC_NUMERAL.match(surface)):
             if numeral.end() + 2 == len(surface) and has_english_ordinal_suffix(surface, 0, numeral.end()):

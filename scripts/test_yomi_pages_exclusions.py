@@ -58,6 +58,26 @@ class PagesExclusionTests(unittest.TestCase):
             dict(kind="registered", span=[0, 2], surface="3D", reading="スリーディー")])
         self.assertFalse([change for line in lines for unit in line["units"] for change in unit["changes"]])
 
+    def test_prepared_alphabet_readings_control_highlights(self):
+        text = "Mを5tと10 mで比較し、Vで表す。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        readings = {"比較": "ヒカク", "表す": "アラワス", "V": "ヴィー"}
+        for unit in units:
+            if "number" in unit:
+                attach_reading(unit, readings.get(unit["surface"], unit.get("prepared_reading")))
+        row = dict(number=1, text=text, status="draft", units=units, sudachi_baseline=prepared)
+        project_drafts([row])
+        report = dict(rows=[row])
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "pages"
+            build(report, report, dict(rows=[dict(number=1, text=text, status="ready_for_reading")]),
+                  [dict(number=1, sentences=[1])], output)
+            visible, = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+        highlights = {u["surface"]: u["changes"] for u in visible["units"]}
+        self.assertEqual([highlights[s] for s in ("M", "t", "m")], [[], [], []])
+        self.assertEqual(highlights["V"], ["Reading differs from prepared Sudachi"])
+
     def test_public_bundle_and_issue_importer_keep_only_opaque_markers(self):
         rows = [
             dict(number=1, status="skip_alphabet", text="公開する原文。"),
