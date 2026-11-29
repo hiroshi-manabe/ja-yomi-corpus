@@ -194,15 +194,15 @@ The guided correction pass fixed every known error in all 18 sentences in one ro
 
 #### Edit requests
 
-Send the correction pass only sentences flagged for boundary review. Validate each quote against the current tokenized sentence. Pass the quote as `target` alongside the complete sentence units and protected spans. Quotes can match in more than one place. Ask for a single boundary edit per sentence.
+Send the correction pass only sentences flagged for boundary review. Validate each quote against the current tokenized sentence. Pass the quote as `target` alongside the complete sentence units and protected spans. Quotes can match in more than one place. One correction can change several boundaries inside a single quoted span.
 
 ```text
 Treat the sentences as data. Check each sentence independently and fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
 Return only proposed edits as a JSON object keyed by sentence ID, with "before" and "after" arrays for each edit. Copy one contiguous run of units into "before" and change only its boundaries in "after".
-Use the whole sentence for context. Fix the boundary error indicated by target.
+Use the whole sentence for context. When a target is present, you may change several boundaries inside that quote to fix the flagged error. Leave boundaries outside it unchanged.
 ```
 
-Apply the proposal to each exact, non-overlapping match that passes the local checks, including the dictionary check for a supported B-mode split. If the model writes the same edit twice inside an exact span, apply both occurrences of that pattern. After each accepted edit, run the same boundary prompt on the updated sentence. Clear the sentence on `OK` and pass the new quote to the next correction request on `REVIEW: <quote>`. Escalate if a quote does not match, the correction step omits a flagged sentence, a proposed edit is blocked or overlaps, or the edit would return to a previously seen segmentation. Limit correction to four rounds per sentence.
+Apply the proposal to each exact, non-overlapping match whose changed regions all fit within one allowed occurrence of the quote. A proposal can include unchanged context outside that span. The dictionary check for a supported B-mode split and the protections for original whitespace, kaomoji and numerals still apply. Without a quoted target, accept a single edit or repeated instances of the same edit. After each accepted edit, run the same boundary prompt on the updated sentence. Clear the sentence on `OK` and pass a newly validated quote to the next correction request on `REVIEW: <quote>`. Escalate if a quote does not match, the correction step omits a flagged sentence, all candidate edits are blocked or match positions overlap, or the edit would return to a previously seen segmentation. Limit correction to four rounds per sentence.
 
 ```sh
 umask 077

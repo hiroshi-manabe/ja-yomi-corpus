@@ -16,18 +16,39 @@ class BoundaryCorrectionTest(unittest.TestCase):
         cls.dictionary = annotation_dictionary()
         cls.tokenizer = cls.dictionary.create()
 
-    def apply(self, original, before, after, faces=()):
+    def apply(self, original, before, after, faces=(), *, target=None):
         cuts = accumulate(map(len, original), initial=0)
         prepared = dict(text="".join(original), kaomoji_spans=faces,
                         units=[(start, end, word) for (start, end), word in zip(pairwise(cuts), original)])
         raw = self.tokenizer.tokenize(prepared["text"], SplitMode.B)
-        return apply_proposal(prepared, dict(before=before, after=after), self.dictionary, raw)
+        return apply_proposal(prepared, dict(before=before, after=after), self.dictionary, raw, target=target)
 
     def test_one_proposal_fixes_both_exact_matches(self):
         units, applied, blocked = self.apply(["内", "分泌", "と", "内", "分泌"], ["内", "分泌"], ["内分泌"])
         self.assertEqual([s for _, _, s in units], ["内分泌", "と", "内分泌"])
         self.assertEqual(applied, [[0, 3], [4, 7]])
         self.assertFalse(blocked)
+
+    def test_distinct_edits_can_share_a_flagged_span(self):
+        name = list("蝦怒川情雨")
+        target = dict(spans=[[0, 5]])
+        units, applied, blocked = self.apply(name + ["ちゃん", "巻"], name + ["ちゃん"],
+                                            ["蝦怒川", "情雨", "ちゃん"], target=target)
+        self.assertEqual([s for _, _, s in units], ["蝦怒川", "情雨", "ちゃん", "巻"])
+        self.assertEqual(applied, [[0, 3], [3, 5]])
+        self.assertFalse(blocked)
+        units, applied, blocked = self.apply(name + ["ちゃん", "巻"], name + ["ちゃん"],
+                                            ["蝦怒川", "情雨ちゃん"], target=target)
+        self.assertEqual([s for _, _, s in units], name + ["ちゃん", "巻"])
+        self.assertFalse(applied)
+        self.assertEqual([item["reason"] for item in blocked], ["outside_flagged_span"])
+
+    def test_exact_repetition_outside_the_quote_is_blocked(self):
+        units, applied, blocked = self.apply(["内", "分泌", "と", "内", "分泌"],
+                                            ["内", "分泌"], ["内分泌"], target=dict(spans=[[4, 7]]))
+        self.assertEqual([s for _, _, s in units], ["内", "分泌", "と", "内分泌"])
+        self.assertEqual(applied, [[4, 7]])
+        self.assertEqual(blocked, [dict(span=[0, 3], reason="outside_flagged_span")])
 
     @patch("yomi_boundary_correction.ask")
     def test_invalid_batch_isolated_to_the_failing_sentence(self, query):
