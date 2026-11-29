@@ -207,6 +207,8 @@ Use the whole sentence for context. When a target is present, you may change sev
 
 Apply the proposal to each exact, non-overlapping match whose changed regions all fit within one allowed occurrence of the quote. A proposal can include unchanged context outside that span. The dictionary check for a supported B-mode split and the protections for original whitespace, kaomoji and numerals still apply. Without a quoted target, accept a single edit or repeated instances of the same edit. After each accepted edit, run the same boundary prompt on the updated sentence. Clear the sentence on `OK` and pass a newly validated quote to the next correction request on `REVIEW: <quote>`. Escalate if a quote does not match, the correction step omits a flagged sentence, all candidate edits are blocked or match positions overlap, or the edit would return to a previously seen segmentation. Limit correction to four rounds per sentence.
 
+An invalid boundary reply or edit gets up to two retries for that sentence alone. This applies to the initial boundary check, correction and recheck. Validation retries keep the same source and candidate boundaries. A correction that offers no edit, or that only proposes joins blocked by a supported B split, goes directly to review.
+
 ```sh
 umask 077
 python scripts/yomi_boundary_correction.py screening.json correction-pilot.json \

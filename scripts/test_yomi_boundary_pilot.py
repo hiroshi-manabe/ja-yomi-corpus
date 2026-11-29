@@ -5,7 +5,7 @@ from unittest.mock import patch
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, MASKING_BOUNDARY_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
     SOURCE_SCREEN_INSTRUCTION, boundary_requests, boundary_results, boundary_target, boundary_view,
-    checked_spans, confirm_source, run, suppress_supported_b_splits, verify_source_evidence,
+    boundary_retry_prompt, checked_spans, confirm_source, run, suppress_supported_b_splits, verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
 
@@ -55,18 +55,24 @@ class BoundaryPilotTest(unittest.TestCase):
             elif prompt == SOURCE_CONFIRMATION_INSTRUCTION:
                 self.assertEqual(sent, {"2": defective, "3": awkward})
                 answers = {"2": {"before": "をを", "after": "を", "reason": "Duplicated particle"}, "3": "OK"}
-            else:
+            elif prompt == BOUNDARY_QUOTE_INSTRUCTION:
                 self.assertEqual(prompt, BOUNDARY_QUOTE_INSTRUCTION)
                 self.assertEqual(sent, {"1": "昨日 は 三 日 月 。",
                                         "3": boundary_view(prepare_annotation(awkward, sudachi_b(reviewed=True)))[0]})
                 answers = {"1": "REVIEW: 三 日 月", "3": "REVIEW: missing span"}
+            else:
+                self.assertIn(prompt, [boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, n) for n in (1, 2)])
+                self.assertEqual(set(sent), {"3"})
+                answers = {"3": "REVIEW: still missing"}
             return parse({"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answers)}}],
                           "usage": {}}), False
 
         query.side_effect = respond
         report = run([clean, defective, awkward], "gpt-6.2-sol", "en", 10, 1, labels_only=True, grammar=True)
         self.assertEqual(requests, [SOURCE_SCREEN_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
-                                    BOUNDARY_QUOTE_INSTRUCTION])
+                                    BOUNDARY_QUOTE_INSTRUCTION,
+                                    boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, 1),
+                                    boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, 2)])
         rows = report["rows"]
         self.assertEqual(rows[0]["answer"], {"grammar": "OK", "boundary": "REVIEW: 三 日 月"})
         self.assertEqual(rows[1]["answer"], {"grammar": "REVIEW", "boundary": None})

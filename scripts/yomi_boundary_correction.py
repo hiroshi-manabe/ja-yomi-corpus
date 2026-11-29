@@ -9,8 +9,9 @@ from sudachipy import SplitMode
 
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
-    BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, MASKING_BOUNDARY_INSTRUCTION, PERSON_NAME_BOUNDARY, REVIEW_LABELS,
-    boundary_requests, boundary_target, boundary_view, dictionary_split_support, request_body,
+    BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, BOUNDARY_VALIDATION_RETRIES, MASKING_BOUNDARY_INSTRUCTION,
+    PERSON_NAME_BOUNDARY, REVIEW_LABELS, boundary_requests, boundary_retry_prompt, boundary_target, boundary_view,
+    dictionary_split_support, request_body,
 )
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
@@ -118,10 +119,10 @@ def ask(cache, numbered, instruction):
     def parse(response):
         choice, = response["choices"]
         content = choice["message"]["content"]
-        answers = json.loads(content) if choice["finish_reason"] == "stop" and content else None
+        answers = json.loads(content) if choice["finish_reason"] == "stop" and isinstance(content, str) and content else None
         if not isinstance(answers, dict) or not answers.keys() <= numbered.keys():
             raise ValueError("Invalid boundary response")
-        if instruction not in (INSTRUCTION, TARGET_INSTRUCTION) and answers.keys() != numbered.keys():
+        if not instruction.startswith(INSTRUCTION) and not answers:
             raise ValueError("Incomplete boundary screening response")
         return answers, response["usage"]
 
@@ -129,21 +130,77 @@ def ask(cache, numbered, instruction):
     return answers, dict(cached=cached, usage=None if cached else usage)
 
 
-def ask_isolated(cache, numbered, instruction, calls, step):
-    """Preserve valid work when a single item breaks a batched response."""
+def ask_boundary(cache, numbered, instruction, calls, step):
     try:
         answers, usage = ask(cache, numbered, instruction)
     except ValueError:
         calls.append(dict(step=step, numbers=list(map(int, numbered)), format_error=True))
-        if len(numbered) == 1:
-            return {}, set(numbered)
-        items = list(numbered.items())
-        middle = len(items) // 2
-        left, left_failed = ask_isolated(cache, dict(items[:middle]), instruction, calls, step)
-        right, right_failed = ask_isolated(cache, dict(items[middle:]), instruction, calls, step)
-        return left | right, left_failed | right_failed
+        return {}, set(numbered)
     calls.append(dict(step=step, **usage))
-    return answers, set()
+    missing = set() if instruction.startswith(INSTRUCTION) else numbered.keys() - answers.keys()
+    return answers, missing
+
+
+def validate_proposal(state, dictionary, answers, failed):
+    number = str(state["number"])
+    answer = answers.get(number)
+    record = dict(proposal=answer, target=state["target"])
+    if number in failed:
+        return record, None, "invalid_correction_response"
+    if number not in answers:
+        return record, None, "no_proposal_after_flag"
+    try:
+        units, applied, blocked = apply_proposal(state["prepared"], answer, dictionary, state["raw"],
+                                                 target=state["target"])
+    except ValueError as exc:
+        return record, None, str(exc)
+    record.update(matches=applied, blocked=blocked)
+    if not applied:
+        return record, None, "all_matches_blocked"
+    if tuple(units) in state["seen"]:
+        return record, None, "segmentation_loop"
+    record["applied"] = applied
+    return record, units, None
+
+
+def retry_proposal(cache, state, dictionary, numbered, instruction, answers, failed, calls):
+    rejected = []
+    for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
+        record, units, reason = validate_proposal(state, dictionary, answers, failed)
+        intentional = reason == "no_proposal_after_flag" or (
+            reason == "all_matches_blocked" and
+            all(item["reason"] == "dictionary_supported_b_split" for item in record["blocked"]))
+        if reason is None or intentional or attempt == BOUNDARY_VALIDATION_RETRIES:
+            if rejected:
+                record["validation_retries"] = rejected
+            return record, units, reason
+        rejected.append(dict(record, reason=reason))
+        prompt = boundary_retry_prompt(instruction, attempt + 1)
+        answers, failed = ask_boundary(cache, numbered, prompt, calls, "correction_validation_retry")
+
+
+def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record):
+    rejected = []
+    for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
+        label = labels.get(number)
+        target, reason = None, None
+        if number in failed:
+            reason = "invalid_rescreen_response"
+        else:
+            try:
+                target = None if label == "OK" else boundary_target(label, tokens)
+            except ValueError as exc:
+                reason = str(exc)
+        if reason is None or attempt == BOUNDARY_VALIDATION_RETRIES:
+            break
+        rejected.append(dict(answer=label, reason=reason))
+        (instruction, group), = boundary_requests({number: view})
+        prompt = boundary_retry_prompt(instruction, attempt + 1)
+        labels, failed = ask_boundary(cache, group, prompt, calls, "rescreen_validation_retry")
+    if rejected:
+        record["rescreen_validation_retries"] = rejected
+    record["rescreen"] = label
+    return target, reason
 
 
 def run(screening, intake=None):
@@ -199,33 +256,18 @@ def run(screening, intake=None):
                     item["target"] = state["target"]["quote"]
                 numbered[str(state["number"])] = item
             instruction = TARGET_INSTRUCTION if any("target" in item for item in numbered.values()) else INSTRUCTION
-            answers, failed = ask_isolated(cache, numbered, instruction, calls, "correction")
+            answers, failed = ask_boundary(cache, numbered, instruction, calls, "correction")
             changed = []
             for state in batch:
                 prepared = state["prepared"]
                 number = str(state["number"])
-                answer = answers.get(number)
-                record = dict(proposal=answer, target=state["target"])
+                record, units, reason = retry_proposal(cache, state, dictionary, {number: numbered[number]},
+                                                      instruction, answers, failed, calls)
                 state["rounds"].append(record)
-                if answer is None:
-                    reason = "invalid_correction_response" if number in failed else "no_proposal_after_flag"
+                if reason is not None:
                     state.update(status="review", reason=reason)
-                    continue
-                try:
-                    units, applied, blocked = apply_proposal(prepared, answer, dictionary, state["raw"],
-                                                             target=state["target"])
-                except ValueError as exc:
-                    state.update(status="review", reason=str(exc))
-                    continue
-                record.update(matches=applied, blocked=blocked)
-                key = tuple(units)
-                if not applied:
-                    state.update(status="review", reason="all_matches_blocked")
-                elif key in state["seen"]:
-                    state.update(status="review", reason="segmentation_loop")
                 else:
-                    state["seen"].add(key)
-                    record["applied"] = applied
+                    state["seen"].add(tuple(units))
                     prepared["units"] = units
                     changed.append(state)
             if changed:
@@ -233,23 +275,19 @@ def run(screening, intake=None):
                 numbered = {number: view for number, (view, _) in views.items()}
                 labels, failed = {}, set()
                 for rescreen_instruction, group in boundary_requests(numbered):
-                    partial_labels, invalid = ask_isolated(cache, group, rescreen_instruction, calls, "rescreen")
+                    partial_labels, invalid = ask_boundary(cache, group, rescreen_instruction, calls, "rescreen")
                     labels.update(partial_labels)
                     failed.update(invalid)
                 for state in changed:
                     number = str(state["number"])
-                    if number in failed:
-                        state.update(status="review", reason="invalid_rescreen_response")
-                        continue
-                    label = labels[number]
-                    state["rounds"][-1]["rescreen"] = label
-                    if label == "OK":
+                    target, reason = validate_rescreen(cache, number, *views[number], labels, failed, calls,
+                                                       state["rounds"][-1])
+                    if reason is not None:
+                        state.update(status="review", reason=reason)
+                    elif target is None:
                         state["status"] = "cleared"
                     else:
-                        try:
-                            state["target"] = boundary_target(label, views[number][1])
-                        except ValueError as exc:
-                            state.update(status="review", reason=str(exc))
+                        state["target"] = target
 
     rows = []
     for state in states:

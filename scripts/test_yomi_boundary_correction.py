@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_isolated, run
+from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_boundary, run
 from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation
@@ -51,19 +51,14 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(blocked, [dict(span=[0, 3], reason="outside_flagged_span")])
 
     @patch("yomi_boundary_correction.ask")
-    def test_invalid_batch_isolated_to_the_failing_sentence(self, query):
-        def respond(cache, numbered, instruction):
-            if "2" in numbered:
-                raise ValueError("Invalid boundary response")
-            return {key: "OK" for key in numbered}, dict(cached=True, usage=None)
-
-        query.side_effect = respond
+    def test_partial_rescreen_preserves_the_valid_answers(self, query):
+        query.return_value = {"1": "OK", "3": "OK"}, dict(cached=True, usage=None)
         calls = []
-        labels, failed = ask_isolated(None, {"1": "一。", "2": "二。", "3": "三。"},
+        labels, failed = ask_boundary(None, {"1": "一。", "2": "二。", "3": "三。"},
                                       BOUNDARY_QUOTE_INSTRUCTION, calls, "rescreen")
         self.assertEqual(labels, {"1": "OK", "3": "OK"})
         self.assertEqual(failed, {"2"})
-        self.assertTrue(any(c.get("numbers") == [2] for c in calls))
+        query.assert_called_once()
 
     def test_identical_redundant_edits_are_accepted_with_their_anchor(self):
         original = ["内", "分泌", "と", "内", "分泌"]
@@ -188,13 +183,39 @@ class BoundaryCorrectionTest(unittest.TestCase):
         ask.side_effect = [
             ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
             ({"1": "REVIEW: 三日月"}, {}),
-            ({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),
+            *(({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),) * 3,
         ]
         row, = run(screening)["rows"]
         self.assertEqual((row["status"], row["reason"]), ("review", "segmentation_loop"))
         self.assertEqual(row["units"][0], (0, 3, "三日月"))
         self.assertNotIn("applied", row["rounds"][-1])
-        self.assertEqual(ask.call_count, 3)
+        self.assertEqual(ask.call_count, 5)
+        self.assertEqual(len(row["rounds"][-1]["validation_retries"]), 2)
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.ask")
+    def test_retries_invalid_proposal_and_rescreen_for_one_sentence(self, ask, _):
+        text = "蝦怒川情雨ちゃん巻です。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        screening = dict(rows=[dict(number=n, text=text, api_view=boundary_view(prepared)[0],
+                                    answer="REVIEW: 蝦 怒 川 情 雨") for n in (1, 2)])
+        valid = dict(before=list("蝦怒川情雨"), after=["蝦怒川", "情雨"])
+        outside = dict(before=list("蝦怒川情雨") + ["ちゃん"], after=["蝦怒川", "情雨ちゃん"])
+        ask.side_effect = [
+            ({"1": outside, "2": valid}, {}),
+            ({"1": None}, {}),
+            ({"1": valid}, {}),
+            ({"1": "REVIEW: absent quote", "2": "OK"}, {}),
+            ({"1": "OK"}, {}),
+        ]
+        first, second = run(screening)["rows"]
+        self.assertEqual(first["status"], "cleared")
+        self.assertEqual(second["status"], "cleared")
+        self.assertEqual([r["reason"] for r in first["rounds"][0]["validation_retries"]],
+                         ["all_matches_blocked", "invalid_proposal"])
+        self.assertEqual(len(first["rounds"][0]["rescreen_validation_retries"]), 1)
+        self.assertTrue(all(set(ask.call_args_list[i].args[1]) == {"1"} for i in (1, 2, 4)))
+        self.assertNotIn("validation_retries", second["rounds"][0])
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
