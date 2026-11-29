@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from copy import deepcopy
+from datetime import datetime, timezone
 from fcntl import LOCK_EX, flock
 from hashlib import sha256
 import json
@@ -17,12 +18,14 @@ from sudachipy import SplitMode
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
-from build_yomi_pages import build, ranked
+from build_yomi_pages import APP, build, ranked
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import JOIN_FILE, RULES, approved_boundary_joins, join_matches, join_units
 from yomi_boundary_pilot import request_body
-from yomi_dictionary_registration import TEMPLATES, proposal_key, registration_rows
+from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
+                                          history_changes, proposal_key, registration_base,
+                                          registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, assign_prepared_rows, kana_view, reading_view, sudachi_baseline_metadata
 from yomi_reading_review import confirmed_search_evidence, marked, search
@@ -132,7 +135,7 @@ def eligible_votes(docs, approvals):
                         yield number, row, entry
 
 
-def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None):
+def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None, *, blocked=(), origins=None):
     plans = {}
     deferred = set()
     templates = load(TEMPLATES)
@@ -173,11 +176,18 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                         continue
                     proposal = enabled[key] if voted else entry
                     target = proposal_key(proposal)
+                    if target in blocked:
+                        continue
                     pos = proposal["pos"] if voted else catalog.get(key)
                     plan_key = (target, tuple(pos) if pos else None)
                     if plan_key not in plans:
                         plans[plan_key] = registration_rows(proposal, pos, dictionary, templates) if pos else None
                     if plans[plan_key] is not None:
+                        if plans[plan_key] and origins is not None:
+                            source = dict(document=number, sentence=row["number"])
+                            if voted:
+                                source.update(reason=entry["decision"]["reason"], label=entry["decision"]["label"])
+                            origins.setdefault(target, []).append(source)
                         entry = {**entry, "kind": "registered"}
                         if voted:
                             entry.update(lemma=proposal["lemma"], reading=proposal["reading"])
@@ -278,7 +288,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     except (AttributeError, ValueError, TypeError, KeyError):
         raise ValueError("Expected a submission UUID") from None
     identifier = str(assertion)
-    if identifier != issue["submission"] or issue.get("format") != "ja-yomi-review-issue-v1":
+    format_name = issue.get("format")
+    if identifier != issue["submission"] or format_name not in {"ja-yomi-review-issue-v1", HISTORY_ISSUE}:
         raise ValueError("Invalid review issue format")
     digest = sha256(json_bytes(issue)).hexdigest()
     submissions = state.setdefault("submissions", {})
@@ -290,6 +301,12 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     if private and private.get("submission") != identifier:
         raise ValueError("Private notes belong to a different submission")
     index = load(bundle / "index.json")
+    if format_name == HISTORY_ISSUE:
+        if set(issue) != {"format", "submission", "dictionary_actions"} or private:
+            raise ValueError("Invalid dictionary history issue")
+        changes = history_changes(load(lexicon), issue["dictionary_actions"], identifier)
+        submissions[identifier] = dict(digest=digest, dictionary_changes=changes)
+        return index, {}
     entries = {doc["number"]: doc for doc in index["documents"]}
     operations = issue["operations"]
     if not operations or len(operations) > 3000:
@@ -556,9 +573,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     if boundary_choices:
         registration["boundary_joins"] = sorted(rule for rule, join in boundary_choices.items() if join)
     if dictionary_review is not None:
+        origins = {}
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,
-                                             index.get("dictionary_proposals", {}), dictionary, enabled)
-        registration.update(dictionary_entries=added, dictionary_deferred=deferred)
+                                             index.get("dictionary_proposals", {}), dictionary, enabled,
+                                             blocked=disabled_pairs(load(lexicon)), origins=origins)
+        registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
     for number, doc in docs.items():
         count = sum(row["status"] != "excluded" for row in doc["sentences"])
         if not count:
@@ -578,26 +597,50 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     return index, docs
 
 
-def store_registrations(lexicon, rows, directory=GENERATED):
-    if not rows:
+def store_registrations(lexicon, rows, directory=GENERATED, *, changes=(), event=None, origins=None):
+    if not rows and not changes:
         return
     existing = load(lexicon)
     identity = lambda row: (row["surface"], row["reading"], tuple(row["sudachi"]["pos"]))
     known = {identity(row) for row in existing if "sudachi" in row}
+    additions = []
     for row in rows:
         key = identity(row)
         if key not in known:
+            row = deepcopy(row)
             existing.append(row)
+            additions.append(row)
             known.add(key)
+    if event:
+        for group in registration_groups(additions).values():
+            base = registration_base(group)
+            key = proposal_key({"lemma": base["surface"], "reading": base["reading"]})
+            base["registration_history"] = [dict(event, action="registered", sources=(origins or {}).get(key, []))]
+    groups = registration_groups(existing)
+    changed_rows = []
+    for change in changes:
+        group = groups[change["id"]]
+        for row in group:
+            if change["disabled"]:
+                row["disabled"] = True
+            else:
+                row.pop("disabled", None)
+            changed_rows.append(row)
+        action = "disabled" if change["disabled"] else "enabled"
+        registration_base(group).setdefault("registration_history", []).append(
+            dict(event, action=action, previous_revision=change["revision"]))
+    if not additions and not changed_rows:
+        return
     with TemporaryDirectory(dir=lexicon.parent) as temporary:
         staged = Path(temporary) / lexicon.name
         staged.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         dictionary = annotation_dictionary(source=staged, directory=directory)
-        for row in rows:
-            if not any(m.dictionary_id() > 0 and m.reading_form() == row["reading"]
-                       and list(m.part_of_speech()) == row["sudachi"]["pos"]
-                       and m.dictionary_form() == row["sudachi"].get("normalized", row["surface"])
-                       for m in dictionary.lookup(row["surface"])):
+        for row in [*additions, *changed_rows]:
+            present = any(m.dictionary_id() > 0 and m.reading_form() == row["reading"]
+                          and list(m.part_of_speech()) == row["sudachi"]["pos"]
+                          and m.dictionary_form() == row["sudachi"].get("normalized", row["surface"])
+                          for m in dictionary.lookup(row["surface"]))
+            if present == bool(row.get("disabled")):
                 raise ValueError(f"Compiled Sudachi entry does not match {row['surface']}")
         staged.replace(lexicon)
 
@@ -623,8 +666,9 @@ def write_bundle(bundle, destination, index, docs):
     with TemporaryDirectory(dir=destination.parent) as temporary:
         staged = Path(temporary) / "pages"
         (staged / "documents").mkdir(parents=True)
-        for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js", ".nojekyll"):
-            copyfile(bundle / name, staged / name)
+        for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
+            copyfile(APP / name, staged / name)
+        (staged / ".nojekyll").touch()
         for entry in index["documents"]:
             number = entry["number"]
             name = f"{number}.json"
@@ -635,6 +679,21 @@ def write_bundle(bundle, destination, index, docs):
                 copyfile(bundle / "documents" / name, path)
         (staged / "index.json").write_bytes(json_bytes(index))
         staged.rename(destination)
+
+
+def update_public_dictionary_history(bundle, index, docs, lexicon):
+    published = {entry["number"] for entry in index["documents"] if entry["state"] != "excluded"}
+    visible = {}
+
+    def visible_source(number, sentence):
+        if number not in published:
+            return False
+        if number not in visible:
+            doc = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+            visible[number] = {row["number"] for row in doc["sentences"] if row["status"] != "excluded"}
+        return sentence in visible[number]
+
+    index["dictionary_history"] = dictionary_history(load(lexicon), visible_source)
 
 
 def main():
@@ -675,8 +734,14 @@ def main():
         receipt = state["submissions"][issue["submission"]]
         receipt.update(issue_metadata)
         registrations = receipt.get("dictionary_entries", [])
-        store_registrations(args.lexicon, registrations)
+        changes = receipt.get("dictionary_changes", [])
+        event = dict(submission=issue["submission"], date=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+        if type(issue_metadata.get("issue")) is int and issue_metadata["issue"] > 0:
+            event["issue"] = issue_metadata["issue"]
+        store_registrations(args.lexicon, registrations, changes=changes, event=event,
+                            origins=receipt.get("dictionary_origins"))
         store_boundary_joins(args.boundary_joins, receipt.get("boundary_joins", []))
+        update_public_dictionary_history(args.bundle, index, docs, args.lexicon)
         write_bundle(args.bundle, args.destination, index, docs)
         with NamedTemporaryFile(mode="w", dir=args.state.parent, encoding="utf-8", delete=False) as stream:
             json.dump(state, stream, ensure_ascii=False)
@@ -684,6 +749,8 @@ def main():
             os.fsync(stream.fileno())
         Path(stream.name).replace(args.state)
         print(f"Applied submission to {len(docs)} documents, wrote {len(registrations)} dictionary forms")
+        if changes:
+            print(f"Updated the status of {len(changes)} dictionary entries")
         if deferred := receipt.get("dictionary_deferred"):
             print(f"Dictionary proposals awaiting a usable POS template: {len(deferred)}")
 

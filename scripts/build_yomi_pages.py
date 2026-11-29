@@ -14,8 +14,8 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
 from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project, width_key
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
-from yomi_dictionary_registration import proposal_catalog, proposal_key
-from yomi_lexicon import annotation_dictionary, corrected_reading
+from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key
+from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
@@ -209,7 +209,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     def projection(surface, reading):
         return project(surface, reading, evidence, ruby_dictionary=ruby_dictionary)[1]
 
-    index, published_proposals = [], set()
+    index, published_proposals, visible_sources = [], set(), set()
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (destination / "documents").mkdir()
     for doc in numbering:
@@ -225,6 +225,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             if text != source_rows[number]["text"]:
                 raise ValueError(f"Unmatched source for sentence {number}")
             line = dict(number=number, text=text, status=row["status"])
+            visible_sources.add((doc["number"], number))
             if row.get("unskipped"):
                 line["unskipped"] = True
             lines.append(line)
@@ -334,6 +335,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
+    manifest["dictionary_history"] = dictionary_history(
+        json.loads(REVIEWED.read_bytes()), lambda doc, sentence: (doc, sentence) in visible_sources)
     if dictionary_candidates is not None and published_proposals:
         manifest["dictionary_proposals"] = proposal_catalog([dictionary_candidates], published_proposals)
     (destination / "index.json").write_bytes(json_bytes(manifest))

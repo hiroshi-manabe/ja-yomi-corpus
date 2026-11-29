@@ -1,14 +1,85 @@
 """Register reviewed proposals using POS and inflection templates from Sudachi core."""
+from hashlib import sha256
 from importlib.metadata import version
 import json
 
+from yomi_api_cache import json_bytes
 from yomi_lexicon import REVIEWED
 
 TEMPLATES = REVIEWED.with_name("registration-templates.json")
+HISTORY_ISSUE = "ja-yomi-dictionary-history-issue-v1"
+
+
+def registration_groups(rows):
+    groups = {}
+    for row in rows:
+        spec = row.get("sudachi")
+        if spec is None:
+            continue
+        base = spec.get("dictionary_form", (row["surface"], row["reading"]))
+        identity = [*base, spec["pos"][:5]]
+        key = sha256(json_bytes(identity)).hexdigest()[:24]
+        groups.setdefault(key, []).append(row)
+    return groups
+
+
+def registration_base(group):
+    return next(row for row in group if "dictionary_form" not in row["sudachi"])
+
+
+def dictionary_history(rows, visible=None):
+    history = []
+    for key, group in registration_groups(rows).items():
+        base = registration_base(group)
+        events = base.get("registration_history", [])
+        disabled = bool(base.get("disabled"))
+        revision = sha256(json_bytes([disabled, events])).hexdigest()[:20]
+        public = []
+        for event in events:
+            item = {name: event[name] for name in ("action", "date", "issue") if name in event}
+            if visible is not None and "sources" in event:
+                item["sources"] = [source for source in event["sources"]
+                                   if visible(source["document"], source["sentence"])]
+            public.append(item)
+        history.append(dict(id=key, revision=revision, surface=base["surface"], reading=base["reading"],
+                            pos=base["sudachi"]["pos"], disabled=disabled, forms=len(group), events=public))
+    return history
+
+
+def history_changes(rows, actions, submission):
+    if not isinstance(actions, list) or not 1 <= len(actions) <= 3000:
+        raise ValueError("Expected between 1 and 3000 dictionary actions")
+    current = {entry["id"]: entry for entry in dictionary_history(rows)}
+    groups = registration_groups(rows)
+    seen, changes = set(), []
+    for action in actions:
+        if (not isinstance(action, dict) or action.keys() != {"id", "revision", "disabled"}
+                or not isinstance(action["id"], str) or not isinstance(action["revision"], str)
+                or type(action["disabled"]) is not bool):
+            raise ValueError("Invalid dictionary history action")
+        key = action["id"]
+        if key not in current or key in seen:
+            raise ValueError("Unknown or repeated dictionary entry")
+        seen.add(key)
+        entry = current[key]
+        events = registration_base(groups[key]).get("registration_history", [])
+        last = events[-1] if events else {}
+        if (last.get("submission") == submission and last.get("previous_revision") == action["revision"]
+                and entry["disabled"] == action["disabled"]):
+            continue
+        if entry["revision"] != action["revision"] or entry["disabled"] == action["disabled"]:
+            raise ValueError("A dictionary entry has changed since the issue was prepared")
+        changes.append(action)
+    return changes
 
 
 def proposal_key(entry):
     return json.dumps([entry["lemma"], entry["reading"]], ensure_ascii=False, separators=(",", ":"))
+
+
+def disabled_pairs(rows):
+    return {proposal_key({"lemma": row["surface"], "reading": row["reading"]})
+            for row in rows if "sudachi" in row and row.get("disabled")}
 
 
 def proposal_catalog(reports, published_keys):

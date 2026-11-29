@@ -7,12 +7,56 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from apply_yomi_review_issue import apply, store_registrations
-from yomi_dictionary_registration import proposal_key
+from apply_yomi_review_issue import apply, store_registrations, update_public_dictionary_history, write_bundle
+from yomi_dictionary_registration import HISTORY_ISSUE, dictionary_history, proposal_key
 from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_history_issue_toggles_all_forms_and_preserves_published_annotation(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            bundle = root / "original"
+            (bundle / "documents").mkdir(parents=True)
+            source = bundle / "documents/1.json"
+            source.write_bytes('{"sentences":[{"number":1,"status":"draft","text":"描きました。"}]}\n'.encode())
+            original = source.read_bytes()
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, state="completed")])))
+            lexicon = root / "reviewed.json"
+            copy2(REVIEWED, lexicon)
+            rows = json.loads(lexicon.read_bytes())
+            entry = next(item for item in dictionary_history(rows) if item["surface"] == "描く" and item["reading"] == "カク")
+            self.assertGreater(entry["forms"], 1)
+            state = {}
+            stale_issue = None
+            for disabled in (True, False):
+                issue = dict(format=HISTORY_ISSUE, submission=str(uuid4()), dictionary_actions=[
+                    dict(id=entry["id"], revision=entry["revision"], disabled=disabled)])
+                if disabled:
+                    stale_issue = {**issue, "submission": str(uuid4())}
+                index, docs = apply(bundle, issue, {}, state, lexicon=lexicon)
+                self.assertEqual(docs, {})
+                changes = state["submissions"][issue["submission"]]["dictionary_changes"]
+                event = dict(date="2026-11-29T12:00:00+00:00", submission=issue["submission"], issue=3)
+                store_registrations(lexicon, [], root / "compiled", changes=changes, event=event)
+                retry = {}
+                apply(bundle, issue, {}, retry, lexicon=lexicon)
+                self.assertEqual(retry["submissions"][issue["submission"]]["dictionary_changes"], [])
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    apply(bundle, stale_issue, {}, {}, lexicon=lexicon)
+                for surface, reading in (("描く", "カク"), ("描い", "カイ")):
+                    dictionary = annotation_dictionary(source=lexicon, directory=root / "compiled")
+                    self.assertEqual(any(m.dictionary_id() > 0 and m.reading_form() == reading
+                                         for m in dictionary.lookup(surface)), not disabled)
+                update_public_dictionary_history(bundle, index, docs, lexicon)
+                updated = root / ("disabled" if disabled else "enabled")
+                write_bundle(bundle, updated, index, docs)
+                self.assertEqual((updated / "documents/1.json").read_bytes(), original)
+                entry = next(item for item in index["dictionary_history"] if item["id"] == entry["id"])
+                self.assertEqual(entry["disabled"], disabled)
+                self.assertEqual(entry["events"][-1]["action"], "disabled" if disabled else "enabled")
+                bundle = updated
+
     def test_later_suffix_proposal_does_not_add_existing_spelling_and_reading(self):
         surface, reading = "ならでは", "ナラデハ"
         existing_pos = ["接尾辞", "名詞的", "一般", "*", "*", "*"]
@@ -52,6 +96,11 @@ class DictionaryRegistrationTest(unittest.TestCase):
             dictionary = annotation_dictionary(source=lexicon, directory=root / "compiled")
             self.assertEqual([list(m.part_of_speech()) for m in dictionary.lookup(surface)
                               if m.reading_form() == reading], [existing_pos])
+            lexicon.write_text(json.dumps([dict(existing, disabled=True)]))
+            with patch("apply_yomi_review_issue.TEMPLATES", templates):
+                _, docs = apply(root, issue, {}, {}, lexicon=lexicon)
+            self.assertNotIn("dictionary", docs[1]["sentences"][0])
+            self.assertEqual(list(annotation_dictionary(source=lexicon).lookup(surface)), [])
 
     def test_document_vote_override_requires_a_supported_proposal(self):
         surface, reading = "試験ぬめ石", "シケンヌメイシ"
@@ -124,7 +173,13 @@ class DictionaryRegistrationTest(unittest.TestCase):
             self.assertNotIn("web_evidence", docs[1]["sentences"][3]["units"][0])
             additions = state["submissions"][issue["submission"]]["dictionary_entries"]
             self.assertEqual([(row["surface"], row["reading"]) for row in additions], [allow])
-            store_registrations(lexicon, additions, root / "compiled")
+            event = dict(date="2026-11-29T12:00:00+00:00", issue=17, submission=issue["submission"])
+            origins = state["submissions"][issue["submission"]]["dictionary_origins"]
+            store_registrations(lexicon, additions, root / "compiled", event=event, origins=origins)
+            history = dictionary_history(json.loads(lexicon.read_bytes()), lambda doc, sentence: (doc, sentence) == (1, 1))
+            entry = next(item for item in history if item["surface"] == allow[0])
+            self.assertEqual(entry["events"], [dict(action="registered", issue=17, date=event["date"],
+                                                    sources=[dict(document=1, sentence=1)])])
             dictionary = annotation_dictionary(source=lexicon, directory=root / "compiled")
             for surface, reading in (allow, deny, change):
                 self.assertEqual(any(m.dictionary_id() > 0 and m.reading_form() == reading

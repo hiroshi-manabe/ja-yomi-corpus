@@ -17,7 +17,7 @@ GENERATED = ROOT / "local-data" / "lexicon"
 
 @lru_cache(maxsize=1)
 def reviewed_entries():
-    return json.loads(REVIEWED.read_text(encoding="utf-8"))
+    return [row for row in json.loads(REVIEWED.read_bytes()) if not row.get("disabled")]
 
 
 @lru_cache(maxsize=1)
@@ -34,6 +34,9 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     from sudachipy import sudachipy
 
     lexical_source = source.read_bytes()
+    entries = [row for row in json.loads(lexical_source) if "sudachi" in row and not row.get("disabled")]
+    if not entries:
+        return None
     revision = sha256(lexical_source + Path(__file__).read_bytes()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
@@ -51,7 +54,6 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
         user_csv = staged / "user.csv"
         with user_csv.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
-            entries = [row for row in json.loads(lexical_source) if "sudachi" in row]
             base_forms = {
                 (row["surface"], row["reading"], tuple(row["sudachi"]["pos"][:5])): index
                 for index, row in enumerate(entries)
@@ -83,7 +85,8 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
 def annotation_dictionary(*, source=REVIEWED, directory=GENERATED):
     from sudachipy import Config, Dictionary
 
-    return Dictionary(dict="core", config=Config(user=[str(build_annotation_dictionary(directory, source=source))]))
+    compiled = build_annotation_dictionary(directory, source=source)
+    return Dictionary(dict="core", config=Config(user=[str(compiled)])) if compiled else Dictionary(dict="core")
 
 
 if __name__ == "__main__":

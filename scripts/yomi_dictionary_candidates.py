@@ -10,7 +10,8 @@ from sudachipy import SplitMode
 from bccwj_ruby import dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
-from yomi_lexicon import annotation_dictionary
+from yomi_dictionary_registration import disabled_pairs, proposal_key
+from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_reading_review import document_index, marked
 from yomi_rendaku_review import SOL
@@ -144,7 +145,8 @@ def classify(batch, api_cache):
 
 def run(drafts, reviewed, correction, documents):
     groups = candidate_groups(drafts, reviewed, correction, documents)
-    return classify_groups(groups, indexed(reviewed), cache(annotation_dictionary().lookup))
+    return classify_groups(groups, indexed(reviewed), cache(annotation_dictionary().lookup),
+                           blocked=disabled_pairs(json.loads(REVIEWED.read_bytes())))
 
 
 def completed_reading_groups(bundle, known_readings):
@@ -207,7 +209,7 @@ def candidate_examples(occurrences, rows, limit=3):
     return examples
 
 
-def classify_groups(groups, rows, lookup):
+def classify_groups(groups, rows, lookup, *, blocked=()):
     candidates, payload = {}, {}
     for surface, reading, occurrences in classification_items(groups):
         key = str(len(candidates) + 1)
@@ -216,6 +218,9 @@ def classify_groups(groups, rows, lookup):
             entries = [*entries, *lookup("F1")]
         candidate = dict(surface=surface, reading=reading, evidence=occurrences)
         candidates[key] = candidate
+        if proposal_key({"lemma": surface, "reading": reading}) in blocked and not occurrences[0].get("original_parts"):
+            candidate.update(status="disabled_entry")
+            continue
         if any(entry.reading_form() == reading for entry in entries):
             candidate.update(status="existing_surface")
             continue
@@ -254,7 +259,8 @@ def classify_groups(groups, rows, lookup):
                 entries = [m.part_of_speech() for m in lookup(answer["lemma"])
                            if m.reading_form() == answer["reading"]]
                 candidate.update(sudachi_pos=pos, existing_lemma_pos=entries)
-                candidate["status"] = ("existing_lemma" if pos in entries else
+                candidate["status"] = ("disabled_entry" if proposal_key(answer) in blocked else
+                                       "existing_lemma" if pos in entries else
                                        "proposed" if pos else "pos_review")
 
     return dict(model=SOL, voting="document", instruction=PROMPT, split_instruction=SPLIT_PROMPT,
@@ -271,7 +277,8 @@ def main():
     dictionary = annotation_dictionary()
     known_readings = cache(lambda surface: dictionary_readings(surface, dictionary))
     groups, rows = completed_reading_groups(args.bundle, known_readings)
-    result = classify_groups(groups, rows, cache(dictionary.lookup))
+    result = classify_groups(groups, rows, cache(dictionary.lookup),
+                             blocked=disabled_pairs(json.loads(REVIEWED.read_bytes())))
     result.update(source="completed_review", completed_sentences=len(rows))
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(result, stream, ensure_ascii=False, indent=2)
