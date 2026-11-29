@@ -7,12 +7,33 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from apply_yomi_review_issue import apply, store_registrations, update_public_dictionary_history, write_bundle
+from apply_yomi_review_issue import (apply, candidate_vote_key, proposal_occurrences, register_proposals,
+                                    store_registrations, update_public_dictionary_history, write_bundle)
 from yomi_dictionary_registration import HISTORY_ISSUE, dictionary_history, proposal_key
 from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_one_issue_registers_a_lemma_and_reading_only_once_across_pos(self):
+        docs, enabled = {}, {}
+        for i, (surface, reading, pos) in enumerate([
+            ("ならでは", "ナラデハ", ["接尾辞", "名詞的", "一般", "*", "*", "*"]),
+            ("ならではの", "ナラデハノ", ["接尾辞", "形状詞的", "*", "*", "*", "*"]),
+        ], 1):
+            proposal = dict(lemma="ならでは", reading="ナラデハ", pos=pos)
+            entry = dict(kind="candidate", surface=surface, reading=reading, span=[0, len(surface)],
+                         decision=dict(proposal=proposal))
+            enabled[candidate_vote_key(entry)] = proposal
+            row = dict(number=i, status="draft", dictionary=[entry],
+                       units=[dict(start=0, end=len(surface), surface=surface, reading=reading)])
+            docs[i] = dict(state="completed", sentences=[row])
+        snapshots = proposal_occurrences(docs)
+        rows, deferred = register_proposals(docs, {2, 1}, snapshots, set(), {}, annotation_dictionary(), enabled)
+        self.assertEqual([(row["surface"], row["reading"], row["sudachi"]["pos"][:2]) for row in rows],
+                         [("ならでは", "ナラデハ", ["接尾辞", "名詞的"])])
+        self.assertFalse(deferred)
+        self.assertTrue(all(doc["sentences"][0]["dictionary"][0]["kind"] == "registered" for doc in docs.values()))
+
     def test_history_issue_toggles_all_forms_and_preserves_published_annotation(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

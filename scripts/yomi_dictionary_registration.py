@@ -100,6 +100,8 @@ def registration_rows(entry, pos, dictionary, templates):
     lemma, reading = entry["lemma"], entry["reading"]
     if any(m.reading_form() == reading for m in dictionary.lookup(lemma)):
         return []
+    if pos is None:
+        return None
     template = templates["templates"].get("/".join(pos))
     if template is None:
         return None

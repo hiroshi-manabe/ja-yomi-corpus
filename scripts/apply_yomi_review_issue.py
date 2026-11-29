@@ -137,7 +137,7 @@ def eligible_votes(docs, approvals):
 
 def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None, *,
                        blocked=(), origins=None, validated=()):
-    plans = {}
+    plans, pending_badges = {}, []
     deferred = set()
     templates = load(TEMPLATES)
     supported = set(validated)
@@ -153,7 +153,7 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                 for u in row.get("units", ())
             ):
                 supported.add(key)
-    for number in approvals:
+    for number in sorted(approvals):
         doc = docs[number]
         for row in doc["sentences"]:
             if not row.get("dictionary"):
@@ -180,27 +180,31 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                     if target in blocked:
                         continue
                     pos = proposal["pos"] if voted else catalog.get(key)
-                    plan_key = (target, tuple(pos) if pos else None)
-                    if plan_key not in plans:
-                        plans[plan_key] = registration_rows(proposal, pos, dictionary, templates) if pos else None
-                    if plans[plan_key] is not None:
-                        if plans[plan_key] and origins is not None:
-                            source = dict(document=number, sentence=row["number"])
-                            if voted:
-                                source.update(reason=entry["decision"]["reason"], label=entry["decision"]["label"])
-                            origins.setdefault(target, []).append(source)
-                        entry = {**entry, "kind": "registered"}
-                        if voted:
-                            entry.update(lemma=proposal["lemma"], reading=proposal["reading"])
-                            entry.pop("decision")
-                    else:
-                        deferred.add(target)
+                    if target not in plans:
+                        forms = registration_rows(proposal, pos, dictionary, templates)
+                        if forms is not None:
+                            plans[target] = forms
+                    entry = dict(entry)
+                    pending_badges.append((target, entry, number, row["number"], proposal if voted else None))
                 badges.append(entry)
             if badges:
                 row["dictionary"] = badges
             else:
                 row.pop("dictionary")
-    return [row for rows in plans.values() if rows for row in rows], sorted(deferred)
+    for target, entry, number, sentence, proposal in pending_badges:
+        if target not in plans:
+            deferred.add(target)
+            continue
+        if plans[target] and origins is not None:
+            source = dict(document=number, sentence=sentence)
+            if proposal:
+                source.update(reason=entry["decision"]["reason"], label=entry["decision"]["label"])
+            origins.setdefault(target, []).append(source)
+        entry["kind"] = "registered"
+        if proposal:
+            entry.update(lemma=proposal["lemma"], reading=proposal["reading"])
+            entry.pop("decision")
+    return [row for rows in plans.values() for row in rows], sorted(deferred)
 
 
 def vote_proof(key, proposal):
