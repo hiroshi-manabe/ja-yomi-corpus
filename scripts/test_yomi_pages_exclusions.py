@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import apply
+from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, write_bundle
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import build, reading_split_suggestions
 from yomi_boundary_pilot import boundary_view
@@ -19,6 +19,28 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_receipts_track_applied_and_stale_submissions(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            bundle = root / "pages"
+            (bundle / "documents").mkdir(parents=True)
+            doc = dict(number=1, state="bulk", revision="r1", sentences=[dict(number=1, status="draft")])
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[doc])))
+            submission, stale = str(uuid4()), str(uuid4())
+            issue = dict(format="ja-yomi-review-issue-v1", submission=submission, revisions={"1": "r1"},
+                         operations=[dict(op="approve_bulk", doc=1)])
+            index, docs = apply(bundle, issue, {}, {})
+            self.assertEqual(index["submission_receipts"][submission], {"status": "applied"})
+            self.assertEqual(docs[1]["state"], "completed")
+            with self.assertRaises(StaleReviewIssue):
+                apply(bundle, {**issue, "submission": stale, "revisions": {"1": "r0"}}, {}, {})
+            public_receipt(index, stale, "rejected", issue=12, reason="Stale revision")
+            write_bundle(bundle, root / "next", index, docs)
+            receipts = json.loads((root / "next/index.json").read_bytes())["submission_receipts"]
+            self.assertEqual(receipts, {submission: {"status": "applied"},
+                                        stale: {"status": "rejected", "issue": 12, "reason": "Stale revision"}})
+
     def test_reading_split_suggestions_require_dictionary_readings_and_a_boundary_or_suffix(self):
         dictionary = annotation_dictionary()
         lookup = lambda surface: dictionary_readings(surface, dictionary)

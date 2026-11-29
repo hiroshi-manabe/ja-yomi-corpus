@@ -49,7 +49,7 @@ This state lives in the current browser. On browsers with Web Locks, one tab at 
 | Awaiting model review | A bulk submission cleared readings, or a detailed submission sent reviewer comments for another model pass. | The model returns per-span readings and Japanese notes. |
 | Detailed review | Model review has returned for at least one span. | Approve or edit the returned items. A reviewer comment sends its item back for another pass. The document becomes completed when its detailed items are resolved. |
 
-A successful submission is one the importer or server has validated and applied. The static client can show that an issue draft was prepared or a link was recorded. The regenerated index removes the document from the ready queue when the submission has been applied. Keep candidate snapshots on completion so the same interactions remain available later.
+Returning from the GitHub issue tab opens a confirmation in the review app. The reviewer can keep the draft if the issue was not submitted. On confirmation, the browser locks the submitted document IDs until the Pages index supplies a receipt for that submission. A successful receipt clears the saved submission and exposes the current queue for those documents. A rejection removes the lock and leaves the reason and draft available for recovery. Keep candidate snapshots on completion so the same interactions remain available later.
 
 ### Bulk review
 
@@ -137,7 +137,7 @@ gh issue view ISSUE_NUMBER --repo hiroshi-manabe/ja-yomi-corpus-data --json body
 python scripts/apply_yomi_review_issue.py pages issue.json next-pages private-review-state.json
 ```
 
-Republish the resulting bundle after review. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
+Republish the resulting bundle after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Retryable errors and missing private notes can be resolved before importing again. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
 
 ## Build sequence
 
