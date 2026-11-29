@@ -10,6 +10,29 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_demo_conjunction_competes_with_particle_split(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("でも車で行けます。", True),
+            ("でも。", True),
+            ("行きたかった、でも時間がなかった。", True),
+            ("誰でも参加できます。", False),
+            ("お茶でも飲みましょう。", False),
+            ("Messenger でも 受付いたします。", False),
+            ("でもある、ということだ。", False),
+        ):
+            with self.subTest(text=text):
+                tokens = tokenize(text)
+                conjunctions = [m for m in tokens if m.surface() == "でも"]
+                if expected:
+                    entry, = conjunctions
+                    self.assertGreater(entry.dictionary_id(), 0)
+                    self.assertEqual((entry.part_of_speech()[0], entry.reading_form()), ("接続詞", "デモ"))
+                else:
+                    self.assertFalse(conjunctions)
+                    words = [m.surface() for m in tokens]
+                    self.assertIn(("で", "も"), zip(words, words[1:]))
+
     def test_tentative_boundary_uses_the_last_valid_units_or_the_baseline_after_a_loop(self):
         text = "盛りだくさん"
         initial = [(0, 2, "盛り"), (2, 6, "だくさん")]

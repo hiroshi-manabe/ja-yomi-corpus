@@ -363,6 +363,8 @@ The annotation dictionary also tunes the word costs of existing B entries for `�
 
 Sudachi core already lists `ワタシ` for the pronoun `私`, `ニホン` for the country name `日本`, and `イウ` for the verb `言う`. For annotation, postprocessing prefers these readings for standalone words. The raw readings remain in the receipt, compound readings such as `日本銀行（ニッポンギンコウ）` are preserved, and these defaults carry no dictionary-registration badge.
 
+The annotation dictionary registers conjunctive `でも` as `接続詞` with reading `デモ`, left and right connection ID `5930`, and word cost `6793`. In the 100-document draw these settings joined all seven identified conjunctions and kept the particle uses, such as `誰｜で｜も`, on their existing paths.
+
 ### Dictionary candidates from annotation
 
 Run the pipeline on sentence rows with privacy decisions and a document manifest with aligned source offsets. It runs alphabet intake, grammar and boundary review, boundary correction, masking intake, reading assignment, rendaku and reading review before extracting dictionary candidates.
