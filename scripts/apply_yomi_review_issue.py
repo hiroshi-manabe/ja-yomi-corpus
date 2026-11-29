@@ -23,6 +23,7 @@ from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import JOIN_FILE, RULES, approved_boundary_joins, join_matches, join_units
 from yomi_boundary_pilot import request_body
+from yomi_dictionary_preflight import check_registrations
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
@@ -673,7 +674,54 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     return index, docs
 
 
-def store_registrations(lexicon, rows, directory=GENERATED, *, changes=(), event=None, origins=None):
+def preflight_registrations(bundle, index, docs, lexicon, receipt, check=check_registrations):
+    rows = receipt.get("dictionary_entries", [])
+    if not rows:
+        return {}
+    corpus = []
+    for entry in index["documents"]:
+        number = entry["number"]
+        if entry["state"] == "excluded":
+            continue
+        document = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+        if not document.get("skipped"):
+            corpus.extend(dict(document=number, sentence=row["number"], text=row["text"])
+                          for row in document["sentences"] if row["status"] == "draft")
+    origins = receipt.get("dictionary_origins", {})
+    rejected = check(lexicon, rows, origins, corpus)
+    if not rejected:
+        return {}
+    kept, rejected_occurrences = [], set()
+    for key, group in registration_groups(rows).items():
+        if key not in rejected:
+            kept.extend(group)
+            continue
+        base = registration_base(group)
+        target = proposal_key({"lemma": base["surface"], "reading": base["reading"]})
+        rejected_occurrences.update((source["document"], source["sentence"], target)
+                                    for source in origins.get(target, ()))
+    for entry in index["documents"]:
+        number = entry["number"]
+        if number not in docs:
+            continue
+        document = docs[number]
+        for row in document["sentences"]:
+            if badges := row.get("dictionary"):
+                badges = [b for b in badges if b["kind"] != "registered" or "lemma" not in b or
+                          (number, row["number"], proposal_key(b)) not in rejected_occurrences]
+                if badges:
+                    row["dictionary"] = badges
+                else:
+                    row.pop("dictionary")
+        revision(document)
+        entry["revision"] = document["revision"]
+    receipt.update(dictionary_entries=kept, dictionary_rejections=rejected)
+    return rejected
+
+
+def store_registrations(lexicon, rows, directory=GENERATED, *, changes=(), event=None, origins=None, rejected=None):
+    if rejected and event is None:
+        raise ValueError("Held dictionary registrations require a history event")
     if not rows and not changes:
         return
     existing = load(lexicon)
@@ -688,10 +736,15 @@ def store_registrations(lexicon, rows, directory=GENERATED, *, changes=(), event
             additions.append(row)
             known.add(key)
     if event:
-        for group in registration_groups(additions).values():
+        for entry_id, group in registration_groups(additions).items():
             base = registration_base(group)
             key = proposal_key({"lemma": base["surface"], "reading": base["reading"]})
-            base["registration_history"] = [dict(event, action="registered", sources=(origins or {}).get(key, []))]
+            history_event = dict(event, action="registered", sources=(origins or {}).get(key, []))
+            if findings := (rejected or {}).get(entry_id):
+                history_event.update(action="rejected", findings=findings)
+                for row in group:
+                    row["disabled"] = True
+            base["registration_history"] = [history_event]
     groups = registration_groups(existing)
     changed_rows = []
     for change in changes:
@@ -810,12 +863,13 @@ def main():
         receipt = state["submissions"][issue["submission"]]
         receipt.update(issue_metadata)
         registrations = receipt.get("dictionary_entries", [])
+        rejected = preflight_registrations(args.bundle, index, docs, args.lexicon, receipt)
         changes = receipt.get("dictionary_changes", [])
         event = dict(submission=issue["submission"], date=datetime.now(timezone.utc).isoformat(timespec="seconds"))
         if type(issue_metadata.get("issue")) is int and issue_metadata["issue"] > 0:
             event["issue"] = issue_metadata["issue"]
         store_registrations(args.lexicon, registrations, changes=changes, event=event,
-                            origins=receipt.get("dictionary_origins"))
+                            origins=receipt.get("dictionary_origins"), rejected=rejected)
         store_boundary_joins(args.boundary_joins, receipt.get("boundary_joins", []))
         update_public_dictionary_history(args.bundle, index, docs, args.lexicon)
         write_bundle(args.bundle, args.destination, index, docs)
@@ -824,7 +878,9 @@ def main():
             stream.flush()
             os.fsync(stream.fileno())
         Path(stream.name).replace(args.state)
-        print(f"Applied submission to {len(docs)} documents, wrote {len(registrations)} dictionary forms")
+        print(f"Applied submission to {len(docs)} documents, registered {len(receipt.get('dictionary_entries', []))} dictionary forms")
+        if rejected:
+            print(f"Dictionary entries held after Sudachi comparison: {len(rejected)}")
         if changes:
             print(f"Updated the status of {len(changes)} dictionary entries")
         if deferred := receipt.get("dictionary_deferred"):

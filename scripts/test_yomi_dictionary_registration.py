@@ -4,16 +4,86 @@ from pathlib import Path
 from shutil import copy2
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from apply_yomi_review_issue import (apply, candidate_vote_key, proposal_occurrences, register_proposals,
+from apply_yomi_review_issue import (apply, candidate_vote_key, preflight_registrations, proposal_occurrences, register_proposals,
                                     store_registrations, update_public_dictionary_history, write_bundle)
+from yomi_dictionary_preflight import check_registrations, compare_group
 from yomi_dictionary_registration import HISTORY_ISSUE, dictionary_history, proposal_key
 from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_unchanged_sudachi_analysis_does_not_request_a_review(self):
+        tokenizer = annotation_dictionary().create()
+        review = Mock()
+        corpus = [dict(document=1, sentence=1, text="本または冊子を選ぶ。")]
+        self.assertEqual(compare_group(corpus, [{"surface": "または"}], [], tokenizer, tokenizer, review), [])
+        review.assert_not_called()
+
+    def test_rejected_registration_keeps_comparison_and_can_be_explicitly_enabled(self):
+        surface, reading = "または", "マタハ"
+        pos = ["接続詞", "*", "*", "*", "*", "*"]
+        proposal = dict(lemma=surface, reading=reading, pos=pos)
+        key = proposal_key(proposal)
+        badge = dict(kind="candidate", surface=surface, reading=reading, span=[1, 4],
+                     decision=dict(label="接続詞", reason="選択を示す。", proposal=proposal))
+        unit = dict(surface=surface, reading=reading, start=1, end=4, target=False)
+        row = dict(number=1, status="draft", text="本または冊子を選ぶ。", units=[unit], dictionary=[badge])
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "documents").mkdir()
+            (root / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r", state="bulk")])))
+            (root / "documents/1.json").write_text(json.dumps(dict(number=1, state="bulk", revision="r", sentences=[row])))
+            lexicon = root / "reviewed.json"
+            copy2(REVIEWED, lexicon)
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r"},
+                         operations=[dict(op="approve_bulk", doc=1)],
+                         dictionary_review={"disabled": [], "enabled": {key: proposal}})
+            state = {}
+            index, docs = apply(root, issue, {}, state, lexicon=lexicon)
+            receipt = state["submissions"][issue["submission"]]
+            registrations = receipt["dictionary_entries"]
+            model_calls = []
+
+            def review(cases):
+                model_calls.append(cases)
+                self.assertTrue(all(case["before"] != case["after"] for case in cases.values()))
+                return {case_id: dict(verdict="REJECT", reason="テスト用の比較理由。") for case_id in cases}
+
+            def check(source, rows, origins, corpus):
+                return check_registrations(source, rows, origins, corpus, review=review)
+
+            rejected = preflight_registrations(root, index, docs, lexicon, receipt, check=check)
+            self.assertEqual(len(model_calls), 1)
+            self.assertFalse(receipt["dictionary_entries"])
+            self.assertEqual(docs[1]["sentences"][0]["units"], [unit])
+            self.assertNotIn("dictionary", docs[1]["sentences"][0])
+            event = dict(submission=issue["submission"], date="2026-11-29T13:00:00+00:00", issue=42)
+            store_registrations(lexicon, registrations, root / "compiled", event=event,
+                                origins=receipt["dictionary_origins"], rejected=rejected)
+            update_public_dictionary_history(root, index, docs, lexicon)
+            entry = next(item for item in index["dictionary_history"] if item["surface"] == surface)
+            self.assertTrue(entry["disabled"])
+            finding, = entry["events"][0]["findings"]
+            self.assertEqual(finding["reason"], "テスト用の比較理由。")
+            self.assertIn(["または", "マタハ"], finding["after"])
+            self.assertFalse(annotation_dictionary(source=lexicon, directory=root / "compiled").lookup(surface))
+            destination = root / "next"
+            write_bundle(root, destination, index, docs)
+            restore = dict(format=HISTORY_ISSUE, submission=str(uuid4()), dictionary_actions=[
+                dict(id=entry["id"], revision=entry["revision"], disabled=False)])
+            _, changed_docs = apply(destination, restore, {}, state, lexicon=lexicon)
+            self.assertEqual(changed_docs, {})
+            store_registrations(lexicon, [], root / "compiled", changes=state["submissions"][restore["submission"]]["dictionary_changes"],
+                                event={**event, "submission": restore["submission"]})
+            self.assertTrue(annotation_dictionary(source=lexicon, directory=root / "compiled").lookup(surface))
+            history = dictionary_history(json.loads(lexicon.read_bytes()), lambda *_: False)
+            restored = next(item for item in history if item["id"] == entry["id"])
+            self.assertEqual([e["action"] for e in restored["events"]], ["rejected", "enabled"])
+            self.assertEqual(restored["events"][0]["findings"], [])
+
     def test_one_issue_registers_a_lemma_and_reading_only_once_across_pos(self):
         docs, enabled = {}, {}
         for i, (surface, reading, pos) in enumerate([

@@ -37,9 +37,10 @@ def dictionary_history(rows, visible=None):
         public = []
         for event in events:
             item = {name: event[name] for name in ("action", "date", "issue") if name in event}
-            if visible is not None and "sources" in event:
-                item["sources"] = [source for source in event["sources"]
-                                   if visible(source["document"], source["sentence"])]
+            if visible is not None:
+                for name in ("sources", "findings"):
+                    if name in event:
+                        item[name] = [source for source in event[name] if visible(source["document"], source["sentence"])]
             public.append(item)
         history.append(dict(id=key, revision=revision, surface=base["surface"], reading=base["reading"],
                             pos=base["sudachi"]["pos"], disabled=disabled, forms=len(group), events=public))
