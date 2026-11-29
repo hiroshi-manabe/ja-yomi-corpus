@@ -26,6 +26,22 @@ def cheap_selector():
 
 
 class QualityOnlyTest(unittest.TestCase):
+    def test_interword_spaces_omit_one_sentence_or_the_entire_document(self):
+        clean = "申請するとエラー メッセージが表示されます。"
+        split_once = "着用した際のシル エットを確認してください。"
+        split_twice = "腰周りにはパッチポケッ トをデザインしました。"
+        selector = cheap_selector()
+        for sentences, expected, stage in (
+            ((clean, split_once), [clean], "interword_space_sentence"),
+            ((clean, split_once, split_twice), [], "interword_space_document"),
+        ):
+            with self.subTest(sentences=sentences):
+                text = "\n".join(sentences)
+                counts = Counter()
+                actual = selector.candidates({"text": text}, 1, counts=counts)
+                self.assertEqual([e.recover(text) for e in actual], expected)
+                self.assertEqual(counts[stage], len(sentences) - len(expected))
+
     def test_sustained_classical_grammar_excludes_the_document(self):
         text = "\n".join((
             "その人は海の向こうから現れたりけり。",

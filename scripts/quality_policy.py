@@ -17,6 +17,7 @@ import document_line_wrap
 import encoding_quality
 import fluency_gate
 import historical_japanese
+import interword_space
 import line_wrap_profile
 import latin_prose
 import precision_policy
@@ -30,7 +31,7 @@ import surface_polish
 import tutoring_reuse
 
 
-POLICY_VERSION = "ja-yomi-quality-only-v6"
+POLICY_VERSION = "ja-yomi-quality-only-v7"
 MINIMUM_SENTENCES_PER_DOCUMENT = 5
 OMISSIONS_HASH = "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049"
 ROOT = Path(__file__).resolve().parents[1]
@@ -446,7 +447,8 @@ EXCLUDED_SOURCE_ROUTES = {
     "zacharisiraj.com": re.compile(r"/forum/welcome-to-the-forum(?:/.*)?"),
 }
 STAGES = (SOURCE_EXCLUSION_STAGE, DOCUMENT_LINE_WRAP_STAGE, "guarded", "latin_prose", "literary_document", "historical_sentence",
-          "polished", "precision", "boundary", "locality", "reviewed_omissions")
+          "polished", "precision", "boundary", "locality", "reviewed_omissions",
+          "interword_space_sentence", "interword_space_document")
 
 
 NON_JAPANESE = re.compile(r"[^ぁ-ゖァ-ヺー々〆〇ゝゞヽヾ㐀-䶿一-鿿豈-﫿\U00020000-\U000323af]+")
@@ -495,7 +497,7 @@ def recipe():
         "encoding_quality.py", "directory_boilerplate.py", "refine_selection.py", "precision_policy.py",
         "semantic_spam_study.py", "semantic_prefilter.py", "campaign_matcher.py", "spun_text.py",
         "fluency_gate.py", "fluency_calibration.json", "projected_lm.py", "collect_precision_nospin.py",
-        "document_line_wrap.py", "line_wrap_profile.py", "line_wrap_candidate.py", "tutoring_reuse.py",
+        "document_line_wrap.py", "interword_space.py", "line_wrap_profile.py", "line_wrap_candidate.py", "tutoring_reuse.py",
         "assemble_selection.py", "selection_manifest.py", "reviewed_precision_pages.json",
         "reviewed_spam_sha256.json", "fluency_reviewed_spans.json",
     )
@@ -606,6 +608,13 @@ class QualitySelector:
         counts["locality"] += len(bounded) - len(local)
         kept = assembly._omit_reviewed(local, self.signed, {}, 0)
         counts["reviewed_omissions"] += len(local) - len(kept)
+        flagged = [entry for entry in kept if interword_space.restores_word(text[entry.start:entry.end])]
+        if len(flagged) >= 2:
+            counts["interword_space_document"] += len(kept)
+            return []
+        if flagged:
+            counts["interword_space_sentence"] += 1
+            kept.remove(flagged[0])
         return kept
 
 

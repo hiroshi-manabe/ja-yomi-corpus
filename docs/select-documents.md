@@ -63,6 +63,8 @@ Each line of input has a unique string `id` and a string `text`. Supply `url` wh
 | `boundary` | Removes a right-hand fragment when a narrowly defined line wrap indicates that the sentence began on the previous line. |
 | `locality` | Checks a verified tutoring campaign against the source paragraph and the location printed on the page. A place name by itself contributes no omission. |
 | `reviewed_omissions` | Checks previously adjudicated malformed occurrences by their signed FineWeb2 identity and surface. |
+| `interword_space_sentence` | Removes the sole candidate with strong evidence of a space inside a dictionary word. |
+| `interword_space_document` | Removes all remaining candidates from a document when two or more distinct sentence occurrences have that evidence. |
 | `identical_surface_cap` | Limits each exact sentence to three contexts across this batch, preferring different documents. The production limit competes across its full inventory. |
 | `japanese_repeat_document` | Omits all selected sentences from a document if two share the same Japanese-only text after normalization. |
 | `document_minimum` | Omits documents with fewer than five remaining sentences. |
@@ -71,6 +73,8 @@ Each line of input has a unique string `id` and a string `text`. Supply `url` wh
 Counts identify the first stage that omitted each occurrence. Reports contain only aggregate stage counts and the surviving occurrences. A physically complete sentence can be lost when its context is too short. For instance, a stand-alone title or a one-sentence input supplies little evidence about its neighbors. This stage selects source sentences for later reading annotation.
 
 The document-level check joins only newlines immediately between Japanese characters, including marks such as `々` and `ー`. It keeps newlines between two katakana characters, counting `ー` as katakana for this purpose. Sudachi C with the core dictionary checks whether any token covers characters on both sides of a joined boundary. For pages above Sudachi's input limit, the check examines up to 256 characters on each side of every eligible boundary. Source offsets and text for accepted pages come from the original input. [Detector](../scripts/document_line_wrap.py)
+
+For horizontal spaces between Japanese characters, compare Sudachi C analyses with and without the spaces. A hit requires the joined text to restore a dictionary word that fully absorbs an adjacent out-of-dictionary fragment. This catches `シル エット` and leaves conventional spacing such as `エラー メッセージ` eligible. Count hits over all quality-passing candidates in each source before the document window. [Detector](../scripts/interword_space.py)
 
 The standalone `python scripts/document_line_wrap.py pages.jsonl` command reports diagnostic evidence by document ID and source line number. Its heuristics include dictionary evidence, repeated physical line widths, and breaks after dependent clauses.
 

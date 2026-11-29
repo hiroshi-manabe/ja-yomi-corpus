@@ -29,6 +29,12 @@ KATAKANA_MARKS = "ーｰヽヾ"
 _thread = local()
 
 
+def core_tokenize(text):
+    if not hasattr(_thread, "tokenize"):
+        _thread.tokenize = tokenizer()
+    return _thread.tokenize(text)
+
+
 def _katakana(char):
     return char in KATAKANA_MARKS or unicodedata.name(char, "").startswith(
         ("KATAKANA LETTER ", "HALFWIDTH KATAKANA LETTER ")
@@ -58,19 +64,16 @@ def has_joined_token(text):
     pieces.append(text[start:])
     joined = "".join(pieces)
 
-    if not hasattr(_thread, "tokenize"):
-        _thread.tokenize = tokenizer()
-    tokenize = _thread.tokenize
     if len(joined.encode("utf-8")) > SUDACHI_INPUT_LIMIT:
         # Cover every eligible break even when Sudachi cannot accept the whole page.
         for cut in boundaries:
             lo = max(0, cut - LONG_DOCUMENT_CONTEXT)
             hi = cut + LONG_DOCUMENT_CONTEXT
-            if any(token.begin() < cut - lo < token.end() for token in tokenize(joined[lo:hi])):
+            if any(token.begin() < cut - lo < token.end() for token in core_tokenize(joined[lo:hi])):
                 return True
         return False
 
-    for token in tokenize(joined):
+    for token in core_tokenize(joined):
         i = bisect_right(boundaries, token.begin())
         if i < len(boundaries) and boundaries[i] < token.end():
             return True
