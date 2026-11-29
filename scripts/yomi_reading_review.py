@@ -157,8 +157,8 @@ def parse_search(response):
                 citations=citations, model=response["model"], usage=response["usage"])
 
 
-def search(payload, api_cache):
-    body = dict(model=SOL, reasoning={"effort": "low"}, store=False, instructions=SEARCH_PROMPT,
+def search(payload, api_cache, *, instructions=SEARCH_PROMPT):
+    body = dict(model=SOL, reasoning={"effort": "low"}, store=False, instructions=instructions,
                 input=json.dumps(payload, ensure_ascii=False), tools=[{"type": "web_search"}],
                 tool_choice="required", max_tool_calls=12, max_output_tokens=4096)
     decision, cached = responses_query(api_cache, body, parse_search)
