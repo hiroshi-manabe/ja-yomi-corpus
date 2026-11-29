@@ -140,6 +140,7 @@ class DictionaryCandidateTests(unittest.TestCase):
         self.assertEqual(decisions["split_reading_calls"], [])
 
     def test_sudachi_pos_mapping(self):
+        self.assertEqual(sudachi_pos(dict(pos="接続詞", reading="マタハ")), ("接続詞", "*", "*", "*", "*", "*"))
         self.assertEqual(sudachi_pos(dict(pos="副詞", reading="ナントカ")),
                          ("副詞", "*", "*", "*", "*", "*"))
         self.assertEqual(sudachi_pos(dict(pos="間投詞", reading="アレッ")),
