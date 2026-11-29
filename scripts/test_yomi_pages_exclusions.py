@@ -28,6 +28,8 @@ class PagesExclusionTests(unittest.TestCase):
             ("1度。", {"度": "ド"}),
             ("21stシーズン。", {"21st": "トゥエンティーファースト"}),
             ("3D画像。", {"3D": "スリーディー", "画像": "ガゾウ"}),
+            ("２万７１９１件。", {"万": "マン", "件": "ケン"}),
+            ("1億2万3円。", {"億": "オク", "万": "マン", "円": "エン"}),
         ), 1):
             raw = tokenize(text)
             prepared = prepare_annotation(text, lambda _: raw)
@@ -59,6 +61,9 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertNotIn("dictionary", lines[5])
         self.assertEqual(lines[6]["dictionary"], [
             dict(kind="registered", span=[0, 2], surface="3D", reading="スリーディー")])
+        self.assertEqual([(unit["surface"], unit["reading"], unit["ruby"]) for unit in lines[7]["units"][:4]],
+                         [("２", None, []), ("万", "マン", [[0, 1, "マン"]]), ("７１９１", None, []),
+                          ("件", "ケン", [[0, 1, "ケン"]])])
         self.assertFalse([change for line in lines for unit in line["units"] for change in unit["changes"]])
 
     def test_prepared_alphabet_readings_control_highlights(self):

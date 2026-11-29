@@ -10,8 +10,8 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 from yomi_boundary_joins import approved_boundary_joins, join_units
 
-MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 15
+MERGE_RULE_VERSION = 10
+ANNOTATION_POSTPROCESS_VERSION = 16
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -302,6 +302,9 @@ def numeric_postprocess(text, units, morphemes=()):
             fused_starts.add(start)
     for match in ARABIC_NUMERAL.finditer(text):
         start, end = match.span()
+        if start and text[start - 1] in KANJI_NUMERAL_UNITS:
+            cuts.add(start)
+            protected.add((start, start))
         if start not in cuts or start in fused_starts:
             continue
         if (registered_end := registered_words.get(start)) is not None and registered_end in cuts:
