@@ -139,6 +139,12 @@ def reading_split_suggestions(surface, reading, lookup, dictionary):
                 parts = [dict(surface=part, reading=kana, ruby=project(part, kana, evidence)[1])
                          for part, kana in ((left, before), (right, after))]
                 if all(part["ruby"] or katakana(part["surface"]) == part["reading"] for part in parts):
+                    for part in parts:
+                        part["choices"] = []
+                        if part["ruby"]:
+                            for kana in ranked(lookup(part["surface"]), part["reading"], Counter()):
+                                if bases := project(part["surface"], kana, evidence)[1]:
+                                    part["choices"].append(dict(reading=kana, ruby=bases))
                     suggestions.append(dict(sudachi_a=cut in a_cuts, units=parts))
     return sorted(suggestions, key=lambda s: not s["sudachi_a"])
 

@@ -203,14 +203,18 @@ def resolve_saved_boundary(row, rule, join):
             span = left["start"], unit["end"]
             surface = left["surface"] + unit["surface"]
             parts = (left, unit)
-            reading = None
-            if all(part["reading"] or not part["target"] for part in parts):
-                reading = "".join(part["reading"] or "" for part in parts) or None
-            ruby = [[a + part["start"] - span[0], b + part["start"] - span[0], kana]
-                    for part in parts for a, b, kana in part["ruby"]]
-            choices = [dict(reading=reading, ruby=ruby)] if reading else []
-            joined.append(dict(start=span[0], end=span[1], surface=surface, reading=reading,
-                               target=any(part["target"] for part in parts), ruby=ruby, choices=choices,
+            choices = {}
+            for a in [left, *left["choices"]]:
+                for b in [unit, *unit["choices"]]:
+                    if (not a["reading"] and left["target"]) or (not b["reading"] and unit["target"]):
+                        continue
+                    if reading := (a["reading"] or "") + (b["reading"] or ""):
+                        ruby = [*a["ruby"], *[[x + unit["start"] - span[0], y + unit["start"] - span[0], kana]
+                                              for x, y, kana in b["ruby"]]]
+                        choices.setdefault(reading, dict(reading=reading, ruby=ruby))
+            first = next(iter(choices.values()), dict(reading=None, ruby=[]))
+            joined.append(dict(start=span[0], end=span[1], surface=surface, reading=first["reading"],
+                               target=any(part["target"] for part in parts), ruby=first["ruby"], choices=list(choices.values()),
                                changes=list(dict.fromkeys([*(change for part in parts for change in part["changes"]),
                                                            "Boundary correction"])),
                                review=list(dict.fromkeys(flag for part in parts for flag in part["review"]))))
@@ -322,7 +326,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if not saved or saved != available or boundary_choices.setdefault(rule, join) != join:
                 raise ValueError("Boundary join is unavailable or the linked choices disagree")
             if row.get("units"):
-                saved_resolutions[number, sid] = (row, rule, join)
+                resolve_saved_boundary(row, rule, join)
+                saved_resolutions[number, sid] = row
             else:
                 resolutions[number, sid] = join_units(row["text"], units, rule) if join else units
         elif action in {"reading", "clear"}:
@@ -387,6 +392,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             replacements = []
             for part in parts:
                 replacement = updated_unit(part["surface"], part["reading"], start, lookup, evidence)
+                if "choices" in part:
+                    replacement["choices"] = part["choices"]
                 replacement["review"] = list(unit["review"])
                 replacements.append(replacement)
                 start = replacement["end"]
@@ -491,8 +498,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             doc["sentences"][slot] = row
             if doc["state"] == "completed" and any(unit["review"] for unit in row.get("units", ())):
                 doc["state"] = "bulk"
-    for (number, _), (row, rule, join) in saved_resolutions.items():
-        resolve_saved_boundary(row, rule, join)
+    for (number, _), row in saved_resolutions.items():
         if docs[number]["state"] == "completed" and any(unit["review"] for unit in row["units"]):
             docs[number]["state"] = "bulk"
     if boundary_choices:

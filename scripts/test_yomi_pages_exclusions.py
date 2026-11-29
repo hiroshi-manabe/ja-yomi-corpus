@@ -27,9 +27,12 @@ class PagesExclusionTests(unittest.TestCase):
             ("間中", "アイダジュウ", [("間", "アイダ"), ("中", "ジュウ")], False),
         ):
             with self.subTest(surface=surface):
-                self.assertEqual(reading_split_suggestions(surface, kana, lookup, dictionary), [
-                    dict(sudachi_a=sudachi_a, units=[dict(surface=s, reading=r, ruby=((0, 1, r),))
-                                                   for s, r in parts])])
+                suggestion, = reading_split_suggestions(surface, kana, lookup, dictionary)
+                self.assertEqual(suggestion["sudachi_a"], sudachi_a)
+                self.assertEqual([(u["surface"], u["reading"]) for u in suggestion["units"]], parts)
+                for unit in suggestion["units"]:
+                    self.assertEqual(unit["choices"][0],
+                                     dict(reading=unit["reading"], ruby=((0, 1, unit["reading"]),)))
         self.assertFalse(reading_split_suggestions("年生", "ネンセイ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("間中", "アイダジュウマ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("施術", "セジュツ", lookup, dictionary))
@@ -58,12 +61,14 @@ class PagesExclusionTests(unittest.TestCase):
             doc = json.loads((bundle / "documents/1.json").read_bytes())
             a = text.index("間中")
             issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": doc["revision"]},
-                         operations=[dict(op="split_reading", doc=1, sentence=1, span=[a, a + 2], choice=0)])
+                         operations=[dict(op="split_reading", doc=1, sentence=1, span=[a, a + 2], choice=0),
+                                     dict(op="reading", doc=1, sentence=1, span=[a, a + 1],
+                                          prior="アイダ", reading="カン")])
             _, updated = apply(bundle, issue, {}, {})
         units = updated[1]["sentences"][0]["units"]
         self.assertEqual("".join(unit["surface"] for unit in units), text)
         self.assertEqual([(u["surface"], u["reading"]) for u in units if u["surface"] in {"間", "中", "間中"}],
-                         [("間", "アイダ"), ("中", "ジュウ"), ("間中", "アイダジュウ")])
+                         [("間", "カン"), ("中", "ジュウ"), ("間中", "アイダジュウ")])
 
     @patch("yomi_reading_review.APIQueryCache")
     def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):

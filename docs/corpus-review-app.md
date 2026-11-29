@@ -116,6 +116,8 @@ When an unchanged Sudachi B unit receives a different reading absent from the di
 
 Lines with a join toggle carry ruby on the tentative split. Choosing `=` previews one joined unit with both saved readings and keeps the marker between the original parts. Importing the issue retains the split for `/` or concatenates the saved readings and ruby ranges for `=`. Older review bundles without saved readings still run reading assignment on import.
 
+Reading changes and clears belong to the selected layout. A joined unit has one reading picker, and split units each have their own picker. Toggling the boundary preserves both sets of local edits. Issue preparation sends the boundary selection first and includes reading edits only for the selected layout. A clear requests escalation for the unit at that boundary.
+
 Once a tentative line has saved readings, show ordinary ruby with short, muted boundary ticks. During review, keep the note, the subtle underline on the flagged span, and any split or join control. Completed documents retain the boundary ticks on any tentative line and use the ordinary reading display.
 
 Skipped sentences show saved ruby in the dimmed row, including provisional ruby alongside any tentative boundaries and reading flags. Unskip makes the saved annotation editable in the current session. The same issue restores the sentence before applying edits to it. Undoing Unskip asks before discarding any pending edits to that sentence. Unskip counts as a change both in the working session and after issue import.
