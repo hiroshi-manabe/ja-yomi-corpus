@@ -74,7 +74,7 @@ def apply_rendaku(rows, report):
         voicing = pair.get("voicing", {})
         accepted = voicing.get("accepted_reading")
         if source := pair.get("astra_source"):
-            unit["rendaku"] = dict(source=source, reading=accepted)
+            unit["rendaku"] = dict(source=source, reading=accepted, counter=pair["compound"] == "COUNTER")
         if accepted:
             if unit["reading"] not in (pair["draft"], accepted):
                 raise ValueError(f'Rendaku receipt has a different reading for {pair["id"]}')
@@ -84,10 +84,11 @@ def apply_rendaku(rows, report):
                 if update_reading(unit, accepted):
                     unit["review"] = review
                     changed.add(row["number"])
-        elif pair["compound"] in {"COMPOUND", "REVIEW"}:
+        elif pair["compound"] in {"COMPOUND", "REVIEW", "COUNTER"}:
+            flag = "counter_review" if pair["compound"] == "COUNTER" else "rendaku_review"
             flags = unit.setdefault("review", [])
-            if "rendaku_review" not in flags:
-                flags.append("rendaku_review")
+            if flag not in flags:
+                flags.append(flag)
             if alternative := pair.get("astra", {}).get("reading"):
                 alternatives = unit.setdefault("reading_alternatives", [])
                 item = {"reading": alternative, "source": "Astra rendaku review"}

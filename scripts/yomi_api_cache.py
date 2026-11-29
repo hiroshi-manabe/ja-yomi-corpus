@@ -77,15 +77,15 @@ class APIQueryCache:
         return parsed, False
 
 
-def chat_query(cache, body, parse, *, timeout=90, cacheable=None):
-    return _api_query(cache, CHAT_ENDPOINT, body, parse, timeout=timeout, cacheable=cacheable)
+def chat_query(cache, body, parse, *, timeout=90, cacheable=None, use_cache=True):
+    return _api_query(cache, CHAT_ENDPOINT, body, parse, timeout=timeout, cacheable=cacheable, use_cache=use_cache)
 
 
 def responses_query(cache, body, parse, *, timeout=90, cacheable=None):
     return _api_query(cache, RESPONSES_ENDPOINT, body, parse, timeout=timeout, cacheable=cacheable)
 
 
-def _api_query(cache, endpoint, body, parse, *, timeout, cacheable):
+def _api_query(cache, endpoint, body, parse, *, timeout, cacheable, use_cache=True):
     def fetch():
         key = os.environ.get("OPENAI_API_KEY") or (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
         req = Request(endpoint, data=json_bytes(body),
@@ -93,4 +93,6 @@ def _api_query(cache, endpoint, body, parse, *, timeout, cacheable):
         with urlopen(req, timeout=timeout) as response:
             return json.load(response)
 
+    if not use_cache:
+        return parse(fetch()), False
     return cache.query(endpoint, body, fetch, parse, cacheable=cacheable)

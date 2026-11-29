@@ -224,7 +224,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if draft_reading != reading and not cached_voicing_change(unit, draft_reading, reading):
                     changes.append("Reading review")
                 if unit.get("rendaku", {}).get("source") == "fresh":
-                    changes.append("Rendaku checked by Astra")
+                    changes.append("Counter checked by Astra" if unit["rendaku"].get("counter")
+                                   else "Rendaku checked by Astra")
                 reading_choices = []
                 if target:
                     candidates = {alt["reading"] for alt in unit.get("reading_alternatives", ())}

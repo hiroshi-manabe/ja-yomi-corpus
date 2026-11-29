@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import candidate_pairs, confirm_compounds, initial_alternatives, run, voicing_decision
+from yomi_rendaku_review import candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
 
 
 def draft(number, left, target, reading):
@@ -68,3 +68,22 @@ class RendakuReviewTest(unittest.TestCase):
             self.assertEqual(confirm_compounds(pairs, object(), path), [])
             self.assertEqual([p["astra_source"] for p in pairs], ["compound_cache"] * 3)
             self.assertEqual(ask.call_count, 2)
+
+    def test_counter_check_requires_a_split_number_and_preserves_date_exceptions(self):
+        rows = [draft(1, "1", "杯", "ハイ"), draft(2, "₁", "杯", "ハイ"),
+                draft(3, "１４", "日", "ビ"), draft(4, "17", "日", "ビ")]
+        pairs = candidate_pairs(rows, lambda surface: ["ハイ", "パイ"] if surface == "杯" else ["ヒ", "ビ"])
+        self.assertEqual([p["number"] for p in pairs if is_counter_pair(p, lambda _: True)], [1, 4])
+
+    @patch("yomi_rendaku_review.ask")
+    def test_shina_is_always_queried_without_caching(self, ask):
+        rows = [draft(n, "1", "品", "ヒン") for n in (1, 2)]
+        pairs = candidate_pairs(rows, lambda _: ["ヒン", "ピン"])
+        ask.return_value = ({"1.1": "ピン", "2.1": "ピン"}, [])
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compound.sqlite3"
+            for _ in range(2):
+                confirm_compounds(pairs, object(), path, counter=True)
+                self.assertEqual([p["astra_source"] for p in pairs], ["fresh", "fresh"])
+            self.assertEqual(ask.call_count, 2)
+            self.assertTrue(all(not call.kwargs["cache_response"] for call in ask.call_args_list))

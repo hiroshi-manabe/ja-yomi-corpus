@@ -1,11 +1,13 @@
 from base64 import b64encode
+from io import BytesIO
+from os import environ
 from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from yomi_api_cache import APIQueryCache
+from yomi_api_cache import APIQueryCache, chat_query
 
 
 class APIQueryCacheTest(unittest.TestCase):
@@ -24,6 +26,15 @@ class APIQueryCacheTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cache.query("one", {"invalid": True}, fetch, accept)
             self.assertEqual(cache.query("one", {"invalid": True}, fetch, parse), ("yes", False))
+
+    @patch.dict(environ, {"OPENAI_API_KEY": "test"})
+    @patch("yomi_api_cache.urlopen")
+    def test_uncached_request_bypasses_the_lookup_and_store(self, urlopen):
+        urlopen.return_value = BytesIO(b'{"answer":"fresh"}')
+        cache = Mock()
+        answer = chat_query(cache, {}, lambda response: response["answer"], use_cache=False)
+        self.assertEqual(answer, ("fresh", False))
+        cache.query.assert_not_called()
 
     def test_file_stays_bounded_under_repeated_writes(self):
         with TemporaryDirectory() as directory:
