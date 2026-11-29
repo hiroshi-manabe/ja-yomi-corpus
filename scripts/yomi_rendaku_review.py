@@ -9,13 +9,15 @@ import json
 from pathlib import Path
 import sqlite3
 
+from sudachipy import SplitMode
+
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
 from bccwj_ruby import dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading
-from yomi_segmentation import ARABIC_NUMERAL
+from yomi_segmentation import ARABIC_NUMERAL, sudachi_b
 
 
 SOL = "gpt-6.2-sol"
@@ -61,10 +63,11 @@ def voicing_decision(draft, proposal):
     return decision
 
 
-def candidate_pairs(rows, lookup):
+def candidate_pairs(rows, lookup, *, tokenize=None):
     pairs = []
     for row in rows:
         previous = None
+        honorific_spans = None
         for unit in row.get("units", ()):
             surface = unit["surface"]
             if surface.isspace():
@@ -75,11 +78,18 @@ def candidate_pairs(rows, lookup):
                 start, middle = previous["span"][0], unit["span"][0]
                 end = unit["span"][1]
                 text = row["text"]
-                pairs.append(dict(
-                    id=f'{row["number"]}.{unit["number"]}', number=row["number"], span=unit["span"],
-                    previous=previous["surface"], surface=surface, draft=unit["reading"], alternatives=alternatives,
-                    marked=text[:start] + f"⟦{text[start:middle]}｜{text[middle:end]}⟧" + text[end:],
-                ))
+                if previous["surface"] in {"お", "御"} and previous["span"][1] == middle:
+                    if honorific_spans is None:
+                        tokenize = tokenize or sudachi_b(reviewed=True)
+                        honorific_spans = {(m.begin(), m.end()) for m in tokenize(text)
+                                           if m.surface() in {"お", "御"} and m.reading_form() == "オ"
+                                           and m.part_of_speech()[0] == "接頭辞"}
+                if not honorific_spans or (start, middle) not in honorific_spans:
+                    pairs.append(dict(
+                        id=f'{row["number"]}.{unit["number"]}', number=row["number"], span=unit["span"],
+                        previous=previous["surface"], surface=surface, draft=unit["reading"], alternatives=alternatives,
+                        marked=text[:start] + f"⟦{text[start:middle]}｜{text[middle:end]}⟧" + text[end:],
+                    ))
             # A punctuation mark or kaomoji blocks a pair. Whitespace can separate written units.
             previous = (unit if unit.get("method") != "kaomoji"
                         and any(c.isalnum() for c in surface)
@@ -194,7 +204,9 @@ def confirm_compounds(compounds, api_cache, cache_path, *, counter=False):
 def run(readings, *, compound_cache_path=COMPOUND_CACHE_PATH):
     dictionary = annotation_dictionary()
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
-    pairs = candidate_pairs(readings["rows"], lookup)
+    tokenizer = dictionary.create()
+    pairs = candidate_pairs(readings["rows"], lookup,
+                            tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B))
     is_counter = cache(lambda surface: surface == "人" or any(
         entry.part_of_speech()[:3] in COUNTER_POS for entry in dictionary.lookup(surface)))
     counters, other_pairs = [], []

@@ -444,6 +444,8 @@ Persist Sol's compound verdict and Astra's full reading proposal, including its 
 
 The Astra rendaku check caches a resolved decision for the exact pair of units after width folding and the full set of initial-voicing candidates. The key includes the model and instruction. Sol still checks whether each occurrence is a compound in context. A fresh Astra check highlights the right unit, even if it confirms the existing reading. A cache hit adds no rendaku highlight. Other reading, boundary and review notices still apply. Uncertain answers and changes beyond initial voicing stay out of the compound cache.
 
+Skip both the compound check and the Astra check when the left unit is an adjacent `お` or `御` that Sudachi tags as a prefix and reads as `オ`, as in `お｜寺`. The initial reading assignment still supplies the reading for the right unit.
+
 Split Arabic number–counter pairs with dictionary-attested initial-voicing alternatives go directly to Astra. The request contains the marked sentences and the response is one ordered array of counter readings. Existing calendar exceptions and date ranges retain their separate handling. Counter decisions have their own cache keys. Context-sensitive counters such as `分` include the marked sentence in the key. `品` bypasses both the compound cache and the API response cache. The same fresh-only highlighting applies.
 
 ### Targeted reading review and web lookup
