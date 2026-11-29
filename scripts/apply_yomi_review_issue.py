@@ -2,13 +2,14 @@
 import argparse
 from collections import Counter
 from copy import deepcopy
+from fcntl import LOCK_EX, flock
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
 from shutil import copyfile
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID
 
 from bccwj_benchmark_alignment import KANJI
@@ -18,7 +19,8 @@ from build_yomi_pages import ranked
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
-from yomi_lexicon import annotation_dictionary
+from yomi_dictionary_registration import TEMPLATES, proposal_key, registration_rows
+from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, kana_view
 from yomi_reading_review import marked, search
 from yomi_rendaku_review import ASTRA
@@ -95,7 +97,52 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
                 ruby=bases, choices=choices, changes=["Human review"], review=[])
 
 
-def apply(bundle, issue, private, state, request=request_reviews):
+def proposal_occurrences(docs):
+    proposals = {}
+    for number, doc in docs.items():
+        for row in doc["sentences"]:
+            units = {(u["start"], u["end"], u["surface"]): u["reading"] for u in row.get("units", ())}
+            for entry in row.get("dictionary", ()):
+                if entry["kind"] == "proposed":
+                    span = (*entry["span"], entry["surface"])
+                    proposals[number, row["number"], span, proposal_key(entry)] = units.get(span)
+    return proposals
+
+
+def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary):
+    plans = {}
+    templates = load(TEMPLATES)
+    for number in approvals:
+        doc = docs[number]
+        for row in doc["sentences"]:
+            if not row.get("dictionary"):
+                continue
+            current = {(u["start"], u["end"], u["surface"]): u["reading"] for u in row.get("units", ())}
+            badges = []
+            for entry in row["dictionary"]:
+                if entry["kind"] != "proposed":
+                    badges.append(entry)
+                    continue
+                key = proposal_key(entry)
+                span = (*entry["span"], entry["surface"])
+                original = snapshots.get((number, row["number"], span, key))
+                if key in disabled or not original or original != current.get(span):
+                    continue
+                if doc["state"] == "completed" and row["status"] == "draft" and not doc.get("skipped"):
+                    if key not in plans:
+                        pos = catalog.get(key)
+                        plans[key] = registration_rows(entry, pos, dictionary, templates) if pos else None
+                    if plans[key] is not None:
+                        entry = {**entry, "kind": "registered"}
+                badges.append(entry)
+            if badges:
+                row["dictionary"] = badges
+            else:
+                row.pop("dictionary")
+    return [row for rows in plans.values() if rows for row in rows], sorted(k for k, v in plans.items() if v is None)
+
+
+def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REVIEWED):
     try:
         assertion = UUID(issue["submission"])
     except (AttributeError, ValueError, TypeError, KeyError):
@@ -126,6 +173,17 @@ def apply(bundle, issue, private, state, request=request_reviews):
         raise ValueError("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
+    dictionary_review = issue.get("dictionary_review")
+    if "dictionary_review" in issue:
+        if (not isinstance(dictionary_review, dict) or set(dictionary_review) != {"disabled"}
+                or not isinstance(dictionary_review["disabled"], list)
+                or any(not isinstance(key, str) for key in dictionary_review["disabled"])):
+            raise ValueError("Invalid dictionary review")
+        snapshots = proposal_occurrences(docs)
+        disabled = set(dictionary_review["disabled"])
+        if not disabled <= {key for _, _, _, key in snapshots}:
+            raise ValueError("Disabled dictionary candidate is absent from the submitted documents")
+        approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     for op in operations:
         if op["op"] not in ACTIONS:
@@ -153,7 +211,7 @@ def apply(bundle, issue, private, state, request=request_reviews):
                                for s in doc["sentences"]]
     state["exclusions"] = sorted(exclusions)
 
-    dictionary = annotation_dictionary()
+    dictionary = annotation_dictionary(source=lexicon)
 
     def lookup(surface):
         return dictionary_readings(surface, dictionary)
@@ -266,6 +324,11 @@ def apply(bundle, issue, private, state, request=request_reviews):
                                                      web_search=answer.get("web_search", 0)))
             doc["state"] = "detail"
 
+    registration = {}
+    if dictionary_review is not None:
+        added, deferred = register_proposals(docs, approvals, snapshots, disabled,
+                                             index.get("dictionary_proposals", {}), dictionary)
+        registration = dict(dictionary_entries=added, dictionary_deferred=deferred)
     for number, doc in docs.items():
         count = sum(row["status"] != "excluded" for row in doc["sentences"])
         if not count:
@@ -281,8 +344,51 @@ def apply(bundle, issue, private, state, request=request_reviews):
         entries[number] = dict(number=number, state=doc["state"], count=count,
                                revision=doc["revision"])
     index["documents"] = list(entries.values())
-    submissions[identifier] = dict(digest=digest)
+    submissions[identifier] = dict(digest=digest, **registration)
     return index, docs
+
+
+def store_registrations(lexicon, rows, directory=GENERATED):
+    if not rows:
+        return
+    existing = load(lexicon)
+    identity = lambda row: (row["surface"], row["reading"], tuple(row["sudachi"]["pos"]))
+    known = {identity(row) for row in existing if "sudachi" in row}
+    for row in rows:
+        key = identity(row)
+        if key not in known:
+            existing.append(row)
+            known.add(key)
+    with TemporaryDirectory(dir=lexicon.parent) as temporary:
+        staged = Path(temporary) / lexicon.name
+        staged.write_text(json.dumps(existing, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        dictionary = annotation_dictionary(source=staged, directory=directory)
+        for row in rows:
+            if not any(m.dictionary_id() > 0 and m.reading_form() == row["reading"]
+                       and list(m.part_of_speech()) == row["sudachi"]["pos"]
+                       and m.dictionary_form() == row["sudachi"].get("normalized", row["surface"])
+                       for m in dictionary.lookup(row["surface"])):
+                raise ValueError(f"Compiled Sudachi entry does not match {row['surface']}")
+        staged.replace(lexicon)
+
+
+def write_bundle(bundle, destination, index, docs):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent) as temporary:
+        staged = Path(temporary) / "pages"
+        (staged / "documents").mkdir(parents=True)
+        for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js", ".nojekyll"):
+            copyfile(bundle / name, staged / name)
+        for entry in index["documents"]:
+            number = entry["number"]
+            name = f"{number}.json"
+            path = staged / "documents" / name
+            if number in docs:
+                path.write_bytes(json_bytes(docs[number]))
+            else:
+                copyfile(bundle / "documents" / name, path)
+        (staged / "index.json").write_bytes(json_bytes(index))
+        staged.rename(destination)
 
 
 def main():
@@ -292,6 +398,7 @@ def main():
     parser.add_argument("destination", type=Path)
     parser.add_argument("state", type=Path, help="Private JSON ledger beside the public bundle")
     parser.add_argument("--private-notes", type=Path)
+    parser.add_argument("--lexicon", type=Path, default=REVIEWED, help="Reviewed Sudachi lexicon source")
     args = parser.parse_args()
     if args.state.resolve().is_relative_to(args.bundle.resolve()) or args.state.resolve().is_relative_to(args.destination.resolve()):
         parser.error("Keep the private ledger outside both bundles")
@@ -304,36 +411,33 @@ def main():
             issue_metadata = {"issue": value.get("number"), "account": value.get("author", {}).get("login")}
     match = re.fullmatch(r"\s*```json\s+(.*?)\s*```\s*", body, re.DOTALL)
     issue = json.loads(match[1] if match else body)
-    state = load(args.state) if args.state.is_file() else {}
-    if args.destination.exists():
-        parser.error("Destination must be a new directory")
     if not args.state.parent.is_dir():
         parser.error("The private ledger's parent directory must exist")
-    updated = apply(args.bundle, issue, load(args.private_notes) if args.private_notes else {}, state)
-    if updated is None:
-        print("Submission already applied")
-        return
-    index, docs = updated
-    state["submissions"][issue["submission"]].update(issue_metadata)
-    args.destination.mkdir(mode=0o700, parents=True)
-    (args.destination / "documents").mkdir()
-    for name in ("index.html", "style.css", "review.js", "syntax.js", ".nojekyll"):
-        copyfile(args.bundle / name, args.destination / name)
-    for entry in index["documents"]:
-        number = entry["number"]
-        name = f"{number}.json"
-        path = args.destination / "documents" / name
-        if number in docs:
-            path.write_bytes(json_bytes(docs[number]))
-        else:
-            copyfile(args.bundle / "documents" / name, path)
-    (args.destination / "index.json").write_bytes(json_bytes(index))
-    with NamedTemporaryFile(mode="w", dir=args.state.parent, encoding="utf-8", delete=False) as stream:
-        json.dump(state, stream, ensure_ascii=False)
-        stream.flush()
-        os.fsync(stream.fileno())
-    Path(stream.name).replace(args.state)
-    print(f"Applied submission to {len(docs)} documents")
+    GENERATED.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (GENERATED / "review-import.lock").open("a") as lock:
+        flock(lock, LOCK_EX)
+        state = load(args.state) if args.state.is_file() else {}
+        updated = apply(args.bundle, issue, load(args.private_notes) if args.private_notes else {}, state,
+                        lexicon=args.lexicon)
+        if updated is None:
+            print("Submission already applied")
+            return
+        if args.destination.exists():
+            parser.error("Destination must be a new directory")
+        index, docs = updated
+        receipt = state["submissions"][issue["submission"]]
+        receipt.update(issue_metadata)
+        registrations = receipt.get("dictionary_entries", [])
+        store_registrations(args.lexicon, registrations)
+        write_bundle(args.bundle, args.destination, index, docs)
+        with NamedTemporaryFile(mode="w", dir=args.state.parent, encoding="utf-8", delete=False) as stream:
+            json.dump(state, stream, ensure_ascii=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        Path(stream.name).replace(args.state)
+        print(f"Applied submission to {len(docs)} documents, wrote {len(registrations)} dictionary forms")
+        if deferred := receipt.get("dictionary_deferred"):
+            print(f"Dictionary proposals awaiting a usable POS template: {len(deferred)}")
 
 
 if __name__ == "__main__":

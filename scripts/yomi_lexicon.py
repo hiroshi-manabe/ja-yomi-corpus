@@ -30,10 +30,11 @@ def corrected_reading(surface, reading):
     return reading_corrections().get((surface, reading), reading)
 
 
-def build_annotation_dictionary(directory=GENERATED):
+def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     from sudachipy import sudachipy
 
-    revision = sha256(REVIEWED.read_bytes() + Path(__file__).read_bytes()).hexdigest()
+    lexical_source = source.read_bytes()
+    revision = sha256(lexical_source + Path(__file__).read_bytes()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
     with Path(sudachipy.__file__).open("rb") as extension:
@@ -47,10 +48,10 @@ def build_annotation_dictionary(directory=GENERATED):
     with TemporaryDirectory(dir=directory) as scratch:
         staged = Path(scratch) / "dictionary"
         staged.mkdir()
-        source = staged / "user.csv"
-        with source.open("w", encoding="utf-8", newline="") as stream:
+        user_csv = staged / "user.csv"
+        with user_csv.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream, lineterminator="\n")
-            entries = [row for row in reviewed_entries() if "sudachi" in row]
+            entries = [row for row in json.loads(lexical_source) if "sudachi" in row]
             base_forms = {
                 (row["surface"], row["reading"], tuple(row["sudachi"]["pos"][:5])): index
                 for index, row in enumerate(entries)
@@ -69,7 +70,7 @@ def build_annotation_dictionary(directory=GENERATED):
                 writer.writerow([word, left, right, spec["cost"],
                                  word, *spec["pos"], kana, spec.get("normalized", word),
                                  form_id, "B" if a_units else "A", a_split, "*", "*", "*"])
-        sudachipy.build_user_dic(system=str(system), lex=[source], output=staged / "user.dic",
+        sudachipy.build_user_dic(system=str(system), lex=[user_csv], output=staged / "user.dic",
                                  description="ja-yomi-corpus reviewed readings")
         try:
             staged.rename(destination)
@@ -79,10 +80,10 @@ def build_annotation_dictionary(directory=GENERATED):
     return compiled
 
 
-def annotation_dictionary():
+def annotation_dictionary(*, source=REVIEWED, directory=GENERATED):
     from sudachipy import Config, Dictionary
 
-    return Dictionary(dict="core", config=Config(user=[str(build_annotation_dictionary())]))
+    return Dictionary(dict="core", config=Config(user=[str(build_annotation_dictionary(directory, source=source))]))
 
 
 if __name__ == "__main__":

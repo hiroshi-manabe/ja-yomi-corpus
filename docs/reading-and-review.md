@@ -374,7 +374,9 @@ The receipt maps classification labels to provisional Sudachi POS. It maps `副�
 
 Use recurring corrections across independent documents to identify entries that generalize. When registration is implemented, choose connection IDs and costs from comparable Sudachi entries and build a candidate overlay and ruby dictionary from the same versioned source. Before promoting a batch, replay it against held-out sentences to check for intended fixes and unrelated boundary or reading changes. Record the dictionary version used for each annotation batch so earlier results can be reproduced or reprocessed.
 
-Automatic overlay validation and registration are future work. The temporary entries for `なんらか／何らか／何等か` and `おしきせ／お仕着せ／御仕着せ` remain reverted.
+During a review session, tap a `登録候補` badge to disable or re-enable registration. Badges for the same dictionary form and reading share the setting, including across documents. The setting survives reload and partial submission within the session. Submitting a document for approval includes its disabled candidates in the issue payload.
+
+Applying a GitHub issue with `scripts/apply_yomi_review_issue.py` registers the enabled proposals from approved documents. The importer checks each proposal against its published metadata and current sentence. A changed or removed reading loses its original proposal. A document sent to detailed review can register its remaining proposals when detailed approval is applied. The importer uses matching POS and inflection templates from SudachiDict-core 20260428, skips entries already in the dictionary, and records candidates without a usable template for follow-up. It compiles and checks the revised dictionary before replacing `lexicon/reviewed.json`. The issue is applied locally, and the next Pages bundle marks accepted proposals as registered. The public site prepares the issue payload for submission.
 
 ### Building SudachiPy from the local source
 

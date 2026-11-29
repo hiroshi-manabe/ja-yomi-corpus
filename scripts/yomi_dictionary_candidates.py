@@ -72,7 +72,8 @@ def sudachi_pos(answer):
         pos = FIXED_POS[label]
         return (*pos, *("*",) * (6 - len(pos)))
     if label == "五段動詞":
-        row = dict(zip("ウクグスツヌブムル", "ワカガサタナバマラ")).get(reading[-1])
+        rows = ("ワア", "カ", "ガ", "サ", "タ", "ナ", "バ", "マ", "ラ")
+        row = dict(zip("ウクグスツヌブムル", rows)).get(reading[-1])
         conjugation = f"五段-{row}行" if row else None
     else:
         conjugation = None

@@ -11,6 +11,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
+from yomi_dictionary_registration import proposal_catalog, proposal_key
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
@@ -129,7 +130,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     def projection(surface, reading):
         return project(surface, reading, evidence, ruby_dictionary=ruby_dictionary)[1]
 
-    index = []
+    index, published_proposals = [], set()
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (destination / "documents").mkdir()
     for doc in numbering:
@@ -162,6 +163,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 key = tuple(unit["span"]), unit["surface"], unit["reading"]
                 if proposal := proposals.get(number, {}).get(key):
                     registrations.append(proposal)
+                    published_proposals.add(proposal_key(proposal))
             if registrations:
                 line["dictionary"] = sorted(registrations, key=lambda item: (tuple(item["span"]), item["kind"]))
             for unit in units:
@@ -217,8 +219,10 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()
-    (destination / "index.json").write_bytes(json_bytes(dict(
-        documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")))
+    manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
+    if dictionary_candidates is not None and published_proposals:
+        manifest["dictionary_proposals"] = proposal_catalog([dictionary_candidates], published_proposals)
+    (destination / "index.json").write_bytes(json_bytes(manifest))
     return dict(documents=len(index), sentences=sum(doc["count"] for doc in index))
 
 
