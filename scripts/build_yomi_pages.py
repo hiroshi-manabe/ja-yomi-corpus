@@ -15,7 +15,7 @@ from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readi
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import proposal_catalog, proposal_key
-from yomi_lexicon import annotation_dictionary
+from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
@@ -109,7 +109,7 @@ def cached_voicing_change(unit, before, after):
 
 
 def reading_split_suggestions(surface, reading, lookup, dictionary):
-    """Find two dictionary-backed parts whose readings reproduce the assigned reading."""
+    """Find reading matches supported by a Sudachi A split or a suffix entry."""
     if not reading or not READING_KANA.fullmatch(reading) or not 2 <= len(surface) <= 16 or reading in lookup(surface):
         return []
     normalized = width_key(surface)
@@ -124,6 +124,12 @@ def reading_split_suggestions(surface, reading, lookup, dictionary):
     for cut in range(1, len(surface)):
         left, right = surface[:cut], surface[cut:]
         right_readings = lookup(right)
+        if cut not in a_cuts and right_readings:
+            right_readings = {
+                corrected_reading(right, katakana(entry.reading_form()))
+                for form in {right, width_key(right)} for entry in dictionary.lookup(form)
+                if entry.part_of_speech()[0] == "接尾辞"
+            }
         for before in lookup(left):
             if not reading.startswith(before):
                 continue

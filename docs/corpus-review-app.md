@@ -112,7 +112,7 @@ Generate a fresh bundle from the final reviewed readings, draft readings, cleare
 
 Line badges show entries used from the reviewed Sudachi dictionary (`辞書登録済み`) and new additions proposed by the dictionary-candidate stage (`登録候補`). Add the candidate receipt when building the bundle to include proposals.
 
-When an unchanged Sudachi B unit receives a different reading absent from the dictionary for that spelling, show `分割候補` if two dictionary-backed readings concatenate to it. This preserves deliberate merges such as `行って`. Rank Sudachi A boundaries first. In a work session, selecting a suggestion prefills the existing editor. Reviewers can confirm the edit or leave the sentence as published.
+When an unchanged Sudachi B unit receives a different reading absent from the dictionary for that spelling, show `分割候補` if two dictionary-backed readings concatenate to it and Sudachi A supports the boundary or the dictionary lists the right part as a suffix with that reading. Rank Sudachi A boundaries first. In a work session, selecting a suggestion prefills the existing editor. Reviewers can confirm the edit or leave the sentence as published.
 
 Lines with a join toggle carry ruby on the tentative split. Choosing `[=]` previews one joined unit with both saved readings. Importing the issue retains the split for `[/]` or concatenates the saved readings and ruby ranges for `[=]`. Older review bundles without saved readings still run reading assignment on import.
 

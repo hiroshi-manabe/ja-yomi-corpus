@@ -17,7 +17,7 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
-    def test_reading_split_suggestions_require_two_dictionary_matches(self):
+    def test_reading_split_suggestions_require_dictionary_readings_and_a_boundary_or_suffix(self):
         dictionary = annotation_dictionary()
         lookup = lambda surface: dictionary_readings(surface, dictionary)
         for surface, kana, parts, sudachi_a in (
@@ -29,6 +29,8 @@ class PagesExclusionTests(unittest.TestCase):
                     dict(sudachi_a=sudachi_a, units=[dict(surface=s, reading=r) for s, r in parts])])
         self.assertFalse(reading_split_suggestions("年生", "ネンセイ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("間中", "アイダジュウマ", lookup, dictionary))
+        self.assertFalse(reading_split_suggestions("施術", "セジュツ", lookup, dictionary))
+        self.assertFalse(reading_split_suggestions("櫻坂", "サクラザカ", lookup, dictionary))
 
     @patch("yomi_reading_review.APIQueryCache")
     def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):
