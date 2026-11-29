@@ -6,12 +6,14 @@ import unittest
 from uuid import uuid4
 from unittest.mock import patch
 
+from sudachipy import SplitMode
+
 from apply_yomi_review_issue import apply
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import build, reading_split_suggestions
 from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view
+from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view, sudachi_baseline_metadata
 from yomi_reading_review import run
 from yomi_segmentation import prepare_annotation, sudachi_b
 
@@ -26,11 +28,42 @@ class PagesExclusionTests(unittest.TestCase):
         ):
             with self.subTest(surface=surface):
                 self.assertEqual(reading_split_suggestions(surface, kana, lookup, dictionary), [
-                    dict(sudachi_a=sudachi_a, units=[dict(surface=s, reading=r) for s, r in parts])])
+                    dict(sudachi_a=sudachi_a, units=[dict(surface=s, reading=r, ruby=((0, 1, r),))
+                                                   for s, r in parts])])
         self.assertFalse(reading_split_suggestions("年生", "ネンセイ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("間中", "アイダジュウマ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("施術", "セジュツ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("櫻坂", "サクラザカ", lookup, dictionary))
+
+    def test_explicit_reading_split_applies_only_to_its_selected_occurrence(self):
+        text = "読んでいる間中、考えている間中。"
+        dictionary = annotation_dictionary()
+        lookup = lambda s: dictionary_readings(s, dictionary)
+        tokenize = dictionary.create()
+        raw = tokenize.tokenize(text, SplitMode.B)
+        baseline = prepare_annotation(text, lambda _: raw)
+        baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenize)
+        _, units = reading_view(baseline, baseline["units"])
+        for unit in units:
+            if "number" in unit:
+                attach_reading(unit, {"読んでいる": "ヨンデイル", "考えている": "カンガエテイル",
+                                      "間中": "アイダジュウ"}.get(unit["surface"]))
+        row = dict(number=1, text=text, status="draft", units=units, sudachi_baseline=baseline)
+        project_drafts([row])
+        report = dict(rows=[row])
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "pages"
+            build(report, report, dict(rows=[dict(number=1, text=text, status="ready_for_reading")]),
+                  [dict(number=1, sentences=[1])], bundle)
+            doc = json.loads((bundle / "documents/1.json").read_bytes())
+            a = text.index("間中")
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": doc["revision"]},
+                         operations=[dict(op="split_reading", doc=1, sentence=1, span=[a, a + 2], choice=0)])
+            _, updated = apply(bundle, issue, {}, {})
+        units = updated[1]["sentences"][0]["units"]
+        self.assertEqual("".join(unit["surface"] for unit in units), text)
+        self.assertEqual([(u["surface"], u["reading"]) for u in units if u["surface"] in {"間", "中", "間中"}],
+                         [("間", "アイダ"), ("中", "ジュウ"), ("間中", "アイダジュウ")])
 
     @patch("yomi_reading_review.APIQueryCache")
     def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):

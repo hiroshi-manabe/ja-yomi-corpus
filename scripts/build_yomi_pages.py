@@ -135,8 +135,11 @@ def reading_split_suggestions(surface, reading, lookup, dictionary):
                 continue
             after = reading[len(before):]
             if after in right_readings and alignments(left, before) and alignments(right, after):
-                suggestions.append(dict(sudachi_a=cut in a_cuts, units=[
-                    dict(surface=left, reading=before), dict(surface=right, reading=after)]))
+                evidence = collect_dictionary_evidence((left, right), dictionary)
+                parts = [dict(surface=part, reading=kana, ruby=project(part, kana, evidence)[1])
+                         for part, kana in ((left, before), (right, after))]
+                if all(part["ruby"] or katakana(part["surface"]) == part["reading"] for part in parts):
+                    suggestions.append(dict(sudachi_a=cut in a_cuts, units=parts))
     return sorted(suggestions, key=lambda s: not s["sudachi_a"])
 
 

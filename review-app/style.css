@@ -155,8 +155,6 @@ rt { font-size: .49em; user-select: none; }
 }
 .dictionary-notes { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 2px 45px; padding: 0; list-style: none; }
 .dictionary-notes li { padding: 1px 6px; border-radius: 4px; background: #eeeee6; color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
-.split-suggestions li:has(button) { padding: 0; background: none; }
-.split-suggestions button { min-height: 28px; padding: 1px 6px; font: inherit; text-align: start; }
 .dictionary-notes .dictionary-proposed { background: #f8ebd5; color: #654822; }
 .dictionary-proposed:has(.dictionary-toggle) { padding: 0; background: none; }
 .dictionary-notes .dictionary-toggle {
