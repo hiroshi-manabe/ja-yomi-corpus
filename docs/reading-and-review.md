@@ -166,6 +166,10 @@ On the same first 100 sentences, the combined prompt caught all seven adjudicate
 
 ### Grammar screening and boundary correction
 
+On a boundary-review line with the exact `価格｜.com` proposal, the reviewer can tap `[/]` to switch to `[=]`. Both occurrences share the choice within a review session. Applying the submission assigns readings for the chosen segmentation. A submitted join also records the exact rule in `lexicon/boundary-joins.json`, which the Sudachi postprocessor uses before later boundary checks.
+
+The ruby mapping for the joined form follows the site's published reading, `カカクドットコム`. [価格.com logo guidelines](https://kakaku.com/guideline/link_logo_guideline.html)
+
 #### Boundary-only screening after grammar review
 
 Run the annotation screening pipeline with the following command. The source screen flags grammar errors that prevent reliable boundaries or readings and obvious homophonic kanji conversion errors. It accepts closely related kanji choices, such as `聴いて` where `聞いて` is more conventional for asking someone. The confirmation pass applies the same criteria and records the exact source span and proposed replacement as evidence. Only sentences that pass this gate enter boundary screening. The receipt records the grammar, confirmation, and boundary batches separately.

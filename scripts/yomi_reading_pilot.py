@@ -15,6 +15,7 @@ from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query
+from yomi_boundary_joins import RULES, join_matches
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
@@ -101,7 +102,20 @@ def tentative_boundary(text, repair, tokenizer):
         units = prepare_annotation(text, lambda _: tokenizer.tokenize(text, SplitMode.B))["units"]
         target = {}
     spans = [span for span in target.get("spans", ()) if 0 <= span[0] < span[1] <= len(text)]
-    return dict(units=checked_units(text, units), spans=spans)
+    units = checked_units(text, units)
+    result = dict(units=units, spans=spans)
+    if repair and repair.get("reason") == "all_matches_blocked" and rounds:
+        last = rounds[-1]
+        proposal = last.get("proposal") or {}
+        blocked = {tuple(item["span"]) for item in last.get("blocked", ())
+                   if item["reason"] == "dictionary_supported_b_split"}
+        for rule, parts in RULES.items():
+            if proposal.get("before") == list(parts) and proposal.get("after") == ["".join(parts)]:
+                choices = [dict(rule=rule, cut=cut) for start, cut, end in join_matches(text, units, rule)
+                           if (start, end) in blocked]
+                if choices:
+                    result["joins"] = choices
+    return result
 
 
 def prepare_rows(screening, correction, intake, tokenizer):
@@ -225,6 +239,10 @@ def project_drafts(rows, *, evidence_rows=None):
 
 def run(screening, correction, intake):
     rows = prepare_rows(screening, correction, intake, annotation_dictionary().create())
+    return assign_prepared_rows(rows)
+
+
+def assign_prepared_rows(rows):
     masking = screen_masking(rows)
     apply_skips(rows, masking)
     targets = [row for row in rows if any("number" in u for u in row.get("units", ()))]

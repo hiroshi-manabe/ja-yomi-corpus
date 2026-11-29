@@ -8,9 +8,10 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
+from yomi_boundary_joins import approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 12
+ANNOTATION_POSTPROCESS_VERSION = 13
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -368,7 +369,10 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):
         cuts.difference_update(range(max(1, run.start()), run.end()))
-    return checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+    result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+    for rule in approved_boundary_joins():
+        result = join_units(text, result, rule)
+    return result
 
 
 def join_connectives(text, units):
