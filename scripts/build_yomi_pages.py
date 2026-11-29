@@ -19,7 +19,8 @@ from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
-from yomi_segmentation import ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, checked_units, has_english_ordinal_suffix
+from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
+                               has_english_ordinal_suffix, weekend_day_parts, weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -33,6 +34,25 @@ def strip_standalone_zero_ruby(row):
             unit["changes"] = [reason for reason in unit.get("changes", ()) if reason == "Boundary correction"]
             for field in ("context_reading", "split_suggestions", "web_evidence"):
                 unit.pop(field, None)
+
+
+def split_existing_weekend_day_lists(row):
+    units = []
+    for unit in row.get("units", ()):
+        surface = unit["surface"]
+        match = WEEKEND_DAY_LIST.fullmatch(surface)
+        if match is None:
+            units.append(unit)
+            continue
+        offset = unit["start"]
+        for start, end, reading in weekend_day_parts(match):
+            ruby = [[0, end - start, reading]] if reading else []
+            units.append(dict(start=offset + start, end=offset + end, surface=surface[start:end],
+                              reading=reading, target=bool(reading), ruby=ruby,
+                              choices=[dict(reading=reading, ruby=ruby)] if reading else [],
+                              changes=[], review=[]))
+    if "units" in row:
+        row["units"] = units
 
 
 def ranked(readings, current, history):
@@ -67,11 +87,12 @@ def prepared_readings(source_row, lookup=lambda _: ()):
             numeric_suffixes[end - 1, end] = raw[start][1]
     units = source_row["units"]
     text = "".join(surface for _, _, surface in units)
-    alphabet_defaults = prepared_alphabet_readings(text)
+    prepared_defaults = prepared_alphabet_readings(text)
+    prepared_defaults.update(weekend_day_readings(text))
     result = {}
     for i, (start, end, surface) in enumerate(units):
         span = start, end
-        if reading := FIXED_EXPRESSION_READINGS.get(surface, alphabet_defaults.get(span)):
+        if reading := FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span)):
             result[span] = reading
             continue
         # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
@@ -287,7 +308,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 start, end = unit["span"]
                 span = start, end
                 surface, reading = unit["surface"], unit["reading"]
-                target = "number" in unit
+                target = "number" in unit or unit.get("method") == "weekday_list"
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []
@@ -332,6 +353,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if target and not unit.get("review") and (note := search_evidence.get((number, (start, end), surface, reading))):
                     line["units"][-1]["web_evidence"] = note
             strip_standalone_zero_ruby(line)
+            split_existing_weekend_day_lists(line)
         if not lines:
             continue
         count = sum(line["status"] != "excluded" for line in lines)

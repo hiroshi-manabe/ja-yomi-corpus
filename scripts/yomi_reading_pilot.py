@@ -20,7 +20,8 @@ from yomi_boundary_joins import RULES, join_matches
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
-from yomi_segmentation import DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, checked_units, hyphenated_designations, prepare_annotation
+from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, checked_units, hyphenated_designations,
+                               prepare_annotation, weekend_day_readings)
 
 
 MODEL = "gpt-6.2-sol"
@@ -101,6 +102,7 @@ def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
     defaults = prepared_alphabet_readings(prepared["text"])
+    weekday_readings = weekend_day_readings(prepared["text"])
     numbered, view, records = 0, [], []
     for start, end, surface in units:
         span = (start, end)
@@ -113,6 +115,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(method=numeral_status[span])
         elif surface == "〇":
             record.update(method="no_reading_target")
+        elif span in weekday_readings:
+            record.update(reading=weekday_readings[span], method="weekday_list")
         elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
             record["method"] = "api"
             if reading := FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):
@@ -302,6 +306,9 @@ def project_drafts(rows, *, evidence_rows=None):
             continue
         ruby = []
         for unit in row["units"]:
+            if unit.get("method") == "weekday_list":
+                ruby.append(dict(span=unit["span"], reading=unit["reading"]))
+                continue
             if "number" not in unit or not unit["reading"] or "visible_kana_mismatch" in unit["review"]:
                 continue
             if is_one_day_duration(unit):

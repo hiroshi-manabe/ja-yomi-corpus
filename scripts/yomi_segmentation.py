@@ -11,7 +11,7 @@ from bccwj_manual_cleanup import faces
 from yomi_boundary_joins import approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 17
+ANNOTATION_POSTPROCESS_VERSION = 18
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -69,6 +69,7 @@ FIXED_EXPRESSIONS = re.compile("|".join(map(re.escape, FIXED_EXPRESSION_READINGS
 VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
+WEEKEND_DAY_LIST = re.compile(r"土[・･]日曜(?:日)?")
 KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
 TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六七八九壱弐参壹貳參")
@@ -439,6 +440,17 @@ def numeral_annotations(text, runs, tokens, kaomoji):
                    else "intentionally_unannotated_kanji_numeral")
 
 
+def weekend_day_parts(match):
+    start, end = match.span()
+    return ((start, start + 1, "ド"), (start + 1, start + 2, None),
+            (start + 2, end, "ニチヨウビ" if end - start == 5 else "ニチヨウ"))
+
+
+def weekend_day_readings(text):
+    return {(start, end): kana for match in WEEKEND_DAY_LIST.finditer(text)
+            for start, end, kana in weekend_day_parts(match) if kana}
+
+
 def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
@@ -447,6 +459,11 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
             cuts.update((pos, pos + 1))
     for dot in KATAKANA_MIDDLE_DOT.finditer(text):
         cuts.update(dot.span())
+    for match in WEEKEND_DAY_LIST.finditer(text):
+        if match.start() in cuts and match.end() in cuts:
+            parts = weekend_day_parts(match)
+            cuts.difference_update(range(match.start() + 1, match.end()))
+            cuts.update(end for _, end, _ in parts)
     for start, end in (*numeral_spans, *kaomoji_spans):
         cuts.difference_update(range(start + 1, end))
         cuts.update((start, end))

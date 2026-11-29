@@ -95,6 +95,23 @@ class ReadingPilotTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual([part for _, _, part in prepare_annotation(text, tokenize)["units"]], expected)
 
+    def test_weekend_day_list_keeps_the_dot_and_projects_separate_ruby(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("土・日曜", [("土", "ド"), ("・", None), ("日曜", "ニチヨウ")]),
+            ("土･日曜日", [("土", "ド"), ("･", None), ("日曜日", "ニチヨウビ")]),
+        ):
+            with self.subTest(text=text):
+                baseline = prepare_annotation(text, tokenize)
+                _, units = reading_view(baseline, baseline["units"])
+                self.assertEqual([(u["surface"], u["reading"]) for u in units], expected)
+                row = dict(status="draft", units=units)
+                project_drafts([row])
+                self.assertEqual([item["reading"] for item in row["ruby"]], [expected[0][1], expected[2][1]])
+        baseline = prepare_annotation("土を掘る。", tokenize)
+        _, units = reading_view(baseline, baseline["units"])
+        self.assertEqual(units[0]["method"], "api")
+
     @patch("yomi_reading_pilot.assign_batch")
     def test_invalid_reading_batches_keep_valid_sentences(self, assign_batch):
         rows = [dict(number=i, units=[dict(number="1", surface="漢字", reading=None)]) for i in (1, 2, 3)]

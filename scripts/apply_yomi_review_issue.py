@@ -18,7 +18,7 @@ from sudachipy import SplitMode
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
-from build_yomi_pages import APP, build, ranked, strip_standalone_zero_ruby
+from build_yomi_pages import APP, build, ranked, split_existing_weekend_day_lists, strip_standalone_zero_ruby
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import JOIN_FILE, RULES, approved_boundary_joins, join_matches, join_units
@@ -653,12 +653,18 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                                              index.get("dictionary_proposals", {}), dictionary, enabled,
                                              blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
+    edited_readings = {(op["doc"], op.get("sentence")) for op in operations
+                       if op["op"] in {"reading", "clear", "replace_units", "split_reading", "revert", "resolve_boundary"}}
     for number, doc in docs.items():
         if number in approvals:
             for row in doc["sentences"]:
                 strip_standalone_zero_ruby(row)
+                if (number, row["number"]) not in edited_readings:
+                    split_existing_weekend_day_lists(row)
                 if restored := row.get("restorable"):
                     strip_standalone_zero_ruby(restored)
+                    if (number, row["number"]) not in edited_readings:
+                        split_existing_weekend_day_lists(restored)
         count = sum(row["status"] != "excluded" for row in doc["sentences"])
         if not count:
             doc.clear()
