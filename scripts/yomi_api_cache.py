@@ -15,6 +15,7 @@ CACHE_PATH = CACHE_DIR / "api-queries.sqlite3"
 CHAT_ENDPOINT = "https://api.openai.com/v1/chat/completions"
 RESPONSES_ENDPOINT = "https://api.openai.com/v1/responses"
 MAX_BYTES = 64 * 1024 * 1024
+batch_transport = None
 
 
 def json_bytes(value):
@@ -87,6 +88,8 @@ def responses_query(cache, body, parse, *, timeout=90, cacheable=None):
 
 def _api_query(cache, endpoint, body, parse, *, timeout, cacheable, use_cache=True):
     def fetch():
+        if batch_transport is not None:
+            return batch_transport(endpoint, body, repeat=not use_cache)
         key = os.environ.get("OPENAI_API_KEY") or (Path.home() / ".api-keys/openai/api-key.txt").read_text().strip()
         req = Request(endpoint, data=json_bytes(body),
                       headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})

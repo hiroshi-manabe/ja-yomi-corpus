@@ -126,7 +126,7 @@ def apply_dictionary_join_decisions(reviewed, report):
         row["ruby"] = sorted([*retained_ruby, *edit["ruby"]], key=lambda item: tuple(item["span"]))
 
 
-def run(source, documents, directory, *, screen_privacy=False):
+def run(source, documents, directory, *, screen_privacy=False, verbose=True):
     if directory.exists():
         raise FileExistsError(directory)
     privacy_receipt = None
@@ -150,7 +150,8 @@ def run(source, documents, directory, *, screen_privacy=False):
 
     def record(name, value):
         write_receipt(directory, name, value)
-        print(name, flush=True)
+        if verbose:
+            print(name, flush=True)
         return value
 
     if privacy_receipt is not None:

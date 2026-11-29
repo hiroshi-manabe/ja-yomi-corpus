@@ -376,6 +376,18 @@ python scripts/yomi_annotation_pipeline.py source-sentences.json source-document
 
 Pass `--batch other-sentences.json other-documents.json` for each additional input batch in the same task. Use unique sentence IDs across the batches.
 
+### Scheduled Batch API annotation
+
+Put the fixed selection in a private directory with `sentences.json`, `documents.json`, and `numbering.json`. Each numbering entry specifies its internal `number`, selected sentence IDs, and its target `display_number` on Pages. Run a tick with the project’s Python and the data repository checkout.
+
+```sh
+python scripts/run_yomi_batch.py PRIVATE_JOB_DIRECTORY local-data/ja-yomi-corpus-data
+```
+
+The Mac scheduler invokes this command periodically. Each tick collects finished OpenAI Batch files and runs the annotation pipeline until it needs another response. Requests ready at that point are grouped by endpoint and model and submitted as the next wave. A file lock prevents overlapping ticks. Input, output, and error JSONL, batch IDs, and completed document receipts stay inside the private job directory. Successful responses pass the ordinary response validation and can populate the existing local query cache.
+
+The worker pins the active Sudachi dictionary for the run. When all documents finish, it appends their numbered bundle to the Pages checkout and verifies the deployed index. The `published.json` marker makes later ticks no-ops. Annotation produces dictionary proposals for review, and issue import applies approved registrations separately.
+
 The sentence input contains `rows` with unique numeric `number` values, a privacy `status`, and `text` on `ready_for_reading` rows. The document manifest contains `documents` with `sentences` listing each `number`, `start`, and `end` in source coordinates. Include the full document and its URL when cleared for targeted reading lookup. The pipeline writes one local receipt per stage.
 
 For a reversible automatic skip, the pipeline saves the result of boundary and reading annotation with web search disabled in `08-skip-restore.json`. The original skip remains the visible status. Unskip previews the saved annotation immediately and the issue importer restores it directly. A boundary-review skip still gets provisional readings on its saved split. Unskip preserves the tentative boundaries and reading flags for ordinary review.
