@@ -17,7 +17,7 @@ from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
-from yomi_segmentation import ARABIC_NUMERAL, checked_units, has_english_ordinal_suffix
+from yomi_segmentation import ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, checked_units, has_english_ordinal_suffix
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -60,8 +60,8 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     result = {}
     for i, (start, end, surface) in enumerate(units):
         span = start, end
-        if span in alphabet_defaults:
-            result[span] = alphabet_defaults[span]
+        if reading := FIXED_EXPRESSION_READINGS.get(surface, alphabet_defaults.get(span)):
+            result[span] = reading
             continue
         # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
         if (start not in raw or raw[start][0] != end) and (numeral := ARABIC_NUMERAL.match(surface)):

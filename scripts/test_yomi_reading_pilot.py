@@ -3,8 +3,9 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
+from build_yomi_pages import prepared_readings
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, reading_view, sudachi_baseline_metadata, tentative_boundary
+from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
@@ -37,6 +38,39 @@ class ReadingPilotTest(unittest.TestCase):
             entries = dictionary.lookup(surface)
             self.assertTrue(all(entry.dictionary_id() == 0 for entry in entries))
             self.assertLessEqual(readings, {entry.reading_form() for entry in entries})
+
+    def test_fixed_expression_variants_keep_spelling_and_project_ruby(self):
+        tokenize = sudachi_b(reviewed=True)
+        for surface, reading, ruby in (
+            ("皆様", "ミナサマ", [(0, 2, "ミナサマ")]),
+            ("皆さま", "ミナサマ", [(0, 1, "ミナ")]),
+            ("みな様", "ミナサマ", [(2, 3, "サマ")]),
+            ("みなさま", "ミナサマ", []),
+            ("皆さん", "ミナサン", [(0, 1, "ミナ")]),
+            ("みなさん", "ミナサン", []),
+            ("神様", "カミサマ", [(0, 2, "カミサマ")]),
+            ("神さま", "カミサマ", [(0, 1, "カミ")]),
+            ("かみさま", "カミサマ", []),
+        ):
+            with self.subTest(surface=surface):
+                baseline = prepare_annotation(surface + "に。", tokenize)
+                self.assertEqual(baseline["units"][0], (0, len(surface), surface))
+                _, units = reading_view(baseline, baseline["units"], target_spans={(0, len(surface))})
+                unit = units[0]
+                self.assertEqual(prepared_readings(baseline)[unit["span"]], reading)
+                if "number" in unit:
+                    self.assertEqual(unit["prepared_reading"], reading)
+                    attach_reading(unit, reading)
+                self.assertEqual(unit["reading"], reading)
+                row = dict(status="draft", units=units)
+                project_drafts([row])
+                self.assertEqual([(a, b, item["reading"]) for item in row["ruby"] for a, b in [item["span"]]], ruby)
+        for text, expected in (
+            ("かみ様に。", ["かみ", "様", "に", "。"]),
+            ("女神様に。", ["女神", "様", "に", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([part for _, _, part in prepare_annotation(text, tokenize)["units"]], expected)
 
     @patch("yomi_reading_pilot.assign_batch")
     def test_invalid_reading_batches_keep_valid_sentences(self, assign_batch):

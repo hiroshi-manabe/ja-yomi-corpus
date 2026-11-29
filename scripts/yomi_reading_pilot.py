@@ -20,7 +20,7 @@ from yomi_boundary_joins import RULES, join_matches
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
-from yomi_segmentation import DESIGNATION_HYPHENS, checked_units, hyphenated_designations, prepare_annotation
+from yomi_segmentation import DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, checked_units, hyphenated_designations, prepare_annotation
 
 
 MODEL = "gpt-6.2-sol"
@@ -113,8 +113,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(method=numeral_status[span])
         elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
             record["method"] = "api"
-            if span in defaults:
-                record["prepared_reading"] = defaults[span]
+            if reading := FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):
+                record["prepared_reading"] = reading
             if target_spans is None or span in target_spans:
                 numbered += 1
                 record["number"] = str(numbered)

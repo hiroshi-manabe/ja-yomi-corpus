@@ -11,7 +11,7 @@ from bccwj_manual_cleanup import faces
 from yomi_boundary_joins import approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 16
+ANNOTATION_POSTPROCESS_VERSION = 17
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -60,6 +60,12 @@ CONNECTIVES = re.compile(
     r"ので(?![はも]|あれば|あろう|(?:ある|あった)(?=[、。！？]|$))"
     r"|にもかかわらず(?!に)"
 )
+FIXED_EXPRESSION_READINGS = {
+    "皆様": "ミナサマ", "皆さま": "ミナサマ", "みな様": "ミナサマ", "みなさま": "ミナサマ",
+    "皆さん": "ミナサン", "みなさん": "ミナサン",
+    "神様": "カミサマ", "神さま": "カミサマ", "かみさま": "カミサマ",
+}
+FIXED_EXPRESSIONS = re.compile("|".join(map(re.escape, FIXED_EXPRESSION_READINGS)))
 VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
@@ -434,7 +440,7 @@ def numeral_annotations(text, runs, tokens, kaomoji):
 
 
 def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
-    """Isolate visible separators and preserve whole numeral and kaomoji spans."""
+    """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
     for pos, char in enumerate(text):
         if char in ANNOTATION_DELIMITERS:
@@ -446,6 +452,10 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):
         cuts.difference_update(range(max(1, run.start()), run.end()))
+    for match in FIXED_EXPRESSIONS.finditer(text):
+        start, end = match.span()
+        if start in cuts and end in cuts:
+            cuts.difference_update(range(start + 1, end))
     result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
     for rule in approved_boundary_joins():
         result = join_units(text, result, rule)
