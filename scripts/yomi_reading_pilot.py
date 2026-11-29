@@ -120,7 +120,7 @@ def tentative_boundary(text, repair, tokenizer):
     return result
 
 
-def prepare_rows(screening, correction, intake, tokenizer):
+def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skips=False):
     repairs, intake_rows = indexed(correction), indexed(intake)
     rows = []
     for number, screened in indexed(screening).items():
@@ -136,7 +136,7 @@ def prepare_rows(screening, correction, intake, tokenizer):
         elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") in REVIEW_LABELS
               and screened.get("source_confirmation")):
             current.update(status="skip_source", reason=screened["source_confirmation"])
-        elif repair and repair.get("source_recheck", {}).get("status") == "skip":
+        elif not retain_source_skips and repair and repair.get("source_recheck", {}).get("status") == "skip":
             current.update(status="skip_source", reason=repair["source_recheck"]["evidence"])
         elif (screened.get("format_error") or
               (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
@@ -246,9 +246,10 @@ def run(screening, correction, intake):
     return assign_prepared_rows(rows)
 
 
-def assign_prepared_rows(rows):
+def assign_prepared_rows(rows, *, retain_masked=False):
     masking = screen_masking(rows)
-    apply_skips(rows, masking)
+    if not retain_masked:
+        apply_skips(rows, masking)
     targets = [row for row in rows if any("number" in u for u in row.get("units", ()))]
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     cache = APIQueryCache()

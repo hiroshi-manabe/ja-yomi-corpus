@@ -309,7 +309,15 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 row.setdefault("status_before_skip", row["status"])
                 row["status"] = "skip_human"
             else:
-                row["status"] = row.pop("status_before_skip", "draft" if row.get("units") else "boundary_review")
+                if row.get("status_before_skip"):
+                    row["status"] = row.pop("status_before_skip")
+                elif restore := row.get("restorable"):
+                    if (not row["status"].startswith("skip_") or restore["status"] not in {"draft", "boundary_review"}
+                            or not restore.keys() <= {"status", "units", "dictionary", "tentative_boundary"}):
+                        raise ValueError("Invalid saved annotation for unskip")
+                    row.update(row.pop("restorable"))
+                else:
+                    row["status"] = "draft" if row.get("units") else "boundary_review"
                 if not row.get("units"):
                     doc["state"] = "bulk"
         elif action == "replace_units":
@@ -419,7 +427,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             doc.clear()
             doc.update(number=number, state="excluded", sentences=[], split_readings={})
         elif any(doc_number == number for doc_number, _ in excluded):
-            surviving = {part for row in doc["sentences"] for unit in row.get("units", ())
+            surviving = {part for row in doc["sentences"] for annotation in (row, row.get("restorable", {}))
+                         for unit in annotation.get("units", ())
                          if unit["target"] for word in [unit["surface"]] if len(word) <= 16
                          for cut in range(1, len(word)) for part in (word[:cut], word[cut:])}
             doc["split_readings"] = {part: reading for part, reading in doc["split_readings"].items()

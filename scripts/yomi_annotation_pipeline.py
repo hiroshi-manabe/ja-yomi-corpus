@@ -1,6 +1,7 @@
 """Annotate privacy-cleared sentences and propose dictionary additions."""
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 
@@ -13,12 +14,51 @@ import yomi_privacy_intake as privacy
 import yomi_reading_pilot as reading
 import yomi_reading_review as review
 import yomi_rendaku_review as rendaku
+from yomi_api_cache import APIQueryCache
+from yomi_lexicon import annotation_dictionary
+from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 def write_receipt(directory, name, value):
     with (directory / f"{name}.json").open("x", encoding="utf-8") as stream:
         json.dump(value, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
+
+
+def annotate_skips(reviewed, documents):
+    """Prepare restorable annotations without changing the existing skip decisions."""
+    skipped = [row for row in reviewed["rows"] if row["status"] in {"skip_alphabet", "skip_source", "skip_masking"}]
+    if not skipped:
+        return dict(drafts={"rows": []}, reviewed={"rows": []})
+    tokenize = sudachi_b(reviewed=True)
+    items = []
+    for row in skipped:
+        prepared = prepare_annotation(row["text"], tokenize)
+        items.append((row["number"], prepared, *boundary.boundary_view(prepared)))
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        screening = boundary.grammar_then_boundary(items, rendaku.SOL, 10, pool, APIQueryCache(),
+                                                   continue_after_source_skip=True)
+    # Preserve source verdicts in the receipt and keep going in the restored draft.
+    routing = dict(rows=[{**row, "answer": {**row["answer"], "grammar": "OK"}} for row in screening["rows"]])
+    intake = {"rows": [dict(number=row["number"], text=row["text"], skip=False) for row in skipped]}
+    repairs = correction.run(routing, intake)
+    rows = reading.prepare_rows(routing, repairs, intake, annotation_dictionary().create(), retain_source_skips=True)
+    drafts = reading.assign_prepared_rows(rows, retain_masked=True)
+    voiced = rendaku.run(drafts)
+    numbers = {row["number"] for row in skipped}
+    context_only = [dict(number=row["number"], text=row["text"], status="context") for row in reviewed["rows"]
+                    if row["number"] not in numbers and row["status"] not in review.PRIVATE_STATUSES and "text" in row]
+    final = review.run({**drafts, "rows": [*drafts["rows"], *context_only]}, voiced, documents, allow_web_search=False)
+    final["rows"] = [row for row in final["rows"] if row["number"] in numbers]
+    return dict(screening=screening, correction=repairs, drafts=drafts, rendaku=voiced, reviewed=final)
+
+
+def attach_skip_annotations(reviewed, restore):
+    drafts, final = reading.indexed(restore["drafts"]), reading.indexed(restore["reviewed"])
+    for row in reviewed["rows"]:
+        number = row["number"]
+        if number in final:
+            row["restorable"] = dict(draft=drafts[number], row=final[number])
 
 
 def run(source, documents, directory, *, screen_privacy=False):
@@ -75,8 +115,12 @@ def run(source, documents, directory, *, screen_privacy=False):
         drafts["rows"].append(drafts_by_number.get(number, row))
     record("04-reading", drafts)
     voiced = record("05-rendaku", rendaku.run(drafts))
-    reviewed = record("06-reading-review", review.run(drafts, voiced, documents))
+    reviewed = review.run(drafts, voiced, documents)
+    restore = annotate_skips(reviewed, documents)
+    attach_skip_annotations(reviewed, restore)
+    record("06-reading-review", reviewed)
     candidates = record("07-dictionary-candidates", dictionary_candidates.run(drafts, reviewed, repairs, documents))
+    record("08-skip-restore", restore)
     return dict(rows=Counter(row["status"] for row in reviewed["rows"]),
                 candidates=Counter(row["status"] for row in candidates["candidates"].values()))
 

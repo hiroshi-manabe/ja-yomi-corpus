@@ -205,7 +205,7 @@ def finalize_numeric_units(row):
         row["ruby"] = sorted([*row.get("ruby", ()), *duration_ruby], key=lambda item: tuple(item["span"]))
 
 
-def run(readings, rendaku, documents):
+def run(readings, rendaku, documents, *, allow_web_search=True):
     result = deepcopy(readings)
     rows = indexed(result)
     context = document_index(documents, rows)
@@ -249,6 +249,9 @@ def run(readings, rendaku, documents):
                 continue
             reading = triage["reading"]
             if triage["decision"] == "SEARCH":
+                if not allow_web_search:
+                    record["search_deferred"] = True
+                    continue
                 document, offset, _, _ = context.get(number, ({}, 0, [], []))
                 full_text = document.get("text")
                 if full_text is None:

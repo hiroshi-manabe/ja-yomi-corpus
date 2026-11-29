@@ -370,6 +370,8 @@ python scripts/yomi_annotation_pipeline.py source-sentences.json source-document
 
 The sentence input contains `rows` with unique numeric `number` values, a privacy `status`, and `text` on `ready_for_reading` rows. The document manifest contains `documents` with `sentences` listing each `number`, `start`, and `end` in source coordinates. Include the full document and its URL when cleared for targeted reading lookup. The pipeline writes one local receipt per stage.
 
+For a reversible automatic skip, the pipeline saves the result of boundary and reading annotation with web search disabled in `08-skip-restore.json`. The original skip remains the visible status. Unskip previews the saved annotation immediately and the issue importer restores it directly. A draft with reading flags or tentative boundaries enters the ordinary review flow.
+
 The dictionary receipt includes final units created by cleared boundary edits and units whose readings changed during review. Units with a reading flag are deferred. It groups evidence by exact spelling and reading, records the sentence and document occurrences, and sends up to three marked examples per candidate. An exact Sudachi spelling and reading match clears the candidate locally before classification. The report records proposals for inspection. Corrections also stay on their original sentences.
 
 Run a separate pass after human review to find accepted readings absent from the dictionary entries for the same spelling. This pass uses the current reading on each completed sentence. Draft and alternate readings are excluded.

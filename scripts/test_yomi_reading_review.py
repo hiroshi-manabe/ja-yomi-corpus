@@ -53,6 +53,13 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual(result["rows"][0]["units"][0]["review"], [])
         self.assertEqual(result["rows"][1]["units"][0]["review"], ["uncertain_reading"])
         self.assertEqual(readings["rows"][0]["units"][0]["review"], ["uncertain_reading"])
+        search.reset_mock()
+        without_search = run(readings, {"pairs": []}, documents, allow_web_search=False)
+        search.assert_not_called()
+        decision = without_search["reading_review"]["decisions"]["2.1"]
+        self.assertTrue(decision["search_deferred"])
+        self.assertEqual(decision["status"], "review")
+        self.assertEqual(without_search["rows"][1]["units"][0]["reading"], "マサル")
 
     def test_search_count_comes_from_trace_and_uncited_answer_stays_provisional(self):
         message = {"type": "output_text", "text": json.dumps(

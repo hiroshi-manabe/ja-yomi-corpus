@@ -329,7 +329,7 @@ def screen_boundary_with_retries(cache, model, views, instruction, validate):
     return answers, failed, reports
 
 
-def grammar_then_boundary(items, model, batch_size, pool, cache):
+def grammar_then_boundary(items, model, batch_size, pool, cache, *, continue_after_source_skip=False):
     rows = {}
     tokens = {}
     for number, prepared, view, spans in items:
@@ -358,8 +358,14 @@ def grammar_then_boundary(items, model, batch_size, pool, cache):
         for key in invalid:
             rows[key]["format_error"] = True
     confirmation = confirm_source(cache, model, list(rows.values()))
-    passed = [key for key, row in rows.items()
-              if not row.get("format_error") and row["answer"]["grammar"] == "OK"]
+    if continue_after_source_skip:
+        for row in rows.values():
+            if row.pop("format_error", False):
+                row["source_format_error"] = True
+        passed = list(rows)
+    else:
+        passed = [key for key, row in rows.items()
+                  if not row.get("format_error") and row["answer"]["grammar"] == "OK"]
 
     def validate_boundary(key, answer):
         if answer != "OK":

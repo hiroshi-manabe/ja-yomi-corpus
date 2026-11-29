@@ -1,11 +1,13 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, MASKING_BOUNDARY_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
     SOURCE_SCREEN_INSTRUCTION, boundary_requests, boundary_results, boundary_target, boundary_view,
-    boundary_retry_prompt, checked_spans, confirm_source, run, suppress_supported_b_splits, verify_source_evidence,
+    boundary_retry_prompt, checked_spans, confirm_source, grammar_then_boundary, run, suppress_supported_b_splits,
+    verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
 
@@ -95,6 +97,27 @@ class BoundaryPilotTest(unittest.TestCase):
         self.assertEqual(rows[0]["answer"]["grammar"], "OK")
         self.assertTrue(rows[1]["format_error"])
         self.assertNotIn("source_confirmation", rows[1])
+
+    @patch("yomi_boundary_pilot.chat_query")
+    def test_saved_skip_draft_keeps_source_verdict_but_runs_boundary_check(self, query):
+        text = "資料をを机に置いた。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        view, tokens = boundary_view(prepared)
+        verdicts = iter(("REVIEW", dict(before="をを", after="を", reason="Duplicated particle"), "OK"))
+
+        def respond(cache, body, parse, **kwargs):
+            return parse({"choices": [{"finish_reason": "stop",
+                                       "message": {"content": json.dumps({"5": next(verdicts)})}}],
+                          "usage": {}}), False
+
+        query.side_effect = respond
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = grammar_then_boundary([(5, prepared, view, tokens)], "gpt-6.2-sol", 10, pool, None,
+                                           continue_after_source_skip=True)
+        row, = result["rows"]
+        self.assertEqual(row["answer"], {"grammar": "REVIEW", "boundary": "OK"})
+        self.assertEqual(row["text"], text)
+        self.assertEqual(query.call_count, 3)
 
     def test_dictionary_suppresses_only_supported_b_splits(self):
         cases = [

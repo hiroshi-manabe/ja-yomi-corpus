@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from functools import cache
 from hashlib import sha256
+from itertools import chain
 import json
 from pathlib import Path
 from shutil import copyfile
@@ -121,7 +122,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     dictionary = annotation_dictionary()
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
-    evidence = collect_dictionary_evidence({u["surface"] for u in all_units if "number" in u}, dictionary)
+    restore_units = [u for row in rows.values() for u in row.get("restorable", {}).get("row", {}).get("units", ())]
+    evidence = collect_dictionary_evidence({u["surface"] for u in chain(all_units, restore_units) if "number" in u}, dictionary)
     ruby_dictionary = load_ruby_dictionary()
     history = Counter((u["surface"], u["reading"]) for u in all_units
                       if u["reading"] and u.get("review_correction"))
@@ -149,14 +151,25 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 raise ValueError(f"Unmatched source for sentence {number}")
             line = dict(number=number, text=text, status=row["status"])
             lines.append(line)
+            original_draft = None
+            if row["status"].startswith("skip_") and (restore := row.get("restorable")):
+                row, original_draft = restore["row"], restore["draft"]
+                if (row["status"] not in {"draft", "boundary_review"} or row["text"] != text
+                        or original_draft["text"] != text or row["number"] != number
+                        or original_draft["number"] != number):
+                    raise ValueError(f"Invalid restorable annotation for sentence {number}")
+                line["restorable"] = {"status": row["status"]}
+                line = line["restorable"]
             if row["status"] == "boundary_review" and (tentative := row.get("tentative_boundary")):
                 line["tentative_boundary"] = {**tentative, "units": checked_units(text, tentative["units"])}
             if row["status"] != "draft":
                 continue
-            baseline = initial[number].get("sudachi_baseline", source_rows[number])
+            if original_draft is None:
+                original_draft = initial[number]
+            baseline = original_draft.get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
-            draft = {tuple(u["span"]): u["reading"] for u in initial[number]["units"]}
+            draft = {tuple(u["span"]): u["reading"] for u in original_draft["units"]}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
             registrations = [dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"])
