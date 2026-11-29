@@ -37,7 +37,7 @@ Document selection starts in a read-only preview. **作業開始** fixes the sel
 
 An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
 
-The issue-preparation dialog starts with all eligible documents selected. Uncheck individual documents to keep them and their edits active. An in-progress document can be approved with no edits. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at those revisions while the draft is saved. The **提出済みにする** modal lets the reviewer confirm that GitHub accepted the issue, leave the draft saved for later, or retry with the same payload. Only confirmation clears the local draft and private notes. When the saved revisions are stale, the modal offers to keep the draft for reference.
+The issue-preparation dialog starts with all eligible documents selected. Uncheck individual documents to keep them and their edits active. An in-progress document can be approved with no edits. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at those revisions while the draft is saved. The **提出済みにする** modal lets the reviewer confirm that GitHub accepted the issue, leave the draft saved for later, or retry with the same payload. A processing receipt clears the local submission lock. When the saved revisions are stale, the modal offers to keep the draft for reference.
 
 This state lives in the current browser. On browsers with Web Locks, one tab at a time can manage review sessions for this site. The app checks for updated document revisions when resuming and preparing an issue, and blocks edits and submissions from an active session with stale revisions.
 
@@ -95,7 +95,7 @@ Use the same literal-space and slash escapes for tokenized queries. Search readi
 
 ## Submissions and hosting
 
-Use one versioned submission format for both hosts. Include the submission ID, document and sentence IDs, base revisions, original offsets or stable span IDs, and the operations. The importer validates the source offsets and original text, checks the base revisions, and applies the submission once. Edits to the same span from an older revision need conflict review. Keep free-text notes in the private workflow and use opaque IDs for exclusions, without copying the excluded text into issue bodies or logs.
+Use one versioned submission format for both hosts. Include the submission ID, document and sentence IDs, base revisions, original offsets or stable span IDs, and the operations. The importer validates the source offsets and original text, checks the base revisions, and applies the submission once. Edits to the same span from an older revision need conflict review. Review comments go in the issue body. Exclusions use opaque IDs so the removed text stays out of issue bodies and logs.
 
 | Host | Submission path |
 | --- | --- |
@@ -130,20 +130,20 @@ python scripts/build_yomi_pages.py receipts/06-reading-review.json receipts/04-r
     publication-source.json numbering.json pages --dictionary-candidates receipts/07-dictionary-candidates.json
 ```
 
-Apply issues on the Mac after reviewing them. The importer validates the document revision, span and previous reading, then stages a new bundle. Reusing the same submission is a no-op. A stale revision requires review. Keep the local ledger alongside the latest bundle. It stores issue attribution, applied submission identifiers, reversible direct edits and opaque exclusion markers. The issue form offers a separate download when a detailed comment or exception reason must reach the operator privately.
+Apply issues on the Mac after reviewing them. The importer validates the document revision, span and previous reading, then stages a new bundle. Reusing the same submission is a no-op. A stale revision requires review. Keep the local ledger alongside the latest bundle. It stores issue attribution, applied submission identifiers, reversible direct edits and opaque exclusion markers. The issue form offers a supplemental download for explicit reading overrides.
 
 ```sh
 gh issue view ISSUE_NUMBER --repo hiroshi-manabe/ja-yomi-corpus-data --json body,number,author > issue.json
 python scripts/apply_yomi_review_issue.py pages issue.json next-pages private-review-state.json
 ```
 
-Republish the resulting bundle after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Retryable errors and missing private notes can be resolved before importing again. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
+Republish the resulting bundle after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Retryable errors can be resolved before importing again. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
 
 ## Review ranges and comments
 
 Adjacent cleared readings are reviewed together. A reviewer can include neighboring kana using the range controls in bulk review. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
 
-The detailed range editor can join or split at every character boundary. It uses visible kana, the existing reading, and source-specific dictionary candidates to distribute readings. Reviewers can type readings directly when there is no reliable distribution. Adding a row comment requests another API review of that row's ranges. The public issue carries a flag. The comment text is in the separate download, supplied to the importer with `--private-notes`. The row stays in detailed review after the follow-up.
+The detailed range editor can join or split at every character boundary. It uses visible kana, the existing reading, and source-specific dictionary candidates to distribute readings. Reviewers can type readings directly when there is no reliable distribution. A row can be edited or commented on. Adding a comment after editing asks for confirmation, then suspends the edits. **クリア** removes the comment and restores suspended edits. **元に戻す** restores the published segmentation and reading. The issue includes the active edits or the comment. The importer uses the comment to request another API review of that row's published ranges and returns the row to detailed review.
 
 ## Build sequence
 

@@ -552,6 +552,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             s["number"] for s in doc["sentences"] if s["status"] != "excluded"
         }):
             raise ValueError("Sentence does not belong to the specified document")
+    comment_rows = {(op["doc"], op["sentence"]) for op in operations if op["op"] == "review_comment"}
+    if any((op["doc"], op.get("sentence")) in comment_rows and op["op"] in {
+            "replace_range", "replace_units", "reading", "clear", "split_reading", "resolve_boundary", "revert"}
+           for op in operations):
+        raise ValueError("A detailed-review row cannot contain both a comment and annotation edits")
     originals = state.setdefault("original_sentences", {})
     exclusions = set(state.get("exclusions", ()))
     for number, sid in excluded:
@@ -685,11 +690,13 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 raise ValueError("Replacement is outside detailed review")
             replace_review_range(row, op["span"], op["units"], dictionary, lookup)
         elif action == "review_comment":
-            note = private_notes.get(key, {}).get("comment")
+            note = op.get("comment")
+            if note is None and op.get("private_comment"):
+                note = private_notes.get(key, {}).get("comment")
             if (doc["state"] != "detail" or row is None or not row.get("detail")
                     or not isinstance(note, str) or not note.strip() or len(note) > 2000):
-                raise ValueError("A detailed-review comment requires its matching private text")
-            comments[number, sid] = (note, [item["span"] for item in row["detail"]])
+                raise ValueError("A detailed-review comment requires 1–2000 characters of text")
+            comments[number, sid] = (note.strip(), [item["span"] for item in row["detail"]])
         elif action == "replace_units":
             if row is None or not op["units"] or "".join(u["surface"] for u in op["units"]) != row["text"]:
                 raise ValueError("Replacement changes the exact source")

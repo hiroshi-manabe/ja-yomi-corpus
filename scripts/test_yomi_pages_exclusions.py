@@ -81,12 +81,16 @@ class PagesExclusionTests(unittest.TestCase):
             next_bundle = root / "next"
             write_bundle(bundle, next_bundle, index, docs)
             comment_id = str(uuid4())
-            comment_issue = dict(format=issue["format"], submission=comment_id, revisions={"10": docs[10]["revision"]},
-                                 operations=[dict(op="review_comment", doc=10, sentence=1, private_comment=True),
-                                             dict(op="approve_details", doc=10)])
             expected_comment = "茶屋さんの区切りを確認してください。"
-            private = dict(submission=comment_id, notes={"10:1": {"comment": expected_comment}})
-            _, updated_docs = apply(next_bundle, comment_issue, private, state, request=review)
+            comment_issue = dict(format=issue["format"], submission=comment_id, revisions={"10": docs[10]["revision"]},
+                                 operations=[dict(op="review_comment", doc=10, sentence=1, comment=expected_comment),
+                                             dict(op="approve_details", doc=10)])
+            conflict = dict(comment_issue, operations=[
+                dict(op="replace_range", doc=10, sentence=1, span=[0, 5], units=proposed),
+                *comment_issue["operations"]])
+            with self.assertRaisesRegex(ValueError, "both a comment and annotation edits"):
+                apply(next_bundle, conflict, {}, state, request=review)
+            _, updated_docs = apply(next_bundle, comment_issue, {}, state, request=review)
             self.assertEqual(updated_docs[10]["state"], "detail")
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
