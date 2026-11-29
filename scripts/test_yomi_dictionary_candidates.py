@@ -84,6 +84,26 @@ class DictionaryCandidateTests(unittest.TestCase):
 
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
+    def test_repeated_suffix_is_classified_once_with_examples_from_both_documents(self, classify, _):
+        texts = ["専門店ならではの技。", "この地ならでは。", "専門店ならではの技。", "尾道ならではの風景。"]
+        rows = {i: dict(text=text) for i, text in enumerate(texts, 1)}
+        occurrences = [dict(number=i, document=1 if i < 4 else 2,
+                            span=(text.index("ならでは"), text.index("ならでは") + 4))
+                       for i, text in enumerate(texts, 1)]
+        answer = dict(pos="接尾辞", suffix_type="形状詞的", lemma="ならでは",
+                      reading="ナラデハ", reason="Reusable suffix.")
+        classify.return_value = ({"1": answer}, {})
+        report = classify_groups({("ならでは", "ナラデハ"): occurrences}, rows, lambda _: [])
+        self.assertEqual(list(report["candidates"]), ["1"])
+        self.assertEqual(report["candidates"]["1"]["evidence"], occurrences)
+        self.assertEqual(report["candidates"]["1"]["status"], "proposed")
+        self.assertEqual(report["candidates"]["1"]["sudachi_pos"], ("接尾辞", "形状詞的", "*", "*", "*", "*"))
+        proposal = classify.call_args.args[0]["1"]
+        self.assertEqual((proposal["occurrences"], proposal["documents"]), (4, 2))
+        self.assertEqual([example["number"] for example in proposal["examples"]], [1, 4, 2])
+
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.classify")
     def test_alphanumeric_join_decisions_apply_to_each_occurrence(self, classify, _):
         text = "145Nです。"
         parts = [(0, 3, "145"), (3, 4, "N")]
@@ -120,6 +140,9 @@ class DictionaryCandidateTests(unittest.TestCase):
                          ("副詞", "*", "*", "*", "*", "*"))
         self.assertEqual(sudachi_pos(dict(pos="間投詞", reading="アレッ")),
                          ("感動詞", "一般", "*", "*", "*", "*"))
+        self.assertEqual(sudachi_pos(dict(pos="接頭辞", reading="チョウ")),
+                         ("接頭辞", "*", "*", "*", "*", "*"))
+        self.assertIsNone(sudachi_pos(dict(pos="接尾辞", suffix_type=None, reading="ナラデハ")))
         self.assertEqual(sudachi_pos(dict(pos="一段動詞", reading="ケラレル")),
                          ("動詞", "一般", "*", "*", "下一段-ラ行", "終止形-一般"))
         self.assertIsNone(sudachi_pos(dict(pos="一段動詞", reading="ケラル")))

@@ -374,11 +374,13 @@ umask 077
 python scripts/yomi_annotation_pipeline.py source-sentences.json source-documents.json receipts
 ```
 
+Pass `--batch other-sentences.json other-documents.json` for each additional input batch in the same task. Use unique sentence IDs across the batches. The pipeline loads the batches together and runs dictionary screening once for the task.
+
 The sentence input contains `rows` with unique numeric `number` values, a privacy `status`, and `text` on `ready_for_reading` rows. The document manifest contains `documents` with `sentences` listing each `number`, `start`, and `end` in source coordinates. Include the full document and its URL when cleared for targeted reading lookup. The pipeline writes one local receipt per stage.
 
 For a reversible automatic skip, the pipeline saves the result of boundary and reading annotation with web search disabled in `08-skip-restore.json`. The original skip remains the visible status. Unskip previews the saved annotation immediately and the issue importer restores it directly. A boundary-review skip still gets provisional readings on its saved split. Unskip preserves the tentative boundaries and reading flags for ordinary review.
 
-The dictionary receipt includes final units created by cleared boundary edits and units whose readings changed during review. Units with a reading flag are deferred. It groups evidence by exact spelling and reading, records the sentence and document occurrences, and sends up to three marked examples per candidate. An exact Sudachi spelling and reading match clears the candidate locally before classification. The report records proposals for inspection. Corrections also stay on their original sentences.
+The dictionary receipt includes final units created by cleared boundary edits and units whose readings changed during review. Units with a reading flag are deferred. It groups evidence across the task by exact spelling and reading. The classifier sees the occurrence count, the distinct document count, and up to three distinct marked examples, prioritizing different documents. Repeated uses within one document share the candidate decision. An exact Sudachi spelling and reading match clears the candidate locally before classification. The report records proposals for inspection. Corrections also stay on their original sentences.
 
 For API joins of Latin letters and digits, the classifier also sees the original parts for each occurrence. An explicit `restore_split` reinstates those parts in that occurrence and prepares readings for them. Plain digits get no ruby, and a single Latin letter gets its standard name. A valid join with no reusable entry can stay joined, and an uncertain join gets a review flag. There is no second boundary pass over a restored split.
 
@@ -389,9 +391,9 @@ umask 077
 python scripts/yomi_dictionary_candidates.py pages completed-reading-candidates.json
 ```
 
-The candidate prompt can return `普通名詞`, `固有名詞`, `サ変名詞`, `形容動詞`, `五段動詞`, `一段動詞`, `形容詞`, `副詞`, `間投詞`, or `null` when no entry is warranted. Classify by the word’s use in the sentence. For adverbs and interjections, propose established forms, including kana-only entries when their boundaries matter. Leave one-off stretched cries and expressive spellings to sentence-level handling.
+The candidate prompt can return `普通名詞`, `固有名詞`, `サ変名詞`, `形容動詞`, `五段動詞`, `一段動詞`, `形容詞`, `副詞`, `間投詞`, `接頭辞`, `接尾辞`, or `null` when no entry is warranted. Classify by the word’s use in context. For adverbs and interjections, propose established forms, including kana-only entries when their boundaries matter. Leave one-off stretched cries and expressive spellings to sentence-level handling.
 
-The receipt maps classification labels to provisional Sudachi POS. It maps `副詞` to `副詞,*,*,*,*,*` and `間投詞` to `感動詞,一般,*,*,*,*`. At registration, refine interjections to `感動詞,フィラー,*,*,*,*` when supported by the usage and verify any inferred conjugation or generic proper-noun tag. The receipt checks the mapped POS, lemma and reading for existing entries.
+The receipt maps classification labels to provisional Sudachi POS. It maps `副詞` to `副詞,*,*,*,*,*`, `間投詞` to `感動詞,一般,*,*,*,*`, and `接頭辞` to `接頭辞,*,*,*,*,*`. For suffixes it asks for `名詞的`, `形状詞的`, or `副詞的` and records `pos_review` when none fits. At registration, refine interjections to `感動詞,フィラー,*,*,*,*` when supported by the usage and verify any inferred conjugation or generic proper-noun tag. The receipt checks the mapped POS, lemma and reading for existing entries.
 
 Use recurring corrections across independent documents to identify entries that generalize. When registration is implemented, choose connection IDs and costs from comparable Sudachi entries and build a candidate overlay and ruby dictionary from the same versioned source. Before promoting a batch, replay it against held-out sentences to check for intended fixes and unrelated boundary or reading changes. Record the dictionary version used for each annotation batch so earlier results can be reproduced or reprocessed.
 

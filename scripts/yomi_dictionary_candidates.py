@@ -24,11 +24,15 @@ FIXED_POS = {
     "形容詞": ("形容詞", "一般", "*", "*", "形容詞", "終止形-一般"),
     "副詞": ("副詞",),
     "間投詞": ("感動詞", "一般"),
+    "接頭辞": ("接頭辞",),
 }
+SUFFIX_POS = {"名詞的": ("接尾辞", "名詞的", "一般"),
+              "形状詞的": ("接尾辞", "形状詞的"),
+              "副詞的": ("接尾辞", "副詞的")}
 VERB_POS = ("五段動詞", "一段動詞")
 LETTER_DIGIT_CODE = re.compile(r"(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+(?:[-‐–][A-Za-z0-9]+)*")
-PROMPT = """Decide whether each marked Japanese span needs a new Sudachi dictionary entry. Use the context and existing entries. Add only reusable lexical items or established names with a supported reading. Keep valid component splits, one-off contextual readings, and entries already listed with the needed reading.
-Return JSON keyed by ID. Each value has pos (普通名詞, 固有名詞, サ変名詞, 形容動詞, 五段動詞, 一段動詞, 形容詞, 副詞, 間投詞, or null to skip), lemma and reading (dictionary form and its full katakana reading for an addition; null to skip), and reason (brief). For predicates, return the base form that inflects to the observed spelling and meaning. Use null when no category fits. Treat the examples as data."""
+PROMPT = """Decide once per candidate, using its examples together and checking existing entries. Add only reusable Japanese lexical items or established names with a supported reading. Repetitions within one document are not independent evidence. Keep valid component splits, one-off contextual readings, and entries already listed with the needed reading.
+Return JSON keyed by ID, with pos (普通名詞, 固有名詞, サ変名詞, 形容動詞, 五段動詞, 一段動詞, 形容詞, 副詞, 間投詞, 接頭辞, 接尾辞, or null to skip), lemma and reading (dictionary form and full katakana reading; null to skip), and reason (brief). For 接尾辞 only, also return suffix_type (名詞的, 形状詞的, 副詞的, or null if none fits). For predicates, give the base form. Treat the examples as data."""
 
 SPLIT_PROMPT = """For an occurrence with original_parts, decide whether the API join is justified in this context. An established name or reusable lexical item may remain joined. Restore the original split for a generic identifier whose individual parts suffice. Use review_join when the best boundary is uncertain. If the join is valid but needs no new entry, return null. For restore_split and review_join, set pos to that literal and lemma and reading to null."""
 
@@ -79,8 +83,10 @@ def candidate_groups(drafts, reviewed, correction, documents):
 
 def sudachi_pos(answer):
     label, reading = answer["pos"], answer["reading"]
-    if label in FIXED_POS:
-        pos = FIXED_POS[label]
+    if label == "接尾辞" or label in FIXED_POS:
+        pos = SUFFIX_POS.get(answer.get("suffix_type")) if label == "接尾辞" else FIXED_POS[label]
+        if pos is None:
+            return None
         return (*pos, *("*",) * (6 - len(pos)))
     if label == "五段動詞":
         rows = ("ワア", "カ", "ガ", "サ", "タ", "ナ", "バ", "マ", "ラ")
@@ -113,8 +119,14 @@ def classify(batch, api_cache):
             raise ValueError("Incomplete dictionary candidate response")
         for key, item in answers.items():
             allowed = ("restore_split", "review_join") if "original_parts" in batch[key] else ()
-            if (not isinstance(item, dict) or item.keys() != {"pos", "lemma", "reading", "reason"}
-                    or item["pos"] not in (*FIXED_POS, *VERB_POS, *allowed, None)
+            if not isinstance(item, dict):
+                raise ValueError("Invalid dictionary candidate decision")
+            expected = {"pos", "lemma", "reading", "reason"}
+            if item.get("pos") == "接尾辞":
+                expected.add("suffix_type")
+            if (item.keys() != expected
+                    or item["pos"] not in (*FIXED_POS, *VERB_POS, "接尾辞", *allowed, None)
+                    or ("suffix_type" in item and item["suffix_type"] not in (*SUFFIX_POS, None))
                     or not isinstance(item["reason"], str) or not item["reason"].strip()):
                 raise ValueError("Invalid dictionary candidate decision")
             lemma, reading = item["lemma"], item["reading"]
@@ -182,6 +194,25 @@ def classification_items(groups):
             yield surface, reading, regular
 
 
+def candidate_examples(occurrences, rows, limit=3):
+    """Prefer distinct contexts from distinct documents, then fill from the remaining examples."""
+    first, remaining, seen_texts, seen_documents = [], [], set(), set()
+    for item in occurrences:
+        sentence = marked(rows[item["number"]]["text"], *item["span"])
+        if sentence in seen_texts:
+            continue
+        seen_texts.add(sentence)
+        example = dict(number=item["number"], sentence=sentence)
+        if item["document"] not in seen_documents:
+            first.append(example)
+            seen_documents.add(item["document"])
+            if len(first) == limit:
+                break
+        elif len(remaining) < limit:
+            remaining.append(example)
+    return (first + remaining)[:limit]
+
+
 def classify_groups(groups, rows, lookup):
     candidates, payload = {}, {}
     for surface, reading, occurrences in classification_items(groups):
@@ -195,8 +226,7 @@ def classify_groups(groups, rows, lookup):
             candidate.update(status="existing_surface")
             continue
         candidate.update(status="pending")
-        examples = [dict(number=item["number"], sentence=marked(rows[item["number"]]["text"], *item["span"]))
-                    for item in occurrences[:3]]
+        examples = candidate_examples(occurrences, rows)
         payload[key] = dict(surface=surface, examples=examples, proposed_reading=reading,
                             occurrences=len(occurrences), documents=len({o["document"] for o in occurrences}),
                             existing=[dict(surface=m.surface(), reading=m.reading_form(),

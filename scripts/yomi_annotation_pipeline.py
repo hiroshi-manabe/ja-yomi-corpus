@@ -197,11 +197,18 @@ def main():
     parser.add_argument("sentences", type=Path, help="JSON rows with stable sentence IDs and privacy status")
     parser.add_argument("documents", type=Path, help="JSON document manifest with source offsets")
     parser.add_argument("directory", type=Path, help="New local receipt directory")
+    parser.add_argument("--batch", nargs=2, action="append", default=[], type=Path,
+                        metavar=("SENTENCES", "DOCUMENTS"),
+                        help="Additional input batch in the same annotation task")
     parser.add_argument("--screen-privacy", action="store_true",
                         help="Screen new selected sentences with their full source documents")
     args = parser.parse_args()
-    print(run(json.loads(args.sentences.read_bytes()), json.loads(args.documents.read_bytes()),
-              args.directory, screen_privacy=args.screen_privacy))
+    source = json.loads(args.sentences.read_bytes())
+    documents = json.loads(args.documents.read_bytes())
+    for sentences_path, documents_path in args.batch:
+        source["rows"].extend(json.loads(sentences_path.read_bytes())["rows"])
+        documents["documents"].extend(json.loads(documents_path.read_bytes())["documents"])
+    print(run(source, documents, args.directory, screen_privacy=args.screen_privacy))
 
 
 if __name__ == "__main__":
