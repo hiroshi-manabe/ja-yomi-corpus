@@ -534,6 +534,7 @@ function editorView(doc, sentence, detail) {
     return box;
   }
   const field = element("textarea");
+  field.dataset.focus = key + ":editor";
   field.rows = 3;
   field.value = state.value;
   field.setAttribute("aria-label", "表記と読み");
@@ -609,6 +610,27 @@ function editorView(doc, sentence, detail) {
   return box;
 }
 
+function splitSuggestionsView(doc, sentence, suggestions, editable) {
+  const list = element("ul", undefined, "dictionary-notes split-suggestions");
+  const key = doc.number + ":" + sentence.number + ":line";
+  const hasRubyEdits = sentence.units.some(unit => edits.has(doc.number + ":" + sentence.number + ":" + unit.start));
+  const canSuggest = editable && !hasRubyEdits && !editors.has(key) && !edits.has(key);
+  for (const {index, parts} of suggestions) {
+    const text = "分割候補 · " + parts.map(part => part.surface + "（" + hiragana(part.reading) + "）").join("｜");
+    const item = element("li");
+    if (canSuggest) item.append(button(text, () => {
+      const units = sentence.units.slice();
+      units.splice(index, 1, ...parts);
+      editors.set(key, {value: printUnits(units)});
+      rememberWork();
+      draw(key + ":editor");
+    }, "分割候補を編集欄に表示"));
+    else item.textContent = text;
+    list.append(item);
+  }
+  return list;
+}
+
 function renderDocument(doc) {
   const section = element("article", undefined, "document");
   section.id = "document-" + doc.number;
@@ -657,13 +679,17 @@ function renderDocument(doc) {
     const tentative = annotationStatus === "boundary_review" && sentence.tentative_boundary;
     const completed = doc.state === "completed";
     const annotationEditing = editing && !saved && !restoring;
+    const editKey = doc.number + ":" + sentence.number + ":line";
+    const splitSuggestions = (sentence.units ?? []).flatMap((unit, index) => (unit.split_suggestions ?? [])
+      .filter(suggestion => suggestion.units.map(part => part.reading).join("") === unit.reading)
+      .map(suggestion => ({index, parts: suggestion.units})));
     if (sentence.status === "excluded") {
       if (!detail) section.append(element("p", "この位置の文は除外されました。", "excluded-placeholder"));
       continue;
     }
     if (detail && !sentence.detail?.length) continue;
-    const hasChange = restoring || sentence.unskipped || sentence.dictionary?.length || sentence.units?.some(unit =>
-      unit.changes.length || unit.review.length || unit.web_evidence || alwaysHighlightReading(unit));
+    const hasChange = restoring || sentence.unskipped || sentence.dictionary?.length || splitSuggestions.length ||
+      sentence.units?.some(unit => unit.changes.length || unit.review.length || unit.web_evidence || alwaysHighlightReading(unit));
     const row = element("section", undefined, "sentence");
     row.id = "sentence-" + sentence.number;
     if (showSearch?.get(doc.number)?.has(sentence.number)) row.classList.add("search-hit");
@@ -688,10 +714,11 @@ function renderDocument(doc) {
       if (sentence.direct_edits) actions.append(element("small", String(sentence.direct_edits)));
     }
     const footnotes = [];
+    const readingEditing = annotationEditing && !(splitSuggestions.length && (editors.has(editKey) || edits.has(editKey)));
     if (sentence.units && tentative && !completed) {
-      text.append(renderBoundaryReadings(doc, sentence, annotationEditing, footnotes));
+      text.append(renderBoundaryReadings(doc, sentence, readingEditing, footnotes));
     } else if (sentence.units) {
-      for (const unit of sentence.units) text.append(renderUnit(doc, sentence, unit, annotationEditing, footnotes));
+      for (const unit of sentence.units) text.append(renderUnit(doc, sentence, unit, readingEditing, footnotes));
     } else if (tentative) {
       text.append(renderTentativeBoundary(tentative, annotationEditing, completed));
     } else {
@@ -708,6 +735,9 @@ function renderDocument(doc) {
       row.append(element("p", notes[status] + qualifier, "sentence-note"));
     }
     row.append(...footnotes.map(renderReadingSource));
+    if (splitSuggestions.length) {
+      row.append(splitSuggestionsView(doc, sentence, splitSuggestions, annotationEditing));
+    }
     if (sentence.dictionary?.length) {
       const entries = element("ul", undefined, "dictionary-notes");
       for (const entry of sentence.dictionary) {
@@ -726,7 +756,6 @@ function renderDocument(doc) {
       const span = item.span ? [...sentence.text].slice(...item.span).join("") + " · " : "";
       row.append(element("p", span + item.note_ja + (item.web_search ? "（ウェブ検索あり）" : ""), "sentence-note"));
     }
-    const editKey = doc.number + ":" + sentence.number + ":line";
     if (editing && (editors.has(editKey) || edits.get(editKey)?.units)) row.append(editorView(doc, sentence, detail));
     section.append(row);
   }

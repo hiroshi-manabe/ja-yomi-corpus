@@ -8,8 +8,10 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
+from sudachipy import SplitMode
+
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
-from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project
+from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project, width_key
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import proposal_catalog, proposal_key
@@ -106,6 +108,38 @@ def cached_voicing_change(unit, before, after):
             and bool(initial_alternatives(before, (after,))))
 
 
+def reading_split_suggestions(surface, reading, lookup, dictionary):
+    """Find two dictionary-backed parts whose readings reproduce the assigned reading."""
+    if not reading or not READING_KANA.fullmatch(reading) or not 2 <= len(surface) <= 16 or reading in lookup(surface):
+        return []
+    normalized = width_key(surface)
+    a_cuts = set()
+    if len(normalized) == len(surface):
+        for form in {surface, normalized}:
+            for entry in dictionary.lookup(form):
+                parts = [width_key(part.surface()) for part in entry.split(SplitMode.A)]
+                if "".join(parts) == normalized:
+                    a_cuts.update(len("".join(parts[:i])) for i in range(1, len(parts)))
+    suggestions = []
+    for cut in range(1, len(surface)):
+        left, right = surface[:cut], surface[cut:]
+        right_readings = lookup(right)
+        for before in lookup(left):
+            if not reading.startswith(before):
+                continue
+            after = reading[len(before):]
+            if after in right_readings and alignments(left, before) and alignments(right, after):
+                suggestions.append(dict(sudachi_a=cut in a_cuts, units=[
+                    dict(surface=left, reading=before), dict(surface=right, reading=after)]))
+    return sorted(suggestions, key=lambda s: not s["sudachi_a"])
+
+
+def split_candidate_units(baseline, readings):
+    """Index comparable original B units so proposals do not undo intentional joins."""
+    return {(a, b, surface): readings[a, b] for a, b, surface in baseline.get("sudachi_b", ())
+            if (a, b) in readings}
+
+
 def registration_proposals(report):
     proposals = defaultdict(dict)
     for candidate in report["candidates"].values():
@@ -131,6 +165,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         raise ValueError("Numbering must cover each sentence exactly once with unique document numbers")
     dictionary = annotation_dictionary()
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+    split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
     restore_units = [u for row in rows.values() for u in row.get("restorable", {}).get("row", {}).get("units", ())]
     evidence = collect_dictionary_evidence({u["surface"] for u in chain(all_units, restore_units) if "number" in u}, dictionary)
@@ -182,6 +217,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             baseline = original_draft.get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
+            split_baseline = split_candidate_units(baseline, baseline_readings)
             draft = {tuple(u["span"]): u["reading"] for u in original_draft["units"]}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
@@ -249,6 +285,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                                           changes=changes, review=unit.get("review", [])))
                 if use_context_baseline:
                     line["units"][-1]["context_reading"] = context_reading
+                if (target and (original := split_baseline.get((start, end, surface))) and original != reading
+                        and (suggestions := split_suggestions(surface, reading))):
+                    line["units"][-1]["split_suggestions"] = suggestions
                 if target and not unit.get("review") and (note := search_evidence.get((number, (start, end), surface, reading))):
                     line["units"][-1]["web_evidence"] = note
         if not lines:

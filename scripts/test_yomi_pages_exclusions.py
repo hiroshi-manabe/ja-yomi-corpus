@@ -7,7 +7,8 @@ from uuid import uuid4
 from unittest.mock import patch
 
 from apply_yomi_review_issue import apply
-from build_yomi_pages import build
+from bccwj_ruby import dictionary_readings
+from build_yomi_pages import build, reading_split_suggestions
 from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view
@@ -16,6 +17,19 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_reading_split_suggestions_require_two_dictionary_matches(self):
+        dictionary = annotation_dictionary()
+        lookup = lambda surface: dictionary_readings(surface, dictionary)
+        for surface, kana, parts, sudachi_a in (
+            ("年生", "ネンウマレ", [("年", "ネン"), ("生", "ウマレ")], True),
+            ("間中", "アイダジュウ", [("間", "アイダ"), ("中", "ジュウ")], False),
+        ):
+            with self.subTest(surface=surface):
+                self.assertEqual(reading_split_suggestions(surface, kana, lookup, dictionary), [
+                    dict(sudachi_a=sudachi_a, units=[dict(surface=s, reading=r) for s, r in parts])])
+        self.assertFalse(reading_split_suggestions("年生", "ネンセイ", lookup, dictionary))
+        self.assertFalse(reading_split_suggestions("間中", "アイダジュウマ", lookup, dictionary))
+
     @patch("yomi_reading_review.APIQueryCache")
     def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):
         tokenize = sudachi_b(reviewed=True)
