@@ -41,6 +41,55 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(receipts, {submission: {"status": "applied"},
                                         stale: {"status": "rejected", "issue": 12, "reason": "Stale revision"}})
 
+    def test_clear_range_and_comment_reopen_detailed_review(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            bundle = root / "pages"
+            (bundle / "documents").mkdir(parents=True)
+            forms = [("お", "オ"), ("茶", "チャ"), ("屋", "ヤ"), ("さん", "サン")]
+            units = []
+            for surface, reading in forms:
+                start = units[-1]["end"] if units else 0
+                units.append(dict(start=start, end=start + len(surface), surface=surface, reading=reading,
+                                  target=surface in {"茶", "屋"}, choices=[], ruby=[], review=[], changes=[]))
+            row = dict(number=1, status="draft", text="お茶屋さん", units=units)
+            doc = dict(number=10, state="bulk", revision="base", sentences=[row])
+            (bundle / "documents/10.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=10, revision="base",
+                                                                                 state="bulk")])))
+            submitted = str(uuid4())
+            issue = dict(format="ja-yomi-review-issue-v1", submission=submitted, revisions={"10": "base"},
+                         operations=[dict(op="clear", doc=10, sentence=1, span=[1, 2], prior="チャ", include=[0, 5]),
+                                     dict(op="clear", doc=10, sentence=1, span=[2, 3], prior="ヤ"),
+                                     dict(op="approve_bulk", doc=10)])
+            proposed = [dict(surface=w, reading=r) for w, r in (("お茶", "オチャ"), ("屋", "ヤ"), ("さん", "サン"))]
+
+            def review(cases):
+                key, = cases
+                self.assertEqual(cases[key]["surface"], "お茶屋さん")
+                self.assertEqual(cases[key]["comment"], expected_comment)
+                return {key: dict(units=proposed, note_ja="確認結果")}
+
+            expected_comment = None
+            state = {}
+            index, docs = apply(bundle, issue, {}, state, request=review)
+            self.assertEqual(docs[10]["state"], "detail")
+            updated = docs[10]["sentences"][0]
+            self.assertEqual(updated["detail"][0]["span"], [0, 5])
+            self.assertEqual([u["surface"] for u in updated["units"]], ["お茶", "屋", "さん"])
+            self.assertIn("茶", docs[10]["split_readings"])
+            next_bundle = root / "next"
+            write_bundle(bundle, next_bundle, index, docs)
+            comment_id = str(uuid4())
+            comment_issue = dict(format=issue["format"], submission=comment_id, revisions={"10": docs[10]["revision"]},
+                                 operations=[dict(op="review_comment", doc=10, sentence=1, private_comment=True),
+                                             dict(op="approve_details", doc=10)])
+            expected_comment = "茶屋さんの区切りを確認してください。"
+            private = dict(submission=comment_id, notes={"10:1": {"comment": expected_comment}})
+            _, updated_docs = apply(next_bundle, comment_issue, private, state, request=review)
+            self.assertEqual(updated_docs[10]["state"], "detail")
+            self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
+
     def test_reading_split_suggestions_require_dictionary_readings_and_a_boundary_or_suffix(self):
         dictionary = annotation_dictionary()
         lookup = lambda surface: dictionary_readings(surface, dictionary)

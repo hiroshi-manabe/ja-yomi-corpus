@@ -139,6 +139,12 @@ python scripts/apply_yomi_review_issue.py pages issue.json next-pages private-re
 
 Republish the resulting bundle after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Retryable errors and missing private notes can be resolved before importing again. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
 
+## Review ranges and comments
+
+Adjacent cleared readings are reviewed together. A reviewer can include neighboring kana using the range controls in bulk review. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
+
+The detailed range editor can join or split at every character boundary. It uses visible kana, the existing reading, and source-specific dictionary candidates to distribute readings. Reviewers can type readings directly when there is no reliable distribution. Adding a row comment requests another API review of that row's ranges. The public issue carries a flag. The comment text is in the separate download, supplied to the importer with `--private-notes`. The row stays in detailed review after the follow-up.
+
 ## Build sequence
 
 1. The public `ja-yomi-corpus-data` repository is initialized with a README and Issues enabled. Publish the first Pages bundle after its contents are approved for public display. [Corpus repository](https://github.com/hiroshi-manabe/ja-yomi-corpus-data)
