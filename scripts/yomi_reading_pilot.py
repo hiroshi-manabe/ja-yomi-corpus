@@ -167,7 +167,7 @@ def tentative_boundary(text, repair, tokenizer):
     return result
 
 
-def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skips=False):
+def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skips=False, read_tentative=False):
     repairs, intake_rows = indexed(correction), indexed(intake)
     rows = []
     for number, screened in indexed(screening).items():
@@ -191,7 +191,7 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
                     (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
                      and (not repair or repair["status"] != "cleared"))):
                 tentative = tentative_boundary(text, repair, tokenizer)
-                if not tentative.get("joins"):
+                if not read_tentative and not tentative.get("joins"):
                     current.update(status="boundary_review", tentative_boundary=tentative)
                     continue
             raw = tokenizer.tokenize(text, SplitMode.B)

@@ -43,7 +43,8 @@ def annotate_skips(reviewed, documents):
     routing = dict(rows=[{**row, "answer": {**row["answer"], "grammar": "OK"}} for row in screening["rows"]])
     intake = {"rows": [dict(number=row["number"], text=row["text"], skip=False) for row in skipped]}
     repairs = correction.run(routing, intake)
-    rows = reading.prepare_rows(routing, repairs, intake, annotation_dictionary().create(), retain_source_skips=True)
+    rows = reading.prepare_rows(routing, repairs, intake, annotation_dictionary().create(),
+                                retain_source_skips=True, read_tentative=True)
     drafts = reading.assign_prepared_rows(rows, retain_masked=True)
     voiced = rendaku.run(drafts)
     numbers = {row["number"] for row in skipped}

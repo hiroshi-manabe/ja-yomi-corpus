@@ -8,7 +8,9 @@ from unittest.mock import patch
 
 from apply_yomi_review_issue import apply
 from build_yomi_pages import build
-from yomi_reading_pilot import attach_reading, project_drafts, reading_view
+from yomi_boundary_pilot import boundary_view
+from yomi_lexicon import annotation_dictionary
+from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view
 from yomi_reading_review import run
 from yomi_segmentation import prepare_annotation, sudachi_b
 
@@ -118,6 +120,42 @@ class PagesExclusionTests(unittest.TestCase):
         restored, = updated[1]["sentences"]
         self.assertEqual(restored, dict(number=1, text="A", status="draft", units=row["restorable"]["units"],
                                         unskipped=True))
+
+    def test_skipped_tentative_boundaries_receive_ruby_and_restore_as_pending(self):
+        text = "国共にある。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        tentative = [(0, 1, "国"), (1, 2, "共"), (2, 3, "に"), (3, 5, "ある"), (5, 6, "。")]
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                     answer=dict(grammar="OK", boundary="REVIEW: 国 共"))])
+        repair = dict(number=1, text=text, status="review", reason="segmentation_loop",
+                      units=prepared["units"], initial_units=tentative, rounds=[dict(target=dict(spans=[[0, 2]]))])
+        intake = dict(rows=[dict(number=1, text=text, skip=False)])
+        tokenizer = annotation_dictionary().create()
+        result, = prepare_rows(screening, dict(rows=[repair]), intake, tokenizer)
+        self.assertEqual(result["status"], "boundary_review")
+        draft, = prepare_rows(screening, dict(rows=[repair]), intake, tokenizer,
+                              retain_source_skips=True, read_tentative=True)
+        self.assertEqual(draft["status"], "draft")
+        targets = [unit for unit in draft["units"] if "number" in unit]
+        for unit, raw in zip(targets, ("コク?", "キョウ"), strict=True):
+            attach_reading(unit, raw)
+        project_drafts([draft])
+        rows = [dict(number=1, text=text, status="skip_source", restorable=dict(draft=draft, row=draft))]
+        source = dict(rows=[dict(number=1, text=text, status="ready_for_reading")])
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "pages"
+            build(dict(rows=rows), dict(rows=[]), source, [dict(number=1, sentences=[1])], bundle)
+            doc = json.loads((bundle / "documents/1.json").read_bytes())
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                         revisions={"1": doc["revision"]}, operations=[dict(op="unskip", doc=1, sentence=1)])
+            with patch("yomi_api_cache.urlopen", side_effect=AssertionError("unexpected API request")):
+                _, updated = apply(bundle, issue, {}, {})
+        restored, = updated[1]["sentences"]
+        self.assertEqual((restored["status"], restored["text"]), ("boundary_review", text))
+        self.assertEqual(restored["tentative_boundary"]["spans"], [[0, 2]])
+        self.assertEqual([(u["surface"], u["reading"], u["review"]) for u in restored["units"][:2]],
+                         [("国", "コク", ["uncertain_reading"]), ("共", "キョウ", [])])
+        self.assertTrue(all(u["ruby"] for u in restored["units"][:2]))
 
     def test_public_bundle_and_issue_importer_keep_only_opaque_markers(self):
         rows = [
