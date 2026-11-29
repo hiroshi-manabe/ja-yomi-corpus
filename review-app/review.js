@@ -971,11 +971,12 @@ async function confirmIssue() {
       const choice = element("input");
       choice.type = "checkbox";
       choice.value = doc.number;
+      choice.checked = true;
       label.append(choice, " 文書 " + displayNumber(doc.number) + (changedDocs.has(doc.number) ? " · 修正あり" : ""));
       return label;
     }));
     $("issue-error").textContent = "";
-    $("make-issue").disabled = true;
+    $("make-issue").disabled = !eligible.length;
     $("select-all-issue-docs").hidden = eligible.length < 2;
     $("confirm-issue").showModal();
   } catch (error) { notice(error.message); }
