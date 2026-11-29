@@ -630,8 +630,12 @@ function renderDocument(doc) {
     line.append(label, text);
     if (actions) line.append(actions);
     row.append(line);
-    if (notes[sentence.status]) row.append(element("p", notes[sentence.status] +
-      (sentence.status === "boundary_review" && sentence.tentative_boundary ? "（暫定の区切り）" : ""), "sentence-note"));
+    if (notes[sentence.status]) {
+      const tentative = sentence.status === "boundary_review" && sentence.tentative_boundary;
+      const qualifier = tentative?.source_recheck === "ok" ? "（原文の再確認では問題なし・暫定の区切り）" :
+        tentative ? "（暫定の区切り）" : "";
+      row.append(element("p", notes[sentence.status] + qualifier, "sentence-note"));
+    }
     row.append(...footnotes.map(renderReadingSource));
     if (sentence.dictionary?.length) {
       const entries = element("ul", undefined, "dictionary-notes");

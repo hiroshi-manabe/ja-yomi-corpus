@@ -4,9 +4,10 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_boundary, run
+from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_boundary, recheck_sources, run
 from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
+from yomi_reading_pilot import prepare_rows
 from yomi_segmentation import prepare_annotation
 
 
@@ -148,7 +149,8 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
-    def test_omitted_proposal_leaves_a_flagged_sentence_in_review(self, ask, _):
+    @patch("yomi_boundary_correction.recheck_sources", return_value=[])
+    def test_omitted_proposal_leaves_a_flagged_sentence_in_review(self, recheck, ask, _):
         text = "熾天使が現れた。"
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
         screening = dict(rows=[
@@ -176,7 +178,8 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
-    def test_loop_returns_the_last_applied_boundaries_for_review(self, ask, _):
+    @patch("yomi_boundary_correction.recheck_sources", return_value=[])
+    def test_loop_returns_the_last_applied_boundaries_for_review(self, recheck, ask, _):
         text = "三日月が山に沈んだ。"
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
         screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="要確認")])
@@ -216,6 +219,32 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(len(first["rounds"][0]["rescreen_validation_retries"]), 1)
         self.assertTrue(all(set(ask.call_args_list[i].args[1]) == {"1"} for i in (1, 2, 4)))
         self.assertNotIn("validation_retries", second["rounds"][0])
+
+    @patch("yomi_boundary_correction.screen_boundary_with_retries")
+    def test_source_recheck_skips_defects_and_preserves_unresolved_boundaries(self, query):
+        examples = [("絶対に行きたいない。", "no_proposal_after_flag"),
+                    ("蝦怒川情雨ちゃん巻です。", "multiple_edits"),
+                    ("盛りだくさんでした。", "all_matches_blocked")]
+        rows = []
+        for number, (text, reason) in enumerate(examples, 1):
+            prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+            rows.append(dict(number=number, text=text, status="review", reason=reason,
+                             units=prepared["units"], rounds=[dict(target=dict(spans=[[0, 5]]))]))
+        rows[2]["rounds"][0]["blocked"] = [dict(span=[0, 6], reason="dictionary_supported_b_split")]
+        query.return_value = ({"1": dict(before="行きたいない", after="行きたくない", reason="Malformed negation"),
+                              "2": "OK"}, [], [{}])
+        self.assertEqual(recheck_sources(rows, None), [{}])
+        self.assertEqual(set(query.call_args.args[2]), {"1", "2"})
+        self.assertEqual(query.call_args.args[2]["2"]["sentence"], rows[1]["text"])
+        self.assertNotIn("source_recheck", rows[2])
+        source = [dict(number=r["number"], text=r["text"]) for r in rows]
+        screened = [dict(r, answer={"grammar": "OK", "boundary": "REVIEW"}) for r in source]
+        drafts = prepare_rows(dict(rows=screened), dict(rows=rows),
+                              dict(rows=[dict(r, skip=False) for r in source]), None)
+        self.assertEqual([r["status"] for r in drafts], ["skip_source", "boundary_review", "boundary_review"])
+        self.assertEqual(drafts[0]["text"], rows[0]["text"])
+        self.assertEqual(drafts[1]["tentative_boundary"]["source_recheck"], "ok")
+        self.assertEqual(drafts[1]["tentative_boundary"]["units"], rows[1]["units"])
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")

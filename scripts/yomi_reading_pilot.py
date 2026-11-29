@@ -104,6 +104,8 @@ def tentative_boundary(text, repair, tokenizer):
     spans = [span for span in target.get("spans", ()) if 0 <= span[0] < span[1] <= len(text)]
     units = checked_units(text, units)
     result = dict(units=units, spans=spans)
+    if repair and repair.get("source_recheck", {}).get("status") == "ok":
+        result["source_recheck"] = "ok"
     if repair and repair.get("reason") == "all_matches_blocked" and rounds:
         last = rounds[-1]
         proposal = last.get("proposal") or {}
@@ -134,6 +136,8 @@ def prepare_rows(screening, correction, intake, tokenizer):
         elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") in REVIEW_LABELS
               and screened.get("source_confirmation")):
             current.update(status="skip_source", reason=screened["source_confirmation"])
+        elif repair and repair.get("source_recheck", {}).get("status") == "skip":
+            current.update(status="skip_source", reason=repair["source_recheck"]["evidence"])
         elif (screened.get("format_error") or
               (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
                and (not repair or repair["status"] != "cleared"))):
