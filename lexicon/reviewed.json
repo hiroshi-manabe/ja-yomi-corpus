@@ -2851,5 +2851,161 @@
         ]
       }
     ]
+  },
+  {
+    "surface": "不生",
+    "reading": "フショウ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "b20547ee-3295-487b-8815-e2b235cf4e7f",
+        "date": "2026-11-29T17:44:59+00:00",
+        "issue": 2,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 29,
+            "sentence": 636,
+            "reason": "生起しないことを表す仏教用語で、禅の教えの中で単独でも用いられる。",
+            "label": "普通名詞"
+          },
+          {
+            "document": 29,
+            "sentence": 638,
+            "reason": "生起しないことを表す仏教用語で、禅の教えの中で単独でも用いられる。",
+            "label": "普通名詞"
+          },
+          {
+            "document": 29,
+            "sentence": 641,
+            "reason": "生起しないことを表す仏教用語で、禅の教えの中で単独でも用いられる。",
+            "label": "普通名詞"
+          },
+          {
+            "document": 29,
+            "sentence": 643,
+            "reason": "生起しないことを表す仏教用語で、禅の教えの中で単独でも用いられる。",
+            "label": "普通名詞"
+          },
+          {
+            "document": 29,
+            "sentence": 647,
+            "reason": "生起しないことを表す仏教用語で、禅の教えの中で単独でも用いられる。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "棒喝",
+    "reading": "ボウカツ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "b20547ee-3295-487b-8815-e2b235cf4e7f",
+        "date": "2026-11-29T17:44:59+00:00",
+        "issue": 2,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 29,
+            "sentence": 648,
+            "reason": "棒で打つことや大声で叱ることによる禅の指導法を指す定着した語。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "接化",
+    "reading": "セッケ",
+    "sudachi": {
+      "connection": 5133,
+      "right_connection": 5133,
+      "cost": 6286,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "サ変可能",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "b20547ee-3295-487b-8815-e2b235cf4e7f",
+        "date": "2026-11-29T17:44:59+00:00",
+        "issue": 2,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 29,
+            "sentence": 648,
+            "reason": "人に接して教え導くことを指す禅語で、「接化する」と用いる。",
+            "label": "サ変名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "蝦怒川",
+    "reading": "エドガワ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "b20547ee-3295-487b-8815-e2b235cf4e7f",
+        "date": "2026-11-29T17:44:59+00:00",
+        "issue": 2,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 52,
+            "sentence": 1157,
+            "reason": "『あかね噺』の登場人物・蝦怒川情雨の姓。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
   }
 ]
