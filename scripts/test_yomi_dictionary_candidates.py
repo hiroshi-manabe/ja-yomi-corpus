@@ -147,6 +147,8 @@ class DictionaryCandidateTests(unittest.TestCase):
         self.assertEqual(sudachi_pos(dict(pos="接頭辞", reading="チョウ")),
                          ("接頭辞", "*", "*", "*", "*", "*"))
         self.assertIsNone(sudachi_pos(dict(pos="接尾辞", suffix_type=None, reading="ナラデハ")))
+        self.assertEqual(sudachi_pos(dict(pos="接尾辞", suffix_type="副詞的", reading="ガテラ")),
+                         ("接尾辞", "名詞的", "副詞可能", "*", "*", "*"))
         self.assertEqual(sudachi_pos(dict(pos="一段動詞", reading="ケラレル")),
                          ("動詞", "一般", "*", "*", "下一段-ラ行", "終止形-一般"))
         self.assertIsNone(sudachi_pos(dict(pos="一段動詞", reading="ケラル")))

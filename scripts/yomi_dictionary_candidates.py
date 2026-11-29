@@ -29,7 +29,7 @@ FIXED_POS = {
 }
 SUFFIX_POS = {"名詞的": ("接尾辞", "名詞的", "一般"),
               "形状詞的": ("接尾辞", "形状詞的"),
-              "副詞的": ("接尾辞", "副詞的")}
+              "副詞的": ("接尾辞", "名詞的", "副詞可能")}
 VERB_POS = ("五段動詞", "一段動詞")
 LETTER_DIGIT_CODE = re.compile(r"(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+(?:[-‐–][A-Za-z0-9]+)*")
 PROMPT = """Decide independently for each ID using its examples from one document and its listed dictionary entries. Other IDs are not dictionary entries. Add only reusable Japanese lexical items or established names with a supported reading. Repetitions within one document are not independent evidence. Keep valid component splits, one-off contextual readings, and entries already listed with the needed reading.
