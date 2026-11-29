@@ -118,7 +118,7 @@ Lines with a join toggle carry ruby on the tentative split. Choosing `=` preview
 
 Once a tentative line has saved readings, show ordinary ruby with short, muted boundary ticks. During review, keep the note, the subtle underline on the flagged span, and any split or join control. Completed documents retain the boundary ticks on any tentative line and use the ordinary reading display.
 
-Skipped sentences show saved ruby in the dimmed row, including provisional ruby alongside any tentative boundaries and reading flags. Unskip changes the review state and reuses the same annotation. It also counts as a change both in the working session and after issue import, so the filter for changed sentences keeps the row visible.
+Skipped sentences show saved ruby in the dimmed row, including provisional ruby alongside any tentative boundaries and reading flags. Unskip makes the saved annotation editable in the current session. The same issue restores the sentence before applying edits to it. Undoing Unskip asks before discarding any pending edits to that sentence. Unskip counts as a change both in the working session and after issue import.
 
 An excluded document keeps its display number and shows `この文書は除外されました。` in place of its contents. An excluded sentence in an otherwise visible document leaves a neutral marker in its original position. These placeholders contain no source text, reading, source link, or exclusion reason. They are unavailable for search and correction. An unresolved private hold remains outside the public index. The same display rules apply to intake decisions and later issue-based exclusions.
 
