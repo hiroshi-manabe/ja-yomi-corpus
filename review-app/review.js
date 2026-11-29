@@ -1,5 +1,5 @@
 import {hiragana, katakana, matches, parseUnits, printUnits, splitReading, surfaceText, validReading} from "./syntax.js";
-import {openSessionStore, prepareSubmission, staleDocuments} from "./review-sessions.js?v=dictionary-review";
+import {candidateKey, dictionaryVotes, openSessionStore, prepareSubmission, staleDocuments} from "./review-sessions.js?v=document-votes";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -19,6 +19,7 @@ let showSearch = null, searchQuery = "", preferences = {}, index, notesURL;
 const selected = new Set(), documents = new Map(), edits = new Map(), editors = new Map();
 const showAllDocuments = new Set();
 let sessionStore, sessions = [], activeSession, preparedId, pendingNavigation, positionTimer, reviewLoaded = false;
+let selectedDictionaryVotes = new Map();
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -281,6 +282,49 @@ function dictionaryBadge(entry, text, editing) {
   badge.dataset.dictionaryKey = key;
   badge.setAttribute("aria-pressed", String(!activeSession.dictionaryDisabled?.includes(key)));
   return badge;
+}
+
+function votedDictionaryBadge(entry, editing) {
+  const key = candidateKey(entry);
+  const vote = selectedDictionaryVotes.get(key);
+  const enabled = activeSession?.dictionaryOverrides?.[key] ?? vote?.enabled ?? false;
+  const text = "辞書候補 · " + entry.surface + "（" + entry.reading + "）";
+  const toggle = editing && mode === "in-progress" && vote;
+  const badge = toggle ? button(text, () => {
+    if (!canEdit()) return;
+    const overrides = {...activeSession.dictionaryOverrides};
+    const next = !(overrides[key] ?? vote.enabled);
+    overrides[key] = next;
+    if (!replaceSession({...activeSession, dictionaryOverrides: overrides})) return;
+    for (const copy of reader.querySelectorAll(".dictionary-vote-toggle")) {
+      if (copy.dataset.dictionaryKey === key) copy.setAttribute("aria-pressed", String(next));
+    }
+  }, "辞書への登録を切り替え") : element("span", text, "dictionary-vote-label");
+  if (toggle) {
+    badge.className = "dictionary-toggle dictionary-vote-toggle";
+    badge.dataset.dictionaryKey = key;
+    badge.setAttribute("aria-pressed", String(enabled));
+  } else {
+    badge.classList.toggle("cancelled", !enabled);
+  }
+
+  const info = element("details", undefined, "dictionary-info");
+  const summary = element("summary", "ⓘ");
+  summary.setAttribute("aria-label", entry.surface + "の文書別判断");
+  info.append(summary);
+  const reasons = element("ul");
+  for (const [number, decisions] of vote?.documents ?? []) {
+    const line = element("li");
+    line.append(element("strong", "文書 " + displayNumber(number)));
+    for (const decision of decisions.values()) {
+      const status = decision.proposal ? decision.proposal.pos.filter(item => item !== "*").join("・") :
+        decision.label ? "品詞要確認（" + decision.label + "）" : "見送り";
+      line.append(element("p", status + " · " + [...decision.reasons].join(" / ")));
+    }
+    reasons.append(line);
+  }
+  info.append(reasons);
+  return [badge, info];
 }
 
 function readingChoice(doc, sentence, unit, indexAt) {
@@ -815,6 +859,12 @@ function renderDocument(doc) {
     if (sentence.dictionary?.length) {
       const entries = element("ul", undefined, "dictionary-notes");
       for (const entry of sentence.dictionary) {
+        if (entry.kind === "candidate") {
+          const item = element("li", undefined, "dictionary-candidate");
+          item.append(...votedDictionaryBadge(entry, annotationEditing));
+          entries.append(item);
+          continue;
+        }
         const proposed = entry.kind === "proposed";
         const term = entry.lemma && entry.lemma !== entry.surface ? entry.surface + " → " + entry.lemma : entry.surface;
         const item = element("li", undefined, proposed ? "dictionary-proposed" : "dictionary-registered");
@@ -849,6 +899,7 @@ async function draw(focus) {
     const chosen = entries.filter(entry => selected.has(entry.number));
     const loaded = await Promise.all(chosen.map(entry => loadDoc(entry.number)));
     if (current !== renderVersion) return;
+    selectedDictionaryVotes = dictionaryVotes(loaded);
     reader.replaceChildren(...loaded.map(renderDocument));
     reviewLoaded = true;
     $("status").textContent = chosen.length ? chosen.length + " 文書を表示中" :
@@ -1064,7 +1115,12 @@ async function prepareIssue(event) {
       }
     }
     operations.push(...layoutReadings);
-    const submission = prepareSubmission(session, chosen, operations, candidateKeys);
+    const votes = dictionaryVotes(submitted, (doc, row) => {
+      const documentAction = edits.get(doc.number + ":0:scope")?.op;
+      const sentenceAction = edits.get(doc.number + ":" + row.number + ":scope")?.op;
+      return !["skip", "exclude"].includes(documentAction) && !["skip", "exclude"].includes(sentenceAction);
+    });
+    const submission = prepareSubmission(activeSession, chosen, operations, candidateKeys, votes);
     const prepared = {...session, id: crypto.randomUUID(), phase: "prepared", ...submission,
                       docs: session.docs.filter(doc => chosen.has(doc.number)), edits: [], editors: []};
     const remaining = {...session, docs: session.docs.filter(doc => !chosen.has(doc.number)),

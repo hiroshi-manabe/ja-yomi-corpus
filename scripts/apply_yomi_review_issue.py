@@ -110,15 +110,45 @@ def proposal_occurrences(docs):
         for row in doc["sentences"]:
             units = {(u["start"], u["end"], u["surface"]): u["reading"] for u in row.get("units", ())}
             for entry in row.get("dictionary", ()):
-                if entry["kind"] == "proposed":
+                if entry["kind"] in {"proposed", "candidate"}:
                     span = (*entry["span"], entry["surface"])
-                    proposals[number, row["number"], span, proposal_key(entry)] = units.get(span)
+                    key = candidate_vote_key(entry) if entry["kind"] == "candidate" else proposal_key(entry)
+                    proposals[number, row["number"], span, key] = units.get(span)
     return proposals
 
 
-def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary):
+def candidate_vote_key(entry):
+    return proposal_key({"lemma": entry["surface"], "reading": entry["reading"]})
+
+
+def eligible_votes(docs, approvals):
+    for number in approvals:
+        if docs[number].get("skipped"):
+            continue
+        for row in docs[number]["sentences"]:
+            if row["status"] == "draft":
+                for entry in row.get("dictionary", ()):
+                    if entry["kind"] == "candidate":
+                        yield number, row, entry
+
+
+def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None):
     plans = {}
+    deferred = set()
     templates = load(TEMPLATES)
+    supported = set()
+    if enabled:
+        for number, row, entry in eligible_votes(docs, approvals):
+            key = candidate_vote_key(entry)
+            proposal = entry["decision"].get("proposal")
+            if not proposal or enabled.get(key) != proposal:
+                continue
+            span = (*entry["span"], entry["surface"])
+            if snapshots.get((number, row["number"], span, key)) == entry["reading"] and any(
+                (u["start"], u["end"], u["surface"], u["reading"]) == (*span, entry["reading"])
+                for u in row.get("units", ())
+            ):
+                supported.add(key)
     for number in approvals:
         doc = docs[number]
         for row in doc["sentences"]:
@@ -127,26 +157,39 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
             current = {(u["start"], u["end"], u["surface"]): u["reading"] for u in row.get("units", ())}
             badges = []
             for entry in row["dictionary"]:
-                if entry["kind"] != "proposed":
+                voted = entry["kind"] == "candidate" and enabled is not None
+                if entry["kind"] != "proposed" and not voted:
                     badges.append(entry)
                     continue
-                key = proposal_key(entry)
+                key = candidate_vote_key(entry) if voted else proposal_key(entry)
                 span = (*entry["span"], entry["surface"])
                 original = snapshots.get((number, row["number"], span, key))
-                if key in disabled or not original or original != current.get(span):
+                if (key not in enabled if voted else key in disabled) or not original or original != current.get(span):
                     continue
                 if doc["state"] == "completed" and row["status"] == "draft" and not doc.get("skipped"):
-                    if key not in plans:
-                        pos = catalog.get(key)
-                        plans[key] = registration_rows(entry, pos, dictionary, templates) if pos else None
-                    if plans[key] is not None:
+                    if voted and key not in supported:
+                        deferred.add(key)
+                        badges.append(entry)
+                        continue
+                    proposal = enabled[key] if voted else entry
+                    target = proposal_key(proposal)
+                    pos = proposal["pos"] if voted else catalog.get(key)
+                    plan_key = (target, tuple(pos) if pos else None)
+                    if plan_key not in plans:
+                        plans[plan_key] = registration_rows(proposal, pos, dictionary, templates) if pos else None
+                    if plans[plan_key] is not None:
                         entry = {**entry, "kind": "registered"}
+                        if voted:
+                            entry.update(lemma=proposal["lemma"], reading=proposal["reading"])
+                            entry.pop("decision")
+                    else:
+                        deferred.add(target)
                 badges.append(entry)
             if badges:
                 row["dictionary"] = badges
             else:
                 row.pop("dictionary")
-    return [row for rows in plans.values() if rows for row in rows], sorted(k for k, v in plans.items() if v is None)
+    return [row for rows in plans.values() if rows for row in rows], sorted(deferred)
 
 
 def annotate_boundaries(resolutions, docs, dictionary):
@@ -263,7 +306,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
     dictionary_review = issue.get("dictionary_review")
     if "dictionary_review" in issue:
-        if (not isinstance(dictionary_review, dict) or set(dictionary_review) != {"disabled"}
+        if (not isinstance(dictionary_review, dict) or set(dictionary_review) not in ({"disabled"}, {"disabled", "enabled"})
                 or not isinstance(dictionary_review["disabled"], list)
                 or any(not isinstance(key, str) for key in dictionary_review["disabled"])):
             raise ValueError("Invalid dictionary review")
@@ -271,6 +314,15 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         disabled = set(dictionary_review["disabled"])
         if not disabled <= {key for _, _, _, key in snapshots}:
             raise ValueError("Disabled dictionary candidate is absent from the submitted documents")
+        enabled = dictionary_review.get("enabled")
+        if "enabled" in dictionary_review:
+            original_votes = {}
+            for _, _, entry in eligible_votes(docs, approvals):
+                original_votes.setdefault(candidate_vote_key(entry), []).append(entry["decision"].get("proposal"))
+            if (not isinstance(enabled, dict) or any(
+                    key not in original_votes or (value is not None and value not in original_votes[key])
+                    for key, value in enabled.items())):
+                raise ValueError("Enabled dictionary candidate is unsupported by the submitted documents")
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     for op in operations:
         if op["op"] not in ACTIONS:
@@ -505,7 +557,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         registration["boundary_joins"] = sorted(rule for rule, join in boundary_choices.items() if join)
     if dictionary_review is not None:
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,
-                                             index.get("dictionary_proposals", {}), dictionary)
+                                             index.get("dictionary_proposals", {}), dictionary, enabled)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred)
     for number, doc in docs.items():
         count = sum(row["status"] != "excluded" for row in doc["sentences"])

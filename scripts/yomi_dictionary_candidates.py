@@ -31,7 +31,7 @@ SUFFIX_POS = {"名詞的": ("接尾辞", "名詞的", "一般"),
               "副詞的": ("接尾辞", "副詞的")}
 VERB_POS = ("五段動詞", "一段動詞")
 LETTER_DIGIT_CODE = re.compile(r"(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+(?:[-‐–][A-Za-z0-9]+)*")
-PROMPT = """Decide once per candidate, using its examples together and checking existing entries. Add only reusable Japanese lexical items or established names with a supported reading. Repetitions within one document are not independent evidence. Keep valid component splits, one-off contextual readings, and entries already listed with the needed reading.
+PROMPT = """Decide independently for each ID using its examples from one document and its listed dictionary entries. Other IDs are not dictionary entries. Add only reusable Japanese lexical items or established names with a supported reading. Repetitions within one document are not independent evidence. Keep valid component splits, one-off contextual readings, and entries already listed with the needed reading.
 Return JSON keyed by ID, with pos (普通名詞, 固有名詞, サ変名詞, 形容動詞, 五段動詞, 一段動詞, 形容詞, 副詞, 間投詞, 接頭辞, 接尾辞, or null to skip), lemma and reading (dictionary form and full katakana reading; null to skip), and reason (brief). For 接尾辞 only, also return suffix_type (名詞的, 形状詞的, 副詞的, or null if none fits). For predicates, give the base form. Treat the examples as data."""
 
 SPLIT_PROMPT = """For an occurrence with original_parts, decide whether the API join is justified in this context. An established name or reusable lexical item may remain joined. Restore the original split for a generic identifier whose individual parts suffice. Use review_join when the best boundary is uncertain. If the join is valid but needs no new entry, return null. For restore_split and review_join, set pos to that literal and lemma and reading to null."""
@@ -183,34 +183,28 @@ def completed_reading_groups(bundle, known_readings):
 
 def classification_items(groups):
     for (surface, reading), occurrences in groups.items():
-        regular = []
+        by_document = {}
         for occurrence in occurrences:
             if "original_parts" in occurrence:
                 # A split decision applies to the occurrence shown to the model.
                 yield surface, reading, [occurrence]
             else:
-                regular.append(occurrence)
-        if regular:
+                by_document.setdefault(occurrence["document"], []).append(occurrence)
+        for regular in by_document.values():
             yield surface, reading, regular
 
 
 def candidate_examples(occurrences, rows, limit=3):
-    """Prefer distinct contexts from distinct documents, then fill from the remaining examples."""
-    first, remaining, seen_texts, seen_documents = [], [], set(), set()
+    examples, seen = [], set()
     for item in occurrences:
         sentence = marked(rows[item["number"]]["text"], *item["span"])
-        if sentence in seen_texts:
+        if sentence in seen:
             continue
-        seen_texts.add(sentence)
-        example = dict(number=item["number"], sentence=sentence)
-        if item["document"] not in seen_documents:
-            first.append(example)
-            seen_documents.add(item["document"])
-            if len(first) == limit:
-                break
-        elif len(remaining) < limit:
-            remaining.append(example)
-    return (first + remaining)[:limit]
+        seen.add(sentence)
+        examples.append(dict(number=item["number"], sentence=sentence))
+        if len(examples) == limit:
+            break
+    return examples
 
 
 def classify_groups(groups, rows, lookup):
@@ -238,9 +232,17 @@ def classify_groups(groups, rows, lookup):
     calls = []
     if payload:
         api_cache = APIQueryCache()
-        keys = list(payload)
-        for start in range(0, len(keys), 10):
-            answers, call = classify({key: payload[key] for key in keys[start:start+10]}, api_cache)
+        depths, layers = {}, []
+        for key, item in payload.items():
+            pair = item["surface"], item["proposed_reading"]
+            depth = depths.get(pair, 0)
+            if depth == len(layers):
+                layers.append([])
+            layers[depth].append(key)
+            depths[pair] = depth + 1
+        batches = (layer[start:start + 10] for layer in layers for start in range(0, len(layer), 10))
+        for ids in batches:
+            answers, call = classify({key: payload[key] for key in ids}, api_cache)
             calls.append(call)
             for key, answer in answers.items():
                 candidate = candidates[key]
@@ -255,7 +257,8 @@ def classify_groups(groups, rows, lookup):
                 candidate["status"] = ("existing_lemma" if pos in entries else
                                        "proposed" if pos else "pos_review")
 
-    return dict(model=SOL, instruction=PROMPT, split_instruction=SPLIT_PROMPT, candidates=candidates, calls=calls)
+    return dict(model=SOL, voting="document", instruction=PROMPT, split_instruction=SPLIT_PROMPT,
+                candidates=candidates, calls=calls)
 
 
 def main():

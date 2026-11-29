@@ -11,6 +11,41 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_document_vote_override_requires_a_supported_proposal(self):
+        surface, reading = "試験ぬめ石", "シケンヌメイシ"
+        key = json.dumps([surface, reading], ensure_ascii=False, separators=(",", ":"))
+        pos = ["名詞", "普通名詞", "一般", "*", "*", "*"]
+        proposal = dict(lemma=surface, reading=reading, pos=pos)
+        unit = dict(surface=surface, reading=reading, start=0, end=len(surface), target=True)
+        positive = dict(label="普通名詞", reason="Reusable noun.", proposal=proposal)
+        negative = dict(label=None, reason="Context-specific.")
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "documents").mkdir()
+            (root / "index.json").write_text(json.dumps(dict(documents=[
+                dict(number=i, revision="r", state="bulk") for i in (1, 2)])))
+            for i, decision in enumerate((positive, negative), 1):
+                badge = dict(kind="candidate", surface=surface, reading=reading,
+                             span=[0, len(surface)], decision=decision)
+                row = dict(number=i, status="draft", text=surface, units=[unit], dictionary=[badge])
+                (root / f"documents/{i}.json").write_text(json.dumps(dict(
+                    number=i, state="bulk", revision="r", sentences=[row])))
+
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                         revisions={"1": "r", "2": "r"},
+                         operations=[dict(op="approve_bulk", doc=i) for i in (1, 2)])
+            for enabled in ({}, {key: None}, {key: proposal}):
+                state = {}
+                _, docs = apply(root, dict(issue, dictionary_review={"disabled": [], "enabled": enabled}), {}, state)
+                result = state["submissions"][issue["submission"]]
+                self.assertEqual(len(result["dictionary_entries"]), int(enabled.get(key) is not None))
+                self.assertEqual(result["dictionary_deferred"], [key] if enabled == {key: None} else [])
+                if enabled.get(key):
+                    self.assertTrue(all(d["sentences"][0]["dictionary"][0]["kind"] == "registered" for d in docs.values()))
+            with self.assertRaisesRegex(ValueError, "unsupported"):
+                apply(root, dict(issue, dictionary_review={"disabled": [], "enabled": {
+                    key: {**proposal, "lemma": "別の語"}}}), {}, {})
+
     def test_only_enabled_unchanged_proposals_enter_sudachi(self):
         allow = ("試験ぬめ石", "シケンヌメイシ")
         deny = ("試験すべり石", "シケンスベリイシ")

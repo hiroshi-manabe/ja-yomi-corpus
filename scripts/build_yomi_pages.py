@@ -158,7 +158,22 @@ def split_candidate_units(baseline, readings):
 def registration_proposals(report):
     proposals = defaultdict(dict)
     for candidate in report["candidates"].values():
-        if candidate["status"] != "proposed":
+        status = candidate["status"]
+        if report.get("voting") == "document":
+            if status not in {"proposed", "skip", "pos_review"}:
+                continue
+            answer = candidate["answer"]
+            decision = dict(reason=answer["reason"], label=answer["pos"])
+            if status == "proposed":
+                decision["proposal"] = dict(lemma=answer["lemma"], reading=answer["reading"],
+                                            pos=candidate["sudachi_pos"])
+            for item in candidate["evidence"]:
+                key = tuple(item["span"]), candidate["surface"], candidate["reading"]
+                proposals[item["number"]][key] = dict(kind="candidate", span=item["span"],
+                                                       surface=candidate["surface"], reading=candidate["reading"],
+                                                       decision=decision)
+            continue
+        if status != "proposed":
             continue
         answer = candidate["answer"]
         for item in candidate["evidence"]:
@@ -244,7 +259,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 key = tuple(unit["span"]), unit["surface"], unit["reading"]
                 if proposal := proposals.get(number, {}).get(key):
                     registrations.append(proposal)
-                    published_proposals.add(proposal_key(proposal))
+                    if proposal["kind"] == "proposed":
+                        published_proposals.add(proposal_key(proposal))
             if registrations:
                 line["dictionary"] = sorted(registrations, key=lambda item: (tuple(item["span"]), item["kind"]))
             for unit in units:

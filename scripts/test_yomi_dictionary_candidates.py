@@ -84,7 +84,7 @@ class DictionaryCandidateTests(unittest.TestCase):
 
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
-    def test_repeated_suffix_is_classified_once_with_examples_from_both_documents(self, classify, _):
+    def test_repeated_suffix_is_classified_once_per_document_in_separate_requests(self, classify, _):
         texts = ["専門店ならではの技。", "この地ならでは。", "専門店ならではの技。", "尾道ならではの風景。"]
         rows = {i: dict(text=text) for i, text in enumerate(texts, 1)}
         occurrences = [dict(number=i, document=1 if i < 4 else 2,
@@ -92,15 +92,17 @@ class DictionaryCandidateTests(unittest.TestCase):
                        for i, text in enumerate(texts, 1)]
         answer = dict(pos="接尾辞", suffix_type="形状詞的", lemma="ならでは",
                       reading="ナラデハ", reason="Reusable suffix.")
-        classify.return_value = ({"1": answer}, {})
+        classify.side_effect = lambda batch, _: ({key: answer for key in batch}, {})
         report = classify_groups({("ならでは", "ナラデハ"): occurrences}, rows, lambda _: [])
-        self.assertEqual(list(report["candidates"]), ["1"])
-        self.assertEqual(report["candidates"]["1"]["evidence"], occurrences)
+        self.assertEqual(list(report["candidates"]), ["1", "2"])
+        self.assertEqual(report["candidates"]["1"]["evidence"], occurrences[:3])
+        self.assertEqual(report["candidates"]["2"]["evidence"], occurrences[3:])
         self.assertEqual(report["candidates"]["1"]["status"], "proposed")
         self.assertEqual(report["candidates"]["1"]["sudachi_pos"], ("接尾辞", "形状詞的", "*", "*", "*", "*"))
-        proposal = classify.call_args.args[0]["1"]
-        self.assertEqual((proposal["occurrences"], proposal["documents"]), (4, 2))
-        self.assertEqual([example["number"] for example in proposal["examples"]], [1, 4, 2])
+        self.assertEqual([list(call.args[0]) for call in classify.call_args_list], [["1"], ["2"]])
+        proposal = classify.call_args_list[0].args[0]["1"]
+        self.assertEqual((proposal["occurrences"], proposal["documents"]), (3, 1))
+        self.assertEqual([example["number"] for example in proposal["examples"]], [1, 2])
 
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
@@ -119,13 +121,15 @@ class DictionaryCandidateTests(unittest.TestCase):
         ])
         report = dict(rows=rows)
         groups = candidate_groups(report, report, dict(rows=repairs), documents)
-        classify.return_value = ({
+        answers = {
             "1": dict(pos="restore_split", lemma=None, reading=None, reason="Ordinary identifier."),
             "2": dict(pos=None, lemma=None, reading=None, reason="Valid join without a reusable entry."),
             "3": dict(pos="review_join", lemma=None, reading=None, reason="Unclear boundary."),
-        }, {})
+        }
+        classify.side_effect = lambda batch, _: ({key: answers[key] for key in batch}, {})
         decisions = classify_groups(groups, {r["number"]: r for r in rows}, lambda _: [])
-        self.assertEqual([len(item["examples"]) for item in classify.call_args.args[0].values()], [1, 1, 1])
+        self.assertEqual([len(next(iter(call.args[0].values()))["examples"])
+                          for call in classify.call_args_list], [1, 1, 1])
         apply_dictionary_join_decisions(report, decisions)
         self.assertEqual([(u["surface"], u["reading"]) for u in rows[0]["units"]],
                          [("145", None), ("N", "エヌ"), ("です", "デス"), ("。", None)])
