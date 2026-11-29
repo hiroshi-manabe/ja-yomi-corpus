@@ -90,6 +90,20 @@ def sudachi_baseline_metadata(text, tokens, tokenizer):
     return metadata
 
 
+def tentative_boundary(text, repair, tokenizer):
+    """Keep a source-exact split without treating it as an approved segmentation."""
+    if repair:
+        looped = repair.get("reason") == "segmentation_loop"
+        units = repair["initial_units"] if looped else repair["units"]
+        rounds = repair.get("rounds", ())
+        target = (rounds[0 if looped else -1].get("target") or {}) if rounds else {}
+    else:
+        units = prepare_annotation(text, lambda _: tokenizer.tokenize(text, SplitMode.B))["units"]
+        target = {}
+    spans = [span for span in target.get("spans", ()) if 0 <= span[0] < span[1] <= len(text)]
+    return dict(units=checked_units(text, units), spans=spans)
+
+
 def prepare_rows(screening, correction, intake, tokenizer):
     repairs, intake_rows = indexed(correction), indexed(intake)
     rows = []
@@ -109,7 +123,7 @@ def prepare_rows(screening, correction, intake, tokenizer):
         elif (screened.get("format_error") or
               (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
                and (not repair or repair["status"] != "cleared"))):
-            current.update(status="boundary_review")
+            current.update(status="boundary_review", tentative_boundary=tentative_boundary(text, repair, tokenizer))
         else:
             raw = tokenizer.tokenize(text, SplitMode.B)
             prepared = prepare_annotation(text, lambda _: raw)

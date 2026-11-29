@@ -281,6 +281,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                                                               override=[start, end] in overrides))
                 start = end
             row.update(units=replacements, status="draft")
+            row.pop("tentative_boundary", None)
             if direct:
                 row["direct_edits"] = row.get("direct_edits", 0) + 1
             if op.get("private_comment"):

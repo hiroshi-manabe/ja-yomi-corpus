@@ -4,11 +4,21 @@ from unittest.mock import patch
 from sudachipy import SplitMode
 
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import assign_isolated, attach_reading, reading_view, sudachi_baseline_metadata
+from yomi_reading_pilot import assign_isolated, attach_reading, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_tentative_boundary_uses_the_last_valid_units_or_the_baseline_after_a_loop(self):
+        text = "盛りだくさん"
+        initial = [(0, 2, "盛り"), (2, 6, "だくさん")]
+        only = [(0, 6, text)]
+        repair = dict(initial_units=initial, units=only, rounds=[
+            dict(target=dict(spans=[[0, 6]])), dict(target=dict(spans=[[2, 6]]))])
+        self.assertEqual(tentative_boundary(text, repair, None), dict(units=only, spans=[[2, 6]]))
+        loop = dict(repair, reason="segmentation_loop")
+        self.assertEqual(tentative_boundary(text, loop, None), dict(units=initial, spans=[[0, 6]]))
+
     def test_reading_defaults_preserve_dictionary_provenance_and_compounds(self):
         dictionary = annotation_dictionary()
         tokenizer = dictionary.create()

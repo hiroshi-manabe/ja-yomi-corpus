@@ -149,6 +149,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 raise ValueError(f"Unmatched source for sentence {number}")
             line = dict(number=number, text=text, status=row["status"])
             lines.append(line)
+            if row["status"] == "boundary_review" and (tentative := row.get("tentative_boundary")):
+                line["tentative_boundary"] = {**tentative, "units": checked_units(text, tentative["units"])}
             if row["status"] != "draft":
                 continue
             baseline = initial[number].get("sudachi_baseline", source_rows[number])
