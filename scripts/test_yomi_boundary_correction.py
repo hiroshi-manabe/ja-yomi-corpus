@@ -115,6 +115,18 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
+    def test_hyphenated_designation_boundaries_are_protected(self):
+        for before, after in (
+            (["E", "-", "3"], ["E-3"]),
+            (["20", "-", "SMA"], ["20-SMA"]),
+            (["Wi-Fi"], ["Wi", "-", "Fi"]),
+            (["7-Eleven"], ["7", "-", "Eleven"]),
+        ):
+            with self.subTest(before=before):
+                _, applied, blocked = self.apply([*before, "を"], before, after)
+                self.assertFalse(applied)
+                self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
     def test_digit_letter_word_can_enter_the_dictionary_candidate_workflow(self):
         units, applied, blocked = self.apply(["4", "K", "映像"], ["4", "K"], ["4K"])
         self.assertEqual([surface for _, _, surface in units], ["4K", "映像"])

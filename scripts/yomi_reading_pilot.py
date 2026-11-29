@@ -20,7 +20,7 @@ from yomi_boundary_joins import RULES, join_matches
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
-from yomi_segmentation import checked_units, prepare_annotation
+from yomi_segmentation import DESIGNATION_HYPHENS, checked_units, hyphenated_designations, prepare_annotation
 
 
 MODEL = "gpt-6.2-sol"
@@ -83,7 +83,19 @@ def prepared_alphabet_readings(text):
         if (len(symbol) == 1 and symbol.upper() in LATIN_LETTER_READINGS
                 and not before[-1:].isdecimal() and not (symbol == "H" and LEXICAL_H.match(after))):
             readings[start, end] = LATIN_LETTER_READINGS[symbol.upper()]
+    for match, reading in hyphenated_designations(text):
+        start, end = match.span()
+        if reading:
+            readings[start, end] = reading
+            continue
+        for pos in range(start, end):
+            if ((pos == start or text[pos - 1] in DESIGNATION_HYPHENS)
+                    and (pos + 1 == end or text[pos + 1] in DESIGNATION_HYPHENS)):
+                letter = unicodedata.normalize("NFKC", text[pos]).upper()
+                if letter in LATIN_LETTER_READINGS:
+                    readings[pos, pos + 1] = LATIN_LETTER_READINGS[letter]
     return readings
+
 
 def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))

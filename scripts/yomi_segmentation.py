@@ -11,7 +11,7 @@ from bccwj_manual_cleanup import faces
 from yomi_boundary_joins import approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 14
+ANNOTATION_POSTPROCESS_VERSION = 15
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -26,12 +26,29 @@ ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
 DESIGNATION_NEIGHBORS = "A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿@＠/／&＆'’"
-DESIGNATION_HYPHENS = "－‐–-"
+DESIGNATION_HYPHENS = "－‐‑–-"
 SHORT_DESIGNATION = re.compile(
     rf"(?<![{DESIGNATION_NEIGHBORS}.．{DESIGNATION_HYPHENS}])"
     rf"[A-ZＡ-Ｚ][{DESIGNATION_HYPHENS}]?[0-9０-９]{{1,3}}"
     rf"(?![{DESIGNATION_NEIGHBORS}{DESIGNATION_HYPHENS}]|[.．][{DESIGNATION_NEIGHBORS}])"
 )
+DESIGNATION_LETTERS = r"[A-Za-zＡ-Ｚａ-ｚ]+"
+DESIGNATION_DIGITS = r"[0-9０-９]+"
+HYPHENATED_DESIGNATION = re.compile(
+    rf"(?<![{DESIGNATION_NEIGHBORS}.．{DESIGNATION_HYPHENS}])"
+    rf"(?:{DESIGNATION_LETTERS}[{DESIGNATION_HYPHENS}]{DESIGNATION_DIGITS}"
+    rf"|{DESIGNATION_DIGITS}(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_LETTERS})+"
+    rf"|{DESIGNATION_LETTERS}(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_LETTERS})+)"
+    rf"(?![{DESIGNATION_NEIGHBORS}{DESIGNATION_HYPHENS}]|[.．][{DESIGNATION_NEIGHBORS}])"
+)
+HYPHENATED_READINGS = {
+    "7-eleven": "セブンイレブン", "wi-fi": "ワイファイ", "blu-ray": "ブルーレイ",
+    "k-pop": "ケーポップ", "j-pop": "ジェーポップ", "g-shock": "ジーショック",
+    "cd-rom": "シーディーロム", "u-next": "ユーネクスト", "b-cas": "ビーキャス",
+}
+GRAND_PRIX_READINGS = {"m-1": "エムワン", "r-1": "アールワン", "k-1": "ケイワン"}
+HYPHEN_TRANSLATION = str.maketrans("‐‑–", "---")
+GRAND_PRIX_SUFFIX = re.compile(r"[ \t　]*(?:グランプリ|ぐらんぷり)")
 FORMULA_ONE_SUFFIX = re.compile(r"\s*(?:の\s*)?(?:(?:日本|モナコ|フランス|イギリス)?(?:グランプリ|ＧＰ|GP)|"
                                 r"世界選手権|レース|ドライバー|マシン|サーキット)")
 FORMULA_ONE_CONTEXT = re.compile(r"フォーミュラ[・ 　]?(?:ワン|[1１])|自動車レース|モータースポーツ")
@@ -232,6 +249,18 @@ def is_formula_one(text, start, end):
             or FORMULA_ONE_CONTEXT.search(text, max(0, start - 40), end + 40) is not None)
 
 
+def hyphenated_designations(text):
+    """Find source spans and readings of established hyphenated forms."""
+    for match in HYPHENATED_DESIGNATION.finditer(text):
+        key = unicodedata.normalize("NFKC", match[0]).translate(HYPHEN_TRANSLATION).lower()
+        reading = HYPHENATED_READINGS.get(key)
+        if key in GRAND_PRIX_READINGS and GRAND_PRIX_SUFFIX.match(text, match.end()):
+            reading = GRAND_PRIX_READINGS[key]
+        elif key == "k-1" and "格闘技" in text:
+            reading = "ケイワン"
+        yield match, reading
+
+
 def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
@@ -305,6 +334,17 @@ def numeric_postprocess(text, units, morphemes=()):
         ):
             cuts.add(start + 1)
             protected.add((start + 1, start + 1))
+    for match, reading in hyphenated_designations(text):
+        start, end = match.span()
+        cuts.update((start, end))
+        if reading:
+            cuts.difference_update(range(start + 1, end))
+            protected.add((start + 1, end - 1))
+        else:
+            for i, char in enumerate(match[0], start):
+                if char in DESIGNATION_HYPHENS:
+                    cuts.update((i, i + 1))
+                    protected.add((i, i + 1))
     # Protect duration cuts even when they were already applied to the baseline.
     for match in re.finditer("日間", text):
         start, end = match.span()

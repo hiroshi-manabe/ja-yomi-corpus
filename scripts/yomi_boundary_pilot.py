@@ -61,6 +61,8 @@ MASKING_BOUNDARY_INSTRUCTION = BOUNDARY_QUOTE_INSTRUCTION.replace(
 )
 
 SPLIT_SHORT_DESIGNATION = re.compile(r"(?:^| )[A-ZＡ-Ｚ] [0-9０-９]{1,3}(?= |$)")
+SPLIT_HYPHENATED_DESIGNATION = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９] [－‐‑–-] [A-Za-zＡ-Ｚａ-ｚ0-9０-９]")
+HYPHENATED_BOUNDARY = "Accept boundaries on both sides of a separately tokenized hyphen in Latin-script terms and codes."
 SHORT_DESIGNATION_BOUNDARY = (
     "Accept a space between a single capital letter and its digits in a short designation or key name."
 )
@@ -84,6 +86,8 @@ def boundary_requests(numbered):
         instruction = MASKING_BOUNDARY_INSTRUCTION if MASK_SYMBOLS.intersection(view) else BOUNDARY_QUOTE_INSTRUCTION
         if SPLIT_SHORT_DESIGNATION.search(view):
             instruction = instruction.replace("\nReturn a JSON", f"\n{SHORT_DESIGNATION_BOUNDARY}\nReturn a JSON")
+        if SPLIT_HYPHENATED_DESIGNATION.search(view):
+            instruction = instruction.replace("\nReturn a JSON", f"\n{HYPHENATED_BOUNDARY}\nReturn a JSON")
         groups.setdefault(instruction, {})[number] = view
     return [(instruction, views) for instruction, views in groups.items() if views]
 

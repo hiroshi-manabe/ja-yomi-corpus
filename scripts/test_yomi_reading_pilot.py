@@ -65,6 +65,20 @@ class ReadingPilotTest(unittest.TestCase):
                 _, units = reading_view(prepared, prepared["units"])
                 self.assertEqual("number" in units[0], text.startswith(("3D", "３Ｄ")))
 
+    def test_hyphenated_designations_use_source_exact_units_and_reading_defaults(self):
+        for text, expected in (
+            ("Ｅ－３。", [("Ｅ", "イー"), ("－", None), ("３", None)]),
+            ("M-1グランプリ。", [("M-1", "エムワン"), ("グランプリ", None)]),
+            ("M-1の部品。", [("M", "エム"), ("-", None), ("1", None), ("の", None), ("部品", None)]),
+            ("7-Eleven。", [("7-Eleven", "セブンイレブン")]),
+            ("Wi‑Fi。", [("Wi‑Fi", "ワイファイ")]),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+                _, units = reading_view(prepared, prepared["units"])
+                self.assertEqual([(u["surface"], u.get("prepared_reading")) for u in units[:-1]], expected)
+                self.assertTrue(all("number" not in u for u in units if u["surface"].isdecimal()))
+
     def test_native_count_spelling_variants_use_the_expected_reading_path(self):
         prepared = prepare_annotation("３ツとよっつ。", sudachi_b(reviewed=True))
         view, units = reading_view(prepared, prepared["units"])
@@ -89,7 +103,8 @@ class ReadingPilotTest(unittest.TestCase):
     def test_short_symbols_keep_contextual_uses_available(self):
         text = "145NとLow-E、Ｈな話、2m+3=7と80 m/sを例示し、Hなどの文字を書く。"
         readings = prepared_alphabet_readings(text)
-        self.assertEqual([(text[a:b], kana) for (a, b), kana in readings.items()], [("H", "エイチ")])
+        self.assertEqual({(text[a:b], kana) for (a, b), kana in readings.items()},
+                         {("H", "エイチ"), ("E", "イー")})
 
     def test_number_only_reading_targets_and_preserve_original_text(self):
         text = "Ａ子と二○二四年に会った(^^)。"

@@ -15,7 +15,9 @@ For new annotations, split ordinary Arabic numerals from following text at a num
 
 Keep a digit-and-letter word such as `3D（スリーディー）` together when it is registered in the reviewed Sudachi dictionary. For other forms encountered during annotation, use accepted boundary corrections as evidence in the regular dictionary-candidate workflow.
 
-Standalone designations consisting of one capital Latin letter and one to three digits, with an optional hyphen, bypass alphabet screening. Fullwidth forms follow the same rules. Keep generic unhyphenated codes such as `T｜3` split unless Sudachi has a matching entry. Hyphenated forms such as `E-3` retain their usual boundary analysis. This lets established names such as `T-34` use the ordinary dictionary-candidate workflow.
+Standalone designations consisting of one capital Latin letter and one to three digits, with an optional hyphen, bypass alphabet screening. Fullwidth forms follow the same rules. Keep generic unhyphenated codes such as `T｜3` split unless Sudachi has a matching entry. Split unknown hyphenated forms at the hyphen and protect those cuts during boundary correction. This gives `E（イー）｜-｜3`, `Low｜-｜E（イー）`, and `20｜-｜SMA`. Digits and the hyphen receive no ruby.
+
+Keep established names such as `7-Eleven`, `Wi-Fi`, and `Blu-ray` together with a prepared full reading and an alphabet-screening exemption. Tournament names such as `M-1グランプリ` use a contextual exception for `M-1`. Ordinary model numbers with the same spelling still split. Width and hyphen variants share the same rules, and the source text is preserved.
 
 When the sentence provides clear motor-racing context, keep `F1（エフワン）` as one unit and send that reading through the regular dictionary-candidate workflow if it is missing. Uses such as the keyboard shortcut stay `F｜1`.
 

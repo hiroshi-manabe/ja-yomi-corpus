@@ -16,6 +16,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             "２ｎｄアルバムと21stシーズンを確認した。", "E-3とＴ３を比較した。",
             "Ｎo.145Nのテープです。", "XDとAFを比較した。", "A1 BC、AB-1、I.B.M.と書いた。",
             "B to Bのデモ。", "Wi-Fi機器を買った。", "11ndという表記を使った。",
+            "７－Ｅｌｅｖｅｎで買った。", "ＣＤ－ＲＯＭで保存した。", "M-1グランプリを見た。",
             "ギリシャ文字はαβγです。", "表記例はαbCです。", "H2OとF1と3Dを比べた。",
         ):
             with self.subTest(text=text):
@@ -27,6 +28,8 @@ class AlphabetIntakeTest(unittest.TestCase):
             ("パスワードの例はk7NqVです。", ["k7NqV"]),
             ("E-3と RareBrand を比較した。", ["RareBrand"]),
             ("T3.pngを開いた。", ["T3.png"]),
+            ("Wi-FiとRareNameを比較した。", ["RareName"]),
+            ("参照先は7-Eleven.co.jpと書かれている。", ["Eleven.co.jp"]),
             ("21stGenという名前です。", ["stGen"]),
             ("Ｎo.145NとＡＢＣ123を比べた。", ["ＡＢＣ123"]),
             ("製品名はÉtéです。", ["Été"]),
