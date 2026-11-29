@@ -29,7 +29,7 @@ class DictionaryRegistrationTest(unittest.TestCase):
             (root / "documents").mkdir()
             lexicon = root / "reviewed.json"
             copy2(REVIEWED, lexicon)
-            (root / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r")],
+            (root / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, display_number=2, revision="r")],
                                                            dictionary_proposals=catalog)))
             (root / "documents/1.json").write_text(json.dumps(dict(
                 number=1, state="bulk", revision="r", sentences=rows)))
@@ -38,7 +38,8 @@ class DictionaryRegistrationTest(unittest.TestCase):
                                           prior=change[1], reading="ベツヨミ"), dict(op="approve_bulk", doc=1)],
                          dictionary_review={"disabled": [disabled]})
             state = {}
-            _, docs = apply(root, issue, {}, state, lexicon=lexicon)
+            index, docs = apply(root, issue, {}, state, lexicon=lexicon)
+            self.assertEqual(index["documents"][0]["display_number"], 2)
             self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["kind"], "registered")
             self.assertTrue(all("dictionary" not in row for row in docs[1]["sentences"][1:]))
             additions = state["submissions"][issue["submission"]]["dictionary_entries"]

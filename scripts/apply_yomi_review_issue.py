@@ -341,8 +341,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             doc["split_readings"] = {part: reading for part, reading in doc["split_readings"].items()
                                      if part in surviving}
         revision(doc)
-        entries[number] = dict(number=number, state=doc["state"], count=count,
-                               revision=doc["revision"])
+        entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())
     submissions[identifier] = dict(digest=digest, **registration)
     return index, docs

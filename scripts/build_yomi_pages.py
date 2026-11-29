@@ -214,7 +214,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                       sentences=lines if count else [], split_readings=split_readings)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
-        index.append(dict(number=public["number"], state=public["state"], count=count,
+        index.append(dict(number=public["number"], display_number=len(index) + 1, state=public["state"], count=count,
                           revision=public["revision"]))
     for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
         copyfile(APP / name, destination / name)
