@@ -72,6 +72,20 @@ export function dictionaryVotes(docs, include = () => true) {
   }));
 }
 
+const sameProposal = (left, right) => left && right && JSON.stringify([left.lemma, left.reading, left.pos]) ===
+  JSON.stringify([right.lemma, right.reading, right.pos]);
+
+export function freezeDictionaryVotes(votes, docs) {
+  const revisions = new Map(docs.map(doc => [doc.number, doc.revision]));
+  return Object.fromEntries([...votes].map(([key, vote]) => [key, {
+    enabled: vote.enabled,
+    proposal: vote.proposal,
+    support: [...vote.documents].filter(([number, decisions]) => revisions.has(number) && decisions.size === 1 &&
+      sameProposal(decisions.values().next().value.proposal, vote.proposal))
+      .map(([doc]) => ({doc, revision: revisions.get(doc)}))
+  }]));
+}
+
 export function prepareSubmission(session, selected, edits, candidateKeys = new Set(), votes = new Map()) {
   const pending = edits.filter(op => selected.has(op.doc));
   if (session.mode === "in-progress") {
@@ -103,8 +117,17 @@ export function prepareSubmission(session, selected, edits, candidateKeys = new 
   if (session.mode === "in-progress" && (candidateKeys.size || votes.size)) {
     payload.dictionary_review = {disabled: (session.dictionaryDisabled ?? []).filter(key => candidateKeys.has(key))};
     if (votes.size) {
-      payload.dictionary_review.enabled = Object.fromEntries([...votes].filter(([key, vote]) =>
-        session.dictionaryOverrides?.[key] ?? vote.enabled).map(([key, vote]) => [key, vote.proposal]));
+      const enabled = {}, support = {};
+      for (const [key, submitted] of votes) {
+        const vote = session.dictionaryDecisions?.[key] ?? submitted;
+        if (!(session.dictionaryOverrides?.[key] ?? vote.enabled)) continue;
+        enabled[key] = vote.proposal;
+        const locallySupported = [...submitted.documents.values()].some(decisions =>
+          [...decisions.values()].some(decision => sameProposal(decision.proposal, vote.proposal)));
+        if (vote.proposal && !locallySupported && vote.support?.length) support[key] = vote.support;
+      }
+      payload.dictionary_review.enabled = enabled;
+      if (session.dictionaryDecisions) payload.dictionary_review.support = support;
     }
   }
   return {payload, privateNotes};

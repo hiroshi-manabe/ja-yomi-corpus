@@ -137,6 +137,27 @@ class DictionaryRegistrationTest(unittest.TestCase):
                 apply(root, dict(issue, dictionary_review={"disabled": [], "enabled": {
                     key: {**proposal, "lemma": "別の語"}}}), {}, {})
 
+            partial = dict(issue, submission=str(uuid4()), revisions={"2": "r"},
+                           operations=[dict(op="approve_bulk", doc=2)],
+                           dictionary_review={"disabled": [], "enabled": {key: proposal},
+                                              "support": {key: [dict(doc=1, revision="r")]}})
+            state = {}
+            _, docs = apply(root, partial, {}, state)
+            self.assertEqual(set(docs), {2})
+            self.assertEqual(docs[2]["sentences"][0]["dictionary"][0]["kind"], "registered")
+            self.assertEqual(len(state["submissions"][partial["submission"]]["dictionary_entries"]), 1)
+
+            state = {}
+            first_issue = dict(issue, submission=str(uuid4()), revisions={"1": "r"},
+                               operations=[dict(op="approve_bulk", doc=1)],
+                               dictionary_review={"disabled": [], "enabled": {}, "support": {}})
+            index, docs = apply(root, first_issue, {}, state)
+            (root / "index.json").write_text(json.dumps(index))
+            (root / "documents/1.json").write_text(json.dumps(docs[1]))
+            self.assertNotIn("dictionary", docs[1]["sentences"][0])
+            _, docs = apply(root, partial, {}, state)
+            self.assertEqual(docs[2]["sentences"][0]["dictionary"][0]["kind"], "registered")
+
     def test_only_enabled_unchanged_proposals_enter_sudachi(self):
         allow = ("試験ぬめ石", "シケンヌメイシ")
         deny = ("試験すべり石", "シケンスベリイシ")

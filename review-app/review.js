@@ -1,5 +1,5 @@
 import {hiragana, katakana, matches, parseUnits, printUnits, splitReading, surfaceText, validReading} from "./syntax.js";
-import {candidateKey, dictionaryVotes, openSessionStore, prepareSubmission, staleDocuments} from "./review-sessions.js?v=document-votes";
+import {candidateKey, dictionaryVotes, freezeDictionaryVotes, openSessionStore, prepareSubmission, staleDocuments} from "./review-sessions.js?v=frozen-votes";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -405,13 +405,14 @@ function dictionaryBadge(entry, text, editing) {
 function votedDictionaryBadge(entry, editing) {
   const key = candidateKey(entry);
   const vote = selectedDictionaryVotes.get(key);
-  const enabled = activeSession?.dictionaryOverrides?.[key] ?? vote?.enabled ?? false;
+  const defaultEnabled = activeSession?.dictionaryDecisions?.[key]?.enabled ?? vote?.enabled ?? false;
+  const enabled = activeSession?.dictionaryOverrides?.[key] ?? defaultEnabled;
   const text = "辞書候補 · " + entry.surface + "（" + entry.reading + "）";
   const toggle = editing && mode === "in-progress" && vote;
   const badge = toggle ? button(text, () => {
     if (!canEdit()) return;
     const overrides = {...activeSession.dictionaryOverrides};
-    const next = !(overrides[key] ?? vote.enabled);
+    const next = !(overrides[key] ?? defaultEnabled);
     overrides[key] = next;
     if (!replaceSession({...activeSession, dictionaryOverrides: overrides})) return;
     for (const copy of reader.querySelectorAll(".dictionary-vote-toggle")) {
@@ -1019,6 +1020,9 @@ async function draw(focus) {
     const loaded = await Promise.all(chosen.map(entry => loadDoc(entry.number)));
     if (current !== renderVersion) return;
     selectedDictionaryVotes = dictionaryVotes(loaded);
+    if (activeSession && mode === "in-progress" && !activeSession.dictionaryDecisions && canEdit()) {
+      replaceSession({...activeSession, dictionaryDecisions: freezeDictionaryVotes(selectedDictionaryVotes, activeSession.docs)});
+    }
     reader.replaceChildren(...loaded.map(renderDocument));
     reviewLoaded = true;
     $("status").textContent = chosen.length ? chosen.length + " 文書を表示中" :
@@ -1075,12 +1079,13 @@ function navigateSelection(action) {
 }
 
 function startWork() {
-  if ($("start-work").disabled || activeSession) return;
+  if (!reviewLoaded || $("start-work").disabled || activeSession) return;
   const docs = activeEntries().filter(doc => selected.has(doc.number) &&
     doc.state !== "excluded" && !reserved(doc.number)).map(({number, revision}) => ({number, revision}));
   if (!docs.length) return;
   const session = {id: crypto.randomUUID(), phase: "active", mode, queue, docs, edits: [], editors: [],
                    position: readingPosition()};
+  if (mode === "in-progress") session.dictionaryDecisions = freezeDictionaryVotes(selectedDictionaryVotes, docs);
   if (!writeSessions([...sessions, session])) return;
   notice();
   selected.clear();

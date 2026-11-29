@@ -135,11 +135,12 @@ def eligible_votes(docs, approvals):
                         yield number, row, entry
 
 
-def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None, *, blocked=(), origins=None):
+def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None, *,
+                       blocked=(), origins=None, validated=()):
     plans = {}
     deferred = set()
     templates = load(TEMPLATES)
-    supported = set()
+    supported = set(validated)
     if enabled:
         for number, row, entry in eligible_votes(docs, approvals):
             key = candidate_vote_key(entry)
@@ -200,6 +201,67 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
             else:
                 row.pop("dictionary")
     return [row for rows in plans.values() if rows for row in rows], sorted(deferred)
+
+
+def vote_proof(key, proposal):
+    return sha256(json_bytes([key, proposal])).hexdigest()
+
+
+def dictionary_vote_proofs(docs):
+    proofs = {}
+    for number, row, entry in eligible_votes(docs, docs):
+        if proposal := entry["decision"].get("proposal"):
+            proof = vote_proof(candidate_vote_key(entry), proposal)
+            proofs.setdefault(number, set()).add((row["number"], proof))
+    return {number: sorted(records) for number, records in proofs.items()}
+
+
+def validate_frozen_votes(bundle, entries, docs, approvals, enabled, support, state, excluded):
+    if not isinstance(enabled, dict) or not isinstance(support, dict) or not support.keys() <= enabled.keys():
+        raise ValueError("Invalid frozen dictionary votes")
+    matches = {}
+    for number, row, entry in eligible_votes(docs, approvals):
+        if (number, None) not in excluded and (number, row["number"]) not in excluded:
+            matches.setdefault(candidate_vote_key(entry), []).append(entry["decision"].get("proposal"))
+    archive = state.get("dictionary_vote_history", {})
+    removed = set(state.get("exclusions", ()))
+    current = {}
+    validated = set()
+    for key, proposal in enabled.items():
+        if key not in matches:
+            raise ValueError("Enabled dictionary candidate is absent from the submitted documents")
+        refs = support.get(key, [])
+        if not isinstance(refs, list) or any(
+            not isinstance(ref, dict) or ref.keys() != {"doc", "revision"} or type(ref["doc"]) is not int
+            or not isinstance(ref["revision"], str) for ref in refs
+        ):
+            raise ValueError("Invalid dictionary vote reference")
+        if proposal is None:
+            continue
+        if proposal in matches[key]:
+            validated.add(key)
+            continue
+        proof = vote_proof(key, proposal)
+        for ref in refs:
+            number, revision = ref["doc"], ref["revision"]
+            entry = entries.get(number)
+            if not entry or entry.get("state") == "excluded" or (number, None) in excluded:
+                continue
+            if entry["revision"] == revision:
+                if number not in current:
+                    original = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+                    current[number] = dictionary_vote_proofs({number: original}).get(number, [])
+                records = current[number]
+            else:
+                records = archive.get(f"{number}:{revision}", [])
+            if any(stored == proof and (number, sentence) not in excluded and
+                   sha256(f"{number}:{sentence}".encode()).hexdigest() not in removed
+                   for sentence, stored in records):
+                validated.add(key)
+                break
+        if key not in validated:
+            raise ValueError("Cannot verify the dictionary proposal from the start of the review")
+    return validated
 
 
 def annotate_boundaries(resolutions, docs, dictionary):
@@ -320,10 +382,14 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         raise ValueError("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
+    vote_proofs = dictionary_vote_proofs(docs)
     approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
+    excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     dictionary_review = issue.get("dictionary_review")
+    validated = ()
     if "dictionary_review" in issue:
-        if (not isinstance(dictionary_review, dict) or set(dictionary_review) not in ({"disabled"}, {"disabled", "enabled"})
+        if (not isinstance(dictionary_review, dict) or set(dictionary_review) not in
+                ({"disabled"}, {"disabled", "enabled"}, {"disabled", "enabled", "support"})
                 or not isinstance(dictionary_review["disabled"], list)
                 or any(not isinstance(key, str) for key in dictionary_review["disabled"])):
             raise ValueError("Invalid dictionary review")
@@ -332,7 +398,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         if not disabled <= {key for _, _, _, key in snapshots}:
             raise ValueError("Disabled dictionary candidate is absent from the submitted documents")
         enabled = dictionary_review.get("enabled")
-        if "enabled" in dictionary_review:
+        if "support" in dictionary_review:
+            validated = validate_frozen_votes(bundle, entries, docs, approvals, enabled,
+                                              dictionary_review["support"], state, excluded)
+        elif "enabled" in dictionary_review:
             original_votes = {}
             for _, _, entry in eligible_votes(docs, approvals):
                 original_votes.setdefault(candidate_vote_key(entry), []).append(entry["decision"].get("proposal"))
@@ -340,7 +409,6 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     key not in original_votes or (value is not None and value not in original_votes[key])
                     for key, value in enabled.items())):
                 raise ValueError("Enabled dictionary candidate is unsupported by the submitted documents")
-    excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     for op in operations:
         if op["op"] not in ACTIONS:
             raise ValueError("Unknown operation")
@@ -576,7 +644,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         origins = {}
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,
                                              index.get("dictionary_proposals", {}), dictionary, enabled,
-                                             blocked=disabled_pairs(load(lexicon)), origins=origins)
+                                             blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
     for number, doc in docs.items():
         count = sum(row["status"] != "excluded" for row in doc["sentences"])
@@ -593,6 +661,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())
+    if vote_proofs:
+        archive = state.setdefault("dictionary_vote_history", {})
+        for number, records in vote_proofs.items():
+            archive[f"{number}:{revisions[str(number)]}"] = records
     submissions[identifier] = dict(digest=digest, **registration)
     return index, docs
 
