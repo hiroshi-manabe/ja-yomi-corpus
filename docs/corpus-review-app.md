@@ -24,7 +24,7 @@ Remember display settings, the next-document count, preview selections, mode, qu
 | Typeface | Mincho, Gothic, or Mincho kana with Gothic on non-kana. |
 | Non-kana scale | Adjust non-kana size independently while keeping ruby aligned. |
 | Boundary spaces | Insert visual gaps at annotation-unit boundaries. Source spaces stay part of the original text. |
-| Highlight changes | Use Sudachi B with deterministic postprocessing as the baseline, including inflection joins such as `行って`. Mark subsequent boundary and reading changes. Expose the stage and offsets on focus or inspection. |
+| Highlight changes | Use Sudachi B with deterministic postprocessing as the baseline, including inflection joins such as `行って`. Mark subsequent boundary and reading changes. Always highlight the exact units `方` and `行って` and keep their sentences visible in the changed-only view. Expose the reason and offsets on focus or inspection. |
 | Changed sentences only | Show sentences with at least one marked span in the selected documents. Keep document selection and pending edits. |
 
 For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.
