@@ -84,6 +84,9 @@ def apply_rendaku(rows, report):
                 if update_reading(unit, accepted):
                     unit["review"] = review
                     changed.add(row["number"])
+            if pair.get("fixed_reading") or (pair["compound"] == "COMPOUND"
+                                             and accepted in pair.get("kata_compound_candidates", ())):
+                unit["context_reading"] = accepted
         elif pair["compound"] in {"COMPOUND", "REVIEW", "COUNTER"}:
             flag = "counter_review" if pair["compound"] == "COUNTER" else "rendaku_review"
             flags = unit.setdefault("review", [])

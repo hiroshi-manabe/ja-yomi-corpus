@@ -446,6 +446,8 @@ The Astra rendaku check caches a resolved decision for the exact pair of units a
 
 Skip both the compound check and the Astra check when the left unit is an adjacent `お`, `ご`, or `御` that Sudachi tags as a prefix with the corresponding reading `オ` or `ゴ`, as in `お｜寺` and `ご｜祈祷`. The initial reading assignment still supplies the reading for the right unit.
 
+Set `お｜方` to `カタ` when the preceding unit is tagged as honorific `オ`. For adjacent pairs that Sol recognizes as compounds with `方`, confirm `カタ` or `ガタ` with Astra and cache the decision for the exact pair. This works even when the first reading was `ホウ`. Fixed and cached readings replace the blanket review highlight for that occurrence. A fresh check remains highlighted, and independent uses such as `行く方` keep the usual review highlight.
+
 Split Arabic number–counter pairs with dictionary-attested initial-voicing alternatives go directly to Astra. The request contains the marked sentences and the response is one ordered array of counter readings. Existing calendar exceptions and date ranges retain their separate handling. Counter decisions have their own cache keys. Context-sensitive counters such as `分` include the marked sentence in the key. `品` bypasses both the compound cache and the API response cache. The same fresh-only highlighting applies.
 
 ### Targeted reading review and web lookup

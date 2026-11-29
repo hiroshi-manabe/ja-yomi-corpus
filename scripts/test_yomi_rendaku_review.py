@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from yomi_rendaku_review import candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
+from yomi_reading_review import apply_rendaku
 
 
 def draft(number, left, target, reading):
@@ -35,6 +36,31 @@ class RendakuReviewTest(unittest.TestCase):
                 draft(5, "ご", "祈祷", "キトウ"), draft(6, "御", "祈祷", "キトウ")]
         readings = {"寺": ["テラ", "デラ"], "祈祷": ["キトウ", "ギトウ"]}
         self.assertEqual([p["number"] for p in candidate_pairs(rows, readings.__getitem__)], [3, 4])
+
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_kata_compounds_reuse_confirmed_reading_across_drafts(self, ask, _):
+        first = draft(2, "先生", "方", "ガタ")
+        later = draft(3, "先生", "方", "ホウ")
+        standalone = draft(4, "行く", "方", "ホウ")
+        honorific = draft(1, "お", "方", "ホウ")
+        honorific["text"] += "です。"
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compounds.sqlite3"
+            ask.side_effect = [({"2.1": "COMPOUND"}, []), ({"2.1": "ガタ"}, [])]
+            original = run({"rows": [first]}, compound_cache_path=path)
+            self.assertEqual(original["pairs"][0]["astra_source"], "fresh")
+            ask.reset_mock()
+            ask.side_effect = [({"3.1": "COMPOUND", "4.1": "SEPARATE"}, [])]
+            report = run({"rows": [honorific, later, standalone]}, compound_cache_path=path)
+        ask.assert_called_once()
+        self.assertEqual(report["pairs"][1]["astra_source"], "compound_cache")
+        apply_rendaku({row["number"]: row for row in (honorific, later, standalone)}, report)
+        self.assertEqual(honorific["units"][-1]["reading"], "カタ")
+        self.assertEqual(honorific["units"][-1]["context_reading"], "カタ")
+        self.assertEqual(later["units"][-1]["reading"], "ガタ")
+        self.assertEqual(later["units"][-1]["context_reading"], "ガタ")
+        self.assertNotIn("context_reading", standalone["units"][-1])
 
     def test_a_change_beyond_initial_voicing_is_pending_escalation(self):
         self.assertEqual(voicing_decision("ショウチュウ", {"reading": "ジョウチュウ"}),

@@ -73,24 +73,36 @@ def candidate_pairs(rows, lookup, *, tokenize=None):
             surface = unit["surface"]
             if surface.isspace():
                 continue
-            if (previous is not None and "number" in unit and unit["reading"]
-                    and "visible_kana_mismatch" not in unit.get("review", ())
-                    and (alternatives := initial_alternatives(unit["reading"], lookup(surface)))):
+            if previous is not None and "number" in unit and "visible_kana_mismatch" not in unit.get("review", ()):
                 start, middle = previous["span"][0], unit["span"][0]
                 end = unit["span"][1]
                 text = row["text"]
-                if previous["surface"] in HONORIFIC_PREFIX_READINGS and previous["span"][1] == middle:
+                adjacent = previous["span"][1] == middle
+                options = lookup(surface) if unit["reading"] else ()
+                alternatives = initial_alternatives(unit["reading"], options)
+                fixed_reading = None
+                if (alternatives or surface == "方") and adjacent and previous["surface"] in HONORIFIC_PREFIX_READINGS:
                     if honorific_spans is None:
                         tokenize = tokenize or sudachi_b(reviewed=True)
-                        honorific_spans = {(m.begin(), m.end()) for m in tokenize(text)
+                        honorific_spans = {(m.begin(), m.end()): m.reading_form() for m in tokenize(text)
                                            if m.part_of_speech()[0] == "接頭辞"
                                            and m.reading_form() in HONORIFIC_PREFIX_READINGS.get(m.surface(), ())}
-                if not honorific_spans or (start, middle) not in honorific_spans:
-                    pairs.append(dict(
+                    prefix = honorific_spans.get((start, middle))
+                    if prefix:
+                        alternatives = []
+                        if prefix == "オ" and surface == "方":
+                            fixed_reading = "カタ"
+                if alternatives or fixed_reading:
+                    pair = dict(
                         id=f'{row["number"]}.{unit["number"]}', number=row["number"], span=unit["span"],
                         previous=previous["surface"], surface=surface, draft=unit["reading"], alternatives=alternatives,
                         marked=text[:start] + f"⟦{text[start:middle]}｜{text[middle:end]}⟧" + text[end:],
-                    ))
+                    )
+                    if fixed_reading:
+                        pair["fixed_reading"] = fixed_reading
+                    elif surface == "方" and adjacent and {"カタ", "ガタ"} <= set(options):
+                        pair["kata_compound_candidates"] = ["カタ", "ガタ"]
+                    pairs.append(pair)
             # A punctuation mark or kaomoji blocks a pair. Whitespace can separate written units.
             previous = (unit if unit.get("method") != "kaomoji"
                         and any(c.isalnum() for c in surface)
@@ -128,6 +140,8 @@ def ask(pairs, model, instruction, payload, valid, api_cache, *, cache_response=
 
 
 def voicing_candidates(pair):
+    if pair.get("compound") == "COMPOUND" and "kata_compound_candidates" in pair:
+        return pair["kata_compound_candidates"]
     return sorted({pair["draft"], *pair["alternatives"]})
 
 
@@ -152,7 +166,13 @@ def cache_key(pair, instruction):
 def record_astra(pair, answer, source):
     proposal = dict(surface=pair["surface"], reading=None)
     attach_reading(proposal, answer)
-    pair.update(astra=proposal, astra_source=source, voicing=voicing_decision(pair["draft"], proposal))
+    basis = pair["draft"]
+    if pair.get("compound") == "COMPOUND" and "kata_compound_candidates" in pair and basis not in ("カタ", "ガタ"):
+        basis = "カタ"
+    decision = voicing_decision(basis, proposal)
+    if basis != pair["draft"] and proposal["reading"] in ("カタ", "ガタ"):
+        decision["status"] = "contextual_compound_reading"
+    pair.update(astra=proposal, astra_source=source, voicing=decision)
 
 
 def confirm_compounds(compounds, api_cache, cache_path, *, counter=False):
@@ -212,6 +232,9 @@ def run(readings, *, compound_cache_path=COMPOUND_CACHE_PATH):
         entry.part_of_speech()[:3] in COUNTER_POS for entry in dictionary.lookup(surface)))
     counters, other_pairs = [], []
     for pair in pairs:
+        if fixed := pair.get("fixed_reading"):
+            pair.update(compound="FIXED_READING", voicing={"accepted_reading": fixed})
+            continue
         (counters if is_counter_pair(pair, is_counter) else other_pairs).append(pair)
     api_cache = APIQueryCache()
     labels, calls = ask(other_pairs, SOL, COMPOUND_PROMPT, lambda row: row["marked"],

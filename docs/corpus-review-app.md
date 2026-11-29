@@ -24,7 +24,7 @@ Remember display settings, the next-document count, preview selections, mode, qu
 | Typeface | Mincho, Gothic, or Mincho kana with Gothic on non-kana. |
 | Non-kana scale | Adjust non-kana size independently while keeping ruby aligned. |
 | Boundary spaces | Show short, muted ticks at annotation-unit boundaries. Source spaces stay part of the original text. |
-| Highlight changes | Use Sudachi B with deterministic postprocessing as the baseline, including inflection joins such as `行って`. Mark subsequent boundary and reading changes. Always highlight the exact units `方` and `行って` and keep their sentences visible in the changed-only view. Expose the reason and offsets on focus or inspection. |
+| Highlight changes | Use Sudachi B with deterministic postprocessing as the baseline, including inflection joins such as `行って`. Mark subsequent boundary and reading changes. Always highlight `行って` and highlight `方` until its reading is settled by the honorific or compound check. Fresh Astra checks still count as changes. Expose the reason and offsets on focus or inspection. |
 | Changed sentences only | Show sentences with at least one marked span in the selected documents. Keep document selection and pending edits. |
 | スキップ文を隠す | Hide skipped sentences when checked. |
 | 除外された文・文書を隠す | Hide excluded sentence placeholders and excluded documents when checked. |

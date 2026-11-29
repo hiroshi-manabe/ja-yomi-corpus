@@ -218,6 +218,10 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     changes.append("Boundary correction")
                 baseline_reading = baseline_readings.get(span, reading)
                 draft_reading = draft.get(span, reading)
+                context_reading = unit.get("context_reading")
+                use_context_baseline = context_reading == reading and context_reading is not None
+                if use_context_baseline and unit.get("rendaku", {}).get("source") != "fresh":
+                    baseline_reading = draft_reading = reading
                 if (target and reading and baseline_reading != reading
                         and not cached_voicing_change(unit, baseline_reading, reading)):
                     changes.append("Reading differs from prepared Sudachi")
@@ -243,6 +247,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 line["units"].append(dict(start=start, end=end, surface=surface, reading=reading,
                                           target=target, ruby=ruby, choices=reading_choices,
                                           changes=changes, review=unit.get("review", [])))
+                if use_context_baseline:
+                    line["units"][-1]["context_reading"] = context_reading
                 if target and not unit.get("review") and (note := search_evidence.get((number, (start, end), surface, reading))):
                     line["units"][-1]["web_evidence"] = note
         if not lines:
