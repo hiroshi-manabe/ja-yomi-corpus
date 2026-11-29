@@ -25,14 +25,16 @@ class RendakuReviewTest(unittest.TestCase):
         self.assertEqual(pair["id"], "3.1")
         self.assertEqual(pair["marked"], "⟦人手｜不足⟧")
 
-    def test_only_adjacent_honorific_o_prefix_is_exempt(self):
+    def test_only_adjacent_honorific_o_or_go_prefix_is_exempt(self):
         kanji = draft(2, "御", "寺", "テラ")
         kanji["text"] += "に行く"
         spaced = draft(4, "お", "寺", "テラ")
         spaced["text"] = "お 寺"
         spaced["units"][1]["span"] = (2, 3)
-        rows = [draft(1, "お", "寺", "テラ"), kanji, draft(3, "古", "寺", "デラ"), spaced]
-        self.assertEqual([p["number"] for p in candidate_pairs(rows, lambda _: ["テラ", "デラ"])], [3, 4])
+        rows = [draft(1, "お", "寺", "テラ"), kanji, draft(3, "古", "寺", "デラ"), spaced,
+                draft(5, "ご", "祈祷", "キトウ"), draft(6, "御", "祈祷", "キトウ")]
+        readings = {"寺": ["テラ", "デラ"], "祈祷": ["キトウ", "ギトウ"]}
+        self.assertEqual([p["number"] for p in candidate_pairs(rows, readings.__getitem__)], [3, 4])
 
     def test_a_change_beyond_initial_voicing_is_pending_escalation(self):
         self.assertEqual(voicing_decision("ショウチュウ", {"reading": "ジョウチュウ"}),

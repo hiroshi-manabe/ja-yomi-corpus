@@ -26,6 +26,7 @@ COMPOUND_CACHE_PATH = CACHE_DIR / "rendaku-compounds.sqlite3"
 COUNTER_POS = {("接尾辞", "名詞的", "助数詞"), ("名詞", "普通名詞", "助数詞可能")}
 CONTEXTUAL_COUNTERS = {"分", "日"}
 UNCACHED_COUNTERS = {"品"}
+HONORIFIC_PREFIX_READINGS = {"お": {"オ"}, "ご": {"ゴ"}, "御": {"オ", "ゴ"}}
 VOICING_GROUPS = (
     "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド "
     "ハバパ ヒビピ フブプ ヘベペ ホボポ"
@@ -78,12 +79,12 @@ def candidate_pairs(rows, lookup, *, tokenize=None):
                 start, middle = previous["span"][0], unit["span"][0]
                 end = unit["span"][1]
                 text = row["text"]
-                if previous["surface"] in {"お", "御"} and previous["span"][1] == middle:
+                if previous["surface"] in HONORIFIC_PREFIX_READINGS and previous["span"][1] == middle:
                     if honorific_spans is None:
                         tokenize = tokenize or sudachi_b(reviewed=True)
                         honorific_spans = {(m.begin(), m.end()) for m in tokenize(text)
-                                           if m.surface() in {"お", "御"} and m.reading_form() == "オ"
-                                           and m.part_of_speech()[0] == "接頭辞"}
+                                           if m.part_of_speech()[0] == "接頭辞"
+                                           and m.reading_form() in HONORIFIC_PREFIX_READINGS.get(m.surface(), ())}
                 if not honorific_spans or (start, middle) not in honorific_spans:
                     pairs.append(dict(
                         id=f'{row["number"]}.{unit["number"]}', number=row["number"], span=unit["span"],
