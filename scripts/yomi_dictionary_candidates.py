@@ -261,7 +261,7 @@ def classify_groups(groups, rows, lookup, *, blocked=()):
                            if m.reading_form() == answer["reading"]]
                 candidate.update(sudachi_pos=pos, existing_lemma_pos=entries)
                 candidate["status"] = ("disabled_entry" if proposal_key(answer) in blocked else
-                                       "existing_lemma" if pos in entries else
+                                       "existing_lemma" if entries else
                                        "proposed" if pos else "pos_review")
 
     return dict(model=SOL, voting="document", instruction=PROMPT, split_instruction=SPLIT_PROMPT,
