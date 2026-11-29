@@ -12,7 +12,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             "Aさんとn個を数えた。", "Ａさんにα版を見せる。", "80ｍと160km。", "流量は20 μL/minです。",
             "厚さは10µm。密度はkg/m³で表す。", "単位はHz。", "圧力は1 mmHg。",
             "長さは3 Ymと160km。", "容量は8 GiB。", "測定は3 qPaと4 QPa。",
-            "２ｎｄアルバムと21stシーズンを確認した。",
+            "２ｎｄアルバムと21stシーズンを確認した。", "E-3とＴ３を比較した。",
         ):
             with self.subTest(text=text):
                 self.assertEqual(alphabet_targets(text), [])
@@ -23,7 +23,9 @@ class AlphabetIntakeTest(unittest.TestCase):
             ("Aさんが20cmのWi-Fi機器を買った。", ["Wi-Fi"]),
             ("B to Bのデモ。", ["B to B"]),
             ("パスワードの例はk7NqVです。", ["k7NqV"]),
-            ("A-1という名前です。", ["A-1"]),
+            ("AB-1という名前です。", ["AB-1"]),
+            ("E-3と RareBrand を比較した。", ["RareBrand"]),
+            ("T3.pngを開いた。", ["T3.png"]),
             ("21stGenという名前です。", ["stGen"]),
             ("11ndという表記を使っている。", ["nd"]),
             ("I.B.M.と書いてある。", ["I.B.M"]),
@@ -34,7 +36,7 @@ class AlphabetIntakeTest(unittest.TestCase):
 
     @patch("yomi_alphabet_intake.chat_query")
     def test_exempt_sentences_never_call_the_api(self, chat_query):
-        result = screen(["Aさんに話した。", "距離は160kmです。", "漢字だけ。"])
+        result = screen(["Aさんに話した。", "距離は160kmです。", "漢字だけ。", "E-3とT3を比べた。"])
         self.assertEqual(result["asked"], 0)
         self.assertEqual(result["requests"], 0)
         chat_query.assert_not_called()

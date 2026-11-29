@@ -65,6 +65,21 @@ class DictionaryCandidateTests(unittest.TestCase):
         self.assertTrue(groups["火振", "ヒブリ"][0]["boundary_change"])
         self.assertTrue(groups["勝", "マサル"][0]["reading_change"])
 
+    def test_contextual_formula_one_can_be_proposed_without_a_boundary_edit(self):
+        texts = ["Ｆ１日本グランプリを見た。", "F1キーを押した。"]
+        rows = [dict(number=i, status="draft", text=text, units=[
+            dict(span=[0, 2], surface=text[:2], reading="エフワン", method="api"),
+        ]) for i, text in enumerate(texts, 1)]
+        documents = dict(documents=[
+            dict(text=text, sentences=[dict(number=i, start=0, end=len(text))])
+            for i, text in enumerate(texts, 1)
+        ])
+        groups = candidate_groups(dict(rows=rows), dict(rows=rows), dict(rows=[]), documents)
+        self.assertEqual(groups, {
+            ("Ｆ１", "エフワン"): [dict(number=1, span=(0, 2), document=1,
+                                       boundary_change=False, reading_change=False)],
+        })
+
     def test_sudachi_pos_mapping(self):
         self.assertEqual(sudachi_pos(dict(pos="副詞", reading="ナントカ")),
                          ("副詞", "*", "*", "*", "*", "*"))

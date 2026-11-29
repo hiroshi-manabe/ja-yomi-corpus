@@ -6,13 +6,14 @@ from pathlib import Path
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import dictionary_readings
+from bccwj_ruby import dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_reading_review import document_index, marked
 from yomi_rendaku_review import SOL
+from yomi_segmentation import is_formula_one
 
 FIXED_POS = {
     "普通名詞": ("名詞", "普通名詞", "一般"),
@@ -54,9 +55,10 @@ def candidate_groups(drafts, reviewed, correction, documents):
             prior = prior_readings.get((span, surface))
             boundary_change = bool(original_units) and original_units.get(span) != surface
             reading_change = (span, surface) in prior_readings and prior != reading
-            if not (boundary_change or reading_change):
-                continue
             start, end = span
+            formula_one = is_formula_one(row["text"], start, end) and reading == "エフワン"
+            if not (boundary_change or reading_change or formula_one):
+                continue
             if row["text"][start:end] != surface:
                 raise ValueError(f"Candidate source differs for sentence {number}")
             document = context[number][0]
@@ -160,6 +162,8 @@ def classify_groups(groups, rows, lookup):
     for number, ((surface, reading), occurrences) in enumerate(groups.items(), 1):
         key = str(number)
         entries = lookup(surface)
+        if width_key(surface) == "F1" and surface != "F1" and reading == "エフワン":
+            entries = [*entries, *lookup("F1")]
         candidate = dict(surface=surface, reading=reading, evidence=occurrences)
         candidates[key] = candidate
         if any(entry.reading_form() == reading for entry in entries):

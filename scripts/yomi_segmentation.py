@@ -11,7 +11,7 @@ from bccwj_manual_cleanup import faces
 from yomi_boundary_joins import approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 9
-ANNOTATION_POSTPROCESS_VERSION = 13
+ANNOTATION_POSTPROCESS_VERSION = 14
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -25,6 +25,17 @@ ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
+DESIGNATION_NEIGHBORS = "A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿@＠/／&＆'’"
+DESIGNATION_HYPHENS = "－‐–-"
+SHORT_DESIGNATION = re.compile(
+    rf"(?<![{DESIGNATION_NEIGHBORS}.．{DESIGNATION_HYPHENS}])"
+    rf"[A-ZＡ-Ｚ][{DESIGNATION_HYPHENS}]?[0-9０-９]{{1,3}}"
+    rf"(?![{DESIGNATION_NEIGHBORS}{DESIGNATION_HYPHENS}]|[.．][{DESIGNATION_NEIGHBORS}])"
+)
+FORMULA_ONE_SUFFIX = re.compile(r"\s*(?:の\s*)?(?:(?:日本|モナコ|フランス|イギリス)?(?:グランプリ|ＧＰ|GP)|"
+                                r"世界選手権|レース|ドライバー|マシン|サーキット)")
+FORMULA_ONE_CONTEXT = re.compile(r"フォーミュラ[・ 　]?(?:ワン|[1１])|自動車レース|モータースポーツ")
+NON_RACING_F1_SUFFIX = re.compile(r"\s*(?:キー|ボタン|セル|機能キー|カメラ|レンズ)")
 KATAKANA_LETTER = re.compile(r"[ァ-ヺヽヾーｦ-ﾟ]")
 LEXICAL_NOUNS = {("名詞", "普通名詞"), ("名詞", "固有名詞")}
 ANNOTATION_DELIMITERS = frozenset('()（）[]［］{}｛｝〔〕〈〉《》「」『』【】〖〗〘〙〚〛｢｣"“”')
@@ -212,6 +223,15 @@ def has_english_ordinal_suffix(text, start, end):
     return unicodedata.normalize("NFKC", text[end:end + 2]).lower() == suffix
 
 
+def is_formula_one(text, start, end):
+    if unicodedata.normalize("NFKC", text[start:end]) != "F1":
+        return False
+    if NON_RACING_F1_SUFFIX.match(text, end):
+        return False
+    return (FORMULA_ONE_SUFFIX.match(text, end) is not None
+            or FORMULA_ONE_CONTEXT.search(text, max(0, start - 40), end + 40) is not None)
+
+
 def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
@@ -219,6 +239,8 @@ def numeric_postprocess(text, units, morphemes=()):
     fused_starts = set()
     registered_words = {m.begin(): m.end() for m in morphemes
                         if DIGIT_LATIN_WORD.fullmatch(m.surface()) and m.dictionary_id() > 0}
+    dictionary_designations = {(m.begin(), m.end()) for m in morphemes
+                               if not m.is_oov() and SHORT_DESIGNATION.fullmatch(m.surface())}
     tsu_spans = set(tsu_counter_spans(text, morphemes))
     for start, end, surface in units:
         if (DAY_DURATION.fullmatch(surface)
@@ -271,6 +293,18 @@ def numeric_postprocess(text, units, morphemes=()):
                 protected.add((end, end))
         if end in cuts and start + 1 < end and cuts.isdisjoint(range(start + 1, end)):
             protected.add((start + 1, end - 1))
+    for match in SHORT_DESIGNATION.finditer(text):
+        start, end = match.span()
+        if start not in cuts or end not in cuts:
+            continue
+        if is_formula_one(text, start, end):
+            cuts.difference_update(range(start + 1, end))
+            protected.add((start + 1, end - 1))
+        elif text[start + 1] not in DESIGNATION_HYPHENS and (
+            (start, end) not in dictionary_designations or unicodedata.normalize("NFKC", match[0]) == "F1"
+        ):
+            cuts.add(start + 1)
+            protected.add((start + 1, start + 1))
     # Protect duration cuts even when they were already applied to the baseline.
     for match in re.finditer("日間", text):
         start, end = match.span()

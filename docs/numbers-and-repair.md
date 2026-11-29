@@ -15,6 +15,10 @@ For new annotations, split ordinary Arabic numerals from following text at a num
 
 Keep a digit-and-letter word such as `3D（スリーディー）` together when it is registered in the reviewed Sudachi dictionary. For other forms encountered during annotation, use accepted boundary corrections as evidence in the regular dictionary-candidate workflow.
 
+Standalone designations consisting of one capital Latin letter and one to three digits, with an optional hyphen, bypass alphabet screening. Fullwidth forms follow the same rules. Keep generic unhyphenated codes such as `T｜3` split unless Sudachi has a matching entry. Hyphenated forms such as `E-3` retain their usual boundary analysis. This lets established names such as `T-34` use the ordinary dictionary-candidate workflow.
+
+When the sentence provides clear motor-racing context, keep `F1（エフワン）` as one unit and send that reading through the regular dictionary-candidate workflow if it is missing. Uses such as the keyboard shortcut stay `F｜1`.
+
 Apply this rule to runs such as `十二三`, `十三`, `二十五`, and `二〇一〇` in numeric use. The same written sequence can take a reading in a lexical use, such as `一二三` in the name `加藤一二三`. Preserve any BCCWJ source kana as evidence. An intentionally unannotated run does not count as a missing benchmark reading. For context, the reference project recognizes digit-style strings such as `二〇〇二` and handles unit-bearing strings such as `十三` on its ordinary lexical path. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58)
 
 ## Special numeric reading units

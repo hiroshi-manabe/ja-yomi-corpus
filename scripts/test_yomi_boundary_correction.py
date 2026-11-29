@@ -98,6 +98,23 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
+    def test_short_designation_boundaries_follow_the_meaning(self):
+        for text, expected in (
+            ("録音機のT3を試した。", ["T", "3"]),
+            ("F1キーを押した。", ["F", "1"]),
+            ("Ｆ１日本グランプリを見た。", ["Ｆ１"]),
+        ):
+            with self.subTest(text=text):
+                raw = self.tokenizer.tokenize(text, SplitMode.B)
+                prepared = prepare_annotation(text, lambda _: raw)
+                self.assertEqual([s for _, _, s in prepared["units"] if s in expected], expected)
+        _, applied, blocked = self.apply(["T", "3", "を"], ["T", "3"], ["T3"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+        _, applied, blocked = self.apply(["F1", "レース"], ["F1"], ["F", "1"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
     def test_digit_letter_word_can_enter_the_dictionary_candidate_workflow(self):
         units, applied, blocked = self.apply(["4", "K", "映像"], ["4", "K"], ["4K"])
         self.assertEqual([surface for _, _, surface in units], ["4K", "映像"])

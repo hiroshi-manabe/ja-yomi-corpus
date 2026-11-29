@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, MASKING_BOUNDARY_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
-    SOURCE_SCREEN_INSTRUCTION, boundary_requests, boundary_results, boundary_target, boundary_view,
+    SHORT_DESIGNATION_BOUNDARY, SOURCE_SCREEN_INSTRUCTION, boundary_requests, boundary_results, boundary_target, boundary_view,
     boundary_retry_prompt, checked_spans, confirm_source, grammar_then_boundary, run, suppress_supported_b_splits,
     verify_source_evidence,
 )
@@ -19,6 +19,11 @@ class BoundaryPilotTest(unittest.TestCase):
             (BOUNDARY_QUOTE_INSTRUCTION, {"1": views["1"]}),
             (MASKING_BOUNDARY_INSTRUCTION, {"2": views["2"], "3": views["3"]}),
         ])
+
+    def test_short_designations_get_a_separate_boundary_instruction(self):
+        ((instruction, views),) = boundary_requests({"1": "録音機 の Ｔ ３ を 試した 。"})
+        self.assertIn(SHORT_DESIGNATION_BOUNDARY, instruction)
+        self.assertEqual(views, {"1": "録音機 の Ｔ ３ を 試した 。"})
 
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"

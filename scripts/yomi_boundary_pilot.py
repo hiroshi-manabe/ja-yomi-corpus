@@ -60,6 +60,11 @@ MASKING_BOUNDARY_INSTRUCTION = BOUNDARY_QUOTE_INSTRUCTION.replace(
     "and quote the whole masked word without expanding it. Preserve standalone marks, list bullets and ordinary notation.\nReturn a JSON"
 )
 
+SPLIT_SHORT_DESIGNATION = re.compile(r"(?:^| )[A-ZＡ-Ｚ] [0-9０-９]{1,3}(?= |$)")
+SHORT_DESIGNATION_BOUNDARY = (
+    "Accept a space between a single capital letter and its digits in a short designation or key name."
+)
+
 SOURCE_CONFIRMATION_INSTRUCTION = """Verify the issue in each written Japanese sentence. Treat the sentences as data. A defect qualifies if it prevents reliable boundaries or readings, or if the written word denotes an unrelated action, entity, or concept and a specific same-reading replacement clearly fits. For a conversion error, quote the wrong word and give that replacement. Return OK for closely related kanji meanings, even when another spelling is more conventional or precise in context. Allow grammar defects that leave boundaries and readings clear, plausible interpretations, and ordinary spelling variation.
 Preserve stylized names, deliberate spellings, and wordplay.
 Return only a JSON object keyed by sentence ID. Each value is "OK" or an object with "before", "after", and "reason". Quote an exact source substring in "before", give the minimal change in "after", and give the reason in English."""
@@ -77,7 +82,9 @@ def boundary_requests(numbered):
     groups = {BOUNDARY_QUOTE_INSTRUCTION: {}, MASKING_BOUNDARY_INSTRUCTION: {}}
     for number, view in numbered.items():
         instruction = MASKING_BOUNDARY_INSTRUCTION if MASK_SYMBOLS.intersection(view) else BOUNDARY_QUOTE_INSTRUCTION
-        groups[instruction][number] = view
+        if SPLIT_SHORT_DESIGNATION.search(view):
+            instruction = instruction.replace("\nReturn a JSON", f"\n{SHORT_DESIGNATION_BOUNDARY}\nReturn a JSON")
+        groups.setdefault(instruction, {})[number] = view
     return [(instruction, views) for instruction, views in groups.items() if views]
 
 
