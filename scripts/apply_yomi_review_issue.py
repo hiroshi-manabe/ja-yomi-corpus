@@ -186,6 +186,44 @@ def annotate_boundaries(resolutions, docs, dictionary):
                 for row in load(pages / "documents" / f'{doc["number"]}.json')["sentences"]}
 
 
+
+def resolve_saved_boundary(row, rule, join):
+    if join:
+        units = row["units"]
+        surfaces = checked_units(row["text"], [(u["start"], u["end"], u["surface"]) for u in units])
+        cuts = {cut for _, cut, _ in join_matches(row["text"], surfaces, rule)}
+        if cuts != {item["cut"] for item in row["tentative_boundary"]["joins"] if item["rule"] == rule}:
+            raise ValueError("Saved reading units do not match the chosen boundary")
+        joined = []
+        for unit in units:
+            if unit["start"] not in cuts:
+                joined.append(unit)
+                continue
+            left = joined.pop()
+            span = left["start"], unit["end"]
+            surface = left["surface"] + unit["surface"]
+            parts = (left, unit)
+            reading = None
+            if all(part["reading"] or not part["target"] for part in parts):
+                reading = "".join(part["reading"] or "" for part in parts) or None
+            ruby = [[a + part["start"] - span[0], b + part["start"] - span[0], kana]
+                    for part in parts for a, b, kana in part["ruby"]]
+            choices = [dict(reading=reading, ruby=ruby)] if reading else []
+            joined.append(dict(start=span[0], end=span[1], surface=surface, reading=reading,
+                               target=any(part["target"] for part in parts), ruby=ruby, choices=choices,
+                               changes=list(dict.fromkeys([*(change for part in parts for change in part["changes"]),
+                                                           "Boundary correction"])),
+                               review=list(dict.fromkeys(flag for part in parts for flag in part["review"]))))
+        row["units"] = joined
+        if "dictionary" in row:
+            spans = {(u["start"], u["end"]) for u in joined}
+            row["dictionary"] = [badge for badge in row["dictionary"] if tuple(badge["span"]) in spans]
+            if not row["dictionary"]:
+                row.pop("dictionary")
+    row["status"] = "draft"
+    row.pop("tentative_boundary")
+
+
 def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REVIEWED,
           resolve_readings=annotate_boundaries):
     try:
@@ -261,7 +299,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     def lookup(surface):
         return dictionary_readings(surface, dictionary)
 
-    pending, resolutions, boundary_choices = {}, {}, {}
+    pending, resolutions, saved_resolutions, boundary_choices = {}, {}, {}, {}
     for op in operations:
         action, number, sid = op["op"], op["doc"], op.get("sentence")
         if action == "exclude" or (number, None) in excluded or (number, sid) in excluded:
@@ -273,7 +311,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             rule, join = op.get("rule"), op.get("join")
             if (number not in approvals or row is None or row["status"] != "boundary_review"
                     or type(join) is not bool or not isinstance(rule, str) or rule not in RULES
-                    or (number, sid) in resolutions
+                    or (number, sid) in resolutions or (number, sid) in saved_resolutions
                     or any(other["doc"] == number and other.get("sentence") in (None, sid)
                            and other["op"] in {"skip", "replace_units"} for other in operations)):
                 raise ValueError("Invalid boundary resolution")
@@ -283,7 +321,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             available = {cut for _, cut, _ in join_matches(row["text"], units, rule)}
             if not saved or saved != available or boundary_choices.setdefault(rule, join) != join:
                 raise ValueError("Boundary join is unavailable or the linked choices disagree")
-            resolutions[number, sid] = join_units(row["text"], units, rule) if join else units
+            if row.get("units"):
+                saved_resolutions[number, sid] = (row, rule, join)
+            else:
+                resolutions[number, sid] = join_units(row["text"], units, rule) if join else units
         elif action in {"reading", "clear"}:
             if row is None:
                 raise ValueError("A span edit requires a sentence")
@@ -416,6 +457,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             doc["sentences"][slot] = row
             if doc["state"] == "completed" and any(unit["review"] for unit in row.get("units", ())):
                 doc["state"] = "bulk"
+    for (number, _), (row, rule, join) in saved_resolutions.items():
+        resolve_saved_boundary(row, rule, join)
+        if docs[number]["state"] == "completed" and any(unit["review"] for unit in row["units"]):
+            docs[number]["state"] = "bulk"
+    if boundary_choices:
         registration["boundary_joins"] = sorted(rule for rule, join in boundary_choices.items() if join)
     if dictionary_review is not None:
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,

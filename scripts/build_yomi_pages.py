@@ -164,7 +164,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     raise ValueError(f"Invalid restorable annotation for sentence {number}")
                 line["restorable"] = {"status": row["status"]}
                 line = line["restorable"]
-            if row["status"] == "boundary_review" and (tentative := row.get("tentative_boundary")):
+            if tentative := row.get("tentative_boundary"):
+                line["status"] = "boundary_review"
                 line["tentative_boundary"] = {**tentative, "units": checked_units(text, tentative["units"])}
             if row["status"] != "draft":
                 continue

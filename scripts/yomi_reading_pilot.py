@@ -185,16 +185,23 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
             current.update(status="skip_source", reason=screened["source_confirmation"])
         elif not retain_source_skips and repair and repair.get("source_recheck", {}).get("status") == "skip":
             current.update(status="skip_source", reason=repair["source_recheck"]["evidence"])
-        elif (screened.get("format_error") or
-              (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
-               and (not repair or repair["status"] != "cleared"))):
-            current.update(status="boundary_review", tentative_boundary=tentative_boundary(text, repair, tokenizer))
         else:
+            tentative = None
+            if (screened.get("format_error") or
+                    (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
+                     and (not repair or repair["status"] != "cleared"))):
+                tentative = tentative_boundary(text, repair, tokenizer)
+                if not tentative.get("joins"):
+                    current.update(status="boundary_review", tentative_boundary=tentative)
+                    continue
             raw = tokenizer.tokenize(text, SplitMode.B)
             prepared = prepare_annotation(text, lambda _: raw)
             if boundary_view(prepared)[0] != screened["api_view"]:
                 raise ValueError(f"Prepared boundaries differ for sentence {number}")
-            if repair:
+            if tentative:
+                units = tentative["units"]
+                current["tentative_boundary"] = tentative
+            elif repair:
                 if repair["status"] != "cleared" or checked_units(text, repair["initial_units"]) != prepared["units"]:
                     raise ValueError(f"Boundary correction has a different baseline for sentence {number}")
                 units = checked_units(text, repair["units"])
@@ -205,6 +212,7 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
             baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
             current.update(status="draft", api_view=view, units=units,
                            boundary_corrected=repair is not None, sudachi_baseline=baseline)
+
     return rows
 
 
