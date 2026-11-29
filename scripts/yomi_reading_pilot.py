@@ -111,6 +111,8 @@ def reading_view(prepared, units, *, target_spans=None):
             display = ""
         elif span in numeral_status:
             record.update(method=numeral_status[span])
+        elif surface == "〇":
+            record.update(method="no_reading_target")
         elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
             record["method"] = "api"
             if reading := FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):

@@ -18,7 +18,7 @@ from sudachipy import SplitMode
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
-from build_yomi_pages import APP, build, ranked
+from build_yomi_pages import APP, build, ranked, strip_standalone_zero_ruby
 from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import JOIN_FILE, RULES, approved_boundary_joins, join_matches, join_units
@@ -85,8 +85,10 @@ def revision(doc):
 
 def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     end = start + len(surface)
-    target = bool(KANJI.search(surface) or any(map(alphabet_letter, surface))
-                  or numeric_form_key(surface) in EXCEPTIONS)
+    if surface == "〇":
+        reading = None
+    target = surface != "〇" and bool(KANJI.search(surface) or any(map(alphabet_letter, surface))
+                                     or numeric_form_key(surface) in EXCEPTIONS)
     if not target and reading is None and READING_KANA.fullmatch(kana_view(surface)):
         reading = kana_view(surface)
     bases = project(surface, reading, evidence)[1] if reading and target else ()
@@ -652,6 +654,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                                              blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
     for number, doc in docs.items():
+        if number in approvals:
+            for row in doc["sentences"]:
+                strip_standalone_zero_ruby(row)
+                if restored := row.get("restorable"):
+                    strip_standalone_zero_ruby(restored)
         count = sum(row["status"] != "excluded" for row in doc["sentences"])
         if not count:
             doc.clear()

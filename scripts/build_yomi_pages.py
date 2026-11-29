@@ -26,6 +26,15 @@ ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 
 
+def strip_standalone_zero_ruby(row):
+    for unit in row.get("units", ()):
+        if unit["surface"] == "〇":
+            unit.update(reading=None, target=False, ruby=[], choices=[], review=[])
+            unit["changes"] = [reason for reason in unit.get("changes", ()) if reason == "Boundary correction"]
+            for field in ("context_reading", "split_suggestions", "web_evidence"):
+                unit.pop(field, None)
+
+
 def ranked(readings, current, history):
     pending = sorted(set(readings) - {current}, key=lambda kana: (-history[kana], kana))
     result = [current] if current else []
@@ -322,6 +331,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     line["units"][-1]["split_suggestions"] = suggestions
                 if target and not unit.get("review") and (note := search_evidence.get((number, (start, end), surface, reading))):
                     line["units"][-1]["web_evidence"] = note
+            strip_standalone_zero_ruby(line)
         if not lines:
             continue
         count = sum(line["status"] != "excluded" for line in lines)
