@@ -350,6 +350,8 @@ The trial reports candidate shifts and evidence for review.
 
 `lexicon/reviewed.json` is the versioned source for reviewed full readings, disallowed alternatives, and confirmed ruby spans. It also supplies the entries for the annotation Sudachi user dictionary. The builder generates native `user.csv` and compiles it against installed SudachiDict-core into `user.dic`. Annotation opens this overlay over the pinned core. Candidate lookup applies the reviewed reading replacements to both core and user entries. A change to the text source, builder, installed dictionary version, or native SudachiPy build selects a new compiled dictionary. [Sudachi user dictionary format](https://github.com/WorksApplications/Sudachi/blob/develop/docs/user_dict_v0.md)
 
+The annotation tokenizer uses a local copy of the installed system dictionary with the exact headwords in [the exclusion list](../lexicon/sudachi-excluded-headwords.txt) removed from lookup. These are coordinated abbreviations such as `小・中学` and decorative spellings such as `不・思・議`. Conventional spellings such as `カフェ・オ・レ` and proper names remain available to the tokenizer. Corpus-specific segmentation can still split their middle dots. The builder preserves dictionary IDs so other entries can still use their original POS and decomposition data. Individual items may get different default readings after removal. For example, Sudachi can read the `日` in `日・祝日` as `ヒ`, which the reading step can correct.
+
 ```sh
 python scripts/yomi_lexicon.py
 python scripts/update_ruby_dictionary.py local-data/new-words.jsonl

@@ -1,12 +1,13 @@
 import unittest
 from unittest.mock import patch
 
-from sudachipy import SplitMode
+from sudachipy import Dictionary, SplitMode
 
 from build_yomi_pages import prepared_readings
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import prepare_annotation, sudachi_b
+from yomi_sudachi_core import excluded_headwords
 
 
 class ReadingPilotTest(unittest.TestCase):
@@ -94,6 +95,24 @@ class ReadingPilotTest(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual([part for _, _, part in prepare_annotation(text, tokenize)["units"]], expected)
+
+    def test_annotation_dictionary_removes_list_and_decorative_headwords(self):
+        original = Dictionary(dict="core")
+        dictionary = annotation_dictionary()
+        for surface in excluded_headwords():
+            with self.subTest(surface=surface):
+                self.assertTrue(original.lookup(surface))
+                self.assertFalse(dictionary.lookup(surface))
+        tokenize = dictionary.create()
+        for text, expected in (
+            ("小・中学校", ["小", "・", "中学校"]),
+            ("日・祝日", ["日", "・", "祝日"]),
+            ("不・思・議", ["不", "・", "思", "・", "議"]),
+            ("カフェ・オ・レ", ["カフェ・オ・レ"]),
+            ("サントメ・プリンシペ", ["サントメ・プリンシペ"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([m.surface() for m in tokenize.tokenize(text, SplitMode.B)], expected)
 
     def test_weekend_day_list_keeps_the_dot_and_projects_separate_ruby(self):
         tokenize = sudachi_b(reviewed=True)

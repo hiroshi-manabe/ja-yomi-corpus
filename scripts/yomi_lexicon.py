@@ -5,10 +5,11 @@ import csv
 from functools import lru_cache
 from hashlib import file_digest, sha256
 from importlib.metadata import version
-from importlib.resources import files
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from yomi_sudachi_core import annotation_system_dictionary, excluded_headwords
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED = ROOT / "lexicon" / "reviewed.json"
@@ -34,10 +35,12 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     from sudachipy import sudachipy
 
     lexical_source = source.read_bytes()
-    entries = [row for row in json.loads(lexical_source) if "sudachi" in row and not row.get("disabled")]
+    entries = [row for row in json.loads(lexical_source) if "sudachi" in row and not row.get("disabled")
+               and row["surface"] not in excluded_headwords()]
     if not entries:
         return None
-    revision = sha256(lexical_source + Path(__file__).read_bytes()).hexdigest()
+    system = annotation_system_dictionary(GENERATED)
+    revision = sha256(lexical_source + Path(__file__).read_bytes() + system.name.encode()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
     with Path(sudachipy.__file__).open("rb") as extension:
@@ -47,7 +50,6 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     if compiled.is_file():
         return compiled
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    system = files("sudachidict_core").joinpath("resources", "system.dic")
     with TemporaryDirectory(dir=directory) as scratch:
         staged = Path(scratch) / "dictionary"
         staged.mkdir()
@@ -86,7 +88,9 @@ def annotation_dictionary(*, source=REVIEWED, directory=GENERATED):
     from sudachipy import Config, Dictionary
 
     compiled = build_annotation_dictionary(directory, source=source)
-    return Dictionary(dict="core", config=Config(user=[str(compiled)])) if compiled else Dictionary(dict="core")
+    system = str(annotation_system_dictionary(GENERATED))
+    config = Config(user=[str(compiled)]) if compiled else Config()
+    return Dictionary(dict=system, config=config)
 
 
 if __name__ == "__main__":

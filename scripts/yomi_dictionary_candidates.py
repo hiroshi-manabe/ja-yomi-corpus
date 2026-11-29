@@ -11,6 +11,7 @@ from bccwj_ruby import dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_dictionary_registration import disabled_pairs, proposal_key
+from yomi_sudachi_core import excluded_headwords
 from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_reading_review import document_index, marked
@@ -59,7 +60,7 @@ def candidate_groups(drafts, reviewed, correction, documents):
         for unit in row["units"]:
             surface, reading = unit["surface"], unit["reading"]
             if (not reading or not READING_KANA.fullmatch(reading) or unit.get("review")
-                    or unit["method"] not in {"api", "visible_kana"}):
+                    or unit["method"] not in {"api", "visible_kana"} or surface in excluded_headwords()):
                 continue
             span = tuple(unit["span"])
             prior = prior_readings.get((span, surface))
