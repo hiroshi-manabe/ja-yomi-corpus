@@ -2,8 +2,10 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from yomi_dictionary_candidates import candidate_groups, completed_reading_groups, sudachi_pos
+from yomi_annotation_pipeline import apply_dictionary_join_decisions
+from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, sudachi_pos
 
 
 class DictionaryCandidateTests(unittest.TestCase):
@@ -79,6 +81,39 @@ class DictionaryCandidateTests(unittest.TestCase):
             ("Ｆ１", "エフワン"): [dict(number=1, span=(0, 2), document=1,
                                        boundary_change=False, reading_change=False)],
         })
+
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.classify")
+    def test_alphanumeric_join_decisions_apply_to_each_occurrence(self, classify, _):
+        text = "145Nです。"
+        parts = [(0, 3, "145"), (3, 4, "N")]
+        rows = [dict(number=n, status="draft", text=text, units=[
+            dict(span=[0, 4], surface="145N", method="api", number="1", reading="ヒャクヨンジュウゴエヌ"),
+            dict(span=[4, 6], surface="です", method="visible_kana", reading="デス"),
+            dict(span=[6, 7], surface="。", method="no_reading_target", reading=None),
+        ], ruby=[dict(span=[0, 4], reading="ヒャクヨンジュウゴエヌ")]) for n in range(1, 4)]
+        repairs = [dict(number=n, status="cleared", text=text, initial_units=parts + [(4, 6, "です"), (6, 7, "。")])
+                   for n in range(1, 4)]
+        documents = dict(documents=[
+            dict(text=text, sentences=[dict(number=n, start=0, end=len(text))]) for n in range(1, 4)
+        ])
+        report = dict(rows=rows)
+        groups = candidate_groups(report, report, dict(rows=repairs), documents)
+        classify.return_value = ({
+            "1": dict(pos="restore_split", lemma=None, reading=None, reason="Ordinary identifier."),
+            "2": dict(pos=None, lemma=None, reading=None, reason="Valid join without a reusable entry."),
+            "3": dict(pos="review_join", lemma=None, reading=None, reason="Unclear boundary."),
+        }, {})
+        decisions = classify_groups(groups, {r["number"]: r for r in rows}, lambda _: [])
+        self.assertEqual([len(item["examples"]) for item in classify.call_args.args[0].values()], [1, 1, 1])
+        apply_dictionary_join_decisions(report, decisions)
+        self.assertEqual([(u["surface"], u["reading"]) for u in rows[0]["units"]],
+                         [("145", None), ("N", "エヌ"), ("です", "デス"), ("。", None)])
+        self.assertNotIn("number", rows[0]["units"][0])
+        self.assertEqual(rows[0]["ruby"], [dict(span=(3, 4), reading="エヌ")])
+        self.assertEqual(rows[1]["units"][0]["surface"], "145N")
+        self.assertEqual(rows[2]["units"][0]["review"], ["alphanumeric_join_review"])
+        self.assertEqual(decisions["split_reading_calls"], [])
 
     def test_sudachi_pos_mapping(self):
         self.assertEqual(sudachi_pos(dict(pos="副詞", reading="ナントカ")),

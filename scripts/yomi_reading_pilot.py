@@ -85,7 +85,7 @@ def prepared_alphabet_readings(text):
             readings[start, end] = LATIN_LETTER_READINGS[symbol.upper()]
     return readings
 
-def reading_view(prepared, units):
+def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
     defaults = prepared_alphabet_readings(prepared["text"])
@@ -100,11 +100,13 @@ def reading_view(prepared, units):
         elif span in numeral_status:
             record.update(method=numeral_status[span])
         elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
-            numbered += 1
-            record.update(number=str(numbered), method="api")
+            record["method"] = "api"
             if span in defaults:
                 record["prepared_reading"] = defaults[span]
-            display = f"[{numbered}:{surface}]"
+            if target_spans is None or span in target_spans:
+                numbered += 1
+                record["number"] = str(numbered)
+                display = f"[{numbered}:{surface}]"
         elif READING_KANA.fullmatch(kana := kana_view(surface)):
             record.update(reading=kana, method="visible_kana")
         else:
