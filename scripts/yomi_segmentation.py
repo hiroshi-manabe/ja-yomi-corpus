@@ -3,15 +3,17 @@
 from functools import lru_cache
 from importlib.metadata import version
 from itertools import pairwise
+from pathlib import Path
 import re
 import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
+from bccwj_ruby import width_key
 from yomi_boundary_joins import approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 18
+ANNOTATION_POSTPROCESS_VERSION = 19
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -69,6 +71,11 @@ FIXED_EXPRESSIONS = re.compile("|".join(map(re.escape, FIXED_EXPRESSION_READINGS
 VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
+MIDDLE_DOT_WORDS = frozenset(
+    word for line in (Path(__file__).resolve().parents[1] / "lexicon" / "sudachi-middle-dot-words.txt")
+    .read_text(encoding="utf-8").splitlines() if (word := line.strip()) and not word.startswith("#")
+)
+MIDDLE_DOT_WORD_LIMIT = 2 * max(map(len, MIDDLE_DOT_WORDS))
 WEEKEND_DAY_LIST = re.compile(r"土[・･]日曜(?:日)?")
 KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
@@ -457,8 +464,20 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
     for pos, char in enumerate(text):
         if char in ANNOTATION_DELIMITERS:
             cuts.update((pos, pos + 1))
-    for dot in KATAKANA_MIDDLE_DOT.finditer(text):
-        cuts.update(dot.span())
+    if dots := list(KATAKANA_MIDDLE_DOT.finditer(text)):
+        original_cuts = sorted(cuts)
+        for dot in dots:
+            cuts.update(dot.span())
+        # Match whole words at existing edges, preserving source offsets even
+        # when halfwidth katakana and voiced marks fold to fewer characters.
+        for i, start in enumerate(original_cuts):
+            for j in range(i + 1, len(original_cuts)):
+                end = original_cuts[j]
+                if end - start > MIDDLE_DOT_WORD_LIMIT:
+                    break
+                surface = text[start:end]
+                if ("・" in surface or "･" in surface) and width_key(surface) in MIDDLE_DOT_WORDS:
+                    cuts.difference_update(range(start + 1, end))
     for match in WEEKEND_DAY_LIST.finditer(text):
         if match.start() in cuts and match.end() in cuts:
             parts = weekend_day_parts(match)

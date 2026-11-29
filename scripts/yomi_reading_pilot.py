@@ -20,7 +20,7 @@ from yomi_boundary_joins import RULES, join_matches
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
-from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, checked_units, hyphenated_designations,
+from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, hyphenated_designations,
                                prepare_annotation, weekend_day_readings)
 
 
@@ -38,6 +38,8 @@ def indexed(report):
 
 
 def kana_view(surface):
+    if ("・" in surface or "･" in surface) and (word := width_key(surface)) in MIDDLE_DOT_WORDS:
+        return word.replace("・", "")
     return katakana(STRETCH.sub("ー", surface))
 
 

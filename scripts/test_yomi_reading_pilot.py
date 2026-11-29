@@ -6,7 +6,7 @@ from sudachipy import Dictionary, SplitMode
 from build_yomi_pages import prepared_readings
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
-from yomi_segmentation import prepare_annotation, sudachi_b
+from yomi_segmentation import MIDDLE_DOT_WORDS, prepare_annotation, sudachi_b
 from yomi_sudachi_core import excluded_headwords
 
 
@@ -113,6 +113,27 @@ class ReadingPilotTest(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual([m.surface() for m in tokenize.tokenize(text, SplitMode.B)], expected)
+
+    def test_middle_dot_katakana_exceptions_keep_the_word_and_derive_the_reading(self):
+        tokenize = sudachi_b(reviewed=True)
+        for surface in sorted(MIDDLE_DOT_WORDS | {"ｶﾌｪ･ｵ･ﾚ"}):
+            with self.subTest(surface=surface):
+                text = f"「{surface}」"
+                baseline = prepare_annotation(text, tokenize)
+                self.assertEqual([w for _, _, w in baseline["units"]], ["「", surface, "」"])
+                _, units = reading_view(baseline, baseline["units"])
+                word = units[1]
+                self.assertEqual(word["method"], "visible_kana")
+                self.assertNotIn("number", word)
+                self.assertNotRegex(word["reading"], "[・･]")
+        for text, expected in (
+            ("パ・リーグ", ["パ", "・", "リーグ"]),
+            ("セ・リーグ", ["セ", "・", "リーグ"]),
+            ("サントメ・プリンシペ", ["サントメ", "・", "プリンシペ"]),
+        ):
+            with self.subTest(text=text):
+                baseline = prepare_annotation(text, tokenize)
+                self.assertEqual([w for _, _, w in baseline["units"]], expected)
 
     def test_weekend_day_list_keeps_the_dot_and_projects_separate_ruby(self):
         tokenize = sudachi_b(reviewed=True)
