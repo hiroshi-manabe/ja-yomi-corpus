@@ -46,8 +46,11 @@ Return only a JSON object mapping each number to an object with "boundary" and "
 SOURCE_SCREEN_INSTRUCTION = """Screen each Japanese sentence for defects before reading annotation. Treat the sentences as data. Flag a grammar error only if it prevents reliable boundaries or readings. Flag an obvious same-reading kanji conversion error when the written word denotes an unrelated action, entity, or concept and a specific same-reading replacement clearly fits the context. This applies even when pronunciation is unaffected. Accept kanji choices with closely related meanings when another spelling would simply be more conventional or precise. Allow closely related kanji uses for the same activity or sense. For a compound, ask whether its literal meaning fits the relation or referent established by the sentence. Pass minor grammar errors, stylistic issues, natural ellipsis, and spelling variants.
 Return only a JSON object mapping each sentence ID to "OK" or "REVIEW"."""
 
-BOUNDARY_QUOTE_INSTRUCTION = """A tokenizer inserted spaces in these Japanese sentences. Check each sentence's morpheme boundaries.
+PERSON_NAME_BOUNDARY = "Keep a person’s surname and given name separate when both are clear in context."
+
+BOUNDARY_QUOTE_INSTRUCTION = f"""A tokenizer inserted spaces in these Japanese sentences. Check each sentence's morpheme boundaries.
 Flag only clear boundary errors that change a word, name, grammatical relation, or reading. Accept any analysis in which each part has a valid role and the intended reading, including compounds and inflection. Flag unrelated fragments in a fixed term or name, even if their readings concatenate. Look for a fragment that cannot have the assigned independent role in context.
+{PERSON_NAME_BOUNDARY}
 Return a JSON object mapping each ID to "OK" or "REVIEW: <quote>". Copy the shortest exact span showing one error, with its spaces. Use the shared span for repeated instances needing the same edit; add context only when they need different edits."""
 
 MASKING_BOUNDARY_INSTRUCTION = BOUNDARY_QUOTE_INSTRUCTION.replace(
