@@ -16,7 +16,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             "２ｎｄアルバムと21stシーズンを確認した。", "E-3とＴ３を比較した。",
             "Ｎo.145Nのテープです。", "XDとAFを比較した。", "A1 BC、AB-1、I.B.M.と書いた。",
             "B to Bのデモ。", "Wi-Fi機器を買った。", "11ndという表記を使った。",
-            "ギリシャ文字はαβγです。", "表記例はαbCです。",
+            "ギリシャ文字はαβγです。", "表記例はαbCです。", "H2OとF1と3Dを比べた。",
         ):
             with self.subTest(text=text):
                 self.assertEqual(alphabet_targets(text), [])
@@ -34,6 +34,10 @@ class AlphabetIntakeTest(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertEqual(alphabet_targets(text), expected)
+
+    def test_model_codes_are_screened_even_with_short_latin_runs(self):
+        text = "ＳＢ８０ＤＸ、SB-80DX、AB12とX1BCを使用した。"
+        self.assertEqual(alphabet_targets(text), ["ＳＢ８０ＤＸ", "SB-80DX", "AB12", "X1BC"])
 
     @patch("yomi_alphabet_intake.chat_query")
     def test_exempt_sentences_never_call_the_api(self, chat_query):

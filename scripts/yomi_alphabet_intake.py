@@ -45,6 +45,7 @@ UNIT_CUE_BEFORE = re.compile(r"単位(?:記号)?(?:は|を|が|に|[:：])?[\s�
 UNIT_CUE_AFTER = re.compile(r"^[\s」）)]*(?:を単位|単位で|単位の)")
 QUANTITY_BEFORE = re.compile(r"[0-9〇零一二三四五六七八九十百千万億兆][\s約]*$")
 UNIT_JOIN = re.compile(r"\s*(?:[²³⁻⁰¹⁴⁵⁶⁷⁸⁹]+)?\s*[/／·⋅・×*]\s*")
+MODEL_CODE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[-‐–][A-Za-z0-9]+)*")
 
 
 @lru_cache(maxsize=4096)
@@ -86,6 +87,15 @@ def has_long_latin_run(text):
     return False
 
 
+
+def resembles_model_code(symbol):
+    if not MODEL_CODE.fullmatch(symbol):
+        return False
+    letters = sum(char.isalpha() for char in symbol)
+    digits = sum(char.isdecimal() for char in symbol)
+    return letters >= 2 and digits >= 1 and letters + digits >= 4
+
+
 def alphabet_targets(text):
     ordinal_suffixes = {(end, end + 2) for start, end in (match.span() for match in ARABIC_NUMERAL.finditer(text))
                         if has_english_ordinal_suffix(text, start, end)}
@@ -107,7 +117,7 @@ def alphabet_targets(text):
             if (symbol in BARE_UNITS or i in compounds or QUANTITY_BEFORE.search(before)
                     or UNIT_CUE_BEFORE.search(before) or UNIT_CUE_AFTER.match(after)):
                 continue
-        needs_judgment = has_long_latin_run(symbol)
+        needs_judgment = has_long_latin_run(symbol) or resembles_model_code(symbol)
         if groups and text[groups[-1][1]:start].isspace():
             old_start, _, old_judgment = groups[-1]
             groups[-1] = (old_start, end, old_judgment or needs_judgment)
