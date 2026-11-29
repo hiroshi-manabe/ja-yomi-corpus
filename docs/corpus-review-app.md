@@ -26,6 +26,8 @@ Remember display settings, the next-document count, preview selections, mode, qu
 | Boundary spaces | Insert visual gaps at annotation-unit boundaries. Source spaces stay part of the original text. |
 | Highlight changes | Use Sudachi B with deterministic postprocessing as the baseline, including inflection joins such as `行って`. Mark subsequent boundary and reading changes. Always highlight the exact units `方` and `行って` and keep their sentences visible in the changed-only view. Expose the reason and offsets on focus or inspection. |
 | Changed sentences only | Show sentences with at least one marked span in the selected documents. Keep document selection and pending edits. |
+| スキップ文を隠す | Hide skipped sentences when checked. |
+| 除外された文・文書を隠す | Hide excluded sentence placeholders and excluded documents when checked. |
 
 For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.
 
@@ -57,7 +59,7 @@ Keep corresponding voiced and unvoiced candidates adjacent even when their ordin
 
 After the last candidate, one more click clears the reading. Long-press clears it directly, and the release from a long-press does not trigger a second action. Make the clear action available to keyboard users. A clear is a request for another opinion. Preserve the reading that was shown before the clear and the exact target span for the model.
 
-Provide **Skip** and **Exclude** at both document and sentence level. Skip retains the original and the reason, and can be undone from the document list. Exclude is intended for sensitive material. Confirm its scope before applying it. A committed Exclude is irreversible through the app. An excluded sentence and its associated readings, notes and identifying context leave the corpus, exported bundles, search indexes and reviewer-facing history. Keep only the opaque exclusion record needed to prevent reimport. A document-level exclusion covers all its sentences. Prioritize Exclude over any reading edits in the same scope, and keep ordinary clear or Skip actions reversible before submission. [Sensitive disclosures and Skip](reading-and-review.md#sensitive-disclosures-at-annotation-time)
+Show icon toggles for **Skip** (⏭︎) and **Exclude** (⊘) on each document and sentence during a review session. A solid border and filled dot mark an active toggle. The Skip icon also restores a previously skipped sentence and its saved annotation. Confirm the scope whenever the Exclude toggle is turned on. Skip retains the original and the reason, and can be undone from the document list. Exclude is intended for sensitive material. A committed Exclude is irreversible through the app. An excluded sentence and its associated readings, notes and identifying context leave the corpus, exported bundles, search indexes and reviewer-facing history. Keep only the opaque exclusion record needed to prevent reimport. A document-level exclusion covers all its sentences. Prioritize Exclude over any reading edits in the same scope, and keep ordinary clear or Skip actions reversible before submission. [Sensitive disclosures and Skip](reading-and-review.md#sensitive-disclosures-at-annotation-time)
 
 ### Model review and detailed repair
 
