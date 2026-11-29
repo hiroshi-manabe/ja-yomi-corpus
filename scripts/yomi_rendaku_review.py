@@ -1,13 +1,16 @@
 """Review dictionary-attested initial voicing alternatives in saved reading drafts."""
 
 import argparse
-from collections import Counter
+from collections import Counter, deque
+from contextlib import closing
 from functools import cache
+from hashlib import sha256
 import json
 from pathlib import Path
+import sqlite3
 
-from bccwj_ruby import dictionary_readings
-from yomi_api_cache import APIQueryCache, chat_query
+from bccwj_ruby import dictionary_readings, width_key
+from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading
@@ -15,6 +18,7 @@ from yomi_reading_pilot import attach_reading
 
 SOL = "gpt-6.2-sol"
 ASTRA = "gpt-6.2-astra"
+COMPOUND_CACHE_PATH = CACHE_DIR / "rendaku-compounds.sqlite3"
 VOICING_GROUPS = (
     "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド "
     "ハバパ ヒビピ フブプ ヘベペ ホボポ"
@@ -96,7 +100,60 @@ def ask(pairs, model, instruction, payload, valid, api_cache):
     return results, calls
 
 
-def run(readings):
+def voicing_candidates(pair):
+    return sorted({pair["draft"], *pair["alternatives"]})
+
+
+def compound_key(pair):
+    return sha256(json_bytes([ASTRA, READING_PROMPT, width_key(pair["previous"]),
+                             width_key(pair["surface"]), voicing_candidates(pair)])).digest()
+
+
+def record_astra(pair, answer, source):
+    proposal = dict(surface=pair["surface"], reading=None)
+    attach_reading(proposal, answer)
+    pair.update(astra=proposal, astra_source=source, voicing=voicing_decision(pair["draft"], proposal))
+
+
+def confirm_compounds(compounds, api_cache, cache_path):
+    if not compounds:
+        return []
+    cache_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    pending = {}
+    calls = []
+    with closing(sqlite3.connect(cache_path, timeout=30)) as db:
+        db.execute("CREATE TABLE IF NOT EXISTS decisions (key BLOB PRIMARY KEY, reading TEXT NOT NULL) WITHOUT ROWID")
+        for pair in compounds:
+            key = compound_key(pair)
+            hit = db.execute("SELECT reading FROM decisions WHERE key = ?", (key,)).fetchone()
+            if hit:
+                record_astra(pair, hit[0], "compound_cache")
+            else:
+                pending.setdefault(key, deque()).append(pair)
+        while pending:
+            first = {key: queue.popleft() for key, queue in pending.items()}
+            answers, checks = ask(list(first.values()), ASTRA, READING_PROMPT,
+                                  lambda pair: dict(text=pair["marked"], candidates=voicing_candidates(pair)),
+                                  lambda value: value is None or isinstance(value, str), api_cache)
+            calls.extend(checks)
+            request_hits = {i for call in checks if call["cached"] for i in call["ids"]}
+            with db:
+                for key, pair in first.items():
+                    item = pair["id"]
+                    record_astra(pair, answers[item], "request_cache" if item in request_hits else "fresh")
+                    if accepted := pair["voicing"].get("accepted_reading"):
+                        stored = db.execute("INSERT OR IGNORE INTO decisions VALUES (?, ?)", (key, accepted))
+                        if not stored.rowcount:
+                            accepted, = db.execute("SELECT reading FROM decisions WHERE key = ?", (key,)).fetchone()
+                        for other in pending[key]:
+                            record_astra(other, accepted, "compound_cache")
+                        del pending[key]
+                    elif not pending[key]:
+                        del pending[key]
+    return calls
+
+
+def run(readings, *, compound_cache_path=COMPOUND_CACHE_PATH):
     dictionary = annotation_dictionary()
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     pairs = candidate_pairs(readings["rows"], lookup)
@@ -106,16 +163,10 @@ def run(readings):
     for pair in pairs:
         pair["compound"] = labels[pair["id"]]
     compounds = [pair for pair in pairs if pair["compound"] == "COMPOUND"]
-    answers, checks = ask(compounds, ASTRA, READING_PROMPT,
-                          lambda row: {"text": row["marked"], "candidates": sorted({row["draft"], *row["alternatives"]})},
-                          lambda value: value is None or isinstance(value, str), api_cache)
-    for pair in compounds:
-        proposal = dict(surface=pair["surface"], reading=None)
-        attach_reading(proposal, answers[pair["id"]])
-        pair["astra"] = proposal
-        pair["voicing"] = voicing_decision(pair["draft"], proposal)
+    checks = confirm_compounds(compounds, api_cache, compound_cache_path)
     return dict(pairs=pairs, calls=calls + checks,
                 counts=dict(Counter(pair["compound"] for pair in pairs)),
+                astra_sources=dict(Counter(pair["astra_source"] for pair in compounds)),
                 voicing_counts=dict(Counter(pair["voicing"]["status"] for pair in compounds)))
 
 

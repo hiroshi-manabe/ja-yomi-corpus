@@ -440,6 +440,8 @@ On the 95-sentence reading pilot, Sol classified nine of 59 candidate pairs as c
 
 Persist Sol's compound verdict and Astra's full reading proposal, including its uncertainty flags. Record a separate voicing decision for each Astra proposal. An unchanged reading and a change limited to the initial kana's voicing are recorded as distinct outcomes. If the proposal has no review flags, store it as `accepted_reading` for this stage. Final proofreading can revisit it. A valid reading that differs beyond initial voicing sets `escalation_pending` for a later stage. A response without a usable reading is `unresolved`. The saved draft remains available alongside these decisions.
 
+The Astra rendaku check caches a resolved decision for the exact pair of units after width folding and the full set of initial-voicing candidates. The key includes the model and instruction. Sol still checks whether each occurrence is a compound in context. A fresh Astra check highlights the right unit, even if it confirms the existing reading. A cache hit adds no rendaku highlight. Other reading, boundary and review notices still apply. Uncertain answers and changes beyond initial voicing stay out of the compound cache.
+
 ### Targeted reading review and web lookup
 
 Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.

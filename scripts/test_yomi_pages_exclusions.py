@@ -1,3 +1,4 @@
+from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -77,6 +78,29 @@ class PagesExclusionTests(unittest.TestCase):
         highlights = {u["surface"]: u["changes"] for u in visible["units"]}
         self.assertEqual([highlights[s] for s in ("M", "t", "m")], [[], [], []])
         self.assertEqual(highlights["V"], ["Reading differs from prepared Sudachi"])
+
+    def test_only_fresh_astra_checks_add_rendaku_highlights(self):
+        text = "会社。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared["sudachi_meta"] = [dict(reading="カイシャ"), dict(reading="。")]
+        _, units = reading_view(prepared, prepared["units"])
+        attach_reading(units[0], "カイシャ")
+        original = [dict(number=n, text=text, status="draft", units=deepcopy(units), sudachi_baseline=prepared)
+                    for n in (1, 2)]
+        project_drafts(original)
+        pairs = [dict(number=n, id=f"{n}.1", span=[0, 2], surface="会社", draft="カイシャ",
+                      compound="COMPOUND", astra_source=source, voicing=dict(accepted_reading=kana))
+                 for n, source, kana in ((1, "fresh", "カイシャ"), (2, "compound_cache", "ガイシャ"))]
+        with patch("yomi_reading_review.APIQueryCache"):
+            result = run(dict(rows=original), dict(pairs=pairs), dict(documents=[]))
+        source = dict(rows=[dict(number=n, text=text, status="ready_for_reading") for n in (1, 2)])
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "pages"
+            build(result, dict(rows=original), source, [dict(number=1, sentences=[1, 2])], output)
+            a, b = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+        self.assertEqual(a["units"][0]["changes"], ["Rendaku checked by Astra"])
+        self.assertEqual(b["units"][0]["reading"], "ガイシャ")
+        self.assertEqual(b["units"][0]["changes"], [])
 
     def test_unskip_records_a_sentence_change_without_changing_its_reading(self):
         row = dict(number=1, text="A", status="skip_alphabet", restorable=dict(status="draft", units=[

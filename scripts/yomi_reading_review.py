@@ -72,7 +72,10 @@ def apply_rendaku(rows, report):
             raise ValueError(f'Rendaku receipt disagrees with draft {pair["id"]}')
         unit, = units
         voicing = pair.get("voicing", {})
-        if accepted := voicing.get("accepted_reading"):
+        accepted = voicing.get("accepted_reading")
+        if source := pair.get("astra_source"):
+            unit["rendaku"] = dict(source=source, reading=accepted)
+        if accepted:
             if unit["reading"] not in (pair["draft"], accepted):
                 raise ValueError(f'Rendaku receipt has a different reading for {pair["id"]}')
             if unit["reading"] != accepted:

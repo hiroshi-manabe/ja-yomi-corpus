@@ -16,7 +16,7 @@ from yomi_dictionary_registration import proposal_catalog, proposal_key
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
-from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES
+from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, has_english_ordinal_suffix
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
@@ -98,6 +98,12 @@ def prepared_readings(source_row, lookup=lambda _: ()):
                     and NUMBER_LIST_OR_RANGE.search(text, 0, before)):
                 result[span] = "ニチ"
     return result
+
+
+def cached_voicing_change(unit, before, after):
+    decision = unit.get("rendaku", {})
+    return (decision.get("source") in {"compound_cache", "request_cache"} and decision.get("reading") == after
+            and bool(initial_alternatives(before, (after,))))
 
 
 def registration_proposals(report):
@@ -210,10 +216,15 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 changes = []
                 if span not in prepared:
                     changes.append("Boundary correction")
-                if target and reading and baseline_readings.get(span, reading) != reading:
+                baseline_reading = baseline_readings.get(span, reading)
+                draft_reading = draft.get(span, reading)
+                if (target and reading and baseline_reading != reading
+                        and not cached_voicing_change(unit, baseline_reading, reading)):
                     changes.append("Reading differs from prepared Sudachi")
-                if reading != draft.get(span, reading):
+                if draft_reading != reading and not cached_voicing_change(unit, draft_reading, reading):
                     changes.append("Reading review")
+                if unit.get("rendaku", {}).get("source") == "fresh":
+                    changes.append("Rendaku checked by Astra")
                 reading_choices = []
                 if target:
                     candidates = {alt["reading"] for alt in unit.get("reading_alternatives", ())}
