@@ -406,6 +406,8 @@ For a reversible automatic skip, the pipeline saves the result of boundary and r
 
 The dictionary receipt includes final units created by cleared boundary edits and units whose readings changed during review. Units with a reading flag are deferred. It groups evidence by exact spelling and reading within each document. The classifier sees the occurrence count and up to three distinct marked examples. Different documents' votes on the same pair go in separate requests. An exact Sudachi spelling and reading match clears the candidate locally before classification. The report records both proposals and reasons for passing on a candidate. Corrections stay on their original sentences.
 
+The candidate prompt treats the supplied reading as the result of contextual review and asks whether the spelling and reading are reusable as an entry. Other readings of the same spelling can be proposed separately. Source ruby is optional evidence. Human approval and the importer's Sudachi segmentation check still precede registration.
+
 For API joins of Latin letters and digits, the classifier also sees the original parts for each occurrence. An explicit `restore_split` reinstates those parts in that occurrence and prepares readings for them. Plain digits get no ruby, and a single Latin letter gets its standard name. A valid join with no reusable entry can stay joined, and an uncertain join gets a review flag. There is no second boundary pass over a restored split.
 
 Run a separate pass after human review to find accepted readings absent from the dictionary entries for the same spelling. This pass uses the current reading on each completed sentence. Draft and alternate readings are excluded.
