@@ -110,6 +110,7 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `日本人｜です` | `日本人｜です` |
 | `日本人｜だっ｜た` | `日本人｜だった` |
 | `切っ｜て｜て` with auxiliary `てる` | `切ってて` |
+| `走ら｜せ｜ない`, `食べ｜させ｜られ｜まし｜た` | `走らせない`, `食べさせられました` |
 | `切っ｜てく` | `切ってく` |
 | `切っ｜とい｜た` | `切っといた` |
 | `切っ｜ちゃっ｜た` | `切っちゃった` |
@@ -117,6 +118,8 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `読ん｜ど｜い｜て` | `読んどいて` |
 | `貰ってた｜の｜で` | `貰ってた｜ので` |
 | `雨｜に｜も｜かかわらず` | `雨｜にもかかわらず` |
+
+Join Sudachi-tagged causative auxiliaries `せる` and `させる` after the governing verb stem, along with any endings covered by the existing inflection rules. When boundary repair revisits a joined causative, ask it to preserve the internal inflection while allowing a correction at either edge.
 
 During annotation preparation, join the kana connectives `ので` and `にもかかわらず` when their endpoints already align with unit boundaries. Keep the existing splits in forms such as `の｜で｜は`, `の｜で｜あれば`, `の｜で｜あろう`, and `に｜も｜かかわらず｜に`.
 

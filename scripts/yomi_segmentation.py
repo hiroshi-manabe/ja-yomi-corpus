@@ -14,7 +14,8 @@ from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 21
+ANNOTATION_POSTPROCESS_VERSION = 22
+CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -185,6 +186,9 @@ def verb_ending(previous, current):
         return ((current[6] in {"て", "で"} and conjugation.startswith("連用形"))
                 or (current[6] == "ば" and conjugation.startswith("仮定形")))
     if current[0] == "助動詞":
+        if current[7] in CAUSATIVE_AUXILIARIES:
+            # Sudachi may label the same stem as 未然形 or 連用形.
+            return conjugation.startswith(("未然形", "連用形"))
         if current[4] in {"助動詞-タ", "助動詞-マス"} or current[7] in CONTRACTED_AUXILIARIES:
             return conjugation.startswith("連用形")
         if current[4] in {"助動詞-ナイ", "助動詞-ヌ", "助動詞-レル"}:

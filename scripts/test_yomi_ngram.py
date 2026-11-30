@@ -121,6 +121,25 @@ class NgramTests(unittest.TestCase):
         self.assertEqual(vocabulary, {"二人", "分"})
         self.assertEqual(stats[0]["accepted_boundaries"], 1)
 
+    def test_sudachi_causative_auxiliaries_join_the_verb_and_existing_endings(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("ヨーイどんで同時にはしらせないといかんだろ。",
+             ["ヨーイ", "どん", "で", "同時", "に", "は", "しらせない", "と", "いかん", "だろ", "。"]),
+            ("同時に走らせないといかんだろ。", ["同時", "に", "走らせない", "と", "いかん", "だろ", "。"]),
+            ("走らせろ。", ["走らせろ", "。"]),
+            ("書かせればいい。", ["書かせれば", "いい", "。"]),
+            ("来させてください。", ["来させて", "ください", "。"]),
+            ("子どもを寝させました。", ["子ども", "を", "寝させました", "。"]),
+            ("食べさせられました。", ["食べさせられました", "。"]),
+            ("山を見せた。", ["山", "を", "見せた", "。"]),
+            ("任せなさい。", ["任せ", "なさい", "。"]),
+            ("しばらくは座らせない。", ["しばらく", "は", "座らせない", "。"]),
+            ("走ら せない。", ["走ら", " ", "せ", "ない", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([surface for _, _, surface in prepare_units(text, tokenize)], expected)
+
     def test_sudachi_tagged_contractions_join_the_verb_and_its_endings(self):
         tokenize = sudachi_b()
         for text, expected in (
