@@ -99,6 +99,8 @@ Search automatically previews the matching sentences on the current results page
 
 Results update after a 200 ms typing pause and after Japanese IME composition finishes. A search preview leaves the review selection intact and has its own pagination. Emptying the field immediately returns to the prior selection, page and visibility filters. The search controls are disabled during an active review session.
 
+Use **この文書の作業を開始** beside a result to edit that document, or **検索結果で作業開始（N文書）** to start work on the results on the current page. Both use the ordinary document-level work scope and revision checks. The session saves the query and the matching sentence IDs, so an edited match remains visible and the same matches return after a reload or pause. **全文** reveals the rest of an in-scope document for context.
+
 ## Submissions and hosting
 
 Use one versioned submission format for both hosts. Include the submission ID, document and sentence IDs, base revisions, original offsets or stable span IDs, and the operations. The importer validates the source offsets and original text, checks the base revisions, and applies the submission once. Edits to the same span from an older revision need conflict review. Review comments go in the issue body. Exclusions use opaque IDs so the removed text stays out of issue bodies and logs.
