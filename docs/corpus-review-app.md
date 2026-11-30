@@ -97,6 +97,8 @@ Use the same literal-space and slash escapes for tokenized queries. Search readi
 
 Search shows only matching sentences by default. The control beside each document number switches that document between **全文** and **検索結果のみ**. Matches remain highlighted in both views. Search takes precedence over the three sentence visibility filters, whose controls are dimmed during search. Clearing the search restores the saved filters. Typography and other display preferences still apply.
 
+Results update after a 200 ms typing pause and after Japanese IME composition finishes. A new query keeps selected documents that still match. Emptying the field immediately clears the search. The search controls are disabled during an active review session.
+
 ## Submissions and hosting
 
 Use one versioned submission format for both hosts. Include the submission ID, document and sentence IDs, base revisions, original offsets or stable span IDs, and the operations. The importer validates the source offsets and original text, checks the base revisions, and applies the submission once. Edits to the same span from an older revision need conflict review. Review comments go in the issue body. Exclusions use opaque IDs so the removed text stays out of issue bodies and logs.
