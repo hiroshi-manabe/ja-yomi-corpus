@@ -119,7 +119,7 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `貰ってた｜の｜で` | `貰ってた｜ので` |
 | `雨｜に｜も｜かかわらず` | `雨｜にもかかわらず` |
 
-Join Sudachi-tagged causative auxiliaries `せる` and `させる` after the governing verb stem, along with any endings covered by the existing inflection rules. When boundary repair revisits a joined causative, ask it to preserve the internal inflection while allowing a correction at either edge.
+Join Sudachi-tagged causative auxiliaries `せる` and `させる` after the governing verb stem, along with any endings covered by the existing inflection rules. This prepares the baseline for the API. A repair can leave a different split when it yields the correct reading.
 
 During annotation preparation, join the kana connectives `ので` and `にもかかわらず` when their endpoints already align with unit boundaries. Keep the existing splits in forms such as `の｜で｜は`, `の｜で｜あれば`, `の｜で｜あろう`, and `に｜も｜かかわらず｜に`.
 

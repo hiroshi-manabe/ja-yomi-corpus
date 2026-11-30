@@ -159,21 +159,6 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
     @patch("yomi_boundary_correction.ask")
-    def test_boundary_correction_can_extend_a_joined_causative(self, ask):
-        text = "ヨーイどんで同時にはしらせないといかんだろ。"
-        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
-        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
-                                    answer={"boundary": "REVIEW: は しらせない", "grammar": "OK"})])
-        ask.side_effect = [
-            ({"1": dict(before=["は", "しらせない"], after=["はしらせない"])}, {}),
-            ({"1": "OK"}, {}),
-        ]
-        row, = run(screening)["rows"]
-        self.assertEqual(row["status"], "cleared")
-        self.assertIn("はしらせない", [surface for _, _, surface in row["units"]])
-        self.assertEqual(ask.call_args_list[0].args[1]["1"]["keep_together"], ["しらせない"])
-
-    @patch("yomi_boundary_correction.ask")
     def test_policy_only_merge_keeps_stored_units_and_allows_a_later_edit(self, ask):
         text = "２本の内分泌の本。"
         prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
