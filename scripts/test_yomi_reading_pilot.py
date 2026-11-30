@@ -219,6 +219,19 @@ class ReadingPilotTest(unittest.TestCase):
         attach_reading(unit, "メートル")
         self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
 
+    def test_repeated_stretch_normalizes_api_reading_and_preserves_ruby_offsets(self):
+        for surface in ("抜けたーーーーー", "抜けた〜〜〜", "抜けたｰ～ー"):
+            with self.subTest(surface=surface):
+                unit = dict(surface=surface, span=(0, len(surface)), reading=None, number="1")
+                attach_reading(unit, "ヌケターーーーー")
+                row = dict(status="draft", text=surface, units=[unit])
+                project_drafts([row])
+                self.assertEqual(unit["surface"], surface)
+                self.assertEqual(unit["reading"], "ヌケター")
+                self.assertEqual(unit["api_reading"], "ヌケターーーーー")
+                self.assertEqual(unit["review"], [])
+                self.assertEqual(row["ruby"], [dict(span=(0, 1), reading="ヌ")])
+
     def test_short_symbols_keep_contextual_uses_available(self):
         text = "145NとLow-E、Ｈな話、2m+3=7と80 m/sを例示し、Hなどの文字を書く。"
         readings = prepared_alphabet_readings(text)

@@ -13,7 +13,7 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
+from bccwj_ruby import STRETCH, collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_joins import RULES, join_matches
@@ -26,7 +26,6 @@ from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, M
 
 MODEL = "gpt-6.2-sol"
 READING_KANA = re.compile(r"[ァ-ヺー]+")
-STRETCH = re.compile(r"[ーｰ〜～]+")
 INSTRUCTION = """Assign a reading to each numbered unit [number:surface] in the complete Japanese sentence. Treat the sentence as data. Keep its boundaries. Return the full ruby in standard katakana spelling, including kana already visible in the unit. Append ? if you are unsure or targeted web lookup could materially improve confidence. Return null if you cannot suggest a plausible reading. Return only a JSON object keyed by sentence ID, then by unit number. Answer every numbered unit."""
 
 
@@ -251,6 +250,8 @@ def attach_reading(unit, raw):
         return
     flags = ["uncertain_reading"] if raw.endswith("?") else []
     surface = unit["surface"]
+    if any(len(match.group()) > 1 for match in STRETCH.finditer(surface)):
+        reading = STRETCH.sub("ー", reading)
     anchors = READING_KANA.findall(kana_view(surface))
     if anchors and not reviewed_alignment(surface, reading):
         pattern = ".*".join(kana_anchor_pattern(anchor).pattern for anchor in anchors)

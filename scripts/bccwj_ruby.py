@@ -46,6 +46,7 @@ REVIEWED_BY_WIDTH = {(width_key(surface), kana): spans
 REVIEWED_BY_WIDTH.update({(width_key(row["surface"]), row["reading"]): tuple(map(tuple, row["ruby"]))
                           for row in reviewed_entries() if "ruby" in row})
 RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
+STRETCH = re.compile(r"[ーｰ〜～]+")
 
 
 def reviewed_alignment(surface, reading):
@@ -79,7 +80,7 @@ def pieces(surface):
             kinds.append("latin_base")
         elif KANJI.fullmatch(c) or (allow_digits and c.isdecimal()):
             kinds.append("base")
-        elif KANA.fullmatch(katakana(c)):
+        elif KANA.fullmatch(katakana(c)) or c in "〜～":
             kinds.append("anchor")
         else:
             return None
@@ -99,7 +100,10 @@ KANA_ANCHOR_ALTERNATIVES = {"ケ": "[ケヶガカ]", "ヶ": "[ケヶガカ]", "�
 
 @lru_cache(maxsize=32768)
 def kana_anchor_pattern(visible):
-    return re.compile("".join(KANA_ANCHOR_ALTERNATIVES.get(c, re.escape(c)) for c in katakana(visible)))
+    spellings = dict.fromkeys((katakana(visible), katakana(STRETCH.sub("ー", visible))))
+    patterns = ["".join(KANA_ANCHOR_ALTERNATIVES.get(c, re.escape(c)) for c in spelling)
+                for spelling in spellings]
+    return re.compile(patterns[0] if len(patterns) == 1 else "(?:" + "|".join(patterns) + ")")
 
 
 @lru_cache(maxsize=32768)
