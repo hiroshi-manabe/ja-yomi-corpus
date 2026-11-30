@@ -1,0 +1,276 @@
+"""Import one queued GitHub review issue and advance its Pages deployment."""
+import argparse
+from fcntl import LOCK_EX, LOCK_NB, flock
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+from shutil import copyfile, rmtree
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from urllib.request import urlopen
+from uuid import UUID, uuid4
+
+from apply_yomi_review_issue import GENERATED, HISTORY_ISSUE, REVIEWED, load
+from run_yomi_batch import LIVE, git
+from yomi_api_cache import json_bytes
+from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO = "hiroshi-manabe/ja-yomi-corpus-data"
+REMOTE = f"git@github.com:{REPO}.git"
+STATE = ROOT / "local-data/review-import/state.json"
+FILES = {"reviewed.json": REVIEWED, "boundary-joins.json": JOIN_FILE,
+         "dictionary-boundary-joins.json": DICTIONARY_JOIN_FILE, "state.json": STATE}
+FENCE = re.compile(r"\s*```json\s+(.*?)\s*```\s*", re.S)
+
+
+def gh(*args):
+    return json.loads(subprocess.check_output(["gh", "api", *args], timeout=60))
+
+
+def open_issues():
+    pages = gh("--paginate", "--slurp", f"repos/{REPO}/issues?state=open&sort=created&direction=asc&per_page=100")
+    return [issue for page in pages for issue in page if "pull_request" not in issue]
+
+
+def body_digest(issue):
+    return sha256((issue.get("body") or "").encode()).hexdigest()
+
+
+def parse_submission(issue):
+    match = FENCE.fullmatch(issue.get("body") or "")
+    if not match:
+        return None
+    payload = json.loads(match[1])
+    if not isinstance(payload, dict) or payload.get("format") not in {"ja-yomi-review-issue-v1", HISTORY_ISSUE}:
+        return None
+    identifier = payload.get("submission")
+    if not isinstance(identifier, str) or str(UUID(identifier)) != identifier:
+        raise ValueError("Invalid submission identifier")
+    return payload
+
+
+def has_receipt(index, number, submission):
+    return index.get("submission_receipts", {}).get(submission) == {"issue": number, "status": "applied"}
+
+
+def live_index(revision):
+    with urlopen(LIVE + "index.json?review=" + revision, timeout=30) as response:
+        return json.load(response)
+
+
+def retry_failed_deployment(revision):
+    runs = gh(f"repos/{REPO}/actions/runs?head_sha={revision}")["workflow_runs"]
+    run = next((run for run in runs if run["path"] == "dynamic/pages/pages-build-deployment"), None)
+    if not run or run["conclusion"] != "failure":
+        return
+    if run["run_attempt"] >= 3:
+        print(f"Pages run {run['id']} failed three times and needs review", flush=True)
+        return
+    subprocess.run(["gh", "run", "rerun", str(run["id"]), "--failed", "--repo", REPO],
+                   check=True, timeout=60)
+    print(f"Retrying failed Pages run {run['id']}", flush=True)
+
+
+def write_private(path, content):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def fingerprint(path):
+    return sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+def initialize_checkout(directory):
+    repo = directory / "checkout"
+    if not repo.exists():
+        with TemporaryDirectory(dir=directory) as scratch:
+            clone = Path(scratch) / "checkout"
+            subprocess.run(["/usr/bin/git", "clone", "--quiet", "--branch", "main", REMOTE, str(clone)],
+                           check=True, timeout=120)
+            clone.rename(repo)
+    if git(repo, "remote", "get-url", "origin") != REMOTE or git(repo, "branch", "--show-current") != "main":
+        raise ValueError("Unexpected Pages checkout configuration")
+    return repo
+
+
+def commit_bundle(repo, pending, job):
+    head = git(repo, "rev-parse", "HEAD")
+    if head != job["base"]:
+        existing = json.loads(git(repo, "show", "HEAD:docs/index.json"))
+        if has_receipt(existing, job["number"], job["submission"]):
+            return
+        raise ValueError("The worker checkout has an unexpected commit")
+    # This checkout belongs to the worker. Reset an interrupted copy before retrying.
+    git(repo, "reset", "--hard", head)
+    docs = repo / "docs"
+    for file in (pending / "pages").rglob("*.json"):
+        copyfile(file, docs / file.relative_to(pending / "pages"))
+    git(repo, "add", "--", "docs")
+    git(repo, "diff", "--cached", "--check")
+    git(repo, "commit", "-m", f"Apply corpus review issue #{job['number']}")
+
+
+def promote_private(pending, job):
+    with (GENERATED / "review-import.lock").open("a") as lock:
+        flock(lock, LOCK_EX)
+        for name, path in FILES.items():
+            if fingerprint(path) not in (job["before"][name], fingerprint(pending / name)):
+                raise ValueError(f"{name} changed during import. Review the pending release.")
+        for name, path in FILES.items():
+            staged = pending / name
+            if staged.exists() and fingerprint(path) != fingerprint(staged):
+                write_private(path, staged.read_bytes())
+
+
+def publish_pending(directory, repo, upstream):
+    pending = directory / "pending"
+    job = load(pending / "job.json")
+    number, submission = job["number"], job["submission"]
+    remote_index = json.loads(git(repo, "show", f"{upstream}:docs/index.json"))
+    if not has_receipt(remote_index, number, submission):
+        if upstream != job["base"]:
+            raise ValueError(f"Pages changed during issue #{number}. Review the staged release before publishing.")
+        commit_bundle(repo, pending, job)
+        promote_private(pending, job)
+        git(repo, "push", "origin", "HEAD:main")
+        print(f"Issue #{number}: pushed the staged bundle", flush=True)
+        upstream = git(repo, "rev-parse", "HEAD")
+    if not has_receipt(live_index(upstream), number, submission):
+        retry_failed_deployment(upstream)
+        print(f"Issue #{number}: waiting for the live Pages receipt", flush=True)
+        return
+    close_published(number, job["body"])
+    finished = directory / f".finished-{uuid4()}"
+    pending.rename(finished)
+    rmtree(finished)
+
+
+def close_published(number, expected_body):
+    endpoint = f"repos/{REPO}/issues/{number}"
+    current = gh(endpoint)
+    if current["state"] == "closed":
+        return
+    if body_digest(current) != expected_body:
+        print(f"Issue #{number}: issue body changed after processing; leaving it open", flush=True)
+        return
+    result = gh("--method", "PATCH", endpoint, "-f", "state=closed", "-f", "state_reason=completed")
+    if result["state"] != "closed" or result["state_reason"] != "completed":
+        raise ValueError(f"GitHub did not confirm issue #{number} closed as completed")
+    print(f"Issue #{number}: confirmed live on Pages and closed as completed", flush=True)
+
+
+def stage_issue(directory, repo, upstream, issue, payload):
+    number, submission = issue["number"], payload["submission"]
+    with TemporaryDirectory(dir=directory) as temporary:
+        staged = Path(temporary) / "release"
+        staged.mkdir()
+        with (GENERATED / "review-import.lock").open("a") as lock:
+            flock(lock, LOCK_EX)
+            for name, path in FILES.items():
+                if path.exists():
+                    copyfile(path, staged / name)
+        before = {name: fingerprint(staged / name) for name in FILES}
+        issue_path = staged / "issue.json"
+        issue_path.write_bytes(json_bytes(dict(number=number, body=issue["body"],
+                                               author={"login": issue["user"]["login"]})))
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/apply_yomi_review_issue.py"), str(repo / "docs"), str(issue_path),
+             str(staged / "pages"), str(staged / "state.json"), "--lexicon", str(staged / "reviewed.json"),
+             "--boundary-joins", str(staged / "boundary-joins.json"),
+             "--dictionary-boundary-joins", str(staged / "dictionary-boundary-joins.json")],
+            capture_output=True, text=True, timeout=1800,
+        )
+        if result.returncode:
+            # Keep model responses and diagnostics out of the ordinary worker log.
+            write_private(directory / f"issue-{number}-error.log", result.stderr.encode())
+            if re.search(r"(?m)^(?:ValueError|KeyError|TypeError|IndexError):", result.stderr):
+                return "validation failed"
+            raise RuntimeError(f"Issue #{number} import failed; see issue-{number}-error.log")
+        index_path = staged / "pages/index.json"
+        if not index_path.exists() or not has_receipt(load(index_path), number, submission):
+            return "stale or already recorded without a new Pages bundle"
+        current = gh(f"repos/{REPO}/issues/{number}")
+        if current["state"] != "open" or body_digest(current) != body_digest(issue):
+            return "issue changed during import"
+        job = dict(number=number, submission=submission, body=body_digest(issue), base=upstream, before=before)
+        write_private(staged / "job.json", json_bytes(job))
+        staged.rename(directory / "pending")
+        print(f"Issue #{number}: staged import", flush=True)
+    return None
+
+
+def tick(directory, reviewers):
+    repo = initialize_checkout(directory)
+    git(repo, "fetch", "--quiet", "origin", "main")
+    upstream = git(repo, "rev-parse", "origin/main")
+    if (directory / "pending").is_dir():
+        publish_pending(directory, repo, upstream)
+        return
+    git(repo, "merge", "--ff-only", "--quiet", upstream)
+    if git(repo, "rev-parse", "HEAD") != upstream:
+        raise ValueError("The Pages checkout is ahead of GitHub without a pending release")
+    index = load(repo / "docs/index.json")
+    held_path = directory / "held.json"
+    held = load(held_path) if held_path.exists() else {}
+    for issue in open_issues():
+        if issue["user"]["login"] not in reviewers:
+            continue
+        number, digest = str(issue["number"]), body_digest(issue)
+        if held.get(number) == digest:
+            continue
+        try:
+            payload = parse_submission(issue)
+        except ValueError:
+            failure = "invalid issue payload"
+        else:
+            if payload is None:
+                continue
+            submission = payload["submission"]
+            if has_receipt(index, issue["number"], submission):
+                ledger = load(STATE).get("submissions", {}) if STATE.exists() else {}
+                if (ledger.get(submission, {}).get("digest") != sha256(json_bytes(payload)).hexdigest()):
+                    failure = "issue payload differs from the applied import"
+                else:
+                    if has_receipt(live_index(upstream), issue["number"], submission):
+                        close_published(issue["number"], digest)
+                    return
+            else:
+                failure = stage_issue(directory, repo, upstream, issue, payload)
+                if failure is None:
+                    publish_pending(directory, repo, upstream)
+                    return
+        held[number] = digest
+        write_private(held_path, json_bytes(held))
+        print(f"Issue #{number}: {failure}; left open for review", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="Private worker directory")
+    parser.add_argument("--reviewer", action="append", required=True, help="GitHub login approved for auto-import")
+    args = parser.parse_args()
+    os.umask(0o077)
+    directory = args.directory.resolve()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    GENERATED.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / "worker.lock").open("a") as lock:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            return
+        tick(directory, set(args.reviewer))
+
+
+if __name__ == "__main__":
+    main()

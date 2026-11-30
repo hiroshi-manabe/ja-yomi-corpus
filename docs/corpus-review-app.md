@@ -147,7 +147,15 @@ gh issue view ISSUE_NUMBER --repo hiroshi-manabe/ja-yomi-corpus-data --json body
 python scripts/apply_yomi_review_issue.py pages issue.json next-pages private-review-state.json
 ```
 
-Republish the resulting bundle after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Retryable errors can be resolved before importing again. Pages shows the last deployed state. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication. The pilot does not run an unattended issue worker.
+Republish manually staged bundles after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt during manual import. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication.
+
+### Mac issue worker
+
+The `com.ja-yomi-corpus.issue-worker` LaunchAgent runs at login and every two minutes while the Mac is awake. It runs one tick of `scripts/run_yomi_issue_worker.py` with a private work directory and one or more `--reviewer` GitHub logins. The Mac currently auto-imports review payloads from `hiroshi-manabe`. Review issues from other accounts remain available for manual import. The worker uses the Mac's GitHub CLI credentials and the regular annotation API credentials.
+
+The worker processes one issue at a time in its own Pages checkout. It saves the staged bundle and private state before publishing. Later ticks resume the pending release without re-running the importer. The worker retries a failed Pages deployment up to two times. It closes the issue as completed once the live Pages index shows an applied receipt for the exact submission. Stale or invalid issues stay open for manual review. Editing the issue body makes it eligible for another attempt. If Pages advances independently during an import, inspect the pending bundle before continuing.
+
+Local worker output is in `local-data/review-import/worker/worker.log` and `worker-error.log`. Import diagnostics are in `issue-N-error.log` in the same directory. Use `launchctl print gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to inspect the agent and `launchctl bootout gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to stop it. The main private review ledger and lexicon files stay in their existing locations.
 
 ## Review ranges and comments
 
@@ -161,4 +169,4 @@ The detailed range editor can join or split at every character boundary. It uses
 2. Generate a local bundle from the existing pilot and verify group ruby, document numbers, display controls, candidate order and bulk issue export.
 3. Run submission import and state updates on the Mac. Verify that preparing an issue, importing it and regenerating the reader preserves the expected revision, including when the same issue is replayed. Connect detailed editing and Japanese model notes to the same local store. Test that exclusion survives regeneration from the source.
 4. Add completed-document search, direct inline edits and revision history. Check exact source round-trips for literal spaces, slashes and width variants.
-5. Publish the approved bundle. Once the Mac pipeline works end to end, evaluate moving the unattended worker to Lightsail. Reuse the same importer and generator with a server-side project key, GitHub webhook and catch-up import. Move the private review state required by the worker at that point.
+5. Publish the approved bundle. The Mac worker imports new review issues and closes them after deployment. A future Lightsail deployment can reuse the worker after moving the private review state and configuring its credentials.
