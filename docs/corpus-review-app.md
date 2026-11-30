@@ -39,7 +39,7 @@ For joined kana forms such as `はいりません`, Sol checks whether a spellin
 
 An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
 
-Preparing an issue sends the whole active review session. In bulk and detailed review it includes approvals for untouched documents. A session on completed documents sends any corrections made in that session. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at those revisions while the draft is saved. The **提出済みにする** modal lets the reviewer confirm that GitHub accepted the issue, leave the draft saved for later, or retry with the same payload. A processing receipt clears the local submission lock. When the saved revisions are stale, the modal offers to keep the draft for reference.
+Preparing an issue sends the whole active review session. In bulk and detailed review it includes approvals for untouched documents. A session on completed documents sends any corrections made in that session. **イシュー準備済み** keeps the exact payload, submission ID and editor state while the issue is being filed. Choose **未提出** to return to the same review scope, edits and reading position. Use **イシューを準備** to try again. Choose **提出済み** after filing the GitHub issue.
 
 This state lives in the current browser. On browsers with Web Locks, one tab at a time can manage review sessions for this site. When an active or paused session encounters updated documents, the browser replays compatible edits against the new revisions and reports **文書が更新されています**. **適用失敗：N件** counts edits and drafts that failed validation. A new issue uses the updated revisions. An issue payload already prepared for GitHub stays bound to the revisions it was prepared against.
 
@@ -51,7 +51,7 @@ This state lives in the current browser. On browsers with Web Locks, one tab at 
 | Awaiting model review | A bulk submission cleared readings, or a detailed submission sent reviewer comments for another model pass. | The model returns per-span readings and Japanese notes. |
 | Detailed review | Model review has returned for at least one span. | Approve or edit the returned items. A reviewer comment sends its item back for another pass. The document becomes completed when its detailed items are resolved. |
 
-Returning from the GitHub issue tab opens a confirmation in the review app. The reviewer can keep the draft if the issue was not submitted. On confirmation, the browser locks the submitted document IDs until the Pages index supplies a receipt for that submission. A successful receipt clears the saved submission and exposes the current queue for those documents. A rejection removes the lock and leaves the reason and draft available for recovery. Keep candidate snapshots on completion so the same interactions remain available later.
+Returning from the GitHub issue tab opens the submission confirmation. Choosing **提出済み** locks the submitted document IDs until the Pages index supplies a receipt for that submission. A successful receipt clears the saved submission and exposes the current queue for those documents. A rejection removes the lock and leaves the reason and draft available for recovery. Keep candidate snapshots on completion so the same interactions remain available later.
 
 ### Bulk review
 
