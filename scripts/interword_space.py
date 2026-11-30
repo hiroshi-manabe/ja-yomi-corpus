@@ -1,10 +1,9 @@
 """Detect horizontal spaces that split an annotation unit inside Japanese prose."""
 import re
-from bisect import bisect_right
 
 from document_line_wrap import JAPANESE_MARKS, LEXICAL_POS
 from strict_selection import is_japanese_letter
-from yomi_segmentation import prepare_annotation, selection_sudachi_b
+from yomi_segmentation import annotation_crosses_boundary
 
 SPACES = re.compile(r"[ \t\u00a0\u202f\u3000]+")
 
@@ -48,9 +47,4 @@ def restores_word(text):
     if not gaps:
         return False
     chunks.append(text[preceding:])
-    prepared = prepare_annotation("".join(chunks), selection_sudachi_b)
-    for start, end, _ in prepared["units"]:
-        index = bisect_right(gaps, start)
-        if index < len(gaps) and gaps[index] < end:
-            return True
-    return False
+    return annotation_crosses_boundary("".join(chunks), gaps)

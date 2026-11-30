@@ -1,17 +1,16 @@
 """Find documents with evidence that physical line breaks cut Japanese prose."""
 
 import argparse
-from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
 from itertools import pairwise
 import json
 from pathlib import Path
 import re
-from threading import local
 import unicodedata
 
 from strict_selection import has_sentence_end, is_japanese_letter
+from yomi_segmentation import annotation_crosses_boundary
 
 
 NEWLINE = re.compile(r"\r\n|[\n\r]")
@@ -26,13 +25,6 @@ SUDACHI_INPUT_LIMIT = 49149
 LONG_DOCUMENT_CONTEXT = 256
 JAPANESE_MARKS = "ーｰ々〻ゝゞヽヾ"
 KATAKANA_MARKS = "ーｰヽヾ"
-_thread = local()
-
-
-def core_tokenize(text):
-    if not hasattr(_thread, "tokenize"):
-        _thread.tokenize = tokenizer()
-    return _thread.tokenize(text)
 
 
 def _katakana(char):
@@ -48,7 +40,7 @@ def _joinable(left, right):
 
 
 def has_joined_token(text):
-    """Check whether a Sudachi token spans a removable source newline."""
+    """Check whether an annotation unit spans a removable source newline."""
     pieces, boundaries = [], []
     start = deleted = 0
     for gap in NEWLINE.finditer(text):
@@ -69,15 +61,10 @@ def has_joined_token(text):
         for cut in boundaries:
             lo = max(0, cut - LONG_DOCUMENT_CONTEXT)
             hi = cut + LONG_DOCUMENT_CONTEXT
-            if any(token.begin() < cut - lo < token.end() for token in core_tokenize(joined[lo:hi])):
+            if annotation_crosses_boundary(joined[lo:hi], [cut - lo]):
                 return True
         return False
-
-    for token in core_tokenize(joined):
-        i = bisect_right(boundaries, token.begin())
-        if i < len(boundaries) and boundaries[i] < token.end():
-            return True
-    return False
+    return annotation_crosses_boundary(joined, boundaries)
 
 
 @dataclass(frozen=True)

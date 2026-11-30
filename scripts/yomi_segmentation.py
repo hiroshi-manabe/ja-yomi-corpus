@@ -1,5 +1,6 @@
 """Prepare Sudachi B units for reading annotation."""
 
+from bisect import bisect_right
 from functools import lru_cache
 from importlib.metadata import version
 from itertools import chain, pairwise
@@ -566,3 +567,13 @@ def prepare_annotation(text, tokenize):
     units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs), raw=tokens)
     return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
                 annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)
+
+
+def annotation_crosses_boundary(text, boundaries):
+    """Check sorted offsets where source whitespace was temporarily removed."""
+    units = prepare_annotation(text, selection_sudachi_b)["units"]
+    for start, end, _ in units:
+        index = bisect_right(boundaries, start)
+        if index < len(boundaries) and boundaries[index] < end:
+            return True
+    return False

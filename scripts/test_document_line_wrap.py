@@ -1,6 +1,7 @@
 import unittest
 
 from document_line_wrap import SUDACHI_INPUT_LIMIT, detect, has_joined_token, tokenizer
+from interword_space import restores_word
 
 
 class DocumentLineWrapTest(unittest.TestCase):
@@ -27,6 +28,16 @@ class DocumentLineWrapTest(unittest.TestCase):
         self.assertFalse(has_joined_token(body))
         self.assertTrue(has_joined_token(split + body))
         self.assertTrue(has_joined_token(body + split))
+
+    def test_newlines_and_spaces_share_annotation_postprocessing(self):
+        for left, right, expected in (
+            ("子どもを走ら", "せないようにした。", True),
+            ("子どもを食べさせ", "ました。", True),
+            ("子どもは", "走らせなかった。", False),
+        ):
+            with self.subTest(left=left, right=right):
+                self.assertEqual(has_joined_token(left + "\n" + right), expected)
+                self.assertEqual(restores_word(left + " " + right), expected)
 
     def test_blank_line_and_complete_sentences_are_barriers(self):
         text = "先生の説明を聞きながらずっと作業した。\n翌日は朝から作業した。\n\n資料を受け取った。"
