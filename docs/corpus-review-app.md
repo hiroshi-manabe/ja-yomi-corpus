@@ -157,6 +157,12 @@ The worker processes one issue at a time in its own Pages checkout. It saves the
 
 Local worker output is in `local-data/review-import/worker/worker.log` and `worker-error.log`. Import diagnostics are in `issue-N-error.log` in the same directory. Use `launchctl print gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to inspect the agent and `launchctl bootout gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to stop it. The main private review ledger and lexicon files stay in their existing locations.
 
+### Background annotation batches
+
+The `com.ja-yomi-corpus.batch-201-300` LaunchAgent advances the selected batch every two minutes while the Mac is awake. The batch directory under `local-data/diagnostics/reading-api-pilot/` holds the source selection, a detached pipeline worktree, the input hashes in `pipeline-pin.json`, API jobs and per-document receipts. The pipeline worktree supplies the fixed prompts and Sudachi lexicon. The worker reuses the project's API cache and submits each new wave as its inputs become ready.
+
+When all 100 documents are ready, the batch worker acquires the same publication lock as the issue worker. It fetches the latest Pages commit into its dedicated checkout, appends the new documents and preserves the existing reviews, receipts and site assets. It writes `published.json` after it verifies the documents on the live site. The worker exits without further API calls once that receipt exists.
+
 ## Review ranges and comments
 
 Adjacent cleared readings are reviewed together. A reviewer can include neighboring kana using the range controls in bulk review. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
