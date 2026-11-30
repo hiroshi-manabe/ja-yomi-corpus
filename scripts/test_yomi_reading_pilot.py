@@ -247,6 +247,26 @@ class ReadingPilotTest(unittest.TestCase):
         attach_reading(unit, "メートル")
         self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
 
+    def test_split_day_in_numeric_range_uses_the_regular_reading(self):
+        text = "2～5日間、4〜14日間、５、６日、14日間。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        self.assertEqual("".join(unit["surface"] for unit in units), text)
+        days = [unit for unit in units if unit["surface"] == "日"]
+        self.assertEqual([text[unit["span"][0] - 1] for unit in days], ["5", "4", "６"])
+        baseline = prepared_readings(prepared)
+        for unit, reply in zip(days, ("カ", "カ?", None), strict=True):
+            attach_reading(unit, reply)
+            self.assertEqual((unit["reading"], unit["api_reading"], unit["review"]), ("ニチ", reply, []))
+            self.assertEqual(baseline[unit["span"]], "ニチ")
+        single = next(unit for unit in units if unit["surface"] == "14日")
+        attach_reading(single, "ジュウヨッカ")
+        self.assertNotIn("fixed_reading", single)
+        self.assertEqual(single["reading"], "ジュウヨッカ")
+        projectable = dict(status="draft", units=[*days, single])
+        project_drafts([projectable])
+        self.assertEqual([item["reading"] for item in projectable["ruby"]], ["ニチ"] * 3 + ["ジュウヨッカ"])
+
     def test_repeated_stretch_normalizes_api_reading_and_preserves_ruby_offsets(self):
         for surface in ("抜けたーーーーー", "抜けた〜〜〜", "抜けたｰ～ー"):
             with self.subTest(surface=surface):

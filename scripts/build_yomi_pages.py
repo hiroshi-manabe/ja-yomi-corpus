@@ -10,7 +10,7 @@ from shutil import copyfile
 
 from sudachipy import SplitMode
 
-from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
+from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project, width_key
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
@@ -21,7 +21,7 @@ from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
-                               has_english_ordinal_suffix, weekend_day_parts, weekend_day_readings)
+                               has_english_ordinal_suffix, range_day_readings, weekend_day_parts, weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -90,8 +90,9 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     text = "".join(surface for _, _, surface in units)
     prepared_defaults = prepared_alphabet_readings(text)
     prepared_defaults.update(weekend_day_readings(text))
+    prepared_defaults.update(range_day_readings(text, units))
     result = {}
-    for i, (start, end, surface) in enumerate(units):
+    for start, end, surface in units:
         span = start, end
         if reading := FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span)):
             result[span] = reading
@@ -123,13 +124,6 @@ def prepared_readings(source_row, lookup=lambda _: ()):
                 result[span] = compatible[0]
             elif len(candidates) == 1:
                 result[span] = candidates[0]
-        if surface == "日" and i:
-            before, _, numeral = units[i - 1]
-            if (ARABIC_NUMERAL.fullmatch(numeral)
-                    and (numeric_form_key(numeral + "日") in EXCEPTIONS
-                         or span in numeric_suffixes)
-                    and NUMBER_LIST_OR_RANGE.search(text, 0, before)):
-                result[span] = "ニチ"
     return result
 
 

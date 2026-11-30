@@ -73,7 +73,8 @@ def candidate_pairs(rows, lookup, *, tokenize=None):
             surface = unit["surface"]
             if surface.isspace():
                 continue
-            if previous is not None and "number" in unit and "visible_kana_mismatch" not in unit.get("review", ()):
+            if (previous is not None and "number" in unit and not unit.get("fixed_reading")
+                    and "visible_kana_mismatch" not in unit.get("review", ())):
                 start, middle = previous["span"][0], unit["span"][0]
                 end = unit["span"][1]
                 text = row["text"]

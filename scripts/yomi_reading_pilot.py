@@ -21,7 +21,7 @@ from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, hyphenated_designations,
-                               prepare_annotation, weekend_day_readings)
+                               prepare_annotation, range_day_readings, weekend_day_readings)
 
 
 MODEL = "gpt-6.2-sol"
@@ -104,6 +104,7 @@ def reading_view(prepared, units, *, target_spans=None):
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
     defaults = prepared_alphabet_readings(prepared["text"])
     weekday_readings = weekend_day_readings(prepared["text"])
+    range_readings = range_day_readings(prepared["text"], units)
     numbered, view, records = 0, [], []
     for start, end, surface in units:
         span = (start, end)
@@ -120,6 +121,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(reading=weekday_readings[span], method="weekday_list")
         elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
             record["method"] = "api"
+            if span in range_readings:
+                record["fixed_reading"] = range_readings[span]
             if reading := FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):
                 record["prepared_reading"] = reading
             if target_spans is None or span in target_spans:
@@ -279,6 +282,9 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
 
 def attach_reading(unit, raw):
     unit["api_reading"] = raw
+    if fixed := unit.get("fixed_reading"):
+        unit.update(reading=fixed, review=[])
+        return
     if raw is None:
         if "prepared_reading" in unit:
             unit["reading"] = unit["prepared_reading"]

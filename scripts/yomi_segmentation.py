@@ -259,6 +259,13 @@ def has_english_ordinal_suffix(text, start, end):
     return unicodedata.normalize("NFKC", text[end:end + 2]).lower() == suffix
 
 
+def range_day_readings(text, units):
+    return {(start, end): "ニチ"
+            for (before, numeral_end, numeral), (start, end, surface) in pairwise(units)
+            if surface == "日" and numeral_end == start and ARABIC_NUMERAL.fullmatch(numeral)
+            and NUMBER_LIST_OR_RANGE.search(text, 0, before)}
+
+
 def is_formula_one(text, start, end):
     if unicodedata.normalize("NFKC", text[start:end]) != "F1":
         return False
