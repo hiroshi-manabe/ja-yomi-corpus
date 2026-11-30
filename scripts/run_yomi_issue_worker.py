@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from uuid import UUID, uuid4
 
 from apply_yomi_review_issue import GENERATED, HISTORY_ISSUE, REVIEWED, load
-from run_yomi_batch import LIVE, git
+from run_yomi_batch import LIVE, PAGES_LOCK, git
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
 
@@ -269,7 +269,10 @@ def main():
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
             return
-        tick(directory, set(args.reviewer))
+        PAGES_LOCK.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with PAGES_LOCK.open("a") as publication:
+            flock(publication, LOCK_EX)
+            tick(directory, set(args.reviewer))
 
 
 if __name__ == "__main__":
