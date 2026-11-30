@@ -101,7 +101,7 @@ def git(repo, *args):
     return subprocess.check_output(["/usr/bin/git", "-C", str(repo), *args], text=True).strip()
 
 
-def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False):
+def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None):
     attempted = root / "publish-commit.txt"
     previous_release = False
     if sync_pages:
@@ -119,6 +119,18 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
     index = load(current / "index.json")
     new_index = load(additions / "index.json")
     new_documents = {item["number"]: item for item in new_index["documents"]}
+    if generation is not None:
+        active_generation = index.get("annotation_queue")
+        if active_generation is None:
+            if any(entry["number"] in new_documents for entry in index["documents"]):
+                raise ValueError("Replacement queue must use fresh internal document IDs")
+            ledger = REVIEW_IMPORT / "state.json"
+            if ledger.exists() and load(ledger).get("exclusions"):
+                raise ValueError("Map previous review exclusions before switching the queue")
+            index.update(documents=[], annotation_queue=generation)
+            index.pop("dictionary_proposals", None)
+        elif active_generation != generation:
+            raise ValueError("Pages contains a different annotation queue")
     expected = {item["number"]: item["display_number"] for item in numbering}
     if new_documents.keys() != expected.keys():
         raise ValueError("The generated bundle does not cover the selected document numbers")
@@ -135,6 +147,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             raise ValueError("The Pages checkout has pending changes")
         docs = {number: load(additions / "documents" / f"{number}.json") for number in new_documents}
         index["documents"].extend({**new_documents[n], "display_number": display} for n, display in expected.items())
+        index["documents"].sort(key=lambda entry: entry["display_number"])
         if catalog := new_index.get("dictionary_proposals"):
             existing_proposals = index.setdefault("dictionary_proposals", {})
             for key, pos in catalog.items():
@@ -150,8 +163,10 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         save(attempted, git(repo, "rev-parse", "HEAD").encode())
     git(repo, "push")
     with urlopen(LIVE + "index.json?rev=" + git(repo, "rev-parse", "HEAD"), timeout=30) as response:
-        live = {entry["number"]: entry for entry in json.load(response)["documents"]}
-    if not all(n in live and live[n]["display_number"] == expected[n] and
+        published = json.load(response)
+    live = {entry["number"]: entry for entry in published["documents"]}
+    if (generation is not None and published.get("annotation_queue") != generation) or not all(
+               n in live and live[n]["display_number"] == expected[n] and
                live[n]["revision"] in {new_documents[n]["revision"], existing.get(n, {}).get("revision")}
                for n in expected):
         print("Waiting for GitHub Pages deployment", flush=True)
@@ -160,7 +175,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
     print("Verified the new document revisions on GitHub Pages", flush=True)
 
 
-def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False):
+def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None):
     if (root / "published.json").exists():
         return
     numbering = load(root / "numbering.json")
@@ -183,7 +198,8 @@ def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False)
             if (REVIEW_IMPORT / "worker/pending").is_dir():
                 print("Waiting for pending review issue publication", flush=True)
                 return
-            publish(root, repo, numbering, additions, publication_lexicon=publication_lexicon, sync_pages=sync_pages)
+            publish(root, repo, numbering, additions, publication_lexicon=publication_lexicon, sync_pages=sync_pages,
+                    generation=generation)
     elif transport.pending:
         transport.submit_pending()
     else:

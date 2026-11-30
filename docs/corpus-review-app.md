@@ -165,6 +165,10 @@ The `com.ja-yomi-corpus.batch-201-300` LaunchAgent advances the selected batch e
 
 When all 100 documents are ready, the batch worker acquires the same publication lock as the issue worker. It fetches the latest Pages commit into its dedicated checkout, appends the new documents and preserves the existing reviews, receipts and site assets. It writes `published.json` after it verifies the documents on the live site. The worker exits without further API calls once that receipt exists.
 
+The `com.ja-yomi-corpus.rolling-annotation-queue` LaunchAgent runs every two minutes. It advances up to three 10-document groups through the Batch API and replenishes the queue when fewer than 200 documents are available for bulk review on Pages. It counts a group as ready once all its documents are processed and published. Documents that screening excludes do not count toward the target. Later groups can publish first, with their selected display numbers intact.
+
+The worker reads a local queue manifest, a dedicated Pages checkout and one input directory per group. The first group of the reselected corpus opens a new queue on Pages with fresh internal IDs. Old issue receipts and Git history remain available. Later groups append only to that queue under the shared publication lock. The selected source pool is finite, so the worker logs when it runs out of groups.
+
 ## Review ranges and comments
 
 Adjacent cleared readings are reviewed together. A reviewer can include neighboring kana using the range controls in bulk review. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
