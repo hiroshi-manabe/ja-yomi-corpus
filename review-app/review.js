@@ -560,7 +560,9 @@ function bindRuby(node, control) {
 }
 
 function alwaysHighlightReading(unit) {
-  return unit.surface === "行って" || (unit.surface === "方" && unit.context_reading !== unit.reading);
+  // Flag a joined kana form for review even when Sudachi and the API agree on its boundary.
+  return unit.surface === "行って" || /^はい(?:[らりるれろ]|っ[たて])/.test(unit.surface) ||
+    (unit.surface === "方" && unit.context_reading !== unit.reading);
 }
 
 function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
