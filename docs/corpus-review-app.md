@@ -95,9 +95,9 @@ Normalize received readings to katakana. The ordinary validator checks that visi
 
 Use the same literal-space and slash escapes for tokenized queries. Search readings in hiragana or katakana against normalized katakana. Index the latest confirmed annotation when a direct edit is applied. Surface searches preserve the original spelling. An excluded occurrence contributes no searchable text.
 
-Search shows only matching sentences by default. The control beside each document number switches that document between **全文** and **検索結果のみ**. Matches remain highlighted in both views. Search takes precedence over the three sentence visibility filters, whose controls are dimmed during search. Clearing the search restores the saved filters. Typography and other display preferences still apply.
+Search automatically previews the matching sentences on the current results page. Clicking a document number jumps to its result. The control beside each document number switches that document between **全文** and **検索結果のみ**. Matches remain highlighted in both views. Search takes precedence over the three sentence visibility filters, whose controls are dimmed during search. Typography and other display preferences still apply.
 
-Results update after a 200 ms typing pause and after Japanese IME composition finishes. A new query keeps selected documents that still match. Emptying the field immediately clears the search. The search controls are disabled during an active review session.
+Results update after a 200 ms typing pause and after Japanese IME composition finishes. A search preview leaves the review selection intact and has its own pagination. Emptying the field immediately returns to the prior selection, page and visibility filters. The search controls are disabled during an active review session.
 
 ## Submissions and hosting
 
