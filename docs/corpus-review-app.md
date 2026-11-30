@@ -167,7 +167,7 @@ When all 100 documents are ready, the batch worker acquires the same publication
 
 The `com.ja-yomi-corpus.rolling-annotation-queue` LaunchAgent runs every two minutes. It advances up to three 10-document groups through the Batch API and replenishes the queue when fewer than 200 documents are available for bulk review on Pages. It counts a group as ready once all its documents are processed and published. Documents that screening excludes do not count toward the target. Later groups can publish first, with their selected display numbers intact.
 
-The worker reads a local queue manifest, a dedicated Pages checkout and one input directory per group. The first group of the reselected corpus opens a new queue on Pages with fresh internal IDs. Old issue receipts and Git history remain available. Later groups append only to that queue under the shared publication lock. The selected source pool is finite, so the worker logs when it runs out of groups.
+The worker reads a local queue manifest, a dedicated Pages checkout and one input directory per group. The reselected corpus has fresh internal IDs and starts with an empty Pages index. Old issue receipts and Git history remain available. Each finished group appends to the new queue under the shared publication lock. The selected source pool is finite, so the worker logs when it runs out of groups.
 
 ## Review ranges and comments
 
