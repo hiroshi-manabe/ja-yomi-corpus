@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {editReplayBase, replaySession} from "../review-app/review-sessions.js";
+
+function unit(surface, reading, alternate, start = 0) {
+  return {start, end: start + [...surface].length, surface, reading, target: true,
+    choices: [reading, alternate].filter(Boolean).map(reading => ({reading}))};
+}
+
+function sentence(number, ...units) {
+  return {number, text: units.map(unit => unit.surface).join(""), status: "draft", units};
+}
+
+function doc(revision, ...sentences) {
+  return {number: 1, revision, state: "completed", sentences};
+}
+
+function session(old, edits, editors = []) {
+  return {docs: [{number: old.number, revision: old.revision}], mode: "completed",
+    edits: edits.map(([key, edit]) => [key, {...edit, replayBase: editReplayBase(old, edit)}]), editors};
+}
+
+test("a valid sibling survives while a changed reading and changed full line fail", () => {
+  const old = doc("old", sentence(10, unit("甲", "コウ", "キノエ")), sentence(20, unit("乙", "オツ", "キノト")));
+  const current = doc("new", old.sentences[0], sentence(20, unit("乙", "キノト", "オツ")));
+  const saved = session(old, [
+    ["1:10:0", {op: "reading", doc: 1, sentence: 10, span: [0, 1], prior: "コウ", reading: "キノエ"}],
+    ["1:20:0", {op: "reading", doc: 1, sentence: 20, span: [0, 1], prior: "オツ", reading: "キノト"}],
+    ["1:20:line", {op: "replace_units", doc: 1, sentence: 20, units: [{surface: "乙", reading: "オト"}]}],
+  ]);
+  const replayed = replaySession(saved, {documents: [current]}, [current]);
+  assert.deepEqual(replayed.docs, [{number: 1, revision: "new"}]);
+  assert.deepEqual(replayed.edits.map(([id]) => id), ["1:10:0"]);
+  assert.deepEqual(replayed.replayWarning, {documents: [1], failed: 2});
+});
+
+test("legacy full-line drafts require their old annotation in the browser cache", () => {
+  const old = doc("old", sentence(10, unit("甲", "コウ", "キノエ")));
+  const current = {...old, revision: "new"};
+  const saved = {docs: [{number: 1, revision: "old"}], mode: "completed", edits: [
+    ["1:10:line", {op: "replace_units", doc: 1, sentence: 10, units: [{surface: "甲", reading: "キノエ"}]}],
+  ]};
+  assert.equal(replaySession(saved, {documents: [current]}, [current]).replayWarning.failed, 1);
+  assert.equal(replaySession(saved, {documents: [current]}, [current], new Map([[1, old]])).edits.length, 1);
+});
+
+test("an exclusion only carries forward for the same source", () => {
+  const old = doc("old", sentence(10, unit("甲", "コウ")));
+  const sameSource = doc("new", sentence(10, unit("甲", "キノエ")));
+  const changedSource = doc("new", sentence(10, unit("乙", "オツ")));
+  const saved = session(old, [["1:0:scope", {op: "exclude", doc: 1}]]);
+  assert.equal(replaySession(saved, {documents: [sameSource]}, [sameSource]).edits.length, 1);
+  assert.equal(replaySession(saved, {documents: [changedSource]}, [changedSource]).replayWarning.failed, 1);
+});
+
+test("a selected boundary and its dependent reading fail as a group", () => {
+  const option = {units: [{surface: "年", reading: "ネン"}, {surface: "生", reading: "ウマレ"}]};
+  const joined = {...unit("年生", "ネンウマレ"), split_suggestions: [option]};
+  const old = doc("old", sentence(10, joined, unit("早", "ハヤ", undefined, 2)));
+  const siblingChanged = doc("new", sentence(10, joined, unit("早", "ソウ", undefined, 2)));
+  const current = doc("new", sentence(10, {...joined, choices: [{reading: "ネンウマレ"}, {reading: "ネンセイ"}]}));
+  const saved = session(old, [
+    ["1:10:0:split", {op: "split_reading", doc: 1, sentence: 10, span: [0, 2], choice: 0}],
+    ["1:10:1:saved-layout", {op: "reading", doc: 1, sentence: 10, span: [1, 2], prior: "ウマレ",
+                             reading: "セイ", layout: {split: 0, choice: 0}}],
+  ]);
+  assert.equal(replaySession(saved, {documents: [siblingChanged]}, [siblingChanged]).edits.length, 2);
+  const replayed = replaySession(saved, {documents: [current]}, [current]);
+  assert.deepEqual(replayed.edits, []);
+  assert.equal(replayed.replayWarning.failed, 2);
+});

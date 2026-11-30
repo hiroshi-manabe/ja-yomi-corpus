@@ -1,5 +1,7 @@
 import {allocateRangeReadings, hiragana, katakana, parseUnits, printUnits, searchMatcher, surfaceText, validReading} from "./syntax.js?v=live-search";
-import {candidateKey, dictionaryVotes, freezeDictionaryVotes, isAnnotationEdit, openSessionStore, prepareSubmission, reconcileSubmissions, staleDocuments, submissionReservation} from "./review-sessions.js?v=dictionary-boundary-review";
+import {candidateKey, dictionaryVotes, editReplayBase, editorReplayEdit, freezeDictionaryVotes, isAnnotationEdit,
+  openSessionStore, prepareSubmission, reconcileSubmissions, replaySession, staleDocuments,
+  submissionReservation} from "./review-sessions.js?v=stale-edit-replay";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -18,6 +20,7 @@ let mode = "in-progress", queue = "bulk", page = 0, renderVersion = 0;
 let showSearch = null, searchQuery = "", preferences = {}, index, notesURL;
 let searchPage = 0, searchVersion = 0, searchTimer, composingQuery = false;
 const selected = new Set(), documents = new Map(), edits = new Map(), editors = new Map();
+let renderedDocuments = new Map();
 const showAllDocuments = new Set();
 const showFullSearchDocuments = new Set();
 let sessionStore, sessions = [], activeSession, preparedId, pendingNavigation, positionTimer, reviewLoaded = false;
@@ -133,6 +136,12 @@ function readingPosition() {
 }
 
 function rememberWork(position = activeSession?.position) {
+  for (const [key, draft] of editors) {
+    if (draft.replayBase !== undefined) continue;
+    const doc = renderedDocuments.get(Number(key.split(":")[0]));
+    const edit = editorReplayEdit(key, doc);
+    if (edit) draft.replayBase = editReplayBase(doc, edit);
+  }
   return activeSession && replaceSession({...activeSession, position, edits: [...edits], editors: [...editors]});
 }
 
@@ -183,8 +192,13 @@ function renderWorkControls() {
   startSearch.title = searchBlocked ? "このページに別の作業で確保中の文書があります。" : "このページの文書で作業開始";
   $("pause-work").hidden = $("discard-work").hidden = $("submit").hidden = !activeSession;
   for (const id of ["query", "submit-search", "reset-search"]) $(id).disabled = Boolean(activeSession);
-  $("submit").disabled = issuePreparing || !reviewLoaded || !canEdit() || (mode === "completed" && !edits.size);
-  if (stale.length) notice("文書 " + stale.map(displayNumber).join("、") + " が更新されました。この作業の編集と提出は停止しています。");
+  $("submit").disabled = issuePreparing || !reviewLoaded || !canEdit() || !activeSession.docs.length ||
+    (mode === "completed" && !edits.size);
+  const warning = (activeSession ?? currentPreparedIssue())?.replayWarning;
+  $("replay-notice").hidden = !warning;
+  $("replay-notice").textContent = warning ? "文書が更新されています。" +
+    (warning.failed ? " 適用失敗：" + warning.failed + "件" : "") : "";
+  if (stale.length && !busy) notice("文書が更新されています。再読み込みして作業を引き継いでください。");
   else if (!sessionStore?.writable) notice("このタブはプレビュー専用です。作業は先に開いたタブで続けてください。");
   else if (overlap) notice("別の作業で確保中か、イシューの取り込み待ちの文書を選択から外してください。");
 }
@@ -463,10 +477,14 @@ function renderIndex() {
   return visible;
 }
 
+function storeEdit(key, change) {
+  if (change) edits.set(key, {...change, replayBase: editReplayBase(renderedDocuments.get(change.doc), change)});
+  else edits.delete(key);
+}
+
 function record(key, change) {
   if (!canEdit()) return;
-  if (change) edits.set(key, change);
-  else edits.delete(key);
+  storeEdit(key, change);
   rememberWork();
   renderWorkControls();
 }
@@ -551,7 +569,7 @@ function readingChoice(doc, sentence, unit, indexAt) {
         if (op.doc !== doc.number || op.sentence !== sentence.number || op.op !== "clear" || !op.include ||
             unit.start >= op.include[1] || unit.end <= op.include[0]) continue;
         const {include, ...clear} = op;
-        edits.set(affected, clear);
+        storeEdit(affected, clear);
       }
     }
     if (reading !== null && reading === unit.reading) record(key, null);
@@ -974,7 +992,7 @@ function bulkClearedRanges(doc, sentence, units) {
     const kana = unit => unit && !unit.target && unit.reading && /^[\p{Script=Hiragana}\p{Script=Katakana}ーｰ〜～・･]+$/u.test(unit.surface);
     const setBounds = (left, right) => {
       for (const {editKey, op} of members) {
-        edits.set(editKey, {...op, include: [units[left].start, units[right].end]});
+        storeEdit(editKey, {...op, include: [units[left].start, units[right].end]});
       }
       rememberWork();
       draw();
@@ -985,7 +1003,7 @@ function bulkClearedRanges(doc, sentence, units) {
       line.append(button("追加を取り消す", () => {
         for (const {editKey, op} of members) {
           const {include, ...clear} = op;
-          edits.set(editKey, clear);
+          storeEdit(editKey, clear);
         }
         rememberWork();
         draw();
@@ -1398,6 +1416,24 @@ async function draw(focus) {
     const chosen = searching && !activeSession ? visible : entries.filter(entry => selected.has(entry.number));
     const loaded = await Promise.all(chosen.map(entry => loadDoc(entry.number)));
     if (current !== renderVersion) return;
+    const session = activeSession;
+    const stale = session ? staleDocuments(session, index) : [];
+    if (stale.length) {
+      const previous = new Map();
+      await Promise.all(session.docs.filter(doc => stale.includes(doc.number)).map(async doc => {
+        const cached = documents.get(doc.number + ":" + doc.revision);
+        if (cached) previous.set(doc.number, await cached.catch(() => undefined));
+      }));
+      if (current !== renderVersion || activeSession?.id !== session.id) return;
+      const kept = replaySession(activeSession, index, loaded, previous);
+      if (!replaceSession(kept)) return;
+      notice();
+      storedEdits(kept);
+      selected.clear();
+      for (const {number} of kept.docs) selected.add(number);
+      return await draw(focus);
+    }
+    renderedDocuments = new Map(loaded.map(doc => [doc.number, doc]));
     selectedDictionaryVotes = dictionaryVotes(loaded);
     if (activeSession && mode === "in-progress" && !activeSession.dictionaryDecisions && canEdit()) {
       replaceSession({...activeSession, dictionaryDecisions: freezeDictionaryVotes(selectedDictionaryVotes, activeSession.docs)});
@@ -1636,15 +1672,20 @@ async function reopenPreparedIssue(id, {retry = false} = {}) {
 
 async function prepareIssue() {
   if (issuePreparing || !reviewLoaded || !canEdit()) return;
-  const session = activeSession;
-  const chosen = new Set(session.docs.map(doc => doc.number));
+  let session = activeSession;
   issuePreparing = true;
   notice();
   renderWorkControls();
   try {
     index = await fetchIndex();
     if (activeSession?.id !== session.id) return;
-    if (!canEdit()) { await draw(); return; }
+    if (!canEdit()) {
+      await draw();
+      if (!canEdit() || activeSession?.id !== session.id || !activeSession.docs.length ||
+          (mode === "completed" && !edits.size)) return;
+      session = activeSession;
+    }
+    const chosen = new Set(session.docs.map(doc => doc.number));
     const submitted = session.mode === "in-progress" ? await Promise.all([...chosen].map(loadDoc)) : [];
     if (!canEdit() || activeSession?.id !== session.id) return;
     for (const doc of submitted) {
@@ -1673,7 +1714,7 @@ async function prepareIssue() {
     const candidateKeys = new Set(submitted.flatMap(doc => doc.sentences.flatMap(row =>
       (row.dictionary ?? []).filter(entry => entry.kind === "proposed").map(dictionaryKey))));
     const operations = [], layoutReadings = [], dictionaryJoins = new Map();
-    for (const {layout, ...op} of edits.values()) {
+    for (const {layout, replayBase, ...op} of edits.values()) {
       const scope = op.doc + ":" + op.sentence;
       if ((layout || ["split_reading", "keep_kana_boundary", "join_dictionary_boundaries"].includes(op.op)) &&
           (edits.get(op.doc + ":0:scope")?.op === "skip" || edits.get(scope + ":scope")?.op === "skip")) continue;
@@ -1742,6 +1783,7 @@ async function copyIssueText() {
 
 function showPreparedIssue(session, open = false) {
   preparedId = session.id;
+  renderWorkControls();
   const {payload, privateNotes} = session;
   if (notesURL) URL.revokeObjectURL(notesURL);
   $("private-notes").hidden = !Object.keys(privateNotes).length;

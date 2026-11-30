@@ -41,7 +41,7 @@ An active session survives a reload. Pausing saves the scope, changes, inline dr
 
 Preparing an issue sends the whole active review session. In bulk and detailed review it includes approvals for untouched documents. A session on completed documents sends any corrections made in that session. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at those revisions while the draft is saved. The **提出済みにする** modal lets the reviewer confirm that GitHub accepted the issue, leave the draft saved for later, or retry with the same payload. A processing receipt clears the local submission lock. When the saved revisions are stale, the modal offers to keep the draft for reference.
 
-This state lives in the current browser. On browsers with Web Locks, one tab at a time can manage review sessions for this site. The app checks for updated document revisions when resuming and preparing an issue, and blocks edits and submissions from an active session with stale revisions.
+This state lives in the current browser. On browsers with Web Locks, one tab at a time can manage review sessions for this site. When an active or paused session encounters updated documents, the browser replays compatible edits against the new revisions and reports **文書が更新されています**. **適用失敗：N件** counts edits and drafts that failed validation. A new issue uses the updated revisions. An issue payload already prepared for GitHub stays bound to the revisions it was prepared against.
 
 ## In progress
 
