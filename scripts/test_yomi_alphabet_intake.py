@@ -1,10 +1,11 @@
 from contextlib import closing
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_alphabet_intake import alphabet_targets, open_decisions, screen
+from yomi_alphabet_intake import alphabet_targets, expression_key, open_decisions, screen
 
 
 class AlphabetIntakeTest(unittest.TestCase):
@@ -80,12 +81,47 @@ class AlphabetIntakeTest(unittest.TestCase):
             self.assertTrue(result["rows"][0]["skip"])
             self.assertEqual(result["rows"][0]["targets"], ["To Be or Not to Be"])
 
+    def test_reading_cues_get_context_keys(self):
+        for text in (
+            "Helios（ヘリオス）です。", "「Helios」（ヘリオス）です。", "ヘリオス(Helios)です。",
+            "Helios ヘリオスを掲載した。", "Heliosは「へりおす」と読みます。",
+            "「Helios」という名前は「日（ひ）」に由来。", "Heliosとはヘリオスの名前だそうです。",
+            "Heliosの読みはヘリオスです。", "Helios（読み：ヘリオス）です。",
+        ):
+            with self.subTest(text=text):
+                self.assertNotEqual(expression_key("Helios", text), "Helios")
+        self.assertEqual(expression_key("Ｈｅｌｉｏｓ", "Ｈｅｌｉｏｓ です。"), "Helios")
+        self.assertNotEqual(expression_key("Helios", "Helios（ヘリオス）です。"),
+                            expression_key("Helios", "Helios（ヒーリオス）です。"))
+
+    @patch("yomi_alphabet_intake.request_judgments")
+    def test_contextual_and_plain_verdicts_do_not_share_legacy_cache(self, request_judgments):
+        plain = "店名はExtraNameです。"
+        glossed = "店名はExtraName（エクストラネーム）です。"
+        request_judgments.return_value = [
+            ("INTEGRATED", "The sentence supplies the reading."),
+            ("REVIEW", "The bare label is unclear."),
+        ], {}
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "intake.sqlite3"
+            with closing(sqlite3.connect(path)) as db, db:
+                db.execute("CREATE TABLE expressions (expression TEXT PRIMARY KEY, label TEXT, reason TEXT)")
+                db.execute("INSERT INTO expressions VALUES ('ExtraName', 'NOT_INTEGRATED', 'Old verdict')")
+            first = screen([glossed, plain], cache_path=path, query_cache=object())
+            self.assertEqual([row["label"] for row in first["rows"]], ["INTEGRATED", "REVIEW"])
+            self.assertEqual([row["judgments"][0]["contextual_cache"] for row in first["rows"]], [True, False])
+            self.assertEqual(first["cache_hits"], 0)
+            second = screen([plain, glossed], cache_path=path)
+            self.assertEqual([row["label"] for row in second["rows"]], ["REVIEW", "INTEGRATED"])
+            self.assertEqual(second["cache_hits"], 2)
+            request_judgments.assert_called_once()
+
     @patch("yomi_alphabet_intake.request_judgments")
     def test_short_runs_bypass_an_existing_negative_cache_entry(self, request_judgments):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "intake.sqlite3"
             with closing(open_decisions(path)) as db, db:
-                db.execute("INSERT INTO expressions VALUES (?, ?, ?)",
+                db.execute("INSERT INTO readability_expressions VALUES (?, ?, ?)",
                            ("No.145N", "NOT_INTEGRATED", "A product identifier."))
             result = screen(["Ｎo.145Nのテープです。"], cache_path=path)
         self.assertFalse(result["rows"][0]["skip"])

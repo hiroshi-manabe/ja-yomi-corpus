@@ -40,7 +40,7 @@ The check excludes a document for clear sexual depictions involving minors or ac
 
 Assess whether a sentence is suitable for reading annotation separately from its segmentation. An annotation skip keeps the original sentence and a reason. The first candidates for automatic skips are:
 
-- **Foreign text embedded in Japanese.** Skip a sentence containing a Latin-script sequence that lacks an established Japanese reading in context, such as the foreign name in `JST 1のSt’Peterです。`. Established uses such as `それはOKです` and `B to B` remain eligible.
+- **Foreign text embedded in Japanese.** Skip a sentence containing a flagged Latin-script sequence when a typical Japanese speaker cannot confidently give it a natural reading in context. Familiar words used in Japanese and explicit kana glosses can qualify. Everyday expressions such as `それはOKです` and `B to B` remain eligible.
 - **A clear defect in the source text.** Skip a confirmed grammar error when it prevents reliable segmentation or reading. Also skip an obvious same-reading kanji conversion error when the written word denotes an unrelated action, entity, or concept and the intended replacement is clear, such as `吸われました → 座れました` in a restaurant review. Allow closely related kanji choices even when another spelling is more conventional or precise. Allow dialect, conversational omission, and grammatical errors that leave the boundaries and readings clear.
 
 For a pilot, test local evidence for foreign spans and use sentence context for ambiguous script use and grammar. Validate each reason against examples that should remain eligible before letting it trigger an automatic skip.
@@ -60,7 +60,7 @@ python scripts/yomi_alphabet_intake.py sentences.txt local-alphabet-intake.json
 
 Replaying the first 100 sentences sent seven of the nine originally screened sentences to the API. The two sentences containing only `ｍ` or `km` passed the local check. In the focused request, `Update` moved from `NOT_INTEGRATED` to `REVIEW`.
 
-Both `NOT_INTEGRATED` and `REVIEW` set the alphabet intake receipt's `skip` field to true. `INTEGRATED` and local exemptions clear this check. Alphabet intake stores each expression's first validated label and reason in `local-data/cache/alphabet-decisions.sqlite3` and reuses them across sentences and prompt revisions. Keys fold width and repeated whitespace and preserve letter case. A phrase that meets the threshold, such as `You Are So Beautiful`, gets one expression key. `Lobi` is seeded as `INTEGRATED`. The receipt shows the individual judgments for mixed sentences. `--cache` selects a separate expression database.
+Both `NOT_INTEGRATED` and `REVIEW` set the alphabet intake receipt's `skip` field to true. `INTEGRATED` and local exemptions clear this check. The readability prompt uses a fresh verdict store at `local-data/cache/alphabet-readability-decisions.sqlite3`. Ordinary keys fold width and repeated whitespace and preserve letter case. When the sentence contains a reading cue such as a kana gloss or a naming explanation, the key uses a digest of the expression and sentence so the contextual verdict stays independent of the bare spelling. `Lobi` retains its curated `INTEGRATED` entry. The receipt identifies contextual cache judgments, and `--cache` selects a separate expression database.
 
 ### Shared API query cache
 
