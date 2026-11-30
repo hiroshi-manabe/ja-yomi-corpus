@@ -13,7 +13,7 @@ from bccwj_ruby import width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 19
+ANNOTATION_POSTPROCESS_VERSION = 20
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -225,21 +225,26 @@ def clothing_stem(tags):
 
 
 def tsu_counter_spans(text, morphemes):
-    """Find native counts analyzed as a numeral followed by the counter つ."""
+    """Find native counts, including decimal digits followed by a fused つめ."""
     for number, counter in pairwise(morphemes):
-        if counter.surface() not in ("つ", "ツ", "ﾂ") or number.end() != counter.begin():
-            continue
-        if (number.part_of_speech()[:2] != ("名詞", "数詞")
-                or counter.part_of_speech()[:3] != ("接尾辞", "名詞的", "助数詞")):
+        if number.end() != counter.begin() or number.part_of_speech()[:2] != ("名詞", "数詞"):
             continue
         if number.surface() not in TSU_NUMERALS and number.reading_form() not in TSU_NATIVE_READINGS:
+            continue
+        end = counter.end()
+        if (counter.surface() in ("つめ", "ツメ", "ﾂﾒ") and number.surface().isdecimal()
+                and number.surface() in TSU_NUMERALS
+                and counter.part_of_speech()[:3] == ("名詞", "普通名詞", "一般")):
+            end = counter.begin() + 1
+        elif (counter.surface() not in ("つ", "ツ", "ﾂ")
+              or counter.part_of_speech()[:3] != ("接尾辞", "名詞的", "助数詞")):
             continue
         start = number.begin()
         if (start and (text[start - 1] in KANJI_DIGITS + KANJI_NUMERAL_UNITS + "第"
                        or text[start - 1].isdecimal())
                 or start >= 2 and text[start - 1] in ".．・" and text[start - 2].isdecimal()):
             continue
-        yield start, counter.end()
+        yield start, end, counter.end()
 
 
 def has_english_ordinal_suffix(text, start, end):
@@ -284,7 +289,9 @@ def numeric_postprocess(text, units, morphemes=()):
                         if DIGIT_LATIN_WORD.fullmatch(m.surface()) and m.dictionary_id() > 0}
     dictionary_designations = {(m.begin(), m.end()) for m in morphemes
                                if not m.is_oov() and SHORT_DESIGNATION.fullmatch(m.surface())}
-    tsu_spans = set(tsu_counter_spans(text, morphemes))
+    tsu_spans = {(start, end) for start, end, raw_end in tsu_counter_spans(text, morphemes)
+                 if start in cuts and raw_end in cuts}
+    cuts.update(end for _, end in tsu_spans)
     for start, end, surface in units:
         if (DAY_DURATION.fullmatch(surface)
                 and (surface != "日間" or start and NUMBER_CHARACTER.fullmatch(text[start - 1]))):

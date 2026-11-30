@@ -204,6 +204,34 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertIn("[1:３ツ]", view)
         self.assertEqual(next(unit for unit in units if unit["surface"] == "よっつ")["reading"], "ヨッツ")
 
+    def test_native_count_ordinals_split_the_fused_suffix_and_project_digit_ruby(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, count, suffix, reading in (
+            ("まず1つめは、", "1つ", "め", "ヒトツ"),
+            ("2つめは、", "2つ", "め", "フタツ"),
+            ("3つめは", "3つ", "め", "ミッツ"),
+            ("１ツメです。", "１ツ", "メ", "ヒトツ"),
+            ("２ﾂﾒです。", "２ﾂ", "ﾒ", "フタツ"),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                _, units = reading_view(prepared, prepared["units"])
+                self.assertEqual("".join(unit["surface"] for unit in units), text)
+                index = next(i for i, unit in enumerate(units) if unit["surface"] == count)
+                unit = units[index]
+                self.assertEqual(units[index + 1]["surface"], suffix)
+                self.assertIn("number", unit)
+                attach_reading(unit, reading)
+                row = dict(status="draft", units=units)
+                project_drafts([row])
+                start, _ = unit["span"]
+                self.assertEqual(row["ruby"], [dict(span=(start, start + 1), reading=reading[:-1])])
+        for text, expected in (("21つめ", ["21", "つめ"]), ("1.2つめ", ["1.2", "つめ"]),
+                               ("1つめた", ["1", "つめた"]), ("第1つめ", ["第", "1", "つめ"])):
+            with self.subTest(text=text):
+                morphology = prepare_annotation(text, tokenize)
+                self.assertEqual([unit[2] for unit in morphology["units"]], expected)
+
     def test_common_letters_and_quantity_readings_preserve_source_units(self):
         text = "Ｍを購入し、２．５ｔの荷物を10 m運ぶ。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))
