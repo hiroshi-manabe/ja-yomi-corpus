@@ -7,6 +7,7 @@ from pathlib import Path
 
 from sudachipy import SplitMode
 
+from interword_space import proposed_word_join
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, BOUNDARY_VALIDATION_RETRIES, MASKING_BOUNDARY_INSTRUCTION,
@@ -96,7 +97,35 @@ def protected_numeric_spans(prepared, raw=()):
     return spans
 
 
-def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary_overrides=None):
+def compact_boundary_view(prepared, source_space_joins):
+    view, tokens = boundary_view(prepared)
+    if not source_space_joins:
+        return view, tokens
+    by_start = {item["span"][0]: item for item in source_space_joins}
+    compact, end = [], 0
+    for token in tokens:
+        start, stop, _, _ = token
+        if start < end:
+            continue
+        if item := by_start.get(start):
+            end = item["span"][1]
+            compact.append((start, end, item["after"], False))
+        else:
+            compact.append(token)
+    return " ".join(surface for _, _, surface, omitted in compact if not omitted), compact
+
+
+def original_boundary_target(target, prepared):
+    """Restore the exact original token quote for a target found in the compact view."""
+    _, tokens = boundary_view(prepared)
+    quoted = [(span, " ".join(surface for a, b, surface, omitted in tokens
+                              if not omitted and span[0] <= a < b <= span[1])) for span in target["spans"]]
+    quote = quoted[0][1]
+    return dict(quote=quote, spans=[span for span, value in quoted if value == quote])
+
+
+def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary_overrides=None,
+                   compacted=(), source_space_joins=None, tokenize=None):
     spans = target["spans"] if target else ()
     before, blocks = proposal_parts(answer, scoped=bool(spans))
     text, units = prepared["text"], prepared["units"]
@@ -106,24 +135,35 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
     for i in range(len(visible) - len(before) + 1):
         group = visible[i:i + len(before)]
         if [part[2] for part in group] == before:
-            matches.append((group[0][0], group[-1][1]))
+            matches.append(group)
     if not matches:
         raise ValueError("no_exact_match")
-    if any(b > c for (_, b), (c, _) in pairwise(matches)):
+    if any(first[-1][1] > second[0][0] for first, second in pairwise(matches)):
         raise ValueError("overlapping_matches")
 
     protected = protected_numeric_spans(prepared, raw)
     cuts = {0, *(end for _, end, _ in units)}
     applied, blocked = [], []
-    for a, b in matches:
-        if text[a:b] != "".join(before):
-            blocked.append({"span": [a, b], "reason": "omitted_kaomoji_or_source_whitespace"})
-            continue
-        if spans and not any(lo <= a + blocks[0][0] and a + blocks[-1][1] <= hi for lo, hi in spans):
-            blocked.append({"span": [a + blocks[0][0], a + blocks[-1][1]], "reason": "outside_flagged_span"})
+    positions = {offset: i for i, offset in enumerate(accumulate(map(len, before), initial=0))}
+    for group in matches:
+        first, last = group[positions[blocks[0][0]]][0], group[positions[blocks[-1][1]] - 1][1]
+        if spans and not any(lo <= first and last <= hi for lo, hi in spans):
+            blocked.append({"span": [first, last], "reason": "outside_flagged_span"})
             continue
         for left, right, offsets in blocks:
-            start, end = a + left, a + right
+            parts = group[positions[left]:positions[right]]
+            start, end = parts[0][0], parts[-1][1]
+            original = text[start:end]
+            joined = "".join(part[2] for part in parts)
+            if original != joined:
+                if (source_space_joins is not None and tokenize is not None and len(offsets) == 2
+                        and not any(start < b and a < end for item in compacted for a, b in [item["span"]])
+                        and not any(start < hi and lo < end for lo, hi in protected)
+                        and proposed_word_join(original, joined, tokenize)):
+                    source_space_joins.append(dict(span=[start, end], before=original, after=joined))
+                else:
+                    blocked.append({"span": [start, end], "reason": "omitted_kaomoji_or_source_whitespace"})
+                continue
             new = {start + offset for offset in offsets}
             removed = {c for c in cuts if start < c < end} - new
             changes = removed | (new - cuts)
@@ -173,7 +213,7 @@ def ask_boundary(cache, numbered, instruction, calls, step):
     return answers, missing
 
 
-def validate_proposal(state, dictionary, answers, failed):
+def validate_proposal(state, dictionary, answers, failed, *, tokenize=None):
     number = str(state["number"])
     answer = answers.get(number)
     record = dict(proposal=answer, target=state["target"])
@@ -181,18 +221,22 @@ def validate_proposal(state, dictionary, answers, failed):
         return record, None, "invalid_correction_response"
     if number not in answers:
         return record, None, "no_proposal_after_flag"
-    dictionary_overrides = []
+    dictionary_overrides, source_space_joins = [], []
     try:
         units, applied, blocked = apply_proposal(state["prepared"], answer, dictionary, state["raw"],
-                                                 target=state["target"], dictionary_overrides=dictionary_overrides)
+                                                 target=state["target"], dictionary_overrides=dictionary_overrides,
+                                                 compacted=state.get("source_space_joins", ()),
+                                                 source_space_joins=source_space_joins, tokenize=tokenize)
     except ValueError as exc:
         return record, None, str(exc)
     record.update(matches=applied, blocked=blocked)
     if dictionary_overrides:
         record["dictionary_overrides"] = dictionary_overrides
-    if not applied:
+    if source_space_joins:
+        record["source_space_joins"] = source_space_joins
+    if not applied and not source_space_joins:
         return record, None, "all_matches_blocked"
-    if tuple(units) in state["seen"]:
+    if applied and tuple(units) in state["seen"]:
         return record, None, "segmentation_loop"
     record["applied"] = applied
     for item in dictionary_overrides:
@@ -201,10 +245,10 @@ def validate_proposal(state, dictionary, answers, failed):
     return record, units, None
 
 
-def retry_proposal(cache, state, dictionary, numbered, instruction, answers, failed, calls):
+def retry_proposal(cache, state, dictionary, numbered, instruction, answers, failed, calls, *, tokenize=None):
     rejected = []
     for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
-        record, units, reason = validate_proposal(state, dictionary, answers, failed)
+        record, units, reason = validate_proposal(state, dictionary, answers, failed, tokenize=tokenize)
         intentional = reason == "no_proposal_after_flag" or (
             reason == "all_matches_blocked" and
             all(item["reason"] == "dictionary_supported_b_split" for item in record["blocked"]))
@@ -284,6 +328,7 @@ def run(screening, intake=None):
     intake_rows = {row["number"]: row for row in intake["rows"]} if intake else {}
     dictionary = annotation_dictionary()
     tokenizer = dictionary.create()
+    tokenize = lambda text: tokenizer.tokenize(text, SplitMode.B)
     cache = APIQueryCache()
     states, excluded, source_review, calls = [], [], [], []
     for row in screening["rows"]:
@@ -306,14 +351,15 @@ def run(screening, intake=None):
             if precheck["skip"]:
                 excluded.append(number)
                 continue
-        raw = tokenizer.tokenize(text, SplitMode.B)
+        raw = tokenize(text)
         prepared = prepare_annotation(text, lambda _: raw)
         view, tokens = boundary_view(prepared)
         if view != row["api_view"]:
             raise ValueError(f"Current boundaries differ from saved screening for sentence {number}")
         states.append(dict(number=number, prepared=prepared, raw=raw, status="pending", rounds=[],
                            target=boundary_target(answer, tokens) if quoted else None,
-                           initial_units=prepared["units"], seen={tuple(map(tuple, prepared["units"]))}))
+                           initial_units=prepared["units"], seen={tuple(map(tuple, prepared["units"]))},
+                           source_space_joins=[]))
 
     for _ in range(MAX_ROUNDS):
         pending = [state for state in states if state["status"] == "pending"]
@@ -324,10 +370,12 @@ def run(screening, intake=None):
             numbered = {}
             for state in batch:
                 prepared = state["prepared"]
+                _, visible = boundary_view(prepared)
                 item = {
-                    "units": [u[2] for u in boundary_view(prepared)[1] if not u[3]],
+                    "units": [u[2] for u in visible if not u[3]],
                     "protected": [prepared["text"][a:b]
-                                  for a, b in sorted(protected_numeric_spans(prepared, state["raw"]))],
+                                  for a, b in sorted(protected_numeric_spans(prepared, state["raw"]))] +
+                                 [item["before"] for item in state["source_space_joins"]],
                 }
                 if state["target"]:
                     item["target"] = state["target"]["quote"]
@@ -339,16 +387,18 @@ def run(screening, intake=None):
                 prepared = state["prepared"]
                 number = str(state["number"])
                 record, units, reason = retry_proposal(cache, state, dictionary, {number: numbered[number]},
-                                                      instruction, answers, failed, calls)
+                                                      instruction, answers, failed, calls, tokenize=tokenize)
                 state["rounds"].append(record)
                 if reason is not None:
                     state.update(status="review", reason=reason)
                 else:
                     state["seen"].add(tuple(units))
                     prepared["units"] = units
+                    state["source_space_joins"].extend(record.get("source_space_joins", ()))
                     changed.append(state)
             if changed:
-                views = {str(s["number"]): boundary_view(s["prepared"]) for s in changed}
+                views = {str(s["number"]): compact_boundary_view(s["prepared"], s["source_space_joins"])
+                         for s in changed}
                 numbered = {number: view for number, (view, _) in views.items()}
                 labels, failed = {}, set()
                 for rescreen_instruction, group in boundary_requests(numbered):
@@ -357,6 +407,8 @@ def run(screening, intake=None):
                     failed.update(invalid)
                 for state in changed:
                     number = str(state["number"])
+                    if state["source_space_joins"]:
+                        state["rounds"][-1]["rescreen_view"] = views[number][0]
                     target, reason = validate_rescreen(cache, number, *views[number], labels, failed, calls,
                                                        state["rounds"][-1])
                     if reason is not None:
@@ -364,7 +416,8 @@ def run(screening, intake=None):
                     elif target is None:
                         state["status"] = "cleared"
                     else:
-                        state["target"] = target
+                        state["target"] = original_boundary_target(target, state["prepared"]) if (
+                            state["source_space_joins"]) else target
 
     rows = []
     for state in states:

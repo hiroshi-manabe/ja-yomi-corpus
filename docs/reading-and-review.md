@@ -223,6 +223,8 @@ python scripts/export_yomi_dictionary_boundary_review.py receipts local-data/dic
 
 The initial source check looks for clear duplicated, missing, or misplaced words or particles. After unresolved boundary correction, a second source check examines the original sentence and the flagged spans. Joins blocked solely because Sudachi B supports the existing split bypass this check. A confirmed source defect becomes `skip_source`, preserving the original text. When the source check returns `OK`, the reader says so and still shows the tentative boundaries. Approving the document without editing the line follows the usual review flow.
 
+When a proposed join crosses a horizontal source gap inside a dictionary-attested Japanese word, save the original span and show the joined spelling in the boundary recheck. Recheck quotes still map to original offsets, and further corrections and reading assignment use the original text. The sentence becomes a source skip with provisional ruby in its restorable draft. Unskip restores that draft locally from the saved annotation.
+
 ```sh
 umask 077
 python scripts/yomi_boundary_correction.py screening.json correction-pilot.json \

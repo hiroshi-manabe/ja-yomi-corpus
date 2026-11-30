@@ -11,6 +11,26 @@ def _japanese(char):
     return is_japanese_letter(char) or char in JAPANESE_MARKS
 
 
+def proposed_word_join(source, compact, tokenize):
+    """Verify a proposed join across horizontal gaps inside attested Japanese words."""
+    gaps = list(SPACES.finditer(source))
+    if (not gaps or SPACES.sub("", source) != compact or any(
+            not gap.start() or gap.end() == len(source)
+            or not (_japanese(source[gap.start() - 1]) and _japanese(source[gap.end()]))
+            for gap in gaps)):
+        return False
+    tokens = [token for token in tokenize(compact)
+              if not token.is_oov() and token.part_of_speech()[0] in LEXICAL_POS
+              and token.part_of_speech()[:2] not in {("名詞", "数詞"), ("名詞", "固有名詞")}]
+    removed = 0
+    for gap in gaps:
+        cut = gap.start() - removed
+        if not any(token.begin() < cut < token.end() for token in tokens):
+            return False
+        removed += gap.end() - gap.start()
+    return True
+
+
 def restores_word(text):
     """True if joining a Japanese-space-Japanese gap absorbs an unknown token."""
     gaps, chunks = [], []

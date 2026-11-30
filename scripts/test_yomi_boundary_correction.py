@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
+from interword_space import proposed_word_join
 from yomi_boundary_correction import (
     INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_boundary, recheck_sources, run, validate_proposal,
 )
@@ -103,6 +104,46 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 _, applied, blocked = self.apply(["前", middle, "後"], ["前", "後"], ["前後"], faces)
                 self.assertFalse(applied)
                 self.assertEqual(blocked[0]["reason"], "omitted_kaomoji_or_source_whitespace")
+
+    def test_only_horizontal_spaces_inside_lexical_words_qualify(self):
+        tokenize = lambda text: self.tokenizer.tokenize(text, SplitMode.B)
+        self.assertTrue(proposed_word_join("シル　エット", "シルエット", tokenize))
+        for before, after in (("山田 太郎", "山田太郎"), ("わか\nる", "わかる"), ("Web サイト", "Webサイト")):
+            with self.subTest(before=before):
+                self.assertFalse(proposed_word_join(before, after, tokenize))
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.ask")
+    def test_inside_word_spaces_are_compacted_only_for_boundary_rechecks(self, ask, _):
+        text = "わか るように記録し、共有できるようにな っています。"
+        tokenize = lambda text: self.tokenizer.tokenize(text, SplitMode.B)
+        prepared = prepare_annotation(text, tokenize)
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                    answer={"boundary": "REVIEW: わか る", "grammar": "OK"})])
+        ask.side_effect = [
+            ({"1": dict(before=["わか", "る"], after=["わかる"])}, {}),
+            ({"1": "REVIEW: な って"}, {}),
+            ({"1": dict(before=["な", "って"], after=["なって"])}, {}),
+            ({"1": "OK"}, {}),
+        ]
+        intake = dict(rows=[dict(number=1, text=text, skip=False)])
+        repairs = run(screening, intake)
+        row, = repairs["rows"]
+        self.assertEqual(row["status"], "cleared")
+        self.assertEqual(row["units"], prepared["units"])
+        self.assertEqual([item["before"] for item in row["source_space_joins"]], ["わか る", "な って"])
+        self.assertIn("わかる", ask.call_args_list[1].args[1]["1"])
+        next_correction = ask.call_args_list[2].args[1]["1"]
+        self.assertIn("わか る", next_correction["protected"])
+        self.assertIn("わか", next_correction["units"])
+        self.assertNotIn("わかる", next_correction["units"])
+        self.assertIn("なって", ask.call_args_list[3].args[1]["1"])
+        skipped, = prepare_rows(screening, repairs, intake, self.tokenizer)
+        self.assertEqual(skipped["reason"]["kind"], "space_inside_word")
+        self.assertEqual((skipped["status"], skipped["text"]), ("skip_source", text))
+        draft, = prepare_rows(screening, repairs, intake, self.tokenizer, retain_source_skips=True)
+        self.assertEqual(draft["status"], "draft")
+        self.assertEqual("".join(unit["surface"] for unit in draft["units"]), text)
 
     def test_boundary_proposals_cannot_attach_an_ordinary_numeral(self):
         _, applied, blocked = self.apply(["1", "度"], ["1", "度"], ["1度"])
@@ -287,9 +328,12 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertNotIn("source_recheck", rows[2])
         source = [dict(number=r["number"], text=r["text"]) for r in rows]
         screened = [dict(r, answer={"grammar": "OK", "boundary": "REVIEW"}) for r in source]
+        for item in screened:
+            prepared = prepare_annotation(item["text"], lambda text: self.tokenizer.tokenize(text, SplitMode.B))
+            item["api_view"] = boundary_view(prepared)[0]
         drafts = prepare_rows(dict(rows=screened), dict(rows=rows),
-                              dict(rows=[dict(r, skip=False) for r in source]), None)
-        self.assertEqual([r["status"] for r in drafts], ["skip_source", "boundary_review", "boundary_review"])
+                              dict(rows=[dict(r, skip=False) for r in source]), self.tokenizer)
+        self.assertEqual([r["status"] for r in drafts], ["skip_source", "boundary_review", "draft"])
         self.assertEqual(drafts[0]["text"], rows[0]["text"])
         self.assertEqual(drafts[1]["tentative_boundary"]["source_recheck"], "ok")
         self.assertEqual(drafts[1]["tentative_boundary"]["units"], rows[1]["units"])

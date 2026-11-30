@@ -234,6 +234,9 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
         elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") in REVIEW_LABELS
               and screened.get("source_confirmation")):
             current.update(status="skip_source", reason=screened["source_confirmation"])
+        elif not retain_source_skips and repair and repair.get("source_space_joins"):
+            current.update(status="skip_source", reason=dict(
+                kind="space_inside_word", spans=repair["source_space_joins"]))
         elif not retain_source_skips and repair and repair.get("source_recheck", {}).get("status") == "skip":
             current.update(status="skip_source", reason=repair["source_recheck"]["evidence"])
         else:
