@@ -215,6 +215,12 @@ Apply the proposal to each exact, non-overlapping match whose changed regions al
 
 An invalid boundary reply or edit gets up to two retries for that sentence alone. This applies to the initial boundary check, correction and recheck. Validation retries keep the same source and candidate boundaries. A correction that offers no edit, or that only proposes joins blocked by a supported B split, goes directly to review.
 
+Correction receipts record proposals that remove an explicit dictionary B boundary. The `dictionary_overrides` entries identify the spelling, dictionary split and reading, exact cuts, and whether the proposed edit was blocked or applied. An applied edit describes that correction round. Later rounds may still change the segmentation. Export a local review list from the normal and skip-restoration receipts with the command below. Older receipts contribute their recorded guard blocks alongside the proposed edit. Keep the TSV with the local receipts because it contains full sentences.
+
+```sh
+python scripts/export_yomi_dictionary_boundary_review.py receipts local-data/dictionary-boundary-review.tsv
+```
+
 The initial source check looks for clear duplicated, missing, or misplaced words or particles. After unresolved boundary correction, a second source check examines the original sentence and the flagged spans. Joins blocked solely because Sudachi B supports the existing split bypass this check. A confirmed source defect becomes `skip_source`, preserving the original text. When the source check returns `OK`, the reader says so and still shows the tentative boundaries. Approving the document without editing the line follows the usual review flow.
 
 ```sh

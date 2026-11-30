@@ -65,13 +65,38 @@ def supported_split_removed(dictionary, text, units, raw, start, end, removed):
     )
 
 
+def explicit_splits_removed(dictionary, text, units, start, end, removed):
+    """Find dictionary B boundaries that the proposal would remove."""
+    if not removed:
+        return []
+    parts = [u for u in units if start <= u[0] < u[1] <= end]
+    evidence = []
+    for i, (a, _, _) in enumerate(parts):
+        for _, b, _ in parts[i + 1:]:
+            if not any(a < cut < b for cut in removed):
+                continue
+            surface = text[a:b]
+            splits = set()
+            for entry in dictionary.lookup(surface):
+                split = tuple(m.surface() for m in entry.split(SplitMode.B))
+                if len(split) < 2 or "".join(split) != surface:
+                    continue
+                cuts = tuple(sorted(removed.intersection(list(accumulate(map(len, split), initial=a))[1:-1])))
+                if cuts:
+                    splits.add((split, entry.reading_form(), cuts))
+            for split, reading, cuts in sorted(splits):
+                evidence.append(dict(span=[a, b], surface=surface, split=list(split), reading=reading,
+                                     removed_cuts=list(cuts)))
+    return evidence
+
+
 def protected_numeric_spans(prepared, raw=()):
     _, spans = numeric_postprocess(prepared["text"], prepared["units"], raw)
     spans.update(tuple(run["span"]) for run in prepared.get("kanji_digit_runs", []))
     return spans
 
 
-def apply_proposal(prepared, answer, dictionary, raw, *, target=None):
+def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary_overrides=None):
     spans = target["spans"] if target else ()
     before, blocks = proposal_parts(answer, scoped=bool(spans))
     text, units = prepared["text"], prepared["units"]
@@ -105,7 +130,12 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None):
             if any(lo <= point <= hi for lo, hi in protected for point in changes):
                 blocked.append({"span": [start, end], "reason": "protected_numeric_boundary"})
                 continue
-            if supported_split_removed(dictionary, text, units, raw, start, end, removed):
+            guarded = supported_split_removed(dictionary, text, units, raw, start, end, removed)
+            if dictionary_overrides is not None:
+                dictionary_overrides.extend(dict(item, outcome="blocked" if guarded else "proposed")
+                                            for item in explicit_splits_removed(
+                                                dictionary, text, units, start, end, removed))
+            if guarded:
                 blocked.append({"span": [start, end], "reason": "dictionary_supported_b_split"})
                 continue
             cuts.difference_update(removed)
@@ -151,17 +181,23 @@ def validate_proposal(state, dictionary, answers, failed):
         return record, None, "invalid_correction_response"
     if number not in answers:
         return record, None, "no_proposal_after_flag"
+    dictionary_overrides = []
     try:
         units, applied, blocked = apply_proposal(state["prepared"], answer, dictionary, state["raw"],
-                                                 target=state["target"])
+                                                 target=state["target"], dictionary_overrides=dictionary_overrides)
     except ValueError as exc:
         return record, None, str(exc)
     record.update(matches=applied, blocked=blocked)
+    if dictionary_overrides:
+        record["dictionary_overrides"] = dictionary_overrides
     if not applied:
         return record, None, "all_matches_blocked"
     if tuple(units) in state["seen"]:
         return record, None, "segmentation_loop"
     record["applied"] = applied
+    for item in dictionary_overrides:
+        if item["outcome"] == "proposed":
+            item["outcome"] = "applied"
     return record, units, None
 
 

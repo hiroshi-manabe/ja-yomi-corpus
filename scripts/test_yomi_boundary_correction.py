@@ -4,7 +4,9 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from yomi_boundary_correction import INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_boundary, recheck_sources, run
+from yomi_boundary_correction import (
+    INSTRUCTION, TARGET_INSTRUCTION, apply_proposal, ask, ask_boundary, recheck_sources, run, validate_proposal,
+)
 from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import prepare_rows
@@ -80,6 +82,20 @@ class BoundaryCorrectionTest(unittest.TestCase):
         _, applied, blocked = self.apply(["1日", "に"], ["1日"], ["1", "日"])
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
+    def test_dictionary_boundary_receipt_records_blocked_and_applied_joins(self):
+        text = "露天風呂もありました。"
+        raw = self.tokenizer.tokenize(text, SplitMode.B)
+        prepared = prepare_annotation(text, lambda _: raw)
+        proposal = {"1": dict(before=["露天", "風呂"], after=["露天風呂"])}
+        for tokens, outcome, reason in ((raw, "blocked", "all_matches_blocked"), ([], "applied", None)):
+            with self.subTest(outcome=outcome):
+                state = dict(number=1, prepared=prepared, raw=tokens, target=None, seen=set())
+                record, _, failure = validate_proposal(state, self.dictionary, proposal, ())
+                self.assertEqual(failure, reason)
+                evidence, = record["dictionary_overrides"]
+                self.assertEqual(evidence, dict(span=[0, 4], surface="露天風呂", split=["露天", "風呂"],
+                                                reading="ロテンブロ", removed_cuts=[2], outcome=outcome))
 
     def test_whitespace_and_kaomoji_cannot_be_joined_across(self):
         for middle, faces in [(" ", ()), ("(^_^)", ((1, 6),))]:
