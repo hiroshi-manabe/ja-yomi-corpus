@@ -11,6 +11,34 @@ from yomi_sudachi_core import excluded_headwords
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_elongated_greetings_keep_source_and_derive_one_length_mark(self):
+        tokenize = sudachi_b(reviewed=True)
+        for surface, reading in (
+            ("ひさしぶりー", "ヒサシブリー"),
+            ("ひさしぶりーーー", "ヒサシブリー"),
+            ("ありがとう〜～ｰ", "アリガトウー"),
+            ("ありがとうー", "アリガトウー"),
+            ("おつかれー", "オツカレー"),
+        ):
+            with self.subTest(surface=surface):
+                text = "ビラ配り" + surface + "！！"
+                prepared = prepare_annotation(text, tokenize)
+                view, units = reading_view(prepared, prepared["units"])
+                unit, = (unit for unit in units if unit["surface"] == surface)
+                self.assertEqual(unit["span"], (4, 4 + len(surface)))
+                self.assertEqual(unit["reading"], reading)
+                self.assertNotIn("number", unit)
+                self.assertIn(f" {surface} ", view)
+                self.assertEqual("".join(unit["surface"] for unit in units), text)
+
+        for text, expected in (
+            ("ありがとう ー", ["ありがとう", " ", "ー"]),
+            ("行くー", ["行", "く", "ー"]),
+            ("う〜ん", ["う〜ん"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([part for _, _, part in prepare_annotation(text, tokenize)["units"]], expected)
+
     def test_demo_conjunction_competes_with_particle_split(self):
         tokenize = sudachi_b(reviewed=True)
         for text, expected in (

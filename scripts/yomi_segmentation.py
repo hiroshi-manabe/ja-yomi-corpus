@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from importlib.metadata import version
-from itertools import pairwise
+from itertools import chain, pairwise
 from pathlib import Path
 import re
 from threading import local
@@ -10,11 +10,11 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
-from bccwj_ruby import width_key
+from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 20
+ANNOTATION_POSTPROCESS_VERSION = 21
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
 CONTRACTED_AUXILIARIES = {
@@ -69,6 +69,7 @@ FIXED_EXPRESSION_READINGS = {
     "神様": "カミサマ", "神さま": "カミサマ", "かみさま": "カミサマ",
 }
 FIXED_EXPRESSIONS = re.compile("|".join(map(re.escape, FIXED_EXPRESSION_READINGS)))
+ELONGATED_GREETINGS = re.compile(r"(?:ひさしぶり|ありがとう|おつかれ)" + STRETCH.pattern)
 VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
 KATAKANA_MIDDLE_DOT = re.compile(fr"(?<={KATAKANA_LETTER.pattern})[・･](?={KATAKANA_LETTER.pattern})")
@@ -510,7 +511,7 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, r
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):
         cuts.difference_update(range(max(1, run.start()), run.end()))
-    for match in FIXED_EXPRESSIONS.finditer(text):
+    for match in chain(FIXED_EXPRESSIONS.finditer(text), ELONGATED_GREETINGS.finditer(text)):
         start, end = match.span()
         if start in cuts and end in cuts:
             cuts.difference_update(range(start + 1, end))

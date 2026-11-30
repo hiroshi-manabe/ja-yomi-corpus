@@ -92,6 +92,8 @@ Treat unexpected symbols inside kana as a review or boundary issue. A symbol can
 
 ## Segmentation before API review
 
+Keep the kana greetings `ひさしぶり`, `ありがとう`, and `おつかれ` together with a trailing stretch when the full expression falls on existing unit boundaries. For example, `ひさしぶりーーー` is one unit with the derived reading `ヒサシブリー`. The original marks stay in the text.
+
 Keep the original Sudachi B boundaries, the initial boundaries after the merge pass, and any accepted API or human corrections. The merge pass uses Sudachi's part-of-speech and conjugation information to attach inflectional endings to the verb they belong to. This distinguishes `行かない` from the independent predicate in `お金｜が｜ない`. Keep the copula separate from the preceding noun in `日本人｜です`, `日本人｜でした`, and `日本人｜だった`. Attach `ませんでした` to the verb as part of the polite negative past.
 
 | Sudachi B or initial boundaries | Unit sent for review |
