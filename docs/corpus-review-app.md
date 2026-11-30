@@ -29,6 +29,8 @@ Remember display settings, the next-document count, preview selections, mode, qu
 | スキップ文を隠す | Hide skipped sentences when checked. |
 | 除外された文・文書を隠す | Hide excluded sentence placeholders and excluded documents when checked. |
 
+Display original horizontal spaces as `␣`. Spaces between Japanese characters have a pale red background and keep their sentence visible under the unchanged-lines filter. The text, clipboard and submitted edits retain the original whitespace characters.
+
 For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.
 
 ## Review sessions
