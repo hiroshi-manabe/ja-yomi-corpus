@@ -35,7 +35,7 @@ For completed documents, paginate or virtualize the number list and load selecte
 
 Document selection starts in a read-only preview. **作業開始** fixes the selected documents and their revisions for the session. The **作業中** header shows that scope, and the reading and correction controls become available. Changing the scope or switching queues prompts the reviewer to continue, pause with **作業を中断**, or discard the session.
 
-For joined kana forms such as `はいりません`, Sol checks whether a spelling such as `入りません` preserves the intended word and meaning. YES keeps the unit together. NO splits after `は`. UNSURE shows `は?いりません` in bulk review, and the reviewer must explicitly choose `=` to keep it together or `/` to split it before submitting. The choice applies to that occurrence and preserves its kana reading. Skipped and excluded material does not require a choice unless restored for review.
+For joined kana forms such as `はいりません`, Sol checks whether a spelling such as `入りません` preserves the intended word and meaning. YES keeps the unit together. NO splits after `は`. UNSURE shows `は?いりません` in bulk review, and the reviewer must explicitly choose `=` to keep it together or `/` to split it before submitting. The choice applies to that occurrence and preserves its kana reading. Skipped and excluded material does not require a choice unless restored for review. [Kana boundary runbook](kana-boundary-runbook.md)
 
 An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
 

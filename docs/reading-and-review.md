@@ -170,6 +170,8 @@ On the same first 100 sentences, the combined prompt caught all seven adjudicate
 
 ### Grammar screening and boundary correction
 
+For recurring kana ambiguities with two plausible boundaries, use the [kana boundary runbook](kana-boundary-runbook.md). It covers the direct spelling test and how uncertain occurrences reach bulk review.
+
 On a boundary-review line with the exact `価格｜.com` proposal, the reviewer can tap `[/]` to switch to `[=]`. Both occurrences share the choice within a review session. Applying the submission assigns readings for the chosen segmentation. A submitted join also records the exact rule in `lexicon/boundary-joins.json`, which the Sudachi postprocessor uses before later boundary checks.
 
 The ruby mapping for the joined form follows the site's published reading, `カカクドットコム`. [価格.com logo guidelines](https://kakaku.com/guideline/link_logo_guideline.html)
