@@ -10,7 +10,7 @@ import unicodedata
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
 from bccwj_ruby import width_key
-from yomi_boundary_joins import approved_boundary_joins, join_units
+from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
 ANNOTATION_POSTPROCESS_VERSION = 19
@@ -458,7 +458,7 @@ def weekend_day_readings(text):
             for start, end, kana in weekend_day_parts(match) if kana}
 
 
-def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
+def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, raw=()):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
     for pos, char in enumerate(text):
@@ -495,7 +495,7 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=()):
     result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
     for rule in approved_boundary_joins():
         result = join_units(text, result, rule)
-    return result
+    return apply_dictionary_joins(text, result, raw)
 
 
 def join_connectives(text, units):
@@ -536,6 +536,6 @@ def prepare_annotation(text, tokenize):
     digit_runs = list(kanji_digit_runs(text))
     numeral_runs = list(numeral_annotations(text, digit_runs, tokens, kaomoji)) if digit_runs else []
     prepared = join_connectives(text, prepare_units(text, lambda _: tokens))
-    units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs))
+    units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs), raw=tokens)
     return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
                 annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)

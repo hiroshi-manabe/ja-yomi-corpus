@@ -16,7 +16,7 @@ from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import STRETCH, collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
-from yomi_boundary_joins import RULES, join_matches
+from yomi_boundary_joins import RULES, join_matches, token_signature
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
@@ -187,6 +187,37 @@ def tentative_boundary(text, repair, tokenizer):
     return result
 
 
+def dictionary_join_candidates(text, repair, raw, units):
+    offsets = {(a, b) for a, b, _ in units}
+    choices = {}
+    for record in repair.get("rounds", ()):
+        evidence = record.get("dictionary_overrides")
+        if evidence is None:
+            proposal = record.get("proposal") or {}
+            parts = proposal.get("before", ())
+            evidence = []
+            for item in record.get("blocked", ()):
+                a, b = item["span"]
+                if (item["reason"] == "dictionary_supported_b_split" and "".join(parts) == text[a:b]
+                        and proposal.get("after") == [text[a:b]]):
+                    evidence.append(dict(span=[a, b], split=parts, outcome="blocked"))
+        for item in evidence:
+            if item["outcome"] != "blocked":
+                continue
+            a, b = item["span"]
+            tokens = [token for token in raw if a <= token.begin() < token.end() <= b]
+            if ([token.surface() for token in tokens] != item["split"]
+                    or not all((token.begin(), token.end()) in offsets for token in tokens)):
+                continue
+            signature = [token_signature(token) for token in tokens]
+            for i, token in enumerate(tokens[1:], 1):
+                cut = token.begin()
+                if cut in item.get("removed_cuts", (cut,)) and (
+                        cut not in choices or len(signature) > len(choices[cut]["rule"]["tokens"])):
+                    choices[cut] = dict(cut=cut, start=a, end=b, rule=dict(tokens=signature, cut=i))
+    return [choices[cut] for cut in sorted(choices)]
+
+
 def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skips=False, read_tentative=False):
     repairs, intake_rows = indexed(correction), indexed(intake)
     rows = []
@@ -211,7 +242,10 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
                     (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
                      and (not repair or repair["status"] != "cleared"))):
                 tentative = tentative_boundary(text, repair, tokenizer)
-                if not read_tentative and not tentative.get("joins"):
+                last_blocks = repair["rounds"][-1].get("blocked", ()) if repair and repair.get("rounds") else ()
+                dictionary_only = (repair and repair.get("reason") == "all_matches_blocked" and last_blocks
+                                   and all(block["reason"] == "dictionary_supported_b_split" for block in last_blocks))
+                if not read_tentative and not tentative.get("joins") and not dictionary_only:
                     current.update(status="boundary_review", tentative_boundary=tentative)
                     continue
             raw = tokenizer.tokenize(text, SplitMode.B)
@@ -220,13 +254,17 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
                 raise ValueError(f"Prepared boundaries differ for sentence {number}")
             if tentative:
                 units = tentative["units"]
-                current["tentative_boundary"] = tentative
+                if not dictionary_only or tentative.get("joins"):
+                    current["tentative_boundary"] = tentative
             elif repair:
                 if repair["status"] != "cleared" or checked_units(text, repair["initial_units"]) != prepared["units"]:
                     raise ValueError(f"Boundary correction has a different baseline for sentence {number}")
                 units = checked_units(text, repair["units"])
             else:
                 units = prepared["units"]
+            if repair and not current.get("tentative_boundary", {}).get("joins"):
+                if choices := dictionary_join_candidates(text, repair, raw, units):
+                    current["dictionary_joins"] = choices
             view, units = reading_view(prepared, units)
             baseline = {key: prepared[key] for key in ("units", "sudachi_b", "annotation_postprocess_version")}
             baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)

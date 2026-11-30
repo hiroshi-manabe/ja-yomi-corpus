@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 JOIN_FILE = Path(__file__).resolve().parents[1] / "lexicon/boundary-joins.json"
+DICTIONARY_JOIN_FILE = JOIN_FILE.with_name("dictionary-boundary-joins.json")
 RULES = {"kakaku-com": ("価格", ".com")}
 DOMAIN_PREFIX = re.compile(r"[A-Za-z0-9._\-\u3400-\u9fff]$")
 DOMAIN_SUFFIX = re.compile(r"(?:[A-Za-z0-9_\-]|\.[A-Za-z0-9])")
@@ -31,6 +32,10 @@ def join_matches(text, units, rule):
 
 def join_units(text, units, rule):
     cuts = {cut for _, cut, _ in join_matches(text, units, rule)}
+    return merge_cuts(text, units, cuts)
+
+
+def merge_cuts(text, units, cuts):
     if not cuts:
         return units
     result = []
@@ -41,3 +46,32 @@ def join_units(text, units, rule):
         else:
             result.append((start, end, surface))
     return result
+
+
+def token_signature(token):
+    return [token.surface(), token.reading_form(), list(token.part_of_speech())]
+
+
+@cache
+def dictionary_join_index(path=DICTIONARY_JOIN_FILE):
+    index = {}
+    if path.exists():
+        for rule in json.loads(path.read_bytes()):
+            index.setdefault(rule["tokens"][0][0], []).append(rule)
+    return index
+
+
+def apply_dictionary_joins(text, units, raw):
+    rules = dictionary_join_index()
+    if not rules:
+        return units
+    raw = tuple(raw)
+    offsets = {(a, b) for a, b, _ in units}
+    cuts = set()
+    for start, first in enumerate(raw):
+        for rule in rules.get(first.surface(), ()):
+            tokens = raw[start:start + len(rule["tokens"])]
+            if ([token_signature(token) for token in tokens] == rule["tokens"]
+                    and all((token.begin(), token.end()) in offsets for token in tokens)):
+                cuts.add(tokens[rule["cut"]].begin())
+    return merge_cuts(text, units, cuts)

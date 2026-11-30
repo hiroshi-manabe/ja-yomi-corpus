@@ -1,5 +1,5 @@
 import {allocateRangeReadings, hiragana, katakana, parseUnits, printUnits, searchMatcher, surfaceText, validReading} from "./syntax.js?v=live-search";
-import {candidateKey, dictionaryVotes, freezeDictionaryVotes, isAnnotationEdit, openSessionStore, prepareSubmission, reconcileSubmissions, staleDocuments, submissionReservation} from "./review-sessions.js?v=kana-boundary-required";
+import {candidateKey, dictionaryVotes, freezeDictionaryVotes, isAnnotationEdit, openSessionStore, prepareSubmission, reconcileSubmissions, staleDocuments, submissionReservation} from "./review-sessions.js?v=dictionary-boundary-review";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -844,6 +844,59 @@ function renderBoundaryReadings(doc, sentence, editing, footnotes) {
   return fragment;
 }
 
+function dictionaryJoinKey(scope, cut) {
+  return scope + ":" + cut + ":dictionary-join";
+}
+
+function renderDictionaryBoundaries(doc, sentence, editing, footnotes) {
+  const fragment = document.createDocumentFragment();
+  const scope = doc.number + ":" + sentence.number;
+  const offered = new Set(sentence.dictionary_joins.map(choice => choice.cut));
+  const units = sentence.units;
+  const selected = cut => editing && edits.has(dictionaryJoinKey(scope, cut));
+  function marker(cut) {
+    if (!editing) return element("span", "/", "tentative-separator");
+    const key = dictionaryJoinKey(scope, cut);
+    const label = "区切りを残す／結合する";
+    const node = button("/", () => {
+      record(key, selected(cut) ? null : {
+        op: "join_dictionary_boundaries", doc: doc.number, sentence: sentence.number, cuts: [cut]
+      });
+      draw(key);
+    }, label);
+    node.className = "boundary-join-toggle";
+    node.dataset.focus = key;
+    node.setAttribute("aria-label", label);
+    setBoundaryJoinToggle(node, selected(cut));
+    return node;
+  }
+  for (let i = 0; i < units.length; i++) {
+    let unit = units[i];
+    if (offered.has(unit.start)) fragment.append(marker(unit.start));
+    const markers = [];
+    const cuts = [];
+    while (i + 1 < units.length && offered.has(units[i + 1].start) && selected(units[i + 1].start)) {
+      const right = units[++i];
+      const choices = joinedChoices(unit, right);
+      const first = choices[0];
+      markers.push({cut: right.start - unit.start, node: marker(right.start)});
+      cuts.push(right.start);
+      unit = {...unit, end: right.end, surface: unit.surface + right.surface, reading: first?.reading ?? null,
+        ruby: first?.ruby ?? [], target: unit.target || right.target, choices, web_evidence: null,
+        changes: [...new Set([...unit.changes, ...right.changes, "Boundary correction"])],
+        review: [...unit.review, ...right.review]};
+    }
+    if (cuts.length) {
+      fragment.append(renderUnit(doc, sentence, {...unit, layout: {dictionary: cuts}}, editing, footnotes, markers));
+    } else if (offered.has(unit.start) || offered.has(unit.end)) {
+      fragment.append(renderUnit(doc, sentence, unit, editing, footnotes));
+    } else {
+      fragment.append(renderReadingSplit(doc, sentence, unit, editing, footnotes));
+    }
+  }
+  return fragment;
+}
+
 function scopeActions(doc, sentence = null) {
   const box = element("div", undefined, "actions");
   const scope = doc.number + ":" + (sentence?.number || 0) + ":scope";
@@ -1206,16 +1259,17 @@ function renderDocument(doc) {
     const annotationEditing = editing && !sentence.status.startsWith("skip_");
     const editKey = doc.number + ":" + sentence.number + ":line";
     const splitSuggestions = sentence.units?.some(unit => readingSplits(unit, doc.state).length);
-    const hasLayout = splitSuggestions || tentative?.joins?.length;
+    const dictionaryJoins = doc.state === "bulk" && sentence.dictionary_joins?.length;
+    const hasLayout = splitSuggestions || tentative?.joins?.length || dictionaryJoins;
     const pendingLayoutEdit = hasLayout && [...edits.values()].some(op =>
       op.doc === doc.number && op.sentence === sentence.number &&
-      (op.layout || ["split_reading", "keep_kana_boundary"].includes(op.op)));
+      (op.layout || ["split_reading", "keep_kana_boundary", "join_dictionary_boundaries"].includes(op.op)));
     if (sentence.status === "excluded") {
       if (!detail) section.append(element("p", "この位置の文は除外されました。", "excluded-placeholder"));
       continue;
     }
     if (detail && !sentence.detail?.length) continue;
-    const hasChange = restoring || sentence.unskipped || sentence.dictionary?.length || splitSuggestions ||
+    const hasChange = restoring || sentence.unskipped || sentence.dictionary?.length || splitSuggestions || dictionaryJoins ||
       sentence.units?.some(unit => unit.changes.length || unit.review.length || unit.web_evidence || alwaysHighlightReading(unit));
     const row = element("section", undefined, "sentence");
     row.id = "sentence-" + sentence.number;
@@ -1242,7 +1296,9 @@ function renderDocument(doc) {
     }
     const footnotes = [];
     const readingEditing = annotationEditing && !detail && !(hasLayout && (editors.has(editKey) || edits.has(editKey)));
-    if (sentence.units && tentative && !completed) {
+    if (sentence.units && dictionaryJoins) {
+      text.append(renderDictionaryBoundaries(doc, sentence, readingEditing, footnotes));
+    } else if (sentence.units && tentative && !completed) {
       text.append(renderBoundaryReadings(doc, sentence, readingEditing, footnotes));
     } else if (sentence.units) {
       for (const unit of sentence.units) text.append(renderReadingSplit(doc, sentence, unit, readingEditing, footnotes));
@@ -1616,17 +1672,22 @@ async function prepareIssue() {
     }
     const candidateKeys = new Set(submitted.flatMap(doc => doc.sentences.flatMap(row =>
       (row.dictionary ?? []).filter(entry => entry.kind === "proposed").map(dictionaryKey))));
-    const operations = [], layoutReadings = [];
+    const operations = [], layoutReadings = [], dictionaryJoins = new Map();
     for (const {layout, ...op} of edits.values()) {
       const scope = op.doc + ":" + op.sentence;
-      if ((layout || ["split_reading", "keep_kana_boundary"].includes(op.op)) &&
+      if ((layout || ["split_reading", "keep_kana_boundary", "join_dictionary_boundaries"].includes(op.op)) &&
           (edits.get(op.doc + ":0:scope")?.op === "skip" || edits.get(scope + ":scope")?.op === "skip")) continue;
-      if (layout) {
+      if (op.op === "join_dictionary_boundaries") {
+        if (!dictionaryJoins.has(scope)) dictionaryJoins.set(scope, {...op, cuts: []});
+        dictionaryJoins.get(scope).cuts.push(...op.cuts);
+      } else if (layout) {
         const choice = edits.get(scope + ":" + layout.split + ":split")?.choice ?? null;
+        const selectedJoin = cut => edits.has(dictionaryJoinKey(scope, cut));
         const active = layout.rule ? Boolean(activeSession.boundaryJoins?.includes(layout.rule)) === layout.join :
-          choice === layout.choice;
+          layout.dictionary ? layout.dictionary.every(selectedJoin) && !op.span.some(selectedJoin) : choice === layout.choice;
         if (active) layoutReadings.push(op);
-      } else if (!(["reading", "clear"].includes(op.op) && edits.has(scope + ":" + op.span[0] + ":split"))) {
+      } else if (!(["reading", "clear"].includes(op.op) && (edits.has(scope + ":" + op.span[0] + ":split") ||
+          op.span.some(cut => edits.has(dictionaryJoinKey(scope, cut)))))) {
         operations.push(op);
       }
     }
@@ -1645,7 +1706,7 @@ async function prepareIssue() {
         });
       }
     }
-    operations.push(...layoutReadings);
+    operations.push(...dictionaryJoins.values(), ...layoutReadings);
     const votes = dictionaryVotes(submitted, (doc, row) => {
       const documentAction = edits.get(doc.number + ":0:scope")?.op;
       const sentenceAction = edits.get(doc.number + ":" + row.number + ":scope")?.op;

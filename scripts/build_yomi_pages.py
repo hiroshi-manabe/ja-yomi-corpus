@@ -274,6 +274,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 line["tentative_boundary"] = {**tentative, "units": checked_units(text, tentative["units"])}
             if row["status"] != "draft":
                 continue
+            if choices := row.get("dictionary_joins"):
+                line["dictionary_joins"] = choices
             if original_draft is None:
                 original_draft = initial[number]
             baseline = original_draft.get("sudachi_baseline", source_rows[number])

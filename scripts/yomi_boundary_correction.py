@@ -142,7 +142,7 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
             cuts.update(new)
             applied.append([start, end])
     result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
-    if annotation_postprocess(text, result, prepared["kaomoji_spans"]) != result:
+    if annotation_postprocess(text, result, prepared["kaomoji_spans"], raw=raw) != result:
         raise ValueError("protected_structural_boundary")
     return result, applied, blocked
 
