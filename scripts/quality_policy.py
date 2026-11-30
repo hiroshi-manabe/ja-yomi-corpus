@@ -31,7 +31,7 @@ import surface_polish
 import tutoring_reuse
 
 
-POLICY_VERSION = "ja-yomi-quality-only-v7"
+POLICY_VERSION = "ja-yomi-quality-only-v8"
 MINIMUM_SENTENCES_PER_DOCUMENT = 5
 OMISSIONS_HASH = "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049"
 ROOT = Path(__file__).resolve().parents[1]
@@ -498,16 +498,19 @@ def recipe():
         "semantic_spam_study.py", "semantic_prefilter.py", "campaign_matcher.py", "spun_text.py",
         "fluency_gate.py", "fluency_calibration.json", "projected_lm.py", "collect_precision_nospin.py",
         "document_line_wrap.py", "interword_space.py", "line_wrap_profile.py", "line_wrap_candidate.py", "tutoring_reuse.py",
+        "yomi_segmentation.py", "yomi_boundary_joins.py", "yomi_lexicon.py", "yomi_sudachi_core.py", "bccwj_full_b.py", "bccwj_ruby.py",
         "assemble_selection.py", "selection_manifest.py", "reviewed_precision_pages.json",
         "reviewed_spam_sha256.json", "fluency_reviewed_spans.json",
     )
     docs = ("reviewed-malformed-omissions.json", "tutoring-reuse-registry.json", "tutoring-reuse-postal-labels.txt.gz")
-    paths = [ROOT/"scripts"/p for p in files] + [ROOT/"docs"/p for p in docs]
+    paths = ([ROOT/"scripts"/p for p in files] + [ROOT/"docs"/p for p in docs]
+             + sorted((ROOT / "lexicon").glob("*")))
     return {"version": POLICY_VERSION, "source": source.REVISION,
             "runtime": {"python": platform.python_version(), "unicode": unicodedata.unidata_version},
             "rules_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
             "line_wrap": {"sudachipy": version("SudachiPy"), "dictionary": version("SudachiDict-core"),
                           "split_mode": "C"},
+            "interword_space": {"split_mode": "B", "annotation_postprocessing": True},
             "semantic": campaign_matcher.settings(),
             "fluency": {"model": fluency_gate.MODEL_SHA, "tokenizer": fluency_gate.TOKENIZER_SHA,
                         "calibration": fluency_gate.CALIBRATION_SHA, "libraries": fluency_gate.VERSIONS},

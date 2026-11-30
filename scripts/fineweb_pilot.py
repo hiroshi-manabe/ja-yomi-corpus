@@ -26,6 +26,8 @@ API = "https://datasets-server.huggingface.co"
 CONFIG = "dataset=HuggingFaceFW%2Ffineweb-2&config=jpn_Jpan"
 BOUNDARY = re.compile(r"[。！？!?]+[」』）)】”’]*|\r\n|[\n\r]")
 STOP_AT_END = re.compile(r"[。！？!?][」』）)】”’]*$")
+YAHOO_STOP = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９])[YＹ][aａ][hｈ][oｏ][oｏ][!！]", re.I)
+MUSUME_STOP = re.compile(r"(?:モー娘|モーニング娘)。")
 DIGIT = re.compile(r"[0-9０-９]")
 LATIN = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 URL_LINE = re.compile(r"https?://[^\s]+", re.I)
@@ -62,9 +64,28 @@ def fetch(endpoint):
             time.sleep(2 ** attempt)
 
 
+def protected_stops(text):
+    for match in YAHOO_STOP.finditer(text):
+        yield match.end() - 1
+    for match in MUSUME_STOP.finditer(text):
+        stop = match.end() - 1
+        if stop + 1 == len(text) or text[stop + 1].isspace():
+            continue
+        from yomi_segmentation import selection_sudachi_b
+
+        start = max(0, match.start() - 48)
+        probe = text[start:stop] + text[stop + 1:stop + 49]
+        if any(token.begin() == stop - start and token.part_of_speech()[0] == "助詞"
+               for token in selection_sudachi_b(probe)):
+            yield stop
+
+
 def candidates(text):
     start = 0
+    protected = set(protected_stops(text))
     for match in BOUNDARY.finditer(text):
+        if match.start() in protected and match[0][1:2] not in ("。", "！", "？", "!", "?"):
+            continue
         end = match.start() if match[0][0] in "\r\n" else match.end()
         fragment = text[start:end].strip()
         if fragment:

@@ -42,6 +42,29 @@ class QualityOnlyTest(unittest.TestCase):
                 self.assertEqual([e.recover(text) for e in actual], expected)
                 self.assertEqual(counts[stage], len(sentences) - len(expected))
 
+    def test_interword_spaces_use_prepared_b_units(self):
+        from interword_space import restores_word
+
+        for sentence in ("売買さ れる商品です。", "交換し　ても同じです。",
+                         "誰が持っているかわか るようにします。", "な っています。"):
+            with self.subTest(sentence=sentence):
+                self.assertTrue(restores_word(sentence))
+        for sentence in ("再度自由 に使えます。", "エラー メッセージを確認します。", "Yahoo! JAPANです。"):
+            with self.subTest(sentence=sentence):
+                self.assertFalse(restores_word(sentence))
+
+    def test_brand_punctuation_preserves_source_fragments_and_offsets(self):
+        text = ("Yahoo! JAPANとYahoo! 知恵袋を開きました。Yahoo!のサービスです。\n"
+                "Ｙａｈｏｏ！\nモー娘。の新曲です。モーニング娘。が出演しました。\n"
+                "出演したのはモー娘。次は別のグループです。Yahoo!! 次へ進みます。")
+        fragments = list(source_fragments(text))
+        self.assertEqual([part.text for part in fragments], [
+            "Yahoo! JAPANとYahoo! 知恵袋を開きました。", "Yahoo!のサービスです。", "Ｙａｈｏｏ！",
+            "モー娘。の新曲です。", "モーニング娘。が出演しました。",
+            "出演したのはモー娘。", "次は別のグループです。", "Yahoo!!", "次へ進みます。",
+        ])
+        self.assertTrue(all(text[part.start:part.end] == part.text for part in fragments))
+
     def test_sustained_classical_grammar_excludes_the_document(self):
         text = "\n".join((
             "その人は海の向こうから現れたりけり。",

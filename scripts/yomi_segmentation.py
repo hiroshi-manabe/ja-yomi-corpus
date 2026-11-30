@@ -5,6 +5,7 @@ from importlib.metadata import version
 from itertools import pairwise
 from pathlib import Path
 import re
+from threading import local
 import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
@@ -81,6 +82,7 @@ KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
 TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六七八九壱弐参壹貳參")
 TSU_NATIVE_READINGS = {"ヒト", "フタ", "ミッ", "ヨッ", "イツ", "ムッ", "ナナ", "ヤッ", "ココノ"}
+_selection_thread = local()
 KANJI_NUMERAL_SEQUENCE = re.compile(fr"(?:[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*)+")
 KANJI_DIGIT_CONTEXT_FORMS = {"一二三", "二八", "五七五", "七五三"}
 
@@ -95,6 +97,12 @@ def sudachi_b(*, reviewed=False):
     else:
         tokenizer = Dictionary(dict="core").create()
     return lambda text: tokenizer.tokenize(text, SplitMode.B)
+
+
+def selection_sudachi_b(text):
+    if not hasattr(_selection_thread, "tokenize"):
+        _selection_thread.tokenize = sudachi_b(reviewed=True)
+    return _selection_thread.tokenize(text)
 
 
 def sudachi_b_entries(*, include_a=False):
