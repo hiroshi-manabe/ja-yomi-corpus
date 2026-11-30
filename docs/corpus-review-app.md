@@ -120,7 +120,7 @@ Keep the generator, review app source and annotation pipeline in `ja-yomi-corpus
 
 Generate a fresh bundle from the final reviewed readings, draft readings, cleared source rows and stable numbering manifest. Draft receipts store the prepared Sudachi baseline taken before API edits. The editor comparison includes deterministic numeric processing, such as `7日（ナノカ）` and the split of an accepted `1日（イチニチ）` into `1｜日（ニチ）`. For older receipts, supply the corresponding prepared units and Sudachi metadata in the source rows. Publish only the resulting bundle.
 
-Line badges show entries used from the reviewed Sudachi dictionary (`辞書登録済み`) and new additions proposed by the dictionary-candidate stage (`登録候補`). Add the candidate receipt when building the bundle to include proposals.
+Line badges show entries used from the reviewed Sudachi dictionary (`辞書登録済み`) and new additions proposed by the dictionary-candidate stage (`辞書候補`). A candidate badge shows the proposed dictionary form and reading. The ⓘ details show the form and reading found in the sentence when they differ. Add the candidate receipt when building the bundle to include proposals.
 
 When an unchanged Sudachi B unit receives a different reading absent from the dictionary for that spelling, offer a split if two dictionary-backed readings concatenate to it and Sudachi A supports the boundary or the dictionary lists the right part as a suffix with that reading. Rank Sudachi A boundaries first. The inline toggle starts at `=` to retain the original unit. Switching it to `/` previews separate ruby and submits the split for that occurrence only.
 
