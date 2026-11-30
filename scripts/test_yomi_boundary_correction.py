@@ -10,7 +10,7 @@ from yomi_boundary_correction import (
 )
 from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import prepare_rows
+from yomi_reading_pilot import prepare_rows, run as run_reading
 from yomi_segmentation import prepare_annotation
 
 
@@ -157,6 +157,53 @@ class BoundaryCorrectionTest(unittest.TestCase):
         _, applied, blocked = self.apply(["21st", "シーズン"], ["21st"], ["2", "1st"])
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
+    @patch("yomi_boundary_correction.ask")
+    def test_policy_only_merge_keeps_stored_units_and_allows_a_later_edit(self, ask):
+        text = "２本の内分泌の本。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                    answer={"boundary": "REVIEW: ２ 本", "grammar": "OK"})])
+        ask.side_effect = [
+            ({"1": dict(before=["２", "本"], after=["２本"])}, {}),
+            ({"1": "REVIEW: 内 分泌"}, {}),
+            ({"1": dict(before=["内", "分泌"], after=["内分泌"])}, {}),
+            ({"1": "OK"}, {}),
+        ]
+        row, = run(screening)["rows"]
+        self.assertEqual(row["status"], "cleared")
+        self.assertEqual([unit[2] for unit in row["units"]], ["２", "本", "の", "内分泌", "の", "本", "。"])
+        self.assertEqual(row["rounds"][0]["policy_overrides"][0]["reason"], "protected_numeric_boundary")
+        self.assertEqual(ask.call_args_list[2].args[1]["1"]["units"][:3], ["２本", "の", "内"])
+
+    @patch("yomi_reading_pilot.assign_prepared_rows", side_effect=lambda rows: rows)
+    @patch("yomi_boundary_correction.recheck_sources", return_value=[])
+    @patch("yomi_boundary_correction.ask")
+    def test_policy_only_splits_loop_into_review_with_reading_targets(self, ask, _, _assign):
+        for text, before, after, reason in (
+            ("14日に行った。", "14日", ["14", "日"], "protected_numeric_boundary"),
+            ("ひさしぶりー、元気ですか。", "ひさしぶりー", ["ひさしぶり", "ー"], "protected_structural_boundary"),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+                screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                            answer={"boundary": f"REVIEW: {before}", "grammar": "OK"})])
+                ask.side_effect = [
+                    ({"1": dict(before=[before], after=after)}, {}),
+                    ({"1": "REVIEW: " + " ".join(after)}, {}),
+                    *(({"1": dict(before=after, after=[before])}, {}),) * 3,
+                ]
+                repairs = run(screening)
+                row, = repairs["rows"]
+                self.assertEqual((row["status"], row["reason"]), ("review", "segmentation_loop"))
+                self.assertEqual(row["units"], prepared["units"])
+                override, = row["rounds"][0]["policy_overrides"]
+                self.assertEqual(override["reason"], reason)
+                draft, = run_reading(screening, repairs, dict(rows=[dict(number=1, text=text, skip=False)]))
+                self.assertEqual(draft["status"], "draft")
+                self.assertEqual(draft["tentative_boundary"]["spans"], [[0, len(before)]])
+                self.assertEqual(draft["units"][0]["surface"], before)
+                self.assertTrue(any("number" in unit for unit in draft["units"]))
 
     def test_short_designation_boundaries_follow_the_meaning(self):
         for text, expected in (

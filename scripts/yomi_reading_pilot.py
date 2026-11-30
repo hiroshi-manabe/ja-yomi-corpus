@@ -163,10 +163,10 @@ def sudachi_baseline_metadata(text, tokens, tokenizer):
 
 def tentative_boundary(text, repair, tokenizer):
     """Keep a source-exact split without treating it as an approved segmentation."""
+    rounds = repair.get("rounds", ()) if repair else ()
     if repair:
         looped = repair.get("reason") == "segmentation_loop"
         units = repair["initial_units"] if looped else repair["units"]
-        rounds = repair.get("rounds", ())
         target = (rounds[0 if looped else -1].get("target") or {}) if rounds else {}
     else:
         units = prepare_annotation(text, lambda _: tokenizer.tokenize(text, SplitMode.B))["units"]
@@ -176,17 +176,18 @@ def tentative_boundary(text, repair, tokenizer):
     result = dict(units=units, spans=spans)
     if repair and repair.get("source_recheck", {}).get("status") == "ok":
         result["source_recheck"] = "ok"
-    if repair and repair.get("reason") == "all_matches_blocked" and rounds:
-        last = rounds[-1]
-        proposal = last.get("proposal") or {}
-        blocked = {tuple(item["span"]) for item in last.get("blocked", ())
+    joins = {}
+    for record in rounds:
+        proposal = record.get("proposal") or {}
+        blocked = {tuple(item["span"]) for item in record.get("blocked", ())
                    if item["reason"] == "dictionary_supported_b_split"}
         for rule, parts in RULES.items():
             if proposal.get("before") == list(parts) and proposal.get("after") == ["".join(parts)]:
-                choices = [dict(rule=rule, cut=cut) for start, cut, end in join_matches(text, units, rule)
-                           if (start, end) in blocked]
-                if choices:
-                    result["joins"] = choices
+                for start, cut, end in join_matches(text, units, rule):
+                    if (start, end) in blocked:
+                        joins[rule, cut] = dict(rule=rule, cut=cut)
+    if joins:
+        result["joins"] = list(joins.values())
     return result
 
 
@@ -266,6 +267,8 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
                 if repair["status"] != "cleared" or checked_units(text, repair["initial_units"]) != prepared["units"]:
                     raise ValueError(f"Boundary correction has a different baseline for sentence {number}")
                 units = checked_units(text, repair["units"])
+                if (choices := tentative_boundary(text, repair, tokenizer)).get("joins"):
+                    current["tentative_boundary"] = choices
             else:
                 units = prepared["units"]
             if repair and not current.get("tentative_boundary", {}).get("joins"):
@@ -373,7 +376,7 @@ def project_drafts(rows, *, evidence_rows=None):
 
 
 def run(screening, correction, intake):
-    rows = prepare_rows(screening, correction, intake, annotation_dictionary().create())
+    rows = prepare_rows(screening, correction, intake, annotation_dictionary().create(), read_tentative=True)
     return assign_prepared_rows(rows)
 
 

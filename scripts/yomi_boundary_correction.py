@@ -125,11 +125,11 @@ def original_boundary_target(target, prepared):
 
 
 def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary_overrides=None,
-                   compacted=(), source_space_joins=None, tokenize=None):
+                   compacted=(), source_space_joins=None, tokenize=None, api_units=None, policy_overrides=None):
     spans = target["spans"] if target else ()
     before, blocks = proposal_parts(answer, scoped=bool(spans))
     text, units = prepared["text"], prepared["units"]
-    _, view = boundary_view(prepared)
+    _, view = boundary_view(prepared if api_units is None else dict(prepared, units=api_units))
     visible = [token for token in view if not token[3]]
     matches = []
     for i in range(len(visible) - len(before) + 1):
@@ -143,6 +143,12 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
 
     protected = protected_numeric_spans(prepared, raw)
     cuts = {0, *(end for _, end, _ in units)}
+    # Match against the API's view, but project each edit onto the stored cuts.
+    api_cuts = {0, *(end for _, end, _ in api_units)} if api_units is not None else cuts
+
+    def units_at(boundaries):
+        return [(a, b, text[a:b]) for a, b in pairwise(sorted(boundaries))]
+
     applied, blocked = [], []
     positions = {offset: i for i, offset in enumerate(accumulate(map(len, before), initial=0))}
     for group in matches:
@@ -165,25 +171,43 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
                     blocked.append({"span": [start, end], "reason": "omitted_kaomoji_or_source_whitespace"})
                 continue
             new = {start + offset for offset in offsets}
-            removed = {c for c in cuts if start < c < end} - new
-            changes = removed | (new - cuts)
-            if any(lo <= point <= hi for lo, hi in protected for point in changes):
-                blocked.append({"span": [start, end], "reason": "protected_numeric_boundary"})
+            removed = {c for c in api_cuts if start < c < end} - new
+            added = new - api_cuts
+            candidate_cuts = (cuts - removed) | added
+            reason = None
+            if any(lo <= point <= hi for lo, hi in protected for point in cuts ^ candidate_cuts):
+                reason = "protected_numeric_boundary"
+            elif any(start <= point <= end for point in cuts ^ api_cuts):
+                reason = "overlaps_policy_override"
+            elif supported_split_removed(dictionary, text, units, raw, start, end, removed & cuts):
+                reason = "dictionary_supported_b_split"
+            if reason in {None, "dictionary_supported_b_split"} and dictionary_overrides is not None:
+                dictionary_overrides.extend(dict(item, outcome="blocked" if reason else "proposed")
+                                            for item in explicit_splits_removed(dictionary, text, units,
+                                                                                start, end, removed & cuts))
+            if reason is None and api_units is not None:
+                candidate = units_at(candidate_cuts)
+                if annotation_postprocess(text, candidate, prepared["kaomoji_spans"], raw=raw) != candidate:
+                    reason = "protected_structural_boundary"
+            if api_units is not None:
+                api_cuts.difference_update(removed)
+                api_cuts.update(added)
+            if reason:
+                item = dict(span=[start, end], reason=reason)
+                blocked.append(item)
+                if policy_overrides is not None:
+                    policy_overrides.append(dict(item, before=[part[2] for part in parts],
+                                                 after=[text[start + a:start + b] for a, b in pairwise(offsets)]))
                 continue
-            guarded = supported_split_removed(dictionary, text, units, raw, start, end, removed)
-            if dictionary_overrides is not None:
-                dictionary_overrides.extend(dict(item, outcome="blocked" if guarded else "proposed")
-                                            for item in explicit_splits_removed(
-                                                dictionary, text, units, start, end, removed))
-            if guarded:
-                blocked.append({"span": [start, end], "reason": "dictionary_supported_b_split"})
-                continue
-            cuts.difference_update(removed)
-            cuts.update(new)
-            applied.append([start, end])
-    result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+            if candidate_cuts != cuts:
+                cuts.clear()
+                cuts.update(candidate_cuts)
+                applied.append([start, end])
+    result = checked_units(text, units_at(cuts))
     if annotation_postprocess(text, result, prepared["kaomoji_spans"], raw=raw) != result:
         raise ValueError("protected_structural_boundary")
+    if api_units is not None:
+        api_units[:] = checked_units(text, units_at(api_cuts))
     return result, applied, blocked
 
 
@@ -221,12 +245,14 @@ def validate_proposal(state, dictionary, answers, failed, *, tokenize=None):
         return record, None, "invalid_correction_response"
     if number not in answers:
         return record, None, "no_proposal_after_flag"
-    dictionary_overrides, source_space_joins = [], []
+    dictionary_overrides, source_space_joins, policy_overrides = [], [], []
+    api_units = list(state["api_units"]) if "api_units" in state else None
     try:
         units, applied, blocked = apply_proposal(state["prepared"], answer, dictionary, state["raw"],
                                                  target=state["target"], dictionary_overrides=dictionary_overrides,
                                                  compacted=state.get("source_space_joins", ()),
-                                                 source_space_joins=source_space_joins, tokenize=tokenize)
+                                                 source_space_joins=source_space_joins, tokenize=tokenize,
+                                                 api_units=api_units, policy_overrides=policy_overrides)
     except ValueError as exc:
         return record, None, str(exc)
     record.update(matches=applied, blocked=blocked)
@@ -234,10 +260,20 @@ def validate_proposal(state, dictionary, answers, failed, *, tokenize=None):
         record["dictionary_overrides"] = dictionary_overrides
     if source_space_joins:
         record["source_space_joins"] = source_space_joins
-    if not applied and not source_space_joins:
+    if policy_overrides:
+        record["policy_overrides"] = policy_overrides
+    api_changed = api_units is not None and api_units != state["api_units"]
+    if not applied and not source_space_joins and not api_changed:
         return record, None, "all_matches_blocked"
-    if applied and tuple(units) in state["seen"]:
+    signature = tuple(units)
+    if api_units is not None:
+        space_spans = tuple(tuple(item["span"]) for item in (*state["source_space_joins"], *source_space_joins))
+        signature = (signature, tuple(api_units), space_spans)
+    if not source_space_joins and signature in state["seen"]:
         return record, None, "segmentation_loop"
+    if api_units is not None:
+        state["api_units"] = api_units
+        state["seen"].add(signature)
     record["applied"] = applied
     for item in dictionary_overrides:
         if item["outcome"] == "proposed":
@@ -356,9 +392,11 @@ def run(screening, intake=None):
         view, tokens = boundary_view(prepared)
         if view != row["api_view"]:
             raise ValueError(f"Current boundaries differ from saved screening for sentence {number}")
+        units = prepared["units"]
         states.append(dict(number=number, prepared=prepared, raw=raw, status="pending", rounds=[],
                            target=boundary_target(answer, tokens) if quoted else None,
-                           initial_units=prepared["units"], seen={tuple(map(tuple, prepared["units"]))},
+                           initial_units=units, api_units=list(units), seen={(tuple(units), tuple(units), ())},
+                           source_confirmation_pending=isinstance(row.get("source_confirmation"), dict),
                            source_space_joins=[]))
 
     for _ in range(MAX_ROUNDS):
@@ -370,7 +408,7 @@ def run(screening, intake=None):
             numbered = {}
             for state in batch:
                 prepared = state["prepared"]
-                _, visible = boundary_view(prepared)
+                _, visible = boundary_view(dict(prepared, units=state["api_units"]))
                 item = {
                     "units": [u[2] for u in visible if not u[3]],
                     "protected": [prepared["text"][a:b]
@@ -392,12 +430,12 @@ def run(screening, intake=None):
                 if reason is not None:
                     state.update(status="review", reason=reason)
                 else:
-                    state["seen"].add(tuple(units))
                     prepared["units"] = units
                     state["source_space_joins"].extend(record.get("source_space_joins", ()))
                     changed.append(state)
             if changed:
-                views = {str(s["number"]): compact_boundary_view(s["prepared"], s["source_space_joins"])
+                views = {str(s["number"]): compact_boundary_view(dict(s["prepared"], units=s["api_units"]),
+                                                                s["source_space_joins"])
                          for s in changed}
                 numbered = {number: view for number, (view, _) in views.items()}
                 labels, failed = {}, set()
@@ -407,16 +445,19 @@ def run(screening, intake=None):
                     failed.update(invalid)
                 for state in changed:
                     number = str(state["number"])
-                    if state["source_space_joins"]:
+                    if state["source_space_joins"] or state["api_units"] != state["prepared"]["units"]:
                         state["rounds"][-1]["rescreen_view"] = views[number][0]
                     target, reason = validate_rescreen(cache, number, *views[number], labels, failed, calls,
                                                        state["rounds"][-1])
                     if reason is not None:
                         state.update(status="review", reason=reason)
+                    elif target is None and state["source_confirmation_pending"]:
+                        state.update(status="review", reason="source_confirmation_pending")
                     elif target is None:
                         state["status"] = "cleared"
                     else:
-                        state["target"] = original_boundary_target(target, state["prepared"]) if (
+                        state["target"] = original_boundary_target(
+                            target, dict(state["prepared"], units=state["api_units"])) if (
                             state["source_space_joins"]) else target
 
     rows = []
@@ -424,10 +465,15 @@ def run(screening, intake=None):
         if state["status"] == "pending":
             state.update(status="review", reason="round_limit")
         prepared = state.pop("prepared")
-        del state["seen"], state["raw"], state["target"]
+        del state["seen"], state["raw"], state["target"], state["api_units"], state["source_confirmation_pending"]
         rows.append(dict(**state, text=prepared["text"], units=prepared["units"],
                          kanji_digit_runs=prepared["kanji_digit_runs"], kaomoji_spans=prepared["kaomoji_spans"]))
     calls.extend(dict(call, step="source_recheck") for call in recheck_sources(rows, cache))
+    for row in rows:
+        if (row.get("reason") == "source_confirmation_pending"
+                and row.get("source_recheck", {}).get("status") == "ok"):
+            row["status"] = "cleared"
+            del row["reason"]
     return dict(model=MODEL, instruction=INSTRUCTION, max_rounds=MAX_ROUNDS,
                 target_instruction=TARGET_INSTRUCTION, rescreen_instruction=BOUNDARY_QUOTE_INSTRUCTION,
                 rescreen_masking_instruction=MASKING_BOUNDARY_INSTRUCTION,
