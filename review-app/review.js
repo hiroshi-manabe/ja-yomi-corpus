@@ -18,6 +18,7 @@ let mode = "in-progress", queue = "bulk", page = 0, renderVersion = 0;
 let showSearch = null, searchQuery = "", preferences = {}, index, notesURL;
 const selected = new Set(), documents = new Map(), edits = new Map(), editors = new Map();
 const showAllDocuments = new Set();
+const showFullSearchDocuments = new Set();
 let sessionStore, sessions = [], activeSession, preparedId, pendingNavigation, positionTimer, reviewLoaded = false;
 let selectedDictionaryVotes = new Map();
 let historyOpen = false, historyPreparing = false, issuePreparing = false;
@@ -1117,17 +1118,24 @@ function renderDocument(doc) {
     return section;
   }
   const heading = element("div", undefined, "document-heading");
-  const showingAll = showAllDocuments.has(doc.number);
-  const view = button(showingAll ? "グローバル設定" : "全部表示", () => {
-    const nextShowAll = !showAllDocuments.has(doc.number);
+  const hits = showSearch?.get(doc.number);
+  const expanded = hits ? showFullSearchDocuments : showAllDocuments;
+  const showingAll = expanded.has(doc.number);
+  const viewLabel = all => hits ? (all ? "検索結果のみ" : "全文") : (all ? "グローバル設定" : "全部表示");
+  function applyView(all) {
+    if (hits) section.classList.toggle("search-results-only", !all);
+    else section.classList.toggle("show-all", all);
+  }
+  const view = button(viewLabel(showingAll), () => {
+    const nextShowAll = !expanded.has(doc.number);
     const bar = header.getBoundingClientRect();
     const anchor = bar.top <= 1 ? [...section.querySelectorAll(".sentence, .excluded-placeholder")]
       .find(row => row.getClientRects().length && row.getBoundingClientRect().bottom > bar.bottom) : undefined;
     const offset = anchor?.getBoundingClientRect().top;
-    if (nextShowAll) showAllDocuments.add(doc.number);
-    else showAllDocuments.delete(doc.number);
-    section.classList.toggle("show-all", nextShowAll);
-    view.textContent = nextShowAll ? "グローバル設定" : "全部表示";
+    if (nextShowAll) expanded.add(doc.number);
+    else expanded.delete(doc.number);
+    applyView(nextShowAll);
+    view.textContent = viewLabel(nextShowAll);
     if (anchor?.getClientRects().length) {
       window.scrollBy(0, anchor.getBoundingClientRect().top - offset);
     } else if (bar.top <= 1 && section.getBoundingClientRect().bottom <= bar.height) {
@@ -1135,7 +1143,8 @@ function renderDocument(doc) {
     }
   }, "文書の表示範囲を切り替え");
   view.className = "document-view-toggle";
-  section.classList.toggle("show-all", showingAll);
+  if (hits) section.classList.add("search-result");
+  applyView(showingAll);
   heading.append(title, view);
   header.append(heading);
   if (editing) header.append(scopeActions(doc));
@@ -1167,7 +1176,7 @@ function renderDocument(doc) {
       sentence.units?.some(unit => unit.changes.length || unit.review.length || unit.web_evidence || alwaysHighlightReading(unit));
     const row = element("section", undefined, "sentence");
     row.id = "sentence-" + sentence.number;
-    if (showSearch?.get(doc.number)?.has(sentence.number)) row.classList.add("search-hit");
+    if (hits?.has(sentence.number)) row.classList.add("search-hit");
     if (documentSkipped || sentenceAction === "skip" || sentence.status.startsWith("skip_")) row.classList.add("skipped");
     else if (!hasChange && (completed || sentence.status !== "boundary_review") && !sentence.detail?.length) row.classList.add("unchanged");
     const line = element("div", undefined, "line");
@@ -1276,6 +1285,10 @@ async function draw(focus) {
   const current = ++renderVersion;
   reviewLoaded = false;
   reader.setAttribute("aria-busy", "true");
+  const searching = Boolean(showSearch);
+  reader.classList.toggle("search-active", searching);
+  $("visibility-filters").disabled = searching;
+  $("search-display-note").hidden = !searching;
   renderIndex();
   rememberPreview();
   renderWorkControls();
@@ -1309,13 +1322,18 @@ async function draw(focus) {
   }
 }
 
+function resetSearch() {
+  showSearch = null;
+  searchQuery = "";
+  showFullSearchDocuments.clear();
+  $("query").value = "";
+  page = 0;
+}
+
 function updateMode(next, name = queue) {
   mode = next;
   queue = name;
-  page = 0;
-  showSearch = null;
-  searchQuery = "";
-  $("query").value = "";
+  resetSearch();
   $("queues").hidden = mode === "completed";
   $("search").hidden = mode !== "completed";
   for (const node of document.querySelectorAll("[data-queue]")) node.setAttribute("aria-pressed", node.dataset.queue === queue);
@@ -1665,6 +1683,7 @@ async function searchCompleted(query, {restore = false} = {}) {
     }
     showSearch = hits;
     searchQuery = query;
+    showFullSearchDocuments.clear();
     if (restore) {
       for (const number of selected) if (!hits.has(number)) selected.delete(number);
     } else {
@@ -1819,10 +1838,7 @@ function configure() {
     refreshSubmissions();
   });
   $("reset-search").addEventListener("click", () => navigateSelection(() => {
-    showSearch = null;
-    searchQuery = "";
-    $("query").value = "";
-    page = 0;
+    resetSearch();
     draw();
   }));
   $("search").addEventListener("submit", event => {

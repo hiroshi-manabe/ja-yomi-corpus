@@ -95,6 +95,8 @@ Normalize received readings to katakana. The ordinary validator checks that visi
 
 Use the same literal-space and slash escapes for tokenized queries. Search readings in hiragana or katakana against normalized katakana. Index the latest confirmed annotation when a direct edit is applied. Surface searches preserve the original spelling. An excluded occurrence contributes no searchable text.
 
+Search shows only matching sentences by default. The control beside each document number switches that document between **全文** and **検索結果のみ**. Matches remain highlighted in both views. Search takes precedence over the three sentence visibility filters, whose controls are dimmed during search. Clearing the search restores the saved filters. Typography and other display preferences still apply.
+
 ## Submissions and hosting
 
 Use one versioned submission format for both hosts. Include the submission ID, document and sentence IDs, base revisions, original offsets or stable span IDs, and the operations. The importer validates the source offsets and original text, checks the base revisions, and applies the submission once. Edits to the same span from an older revision need conflict review. Review comments go in the issue body. Exclusions use opaque IDs so the removed text stays out of issue bodies and logs.
