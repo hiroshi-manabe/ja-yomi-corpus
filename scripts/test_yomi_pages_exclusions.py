@@ -145,6 +145,41 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([(u["surface"], u["reading"]) for u in units if u["surface"] in {"間", "中", "間中"}],
                          [("間", "カン"), ("中", "ジュウ"), ("間中", "アイダジュウ")])
 
+    def test_bulk_kana_boundary_split_preserves_reading_and_affects_one_occurrence(self):
+        text = "説明はいりません。次の部屋にはいります。"
+        tokenize = sudachi_b(reviewed=True)
+        baseline = prepare_annotation(text, tokenize)
+        _, units = reading_view(baseline, baseline["units"])
+        for unit in units:
+            if "number" in unit:
+                attach_reading(unit, {"説明": "セツメイ", "次": "ツギ", "部屋": "ヘヤ"}[unit["surface"]])
+        row = dict(number=1, text=text, status="draft", units=units, sudachi_baseline=baseline)
+        project_drafts([row])
+        report = dict(rows=[row])
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "pages"
+            build(report, report, dict(rows=[dict(number=1, text=text, status="ready_for_reading")]),
+                  [dict(number=1, sentences=[1])], bundle)
+            doc = json.loads((bundle / "documents/1.json").read_bytes())
+            published = doc["sentences"][0]["units"]
+            for surface in ("はいりません", "はいります"):
+                unit = next(unit for unit in published if unit["surface"] == surface)
+                suggestion, = unit["split_suggestions"]
+                self.assertEqual(suggestion["kind"], "kana_boundary")
+                self.assertEqual([part["surface"] for part in suggestion["units"]], ["は", surface[1:]])
+            start = text.index("はいりません")
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": doc["revision"]},
+                         operations=[dict(op="split_reading", doc=1, sentence=1,
+                                          span=[start, start + len("はいりません")], choice=0),
+                                     dict(op="approve_bulk", doc=1)])
+            _, updated = apply(bundle, issue, {}, {})
+        self.assertEqual(updated[1]["state"], "completed")
+        final = updated[1]["sentences"][0]["units"]
+        self.assertEqual("".join(unit["surface"] for unit in final), text)
+        self.assertEqual([unit["surface"] for unit in final if unit["start"] >= start][:2], ["は", "いりません"])
+        self.assertEqual([unit["reading"] for unit in final if unit["start"] >= start][:2], ["ハ", "イリマセン"])
+        self.assertTrue(any(unit["surface"] == "はいります" for unit in final))
+
     @patch("yomi_reading_review.APIQueryCache")
     def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):
         tokenize = sudachi_b(reviewed=True)

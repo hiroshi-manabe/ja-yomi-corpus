@@ -35,6 +35,8 @@ For completed documents, paginate or virtualize the number list and load selecte
 
 Document selection starts in a read-only preview. **作業開始** fixes the selected documents and their revisions for the session. The **作業中** header shows that scope, and the reading and correction controls become available. Changing the scope or switching queues prompts the reviewer to continue, pause with **作業を中断**, or discard the session.
 
+In bulk review, joined kana forms such as `は=いりません` offer a boundary toggle after `は`. Choose `/` to submit a split for that occurrence or switch back to `=` to keep the original unit. The kana reading stays the same.
+
 An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
 
 Preparing an issue sends the whole active review session. In bulk and detailed review it includes approvals for untouched documents. A session on completed documents sends any corrections made in that session. **イシュー準備済み** keeps the exact issue payload and submission ID available to reopen. Its documents remain reserved at those revisions while the draft is saved. The **提出済みにする** modal lets the reviewer confirm that GitHub accepted the issue, leave the draft saved for later, or retry with the same payload. A processing receipt clears the local submission lock. When the saved revisions are stale, the modal offers to keep the draft for reference.

@@ -681,13 +681,14 @@ function setBoundaryJoinToggle(control, joined) {
   control.setAttribute("aria-pressed", String(Boolean(joined)));
 }
 
-function readingSplits(unit) {
-  return (unit.split_suggestions ?? []).flatMap(({units: parts}, choice) =>
+function readingSplits(unit, state) {
+  return (unit.split_suggestions ?? []).flatMap(({units: parts, kind}, choice) =>
+    (kind !== "kana_boundary" || state === "bulk") &&
     parts.map(part => part.reading).join("") === unit.reading ? [{parts, choice}] : []);
 }
 
 function renderReadingSplit(doc, sentence, unit, editing, footnotes) {
-  const options = readingSplits(unit);
+  const options = readingSplits(unit, doc.state);
   if (!options.length) return renderUnit(doc, sentence, unit, editing, footnotes);
   const scope = doc.number + ":" + sentence.number;
   const key = scope + ":" + unit.start + ":split";
@@ -1149,7 +1150,7 @@ function renderDocument(doc) {
     const completed = doc.state === "completed";
     const annotationEditing = editing && !sentence.status.startsWith("skip_");
     const editKey = doc.number + ":" + sentence.number + ":line";
-    const splitSuggestions = sentence.units?.some(unit => readingSplits(unit).length);
+    const splitSuggestions = sentence.units?.some(unit => readingSplits(unit, doc.state).length);
     const hasLayout = splitSuggestions || tentative?.joins?.length;
     const pendingLayoutEdit = hasLayout && [...edits.values()].some(op =>
       op.doc === doc.number && op.sentence === sentence.number && (op.layout || op.op === "split_reading"));
