@@ -22,7 +22,8 @@ class DictionaryBoundaryReviewTests(unittest.TestCase):
         text = "人見知りと人見知りです。"
         tokenizer = annotation_dictionary().create()
         tokenize = lambda text: tokenizer.tokenize(text, SplitMode.B)
-        prepared = prepare_annotation(text, tokenize)
+        with patch("yomi_boundary_joins.dictionary_join_index", return_value={}):
+            prepared = prepare_annotation(text, tokenize)
         screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
                                     answer={"grammar": "OK", "boundary": "REVIEW: 人 見知り"})])
         spans = [[0, 4], [5, 9]]
@@ -33,7 +34,8 @@ class DictionaryBoundaryReviewTests(unittest.TestCase):
                  blocked=[dict(span=span, reason="dictionary_supported_b_split") for span in spans])
         ])])
         intake = dict(rows=[dict(number=1, text=text, skip=False)])
-        row, = prepare_rows(screening, correction, intake, tokenizer)
+        with patch("yomi_boundary_joins.dictionary_join_index", return_value={}):
+            row, = prepare_rows(screening, correction, intake, tokenizer)
         self.assertEqual(row["status"], "draft")
         self.assertNotIn("tentative_boundary", row)
         self.assertEqual([item["cut"] for item in row["dictionary_joins"]], [1, 6])

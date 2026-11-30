@@ -3007,5 +3007,1446 @@
         ]
       }
     ]
+  },
+  {
+    "surface": "めいほく",
+    "reading": "メイホク",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 108,
+            "sentence": 2760,
+            "reason": "「めいほく接骨院」の固有名部分で、読みはひらがな表記から確定できる。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "精測",
+    "reading": "セイソク",
+    "sudachi": {
+      "connection": 5133,
+      "right_connection": 5133,
+      "cost": 6286,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "サ変可能",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 111,
+            "sentence": 2793,
+            "reason": "精密に測定することを表す語で、例文では「概測」と対をなす資源量の区分名として使われている。",
+            "label": "サ変名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "腹横筋",
+    "reading": "フクオウキン",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 113,
+            "sentence": 2829,
+            "reason": "腹壁の筋を指す確立した解剖学用語で、読みは「フクオウキン」。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "円通院",
+    "reading": "エンツウイン",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 114,
+            "sentence": 2836,
+            "reason": "瑞巌寺に隣接する松島の寺院の正式名称で、読みも定着している。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 114,
+            "sentence": 2841,
+            "reason": "瑞巌寺に隣接する松島の寺院の正式名称で、読みも定着している。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "三慧殿",
+    "reading": "サンケイデン",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 114,
+            "sentence": 2837,
+            "reason": "伊達光宗の霊廟の固有名で、本文に読みが明示されている。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 114,
+            "sentence": 2838,
+            "reason": "伊達光宗の霊廟の固有名で、本文に読みが明示されている。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 114,
+            "sentence": 2840,
+            "reason": "伊達光宗の霊廟の固有名で、本文に読みが明示されている。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "花恋",
+    "reading": "カレン",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 120,
+            "sentence": 2933,
+            "reason": "俳優・大友花恋の名として読みが確立している。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 120,
+            "sentence": 2940,
+            "reason": "俳優・大友花恋の名として読みが確立している。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 120,
+            "sentence": 2945,
+            "reason": "俳優・大友花恋の名として読みが確立している。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "いぬじゅん",
+    "reading": "イヌジュン",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 120,
+            "sentence": 2934,
+            "reason": "原作者の筆名で、ひらがな表記から読みが明確。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "乃愛",
+    "reading": "ノア",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 120,
+            "sentence": 2943,
+            "reason": "俳優・喜多乃愛の名として読みが確立している。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 120,
+            "sentence": 2945,
+            "reason": "俳優・喜多乃愛の名として読みが確立している。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "まるっと",
+    "reading": "マルット",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 123,
+            "sentence": 2980,
+            "reason": "「全部まとめて」の意味で述語を修飾する、再利用可能な口語の副詞。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "らんちゅう",
+    "reading": "ランチュウ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 136,
+            "sentence": 3149,
+            "reason": "協会名の一部として現れるが、金魚の品種を指す一般名詞として使われる。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "あーぁ",
+    "reading": "アーァ",
+    "sudachi": {
+      "connection": 5690,
+      "right_connection": 5690,
+      "cost": 5443,
+      "pos": [
+        "感動詞",
+        "一般",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 137,
+            "sentence": 3159,
+            "reason": "落胆やあきれを表す、文脈に依存せず使える間投詞。",
+            "label": "間投詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "錬金術師",
+    "reading": "レンキンジュツシ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 138,
+            "sentence": 3178,
+            "reason": "作品名の一部として現れるが、錬金術を行う人を指す一般的な名詞でもある。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "あまおう",
+    "reading": "アマオウ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 146,
+            "sentence": 3274,
+            "reason": "福岡県産のイチゴのブランド名として定着している。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "合技",
+    "reading": "アワセワザ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 147,
+            "sentence": 3300,
+            "reason": "柔道の「合技一本」に用いられる定着した表記。",
+            "label": "普通名詞"
+          },
+          {
+            "document": 147,
+            "sentence": 3300,
+            "reason": "柔道の「合技一本」に用いられる定着した表記。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "技有",
+    "reading": "ワザアリ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 147,
+            "sentence": 3300,
+            "reason": "柔道の得点区分「技あり」の送り仮名を省いた表記。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "技有り",
+    "reading": "ワザアリ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 147,
+            "sentence": 3304,
+            "reason": "柔道の得点区分「技あり」の漢字交じり表記。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "まもなく",
+    "reading": "マモナク",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 152,
+            "sentence": 3375,
+            "reason": "「もうすぐ」を意味する一般的な副詞で、既存項目にない。",
+            "label": "副詞"
+          },
+          {
+            "document": 161,
+            "sentence": 3490,
+            "reason": "「開場まもなく」で開場から時間があまり経っていないことを表す、一般的な副詞。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "オナっ",
+    "reading": "オナッ",
+    "sudachi": {
+      "connection": 1431,
+      "right_connection": 1431,
+      "cost": 7298,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "連用形-促音便"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナら",
+    "reading": "オナラ",
+    "sudachi": {
+      "connection": 1408,
+      "right_connection": 1408,
+      "cost": 8241,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "未然形-一般"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナり",
+    "reading": "オナリ",
+    "sudachi": {
+      "connection": 1428,
+      "right_connection": 1428,
+      "cost": 6232,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "連用形-一般"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナりゃ",
+    "reading": "オナリャ",
+    "sudachi": {
+      "connection": 1399,
+      "right_connection": 1399,
+      "cost": 9697,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "仮定形-融合"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナりゃ",
+    "reading": "オナリャ",
+    "sudachi": {
+      "connection": 1437,
+      "right_connection": 1437,
+      "cost": 9788,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "連用形-融合"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナる",
+    "reading": "オナル",
+    "sudachi": {
+      "connection": 1414,
+      "right_connection": 1414,
+      "cost": 7169,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "終止形-一般"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 153,
+            "sentence": 3381,
+            "reason": "「オナニーする」を意味する口語のラ行五段動詞。",
+            "label": "五段動詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "オナる",
+    "reading": "オナル",
+    "sudachi": {
+      "connection": 1421,
+      "right_connection": 1421,
+      "cost": 6305,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "連体形-一般"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナれ",
+    "reading": "オナレ",
+    "sudachi": {
+      "connection": 1396,
+      "right_connection": 1396,
+      "cost": 11446,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "仮定形-一般"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナれ",
+    "reading": "オナレ",
+    "sudachi": {
+      "connection": 1402,
+      "right_connection": 1402,
+      "cost": 8966,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "命令形"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナろ",
+    "reading": "オナロ",
+    "sudachi": {
+      "connection": 1402,
+      "right_connection": 1402,
+      "cost": 9291,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "命令形"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナろ",
+    "reading": "オナロ",
+    "sudachi": {
+      "connection": 1405,
+      "right_connection": 1405,
+      "cost": 9258,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "意志推量形"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナろう",
+    "reading": "オナロウ",
+    "sudachi": {
+      "connection": 1405,
+      "right_connection": 1405,
+      "cost": 8295,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "意志推量形"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナろっ",
+    "reading": "オナロッ",
+    "sudachi": {
+      "connection": 1405,
+      "right_connection": 1405,
+      "cost": 9257,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "意志推量形"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナん",
+    "reading": "オナン",
+    "sudachi": {
+      "connection": 1411,
+      "right_connection": 1411,
+      "cost": 10362,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "未然形-撥音便"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナん",
+    "reading": "オナン",
+    "sudachi": {
+      "connection": 1417,
+      "right_connection": 1417,
+      "cost": 11209,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "終止形-撥音便"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナん",
+    "reading": "オナン",
+    "sudachi": {
+      "connection": 1424,
+      "right_connection": 1424,
+      "cost": 10858,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "連体形-撥音便"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "オナん",
+    "reading": "オナン",
+    "sudachi": {
+      "connection": 1434,
+      "right_connection": 1434,
+      "cost": 10394,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-ラ行",
+        "連用形-撥音便"
+      ],
+      "normalized": "オナる",
+      "dictionary_form": [
+        "オナる",
+        "オナル"
+      ]
+    }
+  },
+  {
+    "surface": "ごたえ",
+    "reading": "ゴタエ",
+    "sudachi": {
+      "connection": 5771,
+      "right_connection": 5771,
+      "cost": 10168,
+      "pos": [
+        "接尾辞",
+        "名詞的",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 153,
+            "sentence": 3397,
+            "reason": "動詞の連用形に付き、手応えや満足感を表す名詞を作る。「読みごたえ」などにも使われる。",
+            "label": "接尾辞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "それとも",
+    "reading": "ソレトモ",
+    "sudachi": {
+      "connection": 5930,
+      "right_connection": 5930,
+      "cost": 7392,
+      "pos": [
+        "接続詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 156,
+            "sentence": 3440,
+            "reason": "疑問文で二つの選択肢をつなぐ、定着した接続詞。",
+            "label": "接続詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "建交労",
+    "reading": "ケンコウロウ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 163,
+            "sentence": 3514,
+            "reason": "全日本建設交運一般労働組合の定着した略称。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "続話",
+    "reading": "ゾクワ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 167,
+            "sentence": 3550,
+            "reason": "連載作品の後続のエピソードを指す、配信や入荷の案内で使える語。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "らぶらぶ",
+    "reading": "ラブラブ",
+    "sudachi": {
+      "connection": 5673,
+      "right_connection": 5673,
+      "cost": 7765,
+      "pos": [
+        "形状詞",
+        "一般",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 184,
+            "sentence": 3746,
+            "reason": "恋愛関係の仲のよさを表す「ラブラブ」のひらがな表記で、「らぶらぶしよう」でもその語義と読みが保たれている。",
+            "label": "形容動詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "門祖",
+    "reading": "モンソ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 185,
+            "sentence": 3757,
+            "reason": "一門や宗派の祖を指す仏教語で、特定の行事名に限らず使える。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "総講",
+    "reading": "ソウコウ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 185,
+            "sentence": 3757,
+            "reason": "門徒が集まって営む講を指す仏教の行事用語で、「門祖総講」の外でも使える。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "セキセイインコ",
+    "reading": "セキセイインコ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 188,
+            "sentence": 3805,
+            "reason": "鳥の種を指す一般的な和名。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "きあい",
+    "reading": "キアイ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 188,
+            "sentence": 3810,
+            "reason": "「気合い」のひらがな表記で、例文中のアイテム名から切り出しても独立した普通名詞として使える。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "思いの他",
+    "reading": "オモイノホカ",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 193,
+            "sentence": 3880,
+            "reason": "「予想以上に」を意味する定着した副詞で、この文では「明るい」を修飾している。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "圓仏教",
+    "reading": "エンブッキョウ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 202,
+            "sentence": 4012,
+            "reason": "韓国の宗教団体を指す固有の名称。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 202,
+            "sentence": 4020,
+            "reason": "韓国の宗教団体を指す固有の名称。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "発題",
+    "reading": "ハツダイ",
+    "sudachi": {
+      "connection": 5133,
+      "right_connection": 5133,
+      "cost": 6286,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "サ変可能",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 202,
+            "sentence": 4012,
+            "reason": "討議に向けて論題や論点を提示することを表し、「発題する」とも使える。",
+            "label": "サ変名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "よこすか",
+    "reading": "ヨコスカ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "d348f752-1d02-4208-ae18-2f15192662e9",
+        "date": "2026-11-30T11:45:50+00:00",
+        "issue": 4,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 204,
+            "sentence": 4057,
+            "reason": "地名「横須賀」のひらがな表記で、花火大会名や道路の愛称でも地名部分として使われている。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 204,
+            "sentence": 4059,
+            "reason": "地名「横須賀」のひらがな表記で、花火大会名や道路の愛称でも地名部分として使われている。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 204,
+            "sentence": 4060,
+            "reason": "地名「横須賀」のひらがな表記で、花火大会名や道路の愛称でも地名部分として使われている。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
   }
 ]
