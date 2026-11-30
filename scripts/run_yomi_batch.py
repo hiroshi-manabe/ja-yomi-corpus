@@ -153,6 +153,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             for key, pos in catalog.items():
                 existing_proposals[key] = pos if existing_proposals.get(key, pos) == pos else None
         update_public_dictionary_history(current, index, docs, publication_lexicon)
+        (current / "documents").mkdir(exist_ok=True)
         for number in docs:
             name = f"documents/{number}.json"
             save(current / name, (additions / name).read_bytes())
