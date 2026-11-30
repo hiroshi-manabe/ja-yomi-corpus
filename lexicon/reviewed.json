@@ -4448,5 +4448,313 @@
         ]
       }
     ]
+  },
+  {
+    "surface": "おじさん",
+    "reading": "オジサン",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "861b728c-dd6e-44e8-b8ae-0d35d8b9026c",
+        "date": "2026-11-30T12:12:23+00:00",
+        "issue": 5,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 116,
+            "sentence": 2874,
+            "reason": "中年男性を指す一般的な名詞で、文脈に固有の読みではない。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "艶めい",
+    "reading": "ツヤメイ",
+    "sudachi": {
+      "connection": 1300,
+      "right_connection": 1300,
+      "cost": 9531,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連用形-イ音便"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めか",
+    "reading": "ツヤメカ",
+    "sudachi": {
+      "connection": 1294,
+      "right_connection": 1294,
+      "cost": 10038,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "未然形-一般"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めき",
+    "reading": "ツヤメキ",
+    "sudachi": {
+      "connection": 1302,
+      "right_connection": 1302,
+      "cost": 6917,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連用形-一般"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めきゃ",
+    "reading": "ツヤメキャ",
+    "sudachi": {
+      "connection": 1288,
+      "right_connection": 1288,
+      "cost": 9209,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "仮定形-融合"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めきゃ",
+    "reading": "ツヤメキャ",
+    "sudachi": {
+      "connection": 1305,
+      "right_connection": 1305,
+      "cost": 10214,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連用形-融合"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めく",
+    "reading": "ツヤメク",
+    "sudachi": {
+      "connection": 1296,
+      "right_connection": 1296,
+      "cost": 8875,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "終止形-一般"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "861b728c-dd6e-44e8-b8ae-0d35d8b9026c",
+        "date": "2026-11-30T12:12:23+00:00",
+        "issue": 5,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 205,
+            "sentence": 4065,
+            "reason": "「艶がある、艶を帯びる」を意味する一般的なカ行五段動詞で、真珠の光沢を表す文脈に合う。",
+            "label": "五段動詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "艶めく",
+    "reading": "ツヤメク",
+    "sudachi": {
+      "connection": 1298,
+      "right_connection": 1298,
+      "cost": 8763,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連体形-一般"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めけ",
+    "reading": "ツヤメケ",
+    "sudachi": {
+      "connection": 1286,
+      "right_connection": 1286,
+      "cost": 11436,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "仮定形-一般"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めけ",
+    "reading": "ツヤメケ",
+    "sudachi": {
+      "connection": 1290,
+      "right_connection": 1290,
+      "cost": 9312,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "命令形"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めこ",
+    "reading": "ツヤメコ",
+    "sudachi": {
+      "connection": 1292,
+      "right_connection": 1292,
+      "cost": 10236,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "意志推量形"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めこう",
+    "reading": "ツヤメコウ",
+    "sudachi": {
+      "connection": 1292,
+      "right_connection": 1292,
+      "cost": 10199,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "意志推量形"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
+  },
+  {
+    "surface": "艶めこっ",
+    "reading": "ツヤメコッ",
+    "sudachi": {
+      "connection": 1292,
+      "right_connection": 1292,
+      "cost": 10236,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "意志推量形"
+      ],
+      "normalized": "艶めく",
+      "dictionary_form": [
+        "艶めく",
+        "ツヤメク"
+      ]
+    }
   }
 ]
