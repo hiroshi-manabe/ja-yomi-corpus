@@ -1,5 +1,5 @@
 import {allocateRangeReadings, hiragana, katakana, matches, parseUnits, printUnits, surfaceText, validReading} from "./syntax.js?v=detail-ranges";
-import {candidateKey, dictionaryVotes, freezeDictionaryVotes, isAnnotationEdit, openSessionStore, prepareSubmission, reconcileSubmissions, staleDocuments, submissionReservation} from "./review-sessions.js?v=comment-mode";
+import {candidateKey, dictionaryVotes, freezeDictionaryVotes, isAnnotationEdit, openSessionStore, prepareSubmission, reconcileSubmissions, staleDocuments, submissionReservation} from "./review-sessions.js?v=kana-boundary-required";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -682,9 +682,9 @@ function setBoundaryJoinToggle(control, joined) {
 }
 
 function readingSplits(unit, state) {
-  return (unit.split_suggestions ?? []).flatMap(({units: parts, kind}, choice) =>
+  return (unit.split_suggestions ?? []).flatMap(({units: parts, kind, required}, choice) =>
     (kind !== "kana_boundary" || state === "bulk") &&
-    parts.map(part => part.reading).join("") === unit.reading ? [{parts, choice}] : []);
+    parts.map(part => part.reading).join("") === unit.reading ? [{parts, choice, required}] : []);
 }
 
 function renderReadingSplit(doc, sentence, unit, editing, footnotes) {
@@ -694,19 +694,22 @@ function renderReadingSplit(doc, sentence, unit, editing, footnotes) {
   const key = scope + ":" + unit.start + ":split";
   const canToggle = editing && edits.get(doc.number + ":0:scope")?.op !== "skip" &&
     edits.get(scope + ":scope")?.op !== "skip";
-  const split = canToggle && options.find(option => option.choice === edits.get(key)?.choice);
+  const decision = canToggle ? edits.get(key) : null;
+  const split = decision?.op === "split_reading" && options.find(option => option.choice === decision.choice);
   function marker(option, selected) {
+    const mark = selected ? "/" : option.required && !decision ? "?" : "=";
     const description = option.parts.map(part => part.surface + "（" + hiragana(part.reading) + "）").join("｜");
-    const label = "区切りを切り替え · " + description;
+    const label = (mark === "?" ? "要確認 · " : "") + "区切りを切り替え · " + description;
     if (!canToggle) {
-      const node = element("span", "=", "tentative-separator");
+      const node = element("span", mark, "tentative-separator");
       node.title = label;
       return node;
     }
     const focus = key + ":" + option.choice;
-    const node = button(selected ? "/" : "=", () => {
-      record(key, selected ? null : {op: "split_reading", doc: doc.number, sentence: sentence.number,
-        span: [unit.start, unit.end], choice: option.choice});
+    const node = button(mark, () => {
+      const op = mark === "=" ? "split_reading" : option.required ? "keep_kana_boundary" : null;
+      record(key, op ? {op, doc: doc.number, sentence: sentence.number,
+        span: [unit.start, unit.end], choice: option.choice} : null);
       draw(focus);
     }, label);
     node.className = "boundary-join-toggle reading-split-toggle";
@@ -1153,7 +1156,8 @@ function renderDocument(doc) {
     const splitSuggestions = sentence.units?.some(unit => readingSplits(unit, doc.state).length);
     const hasLayout = splitSuggestions || tentative?.joins?.length;
     const pendingLayoutEdit = hasLayout && [...edits.values()].some(op =>
-      op.doc === doc.number && op.sentence === sentence.number && (op.layout || op.op === "split_reading"));
+      op.doc === doc.number && op.sentence === sentence.number &&
+      (op.layout || ["split_reading", "keep_kana_boundary"].includes(op.op)));
     if (sentence.status === "excluded") {
       if (!detail) section.append(element("p", "この位置の文は除外されました。", "excluded-placeholder"));
       continue;
@@ -1480,6 +1484,20 @@ async function prepareIssue() {
     if (!canEdit()) { await draw(); return; }
     const submitted = session.mode === "in-progress" ? await Promise.all([...chosen].map(loadDoc)) : [];
     if (!canEdit() || activeSession?.id !== session.id) return;
+    for (const doc of submitted) {
+      const scopeOp = edits.get(doc.number + ":0:scope")?.op;
+      if (doc.state !== "bulk" || ["skip", "exclude"].includes(scopeOp) || (doc.skipped && scopeOp !== "unskip")) continue;
+      for (const original of doc.sentences) {
+        const scope = doc.number + ":" + original.number;
+        const action = edits.get(scope + ":scope")?.op;
+        const row = action === "unskip" ? restoredSentence(original) : original;
+        if (["skip", "exclude"].includes(action) || row.status.startsWith("skip_")) continue;
+        if (row.units?.some(unit => readingSplits(unit, doc.state).some(option => option.required &&
+            edits.get(scope + ":" + unit.start + ":split")?.choice !== option.choice))) {
+          throw new Error("文書 " + displayNumber(doc.number) + "・文 " + row.number + " の「?」を「=」か「/」にしてください。");
+        }
+      }
+    }
     const unfinished = [...editors.keys()].filter(key => {
       const [doc, sentence] = key.split(":");
       return chosen.has(Number(doc)) && !edits.has(doc + ":" + sentence + ":review-comment");
@@ -1494,7 +1512,7 @@ async function prepareIssue() {
     const operations = [], layoutReadings = [];
     for (const {layout, ...op} of edits.values()) {
       const scope = op.doc + ":" + op.sentence;
-      if ((layout || op.op === "split_reading") &&
+      if ((layout || ["split_reading", "keep_kana_boundary"].includes(op.op)) &&
           (edits.get(op.doc + ":0:scope")?.op === "skip" || edits.get(scope + ":scope")?.op === "skip")) continue;
       if (layout) {
         const choice = edits.get(scope + ":" + layout.split + ":split")?.choice ?? null;

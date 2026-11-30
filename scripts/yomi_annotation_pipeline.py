@@ -10,6 +10,7 @@ import yomi_boundary_correction as correction
 import yomi_boundary_pilot as boundary
 import yomi_content_intake as content
 import yomi_dictionary_candidates as dictionary_candidates
+import yomi_kana_boundary as kana_boundary
 import yomi_privacy_intake as privacy
 import yomi_reading_pilot as reading
 import yomi_reading_review as review
@@ -186,9 +187,11 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True):
     apply_dictionary_join_decisions(reviewed, candidates)
     restore = annotate_skips(reviewed, documents)
     attach_skip_annotations(reviewed, restore)
+    kana_report = kana_boundary.run(reviewed)
     record("06-reading-review", reviewed)
     record("07-dictionary-candidates", candidates)
     record("08-skip-restore", restore)
+    record("09-kana-boundary", kana_report)
     return dict(rows=Counter(row["status"] for row in reviewed["rows"]),
                 candidates=Counter(row["status"] for row in candidates["candidates"].values()))
 

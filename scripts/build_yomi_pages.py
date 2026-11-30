@@ -6,7 +6,6 @@ from hashlib import sha256
 from itertools import chain
 import json
 from pathlib import Path
-import re
 from shutil import copyfile
 
 from sudachipy import SplitMode
@@ -16,8 +15,9 @@ from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readi
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key
+from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
-from yomi_reading_pilot import READING_KANA, indexed, kana_view, prepared_alphabet_readings
+from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
@@ -26,22 +26,6 @@ from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEN
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
-KANA_BOUNDARY_RULES = (
-    (re.compile(r"はい(?:[らりるれろ]|っ[たて])[ぁ-ゖ]*"), 1),
-)
-
-
-def kana_boundary_suggestions(surface, reading):
-    """Offer another boundary for a kana unit without changing its reading."""
-    if not reading or reading != kana_view(surface):
-        return []
-    return [
-        dict(kind="kana_boundary", units=[
-            dict(surface=part, reading=kana_view(part), ruby=[], choices=[])
-            for part in (surface[:cut], surface[cut:])
-        ])
-        for pattern, cut in KANA_BOUNDARY_RULES if pattern.fullmatch(surface)
-    ]
 
 
 def strip_standalone_zero_ruby(row):
@@ -364,7 +348,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                                           changes=changes, review=unit.get("review", [])))
                 if use_context_baseline:
                     line["units"][-1]["context_reading"] = context_reading
-                if not target and (suggestions := kana_boundary_suggestions(surface, reading)):
+                if not target and (suggestions := kana_boundary_suggestions(
+                        surface, reading, required=unit.get("kana_boundary_unsure", False))):
                     line["units"][-1]["split_suggestions"] = suggestions
                 elif (target and (original := split_baseline.get((start, end, surface))) and original != reading
                         and (suggestions := split_suggestions(surface, reading))):

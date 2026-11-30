@@ -11,6 +11,7 @@ from sudachipy import SplitMode
 from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, write_bundle
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import build, reading_split_suggestions
+from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view, sudachi_baseline_metadata
@@ -145,17 +146,25 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([(u["surface"], u["reading"]) for u in units if u["surface"] in {"間", "中", "間中"}],
                          [("間", "カン"), ("中", "ジュウ"), ("間中", "アイダジュウ")])
 
-    def test_bulk_kana_boundary_split_preserves_reading_and_affects_one_occurrence(self):
-        text = "説明はいりません。次の部屋にはいります。"
+    def test_bulk_kana_boundary_requires_an_explicit_choice_and_preserves_reading(self):
+        text = "説明はいりません。次の部屋にはいります。技術はいりません。"
         tokenize = sudachi_b(reviewed=True)
         baseline = prepare_annotation(text, tokenize)
         _, units = reading_view(baseline, baseline["units"])
         for unit in units:
             if "number" in unit:
-                attach_reading(unit, {"説明": "セツメイ", "次": "ツギ", "部屋": "ヘヤ"}[unit["surface"]])
+                attach_reading(unit, {"説明": "セツメイ", "次": "ツギ", "部屋": "ヘヤ",
+                                      "技術": "ギジュツ"}[unit["surface"]])
         row = dict(number=1, text=text, status="draft", units=units, sudachi_baseline=baseline)
         project_drafts([row])
         report = dict(rows=[row])
+
+        def screen(cache, model, numbered, prompt, validate):
+            self.assertEqual([case["proposed"] for case in numbered.values()], ["入りません", "入ります", "入りません"])
+            answers = dict(zip(numbered, ["UNSURE", "YES", "NO"], strict=True))
+            return answers, [], []
+
+        resolve_kana_boundaries(report, screen=screen)
         with TemporaryDirectory() as temporary:
             bundle = Path(temporary) / "pages"
             build(report, report, dict(rows=[dict(number=1, text=text, status="ready_for_reading")]),
@@ -168,10 +177,19 @@ class PagesExclusionTests(unittest.TestCase):
                 self.assertEqual(suggestion["kind"], "kana_boundary")
                 self.assertEqual([part["surface"] for part in suggestion["units"]], ["は", surface[1:]])
             start = text.index("はいりません")
+            self.assertTrue(next(unit for unit in published if unit["start"] == start)["split_suggestions"][0]["required"])
+            self.assertEqual([unit["surface"] for unit in published if unit["start"] > text.index("技術")],
+                             ["は", "いりません", "。"])
+            approval = dict(op="approve_bulk", doc=1)
+            operation = dict(doc=1, sentence=1, span=[start, start + len("はいりません")], choice=0)
             issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": doc["revision"]},
-                         operations=[dict(op="split_reading", doc=1, sentence=1,
-                                          span=[start, start + len("はいりません")], choice=0),
-                                     dict(op="approve_bulk", doc=1)])
+                         operations=[dict(op="split_reading", **operation), approval])
+            with self.assertRaisesRegex(ValueError, "unresolved kana boundary"):
+                apply(bundle, dict(issue, operations=[approval]), {}, {})
+            _, kept = apply(bundle, dict(issue, operations=[dict(op="keep_kana_boundary", **operation), approval]), {}, {})
+            kept_unit = next(unit for unit in kept[1]["sentences"][0]["units"] if unit["start"] == start)
+            self.assertEqual(kept_unit["surface"], "はいりません")
+            self.assertFalse(kept_unit["split_suggestions"][0]["required"])
             _, updated = apply(bundle, issue, {}, {})
         self.assertEqual(updated[1]["state"], "completed")
         final = updated[1]["sentences"][0]["units"]
