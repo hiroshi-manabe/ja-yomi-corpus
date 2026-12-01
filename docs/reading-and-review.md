@@ -34,6 +34,8 @@ With `--screen-privacy`, supply new selected rows with `number` and `text`, and 
 
 Before alphabet intake and reading annotation, Sol checks the selected, privacy-cleared sentences of each document together. For a windowed draw, this is the selected window. The model receives one decision target per document, and requests can group up to five independent documents. Original page text outside the selected sentences stays outside this request.
 
+Judge the excerpt in context. An isolated keyword, slang term, or genre label is insufficient evidence for exclusion.
+
 The check excludes a document for clear sexual depictions involving minors or actionable instructions for serious physical harm, such as making weapons or producing dangerous agents. Adult sexual content, unclear ages, ordinary mentions of minors, and non-actionable reporting remain eligible. The `00-content.json` receipt records verdict counts and API usage. Excluded text and source URLs stay out of later stages and Pages exports. The review queue labels pre-screened exclusions. Run the command shown under the label from the local project checkout to see the selected text and screening receipts. For example, `python3 scripts/inspect_yomi_screening.py 140` looks up displayed document 140. [Intake prompt](../scripts/yomi_content_intake.py)
 
 ### Automatic annotation skips
