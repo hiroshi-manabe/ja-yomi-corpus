@@ -53,6 +53,19 @@ test("an exclusion only carries forward for the same source", () => {
   assert.equal(replaySession(saved, {documents: [changedSource]}, [changedSource]).replayWarning.failed, 1);
 });
 
+test("a kana mark replays against the same reading and boundaries", () => {
+  const kana = {...unit("またして", "マタシテ"), target: false};
+  const mo = {...unit("も", "モ", undefined, 4), target: false};
+  const old = {...doc("old", sentence(10, kana, mo)), state: "bulk"};
+  const current = {...old, revision: "new"};
+  const merged = {...current, sentences: [sentence(10, {...kana, surface: "またしても", end: 5, reading: "マタシテモ"})]};
+  const key = "1:10:0:kana-review";
+  const saved = {...session(old, [[key, {op: "mark_kana", doc: 1, sentence: 10, span: [0, 4], prior: "マタシテ"}]]),
+    mode: "in-progress", queue: "bulk"};
+  assert.equal(replaySession(saved, {documents: [current]}, [current]).edits.length, 1);
+  assert.equal(replaySession(saved, {documents: [merged]}, [merged]).replayWarning.failed, 1);
+});
+
 test("a selected boundary and its dependent reading fail as a group", () => {
   const option = {units: [{surface: "年", reading: "ネン"}, {surface: "生", reading: "ウマレ"}]};
   const joined = {...unit("年生", "ネンウマレ"), split_suggestions: [option]};

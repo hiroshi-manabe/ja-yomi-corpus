@@ -95,6 +95,57 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(updated_docs[10]["state"], "detail")
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
+    def test_kana_marks_open_one_range_and_register_the_final_join(self):
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp) / "pages"
+            (bundle / "documents").mkdir(parents=True)
+            parts = [dict(surface="またして", reading="マタシテ"), dict(surface="も", reading="モ")]
+            units = [dict(part, start=a, end=b, target=False, choices=[], ruby=[], review=[], changes=[])
+                     for part, (a, b) in zip(parts, ((0, 4), (4, 5)), strict=True)]
+            doc = dict(number=10, state="bulk", revision="r0",
+                       sentences=[dict(number=1, status="draft", text="またしても", units=units)])
+            (bundle / "documents/10.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=10, revision="r0", state="bulk")])))
+
+            def issue(revision, operations):
+                return dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                            revisions={"10": revision}, operations=operations)
+
+            def review(cases):
+                key, = cases
+                self.assertEqual(cases[key]["surface"], "またしても")
+                return {key: dict(units=parts, note_ja="区切りを確認しました。")}
+
+            state = {}
+            marks = [dict(op="mark_kana", doc=10, sentence=1, span=[u["start"], u["end"]], prior=u["reading"])
+                     for u in units]
+            index, updated = apply(bundle, issue("r0", [*marks, dict(op="approve_bulk", doc=10)]),
+                                   {}, state, request=review)
+            detail = updated[10]
+            self.assertEqual(detail["state"], "detail")
+            self.assertEqual(detail["sentences"][0]["detail"][0]["span"], [0, 5])
+            next_bundle = Path(temp) / "next"
+            write_bundle(bundle, next_bundle, index, updated)
+            replacement = dict(op="replace_range", doc=10, sentence=1, span=[0, 5],
+                               units=[dict(surface="またしても", reading="マタシテモ")])
+            approve = dict(op="approve_details", doc=10)
+            bad = issue(detail["revision"], [dict(replacement, register=[[0, 4]]), approve])
+            with self.assertRaisesRegex(ValueError, "must match a unit"):
+                apply(next_bundle, bad, {}, deepcopy(state))
+            submitted = issue(detail["revision"], [dict(replacement, register=[[0, 5]]), approve])
+            decision = dict(pos="副詞", lemma="またしても", reading="マタシテモ", reason="反復を表す副詞")
+            with patch("apply_yomi_review_issue.classify_dictionary_candidates", return_value=({"1": decision}, {})) as classify:
+                _, completed = apply(next_bundle, submitted, {}, state)
+            classify.assert_called_once()
+            final = completed[10]["sentences"][0]
+            self.assertEqual(completed[10]["state"], "completed")
+            self.assertEqual([u["surface"] for u in final["units"]], ["またしても"])
+            self.assertEqual(final["dictionary"][0]["kind"], "registered")
+            receipt = state["submissions"][submitted["submission"]]
+            form, = receipt["dictionary_entries"]
+            self.assertEqual((form["surface"], form["reading"], form["sudachi"]["pos"][0]),
+                             ("またしても", "マタシテモ", "副詞"))
+
     def test_reading_split_suggestions_require_dictionary_readings_and_a_boundary_or_suffix(self):
         dictionary = annotation_dictionary()
         lookup = lambda surface: dictionary_readings(surface, dictionary)

@@ -109,8 +109,9 @@ def sudachi_pos(answer):
     return None
 
 
-def classify(batch, api_cache):
-    instruction = PROMPT + "\n" + SPLIT_PROMPT if any("original_parts" in item for item in batch.values()) else PROMPT
+def classify(batch, api_cache, *, instruction=None):
+    if instruction is None:
+        instruction = PROMPT + "\n" + SPLIT_PROMPT if any("original_parts" in item for item in batch.values()) else PROMPT
     body = request_body(batch, SOL, instruction)
     body["max_completion_tokens"] = 2048
 
