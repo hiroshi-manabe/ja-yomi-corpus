@@ -121,6 +121,18 @@ class NgramTests(unittest.TestCase):
         self.assertEqual(vocabulary, {"二人", "分"})
         self.assertEqual(stats[0]["accepted_boundaries"], 1)
 
+    def test_sudachi_negative_auxiliaries_include_the_classical_zu_tag(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("行かぬ。", ["行かぬ", "。"]),
+            ("行かずに済んだ。", ["行かず", "に", "済んだ", "。"]),
+            ("行かざるを得ない。", ["行かざる", "を", "得ない", "。"]),
+            ("偽らざる心境。", ["偽らざる", "心境", "。"]),
+            ("竹のざるを買った。", ["竹", "の", "ざる", "を", "買った", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([surface for _, _, surface in prepare_units(text, tokenize)], expected)
+
     def test_sudachi_causative_auxiliaries_join_the_verb_and_existing_endings(self):
         tokenize = sudachi_b(reviewed=True)
         for text, expected in (

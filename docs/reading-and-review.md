@@ -101,6 +101,7 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `行っ｜て` | `行って` |
 | `行っ｜た` | `行った` |
 | `行か｜ない` | `行かない` |
+| `行か｜ぬ`, `行か｜ず`, `偽ら｜ざる` | `行かぬ`, `行かず`, `偽らざる` |
 | `行け｜ば` | `行けば` |
 | `行き｜ます` | `行きます` |
 | `行き｜まし｜た` | `行きました` |
@@ -120,6 +121,8 @@ Keep the original Sudachi B boundaries, the initial boundaries after the merge p
 | `雨｜に｜も｜かかわらず` | `雨｜にもかかわらず` |
 
 Join Sudachi-tagged causative auxiliaries `せる` and `させる` after the governing verb stem, along with any endings covered by the existing inflection rules. This prepares the baseline for the API. A repair can leave a different split when it yields the correct reading.
+
+For negative endings such as `ぬ`, `ず`, and `ざる`, join after a compatible irrealis stem whether Sudachi uses `助動詞-ヌ` or `文語助動詞-ズ`.
 
 During annotation preparation, join the kana connectives `ので` and `にもかかわらず` when their endpoints already align with unit boundaries. Keep the existing splits in forms such as `の｜で｜は`, `の｜で｜あれば`, `の｜で｜あろう`, and `に｜も｜かかわらず｜に`.
 
