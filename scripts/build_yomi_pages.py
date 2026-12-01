@@ -14,7 +14,7 @@ from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project, width_key
 from fineweb_pilot import REVISION
 from yomi_api_cache import json_bytes
-from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key
+from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
@@ -219,6 +219,14 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             or any(type(n) is not int or n < 1 for n in document_numbers)):
         raise ValueError("Numbering must cover each sentence exactly once with unique document numbers")
     dictionary = annotation_dictionary()
+    lexicon = json.loads(REVIEWED.read_bytes())
+    review_registrations = {
+        (width_key(form["surface"]).lower(), form["reading"])
+        for group in registration_groups(lexicon).values()
+        if any(event["action"] in {"registered", "rejected"}
+               for event in registration_base(group).get("registration_history", ()))
+        for form in group if not form.get("disabled")
+    }
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
@@ -279,10 +287,12 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             draft = {tuple(u["span"]): u["reading"] for u in original_draft["units"]}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
-            registrations = [dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"])
+            registrations = [dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"],
+                                  review_registered=True)
                              for (a, b, surface), meta in zip(baseline.get("sudachi_b", ()),
                                                              baseline.get("sudachi_meta", ()))
-                             if meta.get("user_dictionary") and text[a:b] == surface]
+                             if meta.get("user_dictionary") and text[a:b] == surface
+                             and (width_key(surface).lower(), meta["reading"]) in review_registrations]
             for unit in units:
                 key = tuple(unit["span"]), unit["surface"], unit["reading"]
                 if proposal := proposals.get(number, {}).get(key):
@@ -373,7 +383,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
     manifest["dictionary_history"] = dictionary_history(
-        json.loads(REVIEWED.read_bytes()), lambda doc, sentence: (doc, sentence) in visible_sources)
+        lexicon, lambda doc, sentence: (doc, sentence) in visible_sources)
     if dictionary_candidates is not None and published_proposals:
         manifest["dictionary_proposals"] = proposal_catalog([dictionary_candidates], published_proposals)
     (destination / "index.json").write_bytes(json_bytes(manifest))

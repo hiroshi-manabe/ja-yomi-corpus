@@ -292,8 +292,20 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual(lines[4]["dictionary"], [
             dict(kind="proposed", span=[1, 2], surface="度", lemma="度", reading="ド")])
         self.assertNotIn("dictionary", lines[5])
-        self.assertEqual(lines[6]["dictionary"], [
-            dict(kind="registered", span=[0, 2], surface="3D", reading="スリーディー")])
+        self.assertNotIn("dictionary", lines[6])
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "pages"
+            lexicon = Path(temporary) / "reviewed.json"
+            registration = dict(surface="3D", reading="スリーディー",
+                                sudachi=dict(pos=["名詞", "普通名詞", "一般", "*", "*", "*"]),
+                                registration_history=[dict(action="registered", issue=9)])
+            lexicon.write_text(json.dumps([registration]), encoding="utf-8")
+            with patch("build_yomi_pages.REVIEWED", lexicon):
+                build(reviewed, draft, dict(rows=sources),
+                      [dict(number=1, sentences=list(range(1, len(rows) + 1)))], output)
+            registered = json.loads((output / "documents/1.json").read_bytes())["sentences"][6]
+        self.assertEqual(registered["dictionary"], [
+            dict(kind="registered", span=[0, 2], surface="3D", reading="スリーディー", review_registered=True)])
         self.assertEqual([(unit["surface"], unit["reading"], unit["ruby"]) for unit in lines[7]["units"][:4]],
                          [("２", None, []), ("万", "マン", [[0, 1, "マン"]]), ("７１９１", None, []),
                           ("件", "ケン", [[0, 1, "ケン"]])])
