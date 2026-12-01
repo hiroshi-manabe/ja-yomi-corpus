@@ -23,6 +23,26 @@ def visible(size):
 
 
 class QueueTests(unittest.TestCase):
+    def test_pipeline_upgrade_only_applies_to_new_groups(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            old = group(root, 1, started=True)
+            new = group(root, 2)
+            pipeline = root / "next-pipeline"
+            index = dict(annotation_queue="current", documents=visible(183))
+            with (patch("run_yomi_queue.live_index", return_value=index),
+                  patch("run_yomi_queue.advance_group") as advance,
+                  patch("run_yomi_queue.subprocess.run") as subprocess_run):
+                tick(root, root / "checkout", "current", root / "lexicon.json", pipeline)
+                tick(root, root / "checkout", "current", root / "lexicon.json", root / "later-pipeline")
+            self.assertFalse((old / "pipeline-directory.txt").exists())
+            self.assertEqual((new / "pipeline-directory.txt").read_text(), str(pipeline))
+            self.assertEqual([call.args[0] for call in advance.call_args_list], [old, old])
+            self.assertEqual([call.kwargs["cwd"] for call in subprocess_run.call_args_list], [pipeline, pipeline])
+            for call in subprocess_run.call_args_list:
+                self.assertIn(str(new.resolve()), call.args[0])
+                self.assertIn("current", call.args[0])
+
     def test_waiting_groups_reserve_slots_and_top_up_in_tens(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

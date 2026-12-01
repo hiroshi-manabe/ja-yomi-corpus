@@ -214,8 +214,10 @@ def main():
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--publication-lexicon", type=Path, default=REVIEWED)
     parser.add_argument("--sync-pages", action="store_true", help="Rebuild the batch's dedicated checkout from origin/main")
+    parser.add_argument("--generation", help="Rolling queue generation for groups that share its Pages checkout")
     args = parser.parse_args()
-    if args.sync_pages and args.pages_repo.resolve() != (args.directory / "checkout").resolve():
+    checkout_root = args.directory.parent if args.generation else args.directory
+    if args.sync_pages and args.pages_repo.resolve() != (checkout_root / "checkout").resolve():
         parser.error("--sync-pages requires the batch directory's dedicated checkout")
     os.umask(0o077)
     with (args.directory / "worker.lock").open("a") as lock:
@@ -224,7 +226,7 @@ def main():
         except BlockingIOError:
             return
         tick(args.directory, args.pages_repo, args.workers, publication_lexicon=args.publication_lexicon,
-             sync_pages=args.sync_pages)
+             sync_pages=args.sync_pages, generation=args.generation)
 
 
 if __name__ == "__main__":

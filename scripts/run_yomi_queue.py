@@ -4,9 +4,12 @@ from fcntl import LOCK_EX, LOCK_NB, flock
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from urllib.request import Request, urlopen
 
 from run_yomi_batch import LIVE, load, tick as advance_group
+from yomi_batch_requests import save
 from yomi_lexicon import REVIEWED
 
 GROUP_SIZE = 10
@@ -20,7 +23,7 @@ def live_index():
         return json.load(response)
 
 
-def tick(root, repo, generation, publication_lexicon):
+def tick(root, repo, generation, publication_lexicon, next_pipeline=None):
     index = live_index()
     active_generation = index.get("annotation_queue")
     if active_generation not in (None, generation):
@@ -45,6 +48,9 @@ def tick(root, repo, generation, publication_lexicon):
     shortage = max(0, READY_TARGET - ready - unpublished * GROUP_SIZE)
     adding = min(capacity, (shortage + GROUP_SIZE - 1) // GROUP_SIZE)
     for group in queued[:adding]:
+        pin = group / "pipeline-directory.txt"
+        if next_pipeline is not None and not pin.exists():
+            save(pin, str(next_pipeline).encode())
         (group / "started").touch()
         active.append(group)
     print(f"{ready} editable, {unpublished} unpublished groups in flight, {min(adding, len(queued))} started", flush=True)
@@ -52,8 +58,16 @@ def tick(root, repo, generation, publication_lexicon):
         print("The selected source pool is exhausted", flush=True)
     for group in active:
         try:
-            advance_group(group, repo, GROUP_SIZE, publication_lexicon=publication_lexicon,
-                          sync_pages=True, generation=generation)
+            pin = group / "pipeline-directory.txt"
+            if pin.exists():
+                pipeline = Path(pin.read_text(encoding="utf-8"))
+                subprocess.run([sys.executable, str(pipeline / "scripts/run_yomi_batch.py"), str(group.resolve()),
+                                str(repo.resolve()), "--workers", str(GROUP_SIZE), "--sync-pages", "--generation",
+                                generation, "--publication-lexicon", str(publication_lexicon.resolve())],
+                               cwd=pipeline, check=True)
+            else:
+                advance_group(group, repo, GROUP_SIZE, publication_lexicon=publication_lexicon,
+                              sync_pages=True, generation=generation)
         except Exception as error:
             # Keep one failed group from holding up the other groups.
             print(f"{group.name}: {type(error).__name__}: {error}", flush=True)
@@ -66,13 +80,18 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     root = args.directory.resolve()
-    generation = load(root / "queue.json")["generation"]
+    config = load(root / "queue.json")
+    next_pipeline = config.get("next_pipeline")
+    if next_pipeline is not None:
+        next_pipeline = (root / next_pipeline).resolve(strict=True)
+        if not (next_pipeline / "scripts/run_yomi_batch.py").is_file():
+            parser.error("The next pipeline must contain scripts/run_yomi_batch.py")
     with (root / "worker.lock").open("a") as lock:
         try:
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
             return
-        tick(root, root / "checkout", generation, args.publication_lexicon)
+        tick(root, root / "checkout", config["generation"], args.publication_lexicon, next_pipeline)
 
 
 if __name__ == "__main__":
