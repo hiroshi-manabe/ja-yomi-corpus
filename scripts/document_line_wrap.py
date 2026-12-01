@@ -1,16 +1,17 @@
 """Find documents with evidence that physical line breaks cut Japanese prose."""
 
 import argparse
+from bisect import bisect_right
 from collections import Counter
 from dataclasses import dataclass
 from itertools import pairwise
 import json
 from pathlib import Path
 import re
+from threading import local
 import unicodedata
 
 from strict_selection import has_sentence_end, is_japanese_letter
-from yomi_segmentation import annotation_crosses_boundary
 
 
 NEWLINE = re.compile(r"\r\n|[\n\r]")
@@ -25,6 +26,43 @@ SUDACHI_INPUT_LIMIT = 49149
 LONG_DOCUMENT_CONTEXT = 256
 JAPANESE_MARKS = "ーｰ々〻ゝゞヽヾ"
 KATAKANA_MARKS = "ーｰヽヾ"
+_whitespace_thread = local()
+_ENDING_FORMS = {
+    "助動詞-タ": "連用形",
+    "助動詞-マス": "連用形",
+    "助動詞-ナイ": "未然形",
+    "助動詞-ヌ": "未然形",
+    "助動詞-レル": "未然形",
+}
+
+
+def _verb_ending(left, right):
+    left_tags, right_tags = left.part_of_speech(), right.part_of_speech()
+    if left_tags[0] not in {"動詞", "助動詞"} or left_tags[4] in {"助動詞-ダ", "助動詞-デス", "助動詞-ヤ"}:
+        return False
+    form = left_tags[5]
+    if right_tags[0] == "助動詞":
+        if required := _ENDING_FORMS.get(right_tags[4]):
+            return form.startswith(required)
+        return right.dictionary_form() in {"せる", "させる"} and form.startswith(("未然形", "連用形"))
+    return right_tags[:2] == ("助詞", "接続助詞") and (
+        (form.startswith("連用形") and right.surface() in {"て", "で"})
+        or (form.startswith("仮定形") and right.surface() == "ば")
+    )
+
+
+def crosses_gap(text, boundaries):
+    """Check sorted source gap offsets using raw core B and adjacent verb endings."""
+    if not hasattr(_whitespace_thread, "tokenize"):
+        _whitespace_thread.tokenize = tokenizer("B")
+    tokens = _whitespace_thread.tokenize(text)
+    for token in tokens:
+        index = bisect_right(boundaries, token.begin())
+        if index < len(boundaries) and boundaries[index] < token.end():
+            return True
+    cuts = set(boundaries)
+    return any(left.end() == right.begin() and left.end() in cuts and _verb_ending(left, right)
+               for left, right in pairwise(tokens))
 
 
 def _katakana(char):
@@ -40,7 +78,7 @@ def _joinable(left, right):
 
 
 def has_joined_token(text):
-    """Check whether an annotation unit spans a removable source newline."""
+    """Check whether a token or verb ending crosses a removable source newline."""
     pieces, boundaries = [], []
     start = deleted = 0
     for gap in NEWLINE.finditer(text):
@@ -61,10 +99,10 @@ def has_joined_token(text):
         for cut in boundaries:
             lo = max(0, cut - LONG_DOCUMENT_CONTEXT)
             hi = cut + LONG_DOCUMENT_CONTEXT
-            if annotation_crosses_boundary(joined[lo:hi], [cut - lo]):
+            if crosses_gap(joined[lo:hi], [cut - lo]):
                 return True
         return False
-    return annotation_crosses_boundary(joined, boundaries)
+    return crosses_gap(joined, boundaries)
 
 
 @dataclass(frozen=True)
@@ -152,11 +190,12 @@ def detect(text, tokenize):
     return reasons
 
 
-def tokenizer():
+def tokenizer(mode="C"):
     from sudachipy import Dictionary, SplitMode
 
     sudachi = Dictionary(dict="core").create()
-    return lambda text: sudachi.tokenize(text, SplitMode.C)
+    split_mode = getattr(SplitMode, mode)
+    return lambda text: sudachi.tokenize(text, split_mode)
 
 
 def main():

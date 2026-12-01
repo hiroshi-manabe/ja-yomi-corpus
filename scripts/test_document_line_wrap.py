@@ -29,11 +29,14 @@ class DocumentLineWrapTest(unittest.TestCase):
         self.assertTrue(has_joined_token(split + body))
         self.assertTrue(has_joined_token(body + split))
 
-    def test_newlines_and_spaces_share_annotation_postprocessing(self):
+    def test_newlines_and_spaces_share_the_verb_ending_check(self):
         for left, right, expected in (
             ("子どもを走ら", "せないようにした。", True),
             ("子どもを食べさせ", "ました。", True),
+            ("売買さ", "れる場合があります。", True),
             ("子どもは", "走らせなかった。", False),
+            ("使って", "ください。", False),
+            ("東京都", "武蔵野市です。", False),
         ):
             with self.subTest(left=left, right=right):
                 self.assertEqual(has_joined_token(left + "\n" + right), expected)

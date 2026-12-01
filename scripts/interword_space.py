@@ -1,9 +1,8 @@
-"""Detect horizontal spaces that split an annotation unit inside Japanese prose."""
+"""Detect horizontal spaces that split a token or verb ending in Japanese prose."""
 import re
 
-from document_line_wrap import JAPANESE_MARKS, LEXICAL_POS
+from document_line_wrap import JAPANESE_MARKS, LEXICAL_POS, crosses_gap
 from strict_selection import is_japanese_letter
-from yomi_segmentation import annotation_crosses_boundary
 
 SPACES = re.compile(r"[ \t\u00a0\u202f\u3000]+")
 
@@ -33,7 +32,7 @@ def proposed_word_join(source, compact, tokenize):
 
 
 def restores_word(text):
-    """Check whether an annotation unit crosses a temporarily removed space."""
+    """Check whether a token or verb ending crosses a temporarily removed space."""
     gaps, chunks = [], []
     preceding = removed = 0
     for space in SPACES.finditer(text):
@@ -47,4 +46,4 @@ def restores_word(text):
     if not gaps:
         return False
     chunks.append(text[preceding:])
-    return annotation_crosses_boundary("".join(chunks), gaps)
+    return crosses_gap("".join(chunks), gaps)

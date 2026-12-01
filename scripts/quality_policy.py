@@ -31,7 +31,7 @@ import surface_polish
 import tutoring_reuse
 
 
-POLICY_VERSION = "ja-yomi-quality-only-v9"
+POLICY_VERSION = "ja-yomi-quality-only-v10"
 MINIMUM_SENTENCES_PER_DOCUMENT = 5
 OMISSIONS_HASH = "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049"
 ROOT = Path(__file__).resolve().parents[1]
@@ -509,8 +509,8 @@ def recipe():
             "runtime": {"python": platform.python_version(), "unicode": unicodedata.unidata_version},
             "rules_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
             "line_wrap": {"sudachipy": version("SudachiPy"), "dictionary": version("SudachiDict-core"),
-                          "split_mode": "B", "annotation_postprocessing": True},
-            "interword_space": {"split_mode": "B", "annotation_postprocessing": True},
+                          "split_mode": "B", "verb_ending_check": True},
+            "interword_space": {"split_mode": "B", "verb_ending_check": True},
             "semantic": campaign_matcher.settings(),
             "fluency": {"model": fluency_gate.MODEL_SHA, "tokenizer": fluency_gate.TOKENIZER_SHA,
                         "calibration": fluency_gate.CALIBRATION_SHA, "libraries": fluency_gate.VERSIONS},
