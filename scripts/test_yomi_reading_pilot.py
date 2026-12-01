@@ -99,6 +99,34 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertEqual(tokens[at + 1].surface(), following)
                 self.assertIn((token.begin(), token.end(), surface), prepare_annotation(text, tokenize)["units"])
 
+    def test_toka_joins_only_adjacent_particles_with_supporting_context(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, following in (
+            ("りんごとかみかんを買った。", "みかん"),
+            ("映画とか見る？", "見る"),
+            ("理科部とか、物理部にも興味がある。", "、"),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                raw = [surface for _, _, surface in prepared["sudachi_b"]]
+                self.assertIn(("と", "か"), zip(raw, raw[1:]))
+                _, records = reading_view(prepared, prepared["units"])
+                index = next(i for i, unit in enumerate(records) if unit["surface"] == "とか")
+                self.assertEqual(records[index]["reading"], "トカ")
+                self.assertEqual(records[index]["method"], "visible_kana")
+                self.assertEqual(records[index + 1]["surface"], following)
+        for text, expected in (
+            ("日本とかなり違う。", ("と", "かなり")),
+            ("診断を受けとかないといけない。", ("受けとかない",)),
+            ("明日までに解いとかないと。", ("解い", "と", "か", "ない")),
+            ("何とかなる。", ("何", "と", "か")),
+            ("勉強しているとか。", ("いる", "と", "か", "。")),
+        ):
+            with self.subTest(text=text):
+                surfaces = [surface for _, _, surface in prepare_annotation(text, tokenize)["units"]]
+                self.assertNotIn("とか", surfaces)
+                self.assertIn(expected, zip(*(surfaces[i:] for i in range(len(expected)))))
+
     def test_tentative_boundary_uses_the_last_valid_units_or_the_baseline_after_a_loop(self):
         text = "盛りだくさん"
         initial = [(0, 2, "盛り"), (2, 6, "だくさん")]

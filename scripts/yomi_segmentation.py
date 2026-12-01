@@ -14,7 +14,7 @@ from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 24
+ANNOTATION_POSTPROCESS_VERSION = 25
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -556,9 +556,30 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, r
     return apply_dictionary_joins(text, result, raw)
 
 
-def join_connectives(text, units):
+def particle_toka_spans(tokens):
+    tokens = tuple(token for token in tokens if token.begin() != token.end())
+    for left, to, ka, right in zip(tokens, tokens[1:], tokens[2:], tokens[3:]):
+        if to.surface() != "と" or ka.surface() != "か":
+            continue
+        if (left.end() != to.begin() or to.end() != ka.begin() or ka.end() != right.begin()
+                or to.part_of_speech()[:2] != ("助詞", "格助詞")
+                or ka.part_of_speech()[:2] != ("助詞", "副助詞")):
+            continue
+        if right.surface() != "、" and right.part_of_speech()[0] in {"補助記号", "記号", "空白"}:
+            continue
+        if left.surface() in {"何", "なん", "なに"}:
+            continue
+        pos = left.part_of_speech()
+        if pos[0] in {"動詞", "形容詞", "助動詞"} and not pos[5].startswith(("終止形", "連体形")):
+            continue
+        yield to.begin(), ka.end()
+
+
+def join_connectives(text, units, tokens):
     """Join across existing boundaries so adjacent words keep their original spans."""
     matches = [match.span() for match in CONNECTIVES.finditer(text)]
+    if "とか" in text:
+        matches.extend(particle_toka_spans(tokens))
     if not matches:
         return units
     cuts = {0, *(end for _, end, _ in units)}
@@ -593,7 +614,7 @@ def prepare_annotation(text, tokenize):
             kaomoji.append((start, end))
     digit_runs = list(kanji_digit_runs(text))
     numeral_runs = list(numeral_annotations(text, digit_runs, tokens, kaomoji)) if digit_runs else []
-    prepared = join_connectives(text, prepare_units(text, lambda _: tokens))
+    prepared = join_connectives(text, prepare_units(text, lambda _: tokens), tokens)
     units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs), raw=tokens)
     return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
                 annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)
