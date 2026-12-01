@@ -363,9 +363,11 @@ class PagesExclusionTests(unittest.TestCase):
             load = lambda file: json.loads((output / file).read_bytes())
             doc = load("documents/1.json")
             hidden = load("documents/2.json")
-            self.assertEqual(doc["sentences"], [rows[0], dict(number=2, status="excluded")])
+            self.assertEqual(doc["sentences"], [rows[0], dict(number=2, status="excluded", pre_screened=True)])
             self.assertEqual(hidden["state"], "excluded")
             self.assertEqual(hidden["sentences"], [])
+            self.assertTrue(hidden["pre_screened"])
+            self.assertTrue(load("index.json")["documents"][1]["pre_screened"])
             self.assertFalse((output / "documents/3.json").exists())
             self.assertNotIn("非公開の確認用文字列", str(doc))
 
@@ -380,6 +382,7 @@ class PagesExclusionTests(unittest.TestCase):
             index, changed = apply(output, issue(1, doc["revision"], op="exclude", sentence=1), {}, {})
             self.assertEqual(changed[1]["state"], "excluded")
             self.assertEqual(changed[1]["sentences"], [])
+            self.assertNotIn("pre_screened", changed[1])
             self.assertEqual(index["documents"][0]["count"], 0)
 
 

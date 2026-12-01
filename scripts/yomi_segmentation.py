@@ -14,7 +14,7 @@ from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 23
+ANNOTATION_POSTPROCESS_VERSION = 24
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -182,16 +182,43 @@ def verb_ending(previous, current):
     if previous is None or current is None:
         return False
     conjugation = previous[5]
+    continuative = conjugation.startswith("連用形")
+    adjective = previous[0] == "形容詞"
+    if current[:2] == ("助詞", "副助詞") and current[6] in {"たり", "だり"}:
+        return continuative and (not adjective or current[6] == "たり")
     if current[:2] == ("助詞", "接続助詞"):
-        return ((current[6] in {"て", "で"} and conjugation.startswith("連用形"))
-                or (current[6] == "ば" and conjugation.startswith("仮定形")))
+        if current[6] == "ば":
+            return conjugation.startswith("仮定形")
+        if current[6] == "で":
+            return not adjective and (continuative or
+                                      (previous[4] == "助動詞-ナイ" and previous[6] == "ない"))
+        return current[6] in {"て", "ちゃ", "じゃ"} and continuative
+    if adjective:
+        return ((current[4] == "助動詞-タ" and continuative)
+                or (current[:2] == ("接尾辞", "動詞的") and current[7] == "がる"
+                    and conjugation.startswith("語幹")))
+    if current[:2] == ("接尾辞", "動詞的") and current[7] in {"かねる", "兼ねる"}:
+        return continuative
+    if current[0] == "形容詞" and current[7] == "ない":
+        return previous[4] == "助動詞-タイ" and previous[6] == "たく"
     if current[0] == "助動詞":
-        if current[7] in CAUSATIVE_AUXILIARIES:
+        if current[7] in CAUSATIVE_AUXILIARIES or current[4] == "助動詞-ヘン":
             # Sudachi may label the same stem as 未然形 or 連用形.
             return conjugation.startswith(("未然形", "連用形"))
-        if current[4] in {"助動詞-タ", "助動詞-マス"} or current[7] in CONTRACTED_AUXILIARIES:
-            return conjugation.startswith("連用形")
-        if current[4] in {"助動詞-ナイ", "助動詞-ヌ", "助動詞-レル", "文語助動詞-ズ"}:
+        if current[4] == "助動詞-マス" and previous[:2] == ("接尾辞", "動詞的") and previous[7] in {"かねる", "兼ねる"}:
+            return conjugation.startswith(("未然形", "連用形"))
+        if current[4] in {"助動詞-タ", "助動詞-マス", "助動詞-タイ"}:
+            return continuative and (current[4] != "助動詞-タイ" or current[7] == "たい")
+        if current[7] in CONTRACTED_AUXILIARIES or current[7] in {"たがる", "やがる", "てらっしゃる", "てらしゃる"}:
+            return continuative
+        if current[4] == "助動詞-マイ":
+            return conjugation.startswith(("終止形", "連用形", "未然形"))
+        if current[4] == "文語助動詞-マジ":
+            return conjugation.startswith(("終止形", "連体形"))
+        if current[4] == "文語助動詞-ジ":
+            return conjugation.startswith("未然形") or (
+                continuative and previous[4].startswith(("上一段", "下一段")))
+        if current[4] in {"助動詞-ナイ", "助動詞-ヌ", "助動詞-レル", "文語助動詞-ズ"} or current[7] == "しめる":
             return conjugation.startswith("未然形")
     return False
 
@@ -409,8 +436,9 @@ def prepare_units(text, tokenize, original=None):
     while i < len(units):
         start, end, _ = units[i]
         initial = tags.get((start, end))
-        if initial is not None and (initial[0] == "動詞" or clothing_stem(initial)):
-            i += contracted_oku(initial, units[i + 1:i + 4], tags)
+        if initial is not None and (initial[0] in {"動詞", "形容詞"} or clothing_stem(initial)):
+            if initial[0] == "動詞":
+                i += contracted_oku(initial, units[i + 1:i + 4], tags)
             end = units[i][1]
             previous = tags[units[i][:2]]
             while i + 1 < len(units):
@@ -442,7 +470,10 @@ def prepare_units(text, tokenize, original=None):
               and i + 1 < len(units)):
             next_start, next_end, _ = units[i + 1]
             current = tags.get((next_start, next_end))
-            if verb_ending(initial, current) and current[4] == "助動詞-タ":
+            if (current is not None and
+                    (current[4] == "助動詞-タ"
+                     or (initial[6], current[6]) in {("だっ", "たり"), ("なら", "ば")})
+                    and verb_ending(initial, current)):
                 i += 1
                 end = next_end
         output.append((start, end, text[start:end]))

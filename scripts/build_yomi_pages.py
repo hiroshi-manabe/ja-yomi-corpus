@@ -242,7 +242,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         for number in doc["sentences"]:
             row = rows[number]
             if row["status"] == "excluded":
-                lines.append(dict(number=number, status="excluded"))
+                lines.append(dict(number=number, status="excluded", pre_screened=True))
                 continue
             if row["status"] not in VISIBLE or source_rows[number]["status"] != "ready_for_reading":
                 continue
@@ -359,10 +359,15 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         count = sum(line["status"] != "excluded" for line in lines)
         public = dict(number=doc["number"], state="bulk" if count else "excluded",
                       sentences=lines if count else [], split_readings=split_readings)
+        if not count:
+            public["pre_screened"] = True
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
-        index.append(dict(number=public["number"], display_number=len(index) + 1, state=public["state"], count=count,
-                          revision=public["revision"]))
+        entry = dict(number=public["number"], display_number=len(index) + 1, state=public["state"],
+                     count=count, revision=public["revision"])
+        if not count:
+            entry["pre_screened"] = True
+        index.append(entry)
     for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()

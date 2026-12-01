@@ -34,7 +34,7 @@ With `--screen-privacy`, supply new selected rows with `number` and `text`, and 
 
 Before alphabet intake and reading annotation, Sol checks the selected, privacy-cleared sentences of each document together. For a windowed draw, this is the selected window. The model receives one decision target per document, and requests can group up to five independent documents. Original page text outside the selected sentences stays outside this request.
 
-The check excludes a document for clear sexual depictions involving minors or actionable instructions for serious physical harm, such as making weapons or producing dangerous agents. Adult sexual content, unclear ages, ordinary mentions of minors, and non-actionable reporting remain eligible. The `00-content.json` receipt records verdict counts and API usage. Excluded text and source URLs stay out of later stages and Pages exports. [Intake prompt](../scripts/yomi_content_intake.py)
+The check excludes a document for clear sexual depictions involving minors or actionable instructions for serious physical harm, such as making weapons or producing dangerous agents. Adult sexual content, unclear ages, ordinary mentions of minors, and non-actionable reporting remain eligible. The `00-content.json` receipt records verdict counts and API usage. Excluded text and source URLs stay out of later stages and Pages exports. The review queue labels pre-screened exclusions. Run the command shown under the label from the local project checkout to see the selected text and screening receipts. For example, `python3 scripts/inspect_yomi_screening.py 140` looks up displayed document 140. [Intake prompt](../scripts/yomi_content_intake.py)
 
 ### Automatic annotation skips
 
@@ -128,7 +128,7 @@ During annotation preparation, join the kana connectives `ので` and `にもか
 
 After a continuative verb form, also join Sudachi-tagged contracted auxiliaries `てる／でる`, `てく／でく`, `とく／どく`, `ちゃう／じゃう`, `ちまう／じまう`, and dialectal `とる／どる`. Include their inflectional endings in the same unit. Keep the separate verb in full forms such as `切って｜いく`. Recover covered `とく／どく` forms when Sudachi analyzes them as separate words. For example, join `読ん｜ど｜い｜た` and `言っ｜と｜こう` when the preceding verb has the appropriate continuative form. Keep `言う｜と｜こう` and independent verbs such as `そこ｜を｜どいて` separate. Recover `着てく` when Sudachi tags `着` as a noun suffix in this context. For contracted negatives such as `見てない` and `読んでなかった`, join the negative to the verb even if Sudachi assigns a conjunctive particle or copula tag to `て／で`. Keep the full form `見て｜いない` separate.
 
-### Agreed inflection joins pending implementation
+### Additional inflection joins
 
 Apply these joins to the annotation baseline before API review. Use Sudachi's part-of-speech, dictionary-form, and conjugation tags to identify each construction. Preserve the source spelling, and let API repairs choose a different split when it yields the correct reading. Whitespace screening has its own fixed rule.
 
