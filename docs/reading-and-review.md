@@ -125,6 +125,25 @@ During annotation preparation, join the kana connectives `ので` and `にもか
 
 After a continuative verb form, also join Sudachi-tagged contracted auxiliaries `てる／でる`, `てく／でく`, `とく／どく`, `ちゃう／じゃう`, `ちまう／じまう`, and dialectal `とる／どる`. Include their inflectional endings in the same unit. Keep the separate verb in full forms such as `切って｜いく`. Recover covered `とく／どく` forms when Sudachi analyzes them as separate words. For example, join `読ん｜ど｜い｜た` and `言っ｜と｜こう` when the preceding verb has the appropriate continuative form. Keep `言う｜と｜こう` and independent verbs such as `そこ｜を｜どいて` separate. Recover `着てく` when Sudachi tags `着` as a noun suffix in this context. For contracted negatives such as `見てない` and `読んでなかった`, join the negative to the verb even if Sudachi assigns a conjunctive particle or copula tag to `て／で`. Keep the full form `見て｜いない` separate.
 
+### Agreed inflection joins pending implementation
+
+Apply these joins to the annotation baseline before API review. Use Sudachi's part-of-speech, dictionary-form, and conjugation tags to identify each construction. Preserve the source spelling, and let API repairs choose a different split when it yields the correct reading. Whitespace screening has its own fixed rule.
+
+| Construction | Intended grouping |
+|---|---|
+| Desiderative `たい`, including its inflections and `たくない` | `行きたい`, `来たかった`, `行きたくなかった` |
+| Auxiliaries `たがる` and `やがる` | `行きたがって｜いる`, `泣きやがった` |
+| Contracted auxiliaries `てらっしゃる` and `てらしゃる` | `してらっしゃる`, `持ってらした`. Sudachi reports `てらしゃる` as the dictionary form of `てらし` in `持っ｜てらし｜た`. |
+| Dialectal negative `へん` | `わからへん`, `飲まへんかった` |
+| Adjective `た`, `たら`, `て`, and `ば` | `寒かった`, `寒かったら`, `寒くて`, `寒ければ` |
+| Enumerative `たり／だり` after verbs and `たり` after adjectives | `読んだり｜書いたり｜する`, `寒かったり｜暑かったり｜する`. Sudachi can report `寒かっ｜たり` with a single `たり` token. |
+| Verbal negative `ない` followed by connective `で` | `食べないで｜ください` |
+| Adjective stem followed by the verbal suffix `がる` | `寒がって｜いる`, `怖がられた` |
+| Verb followed by the suffix `かねる／兼ねる` | `判断｜しかねます`, `悪化｜しかねない` |
+| Connective `ちゃ／じゃ` after an inflected predicate | `見なくちゃ`, `立ち止まっちゃ`, `読んじゃ｜だめ`. Keep `私｜じゃ`. |
+| Copular `だったり` and `ならば` | `静か｜だったり`, `無理｜ならば` |
+| Clearly tagged `まい`, `まじ`, `じ`, and causative `しめる` | `行くまい`, `あるまじき`, `負けじ`, `知らしめる`. Require a compatible stem to guard against analyses such as `き｜しめん` in `きしめん`. |
+
 Validate every accepted correction against the original text and its offsets. A reading span must fit inside one resulting unit, while ruby can still target smaller ranges within it. The existing BCCWJ export provides a starting corpus for this pass. [Full Core conversion](bccwj-full-b.md) · [Numeric boundary rules](numbers-and-repair.md)
 
 Keep `皆様・皆さま・みな様・みなさま`, `皆さん・みなさん`, and `神様・神さま・かみさま` as single units when the full spelling aligns with existing boundaries. Their prepared readings are `ミナサマ`, `ミナサン`, and `カミサマ`, respectively. Preserve the spelling and place ruby only where the existing projection calls for it, as in `皆（みな）さま`. These defaults are part of postprocessing.
