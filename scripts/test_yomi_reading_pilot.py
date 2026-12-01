@@ -79,6 +79,26 @@ class ReadingPilotTest(unittest.TestCase):
         entry = tokenize("Mr. Beanが来た。")[0]
         self.assertEqual((entry.surface(), entry.reading_form(), entry.dictionary_id()), ("Mr.", "ミスター", 0))
 
+    def test_registered_fixed_expressions_keep_source_spelling_and_following_particle(self):
+        tokenize = sudachi_b(reviewed=True)
+        for surface, reading, following in (
+            ("あっという間", "アットイウマ", "に"),
+            ("アッという間", "アットイウマ", "に"),
+            ("あっと言う間", "アットイウマ", "に"),
+            ("あっというま", "アットイウマ", "に"),
+            ("ざっと", "ザット", "読ん"),
+            ("ザッと", "ザット", "読ん"),
+        ):
+            with self.subTest(surface=surface):
+                text = "資料を" + surface + following + ("終えた。" if following == "に" else "だ。")
+                tokens = list(tokenize(text))
+                at, = (i for i, token in enumerate(tokens) if token.surface() == surface)
+                token = tokens[at]
+                self.assertEqual(token.reading_form(), reading)
+                self.assertGreater(token.dictionary_id(), 0)
+                self.assertEqual(tokens[at + 1].surface(), following)
+                self.assertIn((token.begin(), token.end(), surface), prepare_annotation(text, tokenize)["units"])
+
     def test_tentative_boundary_uses_the_last_valid_units_or_the_baseline_after_a_loop(self):
         text = "盛りだくさん"
         initial = [(0, 2, "盛り"), (2, 6, "だくさん")]

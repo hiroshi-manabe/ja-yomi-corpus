@@ -1,5 +1,35 @@
 [
   {
+    "surface": "あっという間",
+    "reading": "アットイウマ",
+    "sudachi": {"connection": 5144, "cost": 5140, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "あっという間"}
+  },
+  {
+    "surface": "アッという間",
+    "reading": "アットイウマ",
+    "sudachi": {"connection": 5144, "cost": 5140, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "あっという間"}
+  },
+  {
+    "surface": "あっと言う間",
+    "reading": "アットイウマ",
+    "sudachi": {"connection": 5144, "cost": 5140, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "あっという間"}
+  },
+  {
+    "surface": "あっというま",
+    "reading": "アットイウマ",
+    "sudachi": {"connection": 5144, "cost": 5140, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "あっという間"}
+  },
+  {
+    "surface": "ざっと",
+    "reading": "ザット",
+    "sudachi": {"connection": 5, "cost": 6340, "pos": ["副詞", "*", "*", "*", "*", "*"], "normalized": "ざっと"}
+  },
+  {
+    "surface": "ザッと",
+    "reading": "ザット",
+    "sudachi": {"connection": 5, "cost": 6340, "pos": ["副詞", "*", "*", "*", "*", "*"], "normalized": "ざっと"}
+  },
+  {
     "surface": "名セリフ",
     "reading": "メイセリフ",
     "replaces": ["メイゼリフ"],
