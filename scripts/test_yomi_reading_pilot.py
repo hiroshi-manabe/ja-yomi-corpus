@@ -62,6 +62,23 @@ class ReadingPilotTest(unittest.TestCase):
                     words = [m.surface() for m in tokens]
                     self.assertIn(("で", "も"), zip(words, words[1:]))
 
+    def test_annotation_dictionary_keeps_periods_in_abbreviations(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, surface, reading in (
+            ("田中Jr.が来た。", "Jr.", "ジュニア"),
+            ("Sr. Greenが来た。", "Sr.", "シニア"),
+            ("Mrs. Greenが来た。", "Mrs.", "ミセス"),
+            ("彼はMt. Fujiに登った。", "Mt.", "マウント"),
+            ("Mt.Lewisでの探鳥はこれにて終了。", "Mt.", "マウント"),
+        ):
+            with self.subTest(text=text):
+                entry, = (m for m in tokenize(text) if m.surface() == surface)
+                self.assertEqual(entry.reading_form(), reading)
+                self.assertGreater(entry.dictionary_id(), 0)
+                self.assertIn((entry.begin(), entry.end(), surface), prepare_annotation(text, tokenize)["units"])
+        entry = tokenize("Mr. Beanが来た。")[0]
+        self.assertEqual((entry.surface(), entry.reading_form(), entry.dictionary_id()), ("Mr.", "ミスター", 0))
+
     def test_tentative_boundary_uses_the_last_valid_units_or_the_baseline_after_a_loop(self):
         text = "盛りだくさん"
         initial = [(0, 2, "盛り"), (2, 6, "だくさん")]

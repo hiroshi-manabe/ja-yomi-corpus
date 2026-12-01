@@ -406,6 +406,8 @@ Sudachi core already lists `ワタシ` for the pronoun `私`, `ニホン` for th
 
 The annotation dictionary registers conjunctive `でも` as `接続詞` with reading `デモ`, left and right connection ID `5930`, and word cost `6793`. In the 100-document draw these settings joined all seven identified conjunctions and kept the particle uses, such as `誰｜で｜も`, on their existing paths.
 
+The annotation dictionary lowers the word cost of `Jr.` and `Sr.` to 3500 and adds `Mrs.` → `ミセス` and `Mt.` → `マウント`, including their periods. Sudachi folds case for these keys, so an uppercase acronym followed by a period can also match. `Mr.` continues to use the core dictionary.
+
 ### Dictionary candidates from annotation
 
 Run the pipeline on sentence rows with privacy decisions and a document manifest with aligned source offsets. It runs alphabet intake, grammar and boundary review, boundary correction, masking intake, reading assignment, rendaku and reading review before extracting dictionary candidates.
