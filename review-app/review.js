@@ -21,8 +21,12 @@ const readingConventions = new Map([
   ["抜糸", "一般には「ばっし」。歯科では「抜歯」と区別して「ばついと」と読むことがある。"],
   ["化生", "仏教では「けしょう」、病理学では「かせい」。"],
   ["開眼", "仏像や位牌の供養では「かいげん」、視力を得る意味では「かいがん」。"],
+  ["母子", "「ぼし」「ははこ」とも読む。「おやこ」と読む例もある。"],
+  ["父子", "通常は「ふし」。文章によっては「おやこ」とも読む。"],
 ]);
-const readingConventionPattern = new RegExp([...readingConventions.keys()].join("|"), "gu");
+const fixedFamilyCompounds = {母子: "(?!家庭|健康手帳)", 父子: "(?!家庭|相伝)"};
+const readingConventionPattern = new RegExp([...readingConventions.keys()]
+  .map(word => word + (fixedFamilyCompounds[word] ?? "")).join("|"), "gu");
 const voiceGroups = "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド ハバパ ヒビピ フブプ ヘベペ ホボポ".split(" ");
 const escapedKey = "ja-yomi-review-v1";
 const previewKey = escapedKey + "-preview:" + new URL("./", import.meta.url).pathname;
