@@ -16,6 +16,7 @@ import yomi_reading_pilot as reading
 import yomi_reading_review as review
 import yomi_rendaku_review as rendaku
 from bccwj_ruby import width_key
+from html_entities import FILTERED_HTML_ENTITY, has_html_entity
 from yomi_api_cache import APIQueryCache
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import checked_units, prepare_annotation, sudachi_b
@@ -156,6 +157,11 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True):
         row["number"] not in context or not row["text"].strip() for row in eligible
     ):
         raise ValueError("Every cleared sentence must have nonblank text and a document occurrence")
+    source = {**source, "rows": [
+        {**row, "status": FILTERED_HTML_ENTITY}
+        if row["status"] == "ready_for_reading" and has_html_entity(row["text"]) else row
+        for row in source_rows.values()
+    ]}
     source, documents, content_receipt = content.run(source, documents)
     source_rows = reading.indexed(source)
     eligible = [row for row in source_rows.values() if row["status"] == "ready_for_reading"]

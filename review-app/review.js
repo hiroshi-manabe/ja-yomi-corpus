@@ -741,6 +741,8 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
     box.title = reasons.join(" / ") + " · " + unit.start + "–" + unit.end;
   }
   if (unit.review.length) box.classList.add("reading-review");
+  const missingReading = unit.target && !unit.reading && unit.review.length > 0;
+  if (missingReading) box.title = [box.title, "要確認（読み未取得）"].filter(Boolean).join(" · ");
   if (!unit.target) {
     appendSurface(box, 0, chars.length);
     if (editing && doc.state === "bulk" && isKanaReviewUnit(unit)) bindKanaMark(box, doc, sentence, unit);
@@ -775,7 +777,8 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
     trigger.dataset.focus = control.key + ":" + i;
     const position = 1 + control.choices.indexOf(control.displayed);
     const description = chars.slice(start, stop).join("") + "・" +
-      (control.displayed ? hiragana(control.displayed) + " " + position + "/" + control.choices.length : "読みなし");
+      (control.displayed ? hiragana(control.displayed) + " " + position + "/" + control.choices.length :
+        missingReading ? "読み未取得" : "読みなし");
     trigger.title = description + (box.title ? " · " + box.title : "") + " · クリックで変更、長押しで消去";
     trigger.setAttribute("aria-label", trigger.title);
     if (edits.has(control.key)) ruby.classList.add(control.displayed ? "edited" : "cleared");
@@ -1497,6 +1500,9 @@ function renderDocument(doc) {
       const qualifier = tentative?.source_recheck === "ok" ? "（原文の再確認では問題なし・暫定の区切り）" :
         tentative ? "（暫定の区切り）" : "";
       row.append(element("p", notes[status] + qualifier, "sentence-note"));
+    }
+    if (sentence.units?.some(unit => unit.target && !unit.reading && unit.review.length)) {
+      row.append(element("p", "要確認（読み未取得）", "sentence-note"));
     }
     row.append(...footnotes.map(renderReadingSource));
     if (dictionary) row.append(dictionary);

@@ -320,18 +320,24 @@ def assign_batch(batch, cache):
         choice, = response["choices"]
         payload = choice["message"]["content"]
         answers = json.loads(payload) if payload and choice["finish_reason"] == "stop" else None
-        if (not isinstance(answers, dict) or answers.keys() != targets.keys()
-                or any(not isinstance(values, dict) or values.keys() != targets[number]
-                       for number, values in answers.items())):
-            raise ValueError("Numbered reading response does not cover the requested units")
-        return answers, response["usage"]
+        if not isinstance(answers, dict):
+            raise ValueError("Invalid numbered reading response")
+        recognized = {}
+        for number, keys in targets.items():
+            values = answers.get(number)
+            recognized[number] = {key: values[key] for key in keys & values.keys()} if isinstance(values, dict) else {}
+        return recognized, response["usage"]
 
-    (answers, usage), cached = chat_query(cache, body, parse)
+    def complete(result):
+        answers, _ = result
+        return all(answers[number].keys() == keys for number, keys in targets.items())
+
+    (answers, usage), cached = chat_query(cache, body, parse, cacheable=complete)
     for row in batch:
         response = answers[str(row["number"])]
         for unit in row["units"]:
             if "number" in unit:
-                attach_reading(unit, response[unit["number"]])
+                attach_reading(unit, response.get(unit["number"]))
     return dict(numbers=list(views), cached=cached, usage=usage)
 
 

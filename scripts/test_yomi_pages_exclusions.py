@@ -12,6 +12,7 @@ from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, wri
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import build, reading_split_suggestions
 from yomi_kana_boundary import run as resolve_kana_boundaries
+from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view, sudachi_baseline_metadata
@@ -20,6 +21,49 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    @patch("yomi_api_cache._api_query", side_effect=AssertionError("Unexpected API call"))
+    def test_preselected_html_entity_row_is_omitted_before_annotation_and_publication(self, _):
+        text = "星を&nbsp;観察しました。"
+        source = {"rows": [dict(number=1, text=text, status="ready_for_reading")]}
+        documents = {"documents": [dict(text=text, sentences=[dict(number=1, start=0, end=len(text))])]}
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            receipts = root / "receipts"
+            summary = annotate(source, documents, receipts, verbose=False)
+            self.assertEqual(summary["rows"], {"filtered_html_entity": 1})
+            drafts = json.loads((receipts / "04-reading.json").read_bytes())
+            reviewed = json.loads((receipts / "06-reading-review.json").read_bytes())
+            self.assertEqual(drafts["rows"][0]["text"], text)
+            output = root / "pages"
+            build(reviewed, drafts, source, [dict(number=1, sentences=[1])], output)
+            public = json.loads((output / "documents/1.json").read_bytes())
+            self.assertEqual((public["sentences"], public["state"]), ([], "excluded"))
+            entry, = json.loads((output / "index.json").read_bytes())["documents"]
+            self.assertEqual((entry["number"], entry["count"]), (1, 0))
+
+    def test_pages_preserves_other_ruby_when_one_reading_is_missing(self):
+        text = "漢字とxyz。"
+        tokenize = sudachi_b(reviewed=True)
+        prepared = prepare_annotation(text, tokenize)
+        _, units = reading_view(prepared, prepared["units"])
+        for unit in units:
+            if "number" in unit:
+                attach_reading(unit, "カンジ" if unit["surface"] == "漢字" else None)
+        row = dict(number=1, status="draft", text=text, units=units, sudachi_baseline=prepared)
+        project_drafts([row])
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "pages"
+            drafts = {"rows": [row]}
+            source = {"rows": [dict(number=1, text=text, status="ready_for_reading")]}
+            build(drafts, drafts, source, [dict(number=1, sentences=[1])], output)
+            sentence, = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+        by_surface = {unit["surface"]: unit for unit in sentence["units"]}
+        self.assertEqual(by_surface["漢字"]["reading"], "カンジ")
+        self.assertTrue(by_surface["漢字"]["ruby"])
+        self.assertIsNone(by_surface["xyz"]["reading"])
+        self.assertTrue(by_surface["xyz"]["target"])
+        self.assertEqual(by_surface["xyz"]["review"], ["no_candidate"])
+
     def test_receipts_track_applied_and_stale_submissions(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

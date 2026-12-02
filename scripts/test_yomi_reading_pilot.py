@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -262,6 +263,21 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertEqual([row["units"][0]["reading"] for row in rows], ["カンジ", None, "カンジ"])
         self.assertEqual(rows[1]["units"][0]["review"], ["no_candidate"])
         self.assertIn(dict(numbers=["2"], format_error=True), calls)
+
+    @patch("yomi_reading_pilot.chat_query")
+    def test_partial_reading_response_keeps_other_units_in_the_same_sentence(self, query):
+        def respond(cache, body, parse, *, cacheable):
+            result = parse(dict(choices=[dict(finish_reason="stop", message=dict(
+                content=json.dumps({"7": {"1": "カンジ", "3": "ヨム"}})))], usage={}))
+            self.assertFalse(cacheable(result))
+            return result, False
+
+        query.side_effect = respond
+        units = [dict(number=str(i), surface=surface, reading=None)
+                 for i, surface in enumerate(("漢字", "xyz", "読む"), 1)]
+        assign_isolated([dict(number=7, api_view="[1:漢字] [2:xyz] [3:読む]", units=units)], None)
+        self.assertEqual([unit["reading"] for unit in units], ["カンジ", None, "ヨム"])
+        self.assertEqual(units[1]["review"], ["no_candidate"])
 
     def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
         tokenize = sudachi_b(reviewed=True)

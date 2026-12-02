@@ -158,6 +158,19 @@ class QualityOnlyTest(unittest.TestCase):
         self.assertFalse(any("続きを見る" in page.parts[i].text for i in page.candidates()))
         self.assertFalse(body_selection.INTERFACE.search("帰ったらドラマの続きを見ることにした。"))
 
+    def test_literal_html_entity_filters_only_its_sentence(self):
+        selector = cheap_selector()
+        for entity in ("&nbsp;", "&#160;", "&#xA0;", "&amp;nbsp;", "&quot;"):
+            with self.subTest(entity=entity):
+                text = dialogue("今日は" + entity + "気持ちがいいですよね。")
+                counts = Counter()
+                entries = selector.candidates({"url": "https://example.test/article", "text": text}, 10, counts=counts)
+                self.assertEqual(counts["html_entity"], 1)
+                self.assertEqual([text[e.start:e.end] for e in entries],
+                                 ["先生が笑って答えました。", "僕も笑って答えました。"])
+        text = dialogue("研究所でA&Bの資料を読みました。")
+        self.assertEqual(len(selector.candidates({"url": "https://example.test/article", "text": text}, 10)), 3)
+
     def test_page_prompts_leave_adjacent_prose_eligible(self):
         paragraphs = (
             "JavaScriptを有効にしてから、計算結果を比較しました。",

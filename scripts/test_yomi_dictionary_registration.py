@@ -7,6 +7,8 @@ import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
+from sudachipy import Dictionary
+
 from apply_yomi_review_issue import (apply, candidate_vote_key, preflight_registrations, proposal_occurrences, register_proposals,
                                     store_registrations, update_public_dictionary_history, write_bundle)
 from yomi_dictionary_preflight import check_registrations, compare_group
@@ -103,7 +105,7 @@ class DictionaryRegistrationTest(unittest.TestCase):
                        units=[dict(start=0, end=len(surface), surface=surface, reading=reading)])
             docs[i] = dict(state="completed", sentences=[row])
         snapshots = proposal_occurrences(docs)
-        rows, deferred = register_proposals(docs, {2, 1}, snapshots, set(), {}, annotation_dictionary(), enabled)
+        rows, deferred = register_proposals(docs, {2, 1}, snapshots, set(), {}, Dictionary(dict="core"), enabled)
         self.assertEqual([(row["surface"], row["reading"], row["sudachi"]["pos"][:2]) for row in rows],
                          [("ならでは", "ナラデハ", ["接尾辞", "名詞的"])])
         self.assertFalse(deferred)

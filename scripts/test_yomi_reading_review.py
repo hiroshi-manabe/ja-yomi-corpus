@@ -12,6 +12,30 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    @patch("yomi_reading_review.APIQueryCache")
+    @patch("yomi_reading_review.chat_query")
+    def test_bad_triage_item_is_retried_without_losing_valid_neighbors(self, query, _):
+        rows = [draft(1, "漢字", "カンジ"), draft(2, "xyz", "エックスワイゼット")]
+        rows[1]["units"][0].update(reading=None, api_reading=None, review=["no_candidate"])
+
+        def respond(cache, body, parse, *, cacheable, use_cache):
+            if use_cache:
+                result = parse(dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps({
+                    "1.1": dict(decision="DECIDE", reading="カンジ", reason="Context", search=None),
+                    "2.1": dict(decision="DECIDE", reading="xyz", reason="Unusable", search=None),
+                })))], usage={}))
+                self.assertFalse(cacheable(result))
+                return result, False
+            self.assertNotIn("1.1", body["messages"][-1]["content"])
+            return parse(dict(choices=[dict(finish_reason="stop", message=dict(content="bad JSON"))], usage={})), False
+
+        query.side_effect = respond
+        result = run({"rows": rows}, {"pairs": []}, {"documents": []})
+        self.assertEqual(query.call_count, 2)
+        self.assertEqual(result["reading_review"]["counts"], {"resolved": 1, "review": 1})
+        unresolved = result["rows"][1]["units"][0]
+        self.assertEqual((unresolved["reading"], unresolved["review"]), (None, ["no_candidate"]))
+
     def test_public_evidence_requires_a_resolved_cited_reading(self):
         result = dict(reading="マサル", search_count=1,
                       findings_ja="原作にルビがあります。 ([例](https://example.test/book))",

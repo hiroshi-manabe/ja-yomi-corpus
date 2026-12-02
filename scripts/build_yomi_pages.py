@@ -13,6 +13,7 @@ from sudachipy import SplitMode
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project, width_key
 from fineweb_pilot import REVISION
+from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
@@ -364,7 +365,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     line["units"][-1]["web_evidence"] = note
             strip_standalone_zero_ruby(line)
             split_existing_weekend_day_lists(line)
-        if not lines:
+        if not lines and not any(rows[number]["status"] == FILTERED_HTML_ENTITY for number in doc["sentences"]):
             continue
         count = sum(line["status"] != "excluded" for line in lines)
         public = dict(number=doc["number"], state="bulk" if count else "excluded",

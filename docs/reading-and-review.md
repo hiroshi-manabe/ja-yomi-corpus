@@ -266,6 +266,8 @@ The first-100 pilot processed ten sentences after the alphabet intake removed on
 
 Send ten corrected sentences at a time. Within each sentence, number every unit that needs a reading, including ordinary words with a familiar reading. Keep the other units visible as context and derive kana-only readings locally. The model returns full katakana readings keyed by sentence and unit number. A trailing `?` marks a usable suggestion for verification, including when a targeted web search could resolve a doubt. A return value of `null` requests review without a suggested reading. The pilot retains the original offsets, checks visible kana, and projects the draft reading onto ruby bases separately. The saved alphabet and confirmed source-text skips are applied before the requests.
 
+Sentence selection and the annotation entry point filter sentences containing leftover HTML entities such as `&nbsp;` or `&#160;`. The annotation receipts keep preselected filtered rows locally so their source offsets stay intact. Partial numbered API replies keep their usable readings and send unresolved units to reading review. If the review reply omits a unit or supplies an invalid decision, retry that unit once. Units still missing a reading reach the review page marked `要確認（読み未取得）`.
+
 ```sh
 umask 077
 python scripts/yomi_reading_pilot.py screening.json correction.json alphabet-intake.json readings.json \

@@ -17,6 +17,7 @@ import document_line_wrap
 import encoding_quality
 import fluency_gate
 import historical_japanese
+from html_entities import has_html_entity
 import interword_space
 import line_wrap_profile
 import latin_prose
@@ -31,7 +32,7 @@ import surface_polish
 import tutoring_reuse
 
 
-POLICY_VERSION = "ja-yomi-quality-only-v10"
+POLICY_VERSION = "ja-yomi-quality-only-v11"
 MINIMUM_SENTENCES_PER_DOCUMENT = 5
 OMISSIONS_HASH = "3efd9cb64be825171372023531c62a1b817fe768de1114af605a7f97295ba049"
 ROOT = Path(__file__).resolve().parents[1]
@@ -446,7 +447,7 @@ EXCLUDED_SOURCE_ROUTES = {
     "waverunner-fan.com": re.compile(r"/訳あり/?"),
     "zacharisiraj.com": re.compile(r"/forum/welcome-to-the-forum(?:/.*)?"),
 }
-STAGES = (SOURCE_EXCLUSION_STAGE, DOCUMENT_LINE_WRAP_STAGE, "guarded", "latin_prose", "literary_document", "historical_sentence",
+STAGES = (SOURCE_EXCLUSION_STAGE, DOCUMENT_LINE_WRAP_STAGE, "guarded", "html_entity", "latin_prose", "literary_document", "historical_sentence",
           "polished", "precision", "boundary", "locality", "reviewed_omissions",
           "interword_space_sentence", "interword_space_document")
 
@@ -493,7 +494,7 @@ def recipe():
         "quality_policy.py", "select_documents.py", "sample_retained_100k.py", "quality_models.py", "quality_passages.py", "latin_prose.py", "historical_japanese.py", "body_selection.py",
         "body_coherence.py", "body_length.py", "body_recovery.py", "passage_methods.py", "fineweb_pilot.py",
         "bccwj_manual_cleanup.py", "bccwj_benchmark_alignment.py",
-        "prose_passages.py", "strict_selection.py", "kanji_pair_pilot.py", "keyword_risk.py", "surface_polish.py",
+        "prose_passages.py", "strict_selection.py", "kanji_pair_pilot.py", "keyword_risk.py", "surface_polish.py", "html_entities.py",
         "encoding_quality.py", "directory_boilerplate.py", "refine_selection.py", "precision_policy.py",
         "semantic_spam_study.py", "semantic_prefilter.py", "campaign_matcher.py", "spun_text.py",
         "fluency_gate.py", "fluency_calibration.json", "projected_lm.py", "collect_precision_nospin.py",
@@ -563,6 +564,9 @@ class QualitySelector:
         parts = page.parts
         allowed = page.candidates()
         counts["guarded"] += len(parts) - len(allowed)
+        clean_indices = {i for i in allowed if not has_html_entity(parts[i].text)}
+        counts["html_entity"] += len(allowed) - len(clean_indices)
+        allowed = clean_indices
         kept_indices = latin_prose.keep_indices(parts, allowed)
         counts["latin_prose"] += len(allowed) - len(kept_indices)
         counts["fragments"] += len(parts)

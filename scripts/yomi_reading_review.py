@@ -10,6 +10,7 @@ import re
 from urllib.parse import urlsplit
 
 from bccwj_ruby import dictionary_readings
+from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import APIQueryCache, chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
@@ -36,7 +37,8 @@ def document_index(documents, rows):
         occurrences = sorted(document["sentences"], key=lambda item: item["start"])
         numbers = [item["number"] for item in occurrences]
         visible = {number for number in numbers if number in rows
-                   and rows[number]["status"] not in PRIVATE_STATUSES and "text" in rows[number]}
+                   and rows[number]["status"] not in PRIVATE_STATUSES and rows[number]["status"] != FILTERED_HTML_ENTITY
+                   and "text" in rows[number]}
         if any(rows.get(number, {}).get("status") in PRIVATE_STATUSES for number in numbers):
             document = {**document, "text": None, "url": None}
         for i, item in enumerate(occurrences):
@@ -100,7 +102,23 @@ def apply_rendaku(rows, report):
     return changed
 
 
-def triage_batch(batch, api_cache):
+def valid_triage(item):
+    if (not isinstance(item, dict) or item.keys() != {"decision", "reading", "reason", "search"}
+            or item["decision"] not in ("DECIDE", "SEARCH", "REVIEW")
+            or not isinstance(item["reason"], str) or not item["reason"].strip()):
+        return False
+    reading = item["reading"]
+    if reading is None:
+        if item["decision"] == "DECIDE":
+            return False
+    elif not isinstance(reading, str) or not READING_KANA.fullmatch(reading):
+        return False
+    if item["decision"] == "SEARCH":
+        return isinstance(item["search"], str) and bool(item["search"].strip())
+    return item["search"] is None
+
+
+def triage_batch(batch, api_cache, *, retry=False):
     body = request_body(batch, SOL, TRIAGE_PROMPT)
     body["max_completion_tokens"] = 2048
 
@@ -108,25 +126,15 @@ def triage_batch(batch, api_cache):
         choice, = response["choices"]
         content = choice["message"]["content"]
         answers = json.loads(content) if choice["finish_reason"] == "stop" and content else None
-        if not isinstance(answers, dict) or answers.keys() != batch.keys():
+        if not isinstance(answers, dict):
             raise ValueError("Incomplete reading review response")
-        for item in answers.values():
-            if (not isinstance(item, dict) or item.keys() != {"decision", "reading", "reason", "search"}
-                    or item["decision"] not in ("DECIDE", "SEARCH", "REVIEW")
-                    or not isinstance(item["reason"], str) or not item["reason"].strip()):
-                raise ValueError("Invalid reading review decision")
-            reading = item["reading"]
-            if ((reading is not None and (not isinstance(reading, str) or not READING_KANA.fullmatch(reading)))
-                    or (item["decision"] == "DECIDE" and reading is None)):
-                raise ValueError("Invalid reading review kana")
-            if item["decision"] == "SEARCH":
-                if not isinstance(item["search"], str) or not item["search"].strip():
-                    raise ValueError("Missing search lead")
-            elif item["search"] is not None:
-                raise ValueError("Unexpected search lead")
-        return answers, response["usage"]
+        return {case: answers[case] for case in batch if valid_triage(answers.get(case))}, response["usage"]
 
-    (answers, usage), cached = chat_query(api_cache, body, parse)
+    try:
+        (answers, usage), cached = chat_query(api_cache, body, parse,
+            cacheable=lambda result: result[0].keys() == batch.keys(), use_cache=not retry)
+    except ValueError:
+        return {}, dict(ids=list(batch), format_error=True)
     return answers, dict(ids=list(batch), cached=cached, usage=None if cached else usage)
 
 
@@ -246,12 +254,19 @@ def run(readings, rendaku, documents, *, allow_web_search=True):
         batch = {case: payload[case] for case in keys[start:start+10]}
         answers, call = triage_batch(batch, api_cache)
         calls.append(call)
+        if missing := {case: item for case, item in batch.items() if case not in answers}:
+            retried, call = triage_batch(missing, api_cache, retry=True)
+            calls.append(call)
+            answers.update(retried)
         for case in batch:
             number, unit = units[case]
-            triage = answers[case]
+            triage = answers.get(case)
             record = decisions[case] = dict(number=number, span=unit["span"], surface=unit["surface"],
                                            prior_reading=unit["reading"], prior_flags=list(unit["review"]),
                                            triage=triage)
+            if triage is None:
+                record["reading_error"] = "invalid_reading_review_response"
+                continue
             if triage["decision"] == "REVIEW":
                 continue
             reading = triage["reading"]
