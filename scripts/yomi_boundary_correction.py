@@ -7,6 +7,7 @@ from pathlib import Path
 
 from sudachipy import SplitMode
 
+from bccwj_full_b import EXCEPTIONS, NUMERAL_FORMS, numeric_form_key
 from interword_space import proposed_word_join
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
@@ -15,7 +16,7 @@ from yomi_boundary_pilot import (
     dictionary_split_support, request_body, screen_boundary_with_retries, source_view, verify_source_evidence,
 )
 from yomi_lexicon import annotation_dictionary
-from yomi_segmentation import annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
+from yomi_segmentation import ARABIC_NUMERAL, annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
 
 MODEL = "gpt-6.2-sol"
 MAX_ROUNDS = 4
@@ -97,6 +98,26 @@ def protected_numeric_spans(prepared, raw=()):
     return spans
 
 
+def normalize_numeric_edit(text, proposed, raw, start, end):
+    if not ARABIC_NUMERAL.search(text, start, end):
+        return proposed, set()
+    units = [(a, b, text[a:b]) for a, b in pairwise(sorted(proposed))]
+    normalized, protected = numeric_postprocess(text, units, raw)
+    # Apply the numeric policy only inside this edit. Other source boundaries
+    # may have been reviewed already or lie outside the quoted range.
+    normalized_cuts = {0, *(b for _, b, _ in normalized)}
+    # Some baseline splits, such as 4｜K, are intentionally open to the
+    # dictionary-candidate workflow. Only enforce protected numeric cuts here.
+    policy_changes = {point for point in proposed ^ normalized_cuts if start < point < end
+                      and any(lo <= point <= hi for lo, hi in protected)}
+    counter_cuts = set()
+    for a, b, surface in normalized:
+        if start <= a < b <= end and (a, b) in protected and (
+                match := NUMERAL_FORMS.fullmatch(surface)) and numeric_form_key(surface) in EXCEPTIONS:
+            counter_cuts.add(a + len(match[1]))
+    return proposed ^ policy_changes, counter_cuts
+
+
 def compact_boundary_view(prepared, source_space_joins):
     view, tokens = boundary_view(prepared)
     if not source_space_joins:
@@ -173,18 +194,23 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
             new = {start + offset for offset in offsets}
             removed = {c for c in api_cuts if start < c < end} - new
             added = new - api_cuts
-            candidate_cuts = (cuts - removed) | added
+            proposed_cuts = (cuts - removed) | added
+            candidate_cuts, counter_cuts = normalize_numeric_edit(text, proposed_cuts, raw, start, end)
+            numeric_override = proposed_cuts != candidate_cuts
             reason = None
-            if any(lo <= point <= hi for lo, hi in protected for point in cuts ^ candidate_cuts):
+            if any(lo <= point <= hi and not (lo == hi == point and point in counter_cuts
+                                              and point not in candidate_cuts)
+                   for lo, hi in protected for point in cuts ^ candidate_cuts):
                 reason = "protected_numeric_boundary"
             elif any(start <= point <= end for point in cuts ^ api_cuts):
                 reason = "overlaps_policy_override"
-            elif supported_split_removed(dictionary, text, units, raw, start, end, removed & cuts):
+            stored_removed = cuts - candidate_cuts
+            if reason is None and supported_split_removed(dictionary, text, units, raw, start, end, stored_removed):
                 reason = "dictionary_supported_b_split"
             if reason in {None, "dictionary_supported_b_split"} and dictionary_overrides is not None:
                 dictionary_overrides.extend(dict(item, outcome="blocked" if reason else "proposed")
                                             for item in explicit_splits_removed(dictionary, text, units,
-                                                                                start, end, removed & cuts))
+                                                                                start, end, stored_removed))
             if reason is None and api_units is not None:
                 candidate = units_at(candidate_cuts)
                 if annotation_postprocess(text, candidate, prepared["kaomoji_spans"], raw=raw) != candidate:
@@ -192,13 +218,14 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
             if api_units is not None:
                 api_cuts.difference_update(removed)
                 api_cuts.update(added)
-            if reason:
-                item = dict(span=[start, end], reason=reason)
+            if reason or numeric_override:
+                item = dict(span=[start, end], reason=reason or "protected_numeric_boundary")
                 blocked.append(item)
                 if policy_overrides is not None:
                     policy_overrides.append(dict(item, before=[part[2] for part in parts],
                                                  after=[text[start + a:start + b] for a, b in pairwise(offsets)]))
-                continue
+                if reason:
+                    continue
             if candidate_cuts != cuts:
                 cuts.clear()
                 cuts.update(candidate_cuts)

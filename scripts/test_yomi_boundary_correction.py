@@ -153,6 +153,36 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
+    def test_numeric_normalization_keeps_the_new_boundary_after_an_ordinary_counter(self):
+        units, applied, blocked = self.apply(["1", "本入り", "です", "。"], ["1", "本入り"], ["1本", "入り"])
+        self.assertEqual([surface for _, _, surface in units], ["1", "本", "入り", "です", "。"])
+        self.assertEqual(applied, [[0, 4]])
+        self.assertEqual(blocked, [dict(span=[0, 4], reason="protected_numeric_boundary")])
+
+    @patch("yomi_boundary_correction.ask")
+    def test_counter_exception_can_replace_a_mistaken_split_and_receive_a_reading(self, ask):
+        for digit in ("1", "１"):
+            with self.subTest(digit=digit):
+                counter = digit + "つ"
+                text = counter + counter + "よく見てください。"
+                prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+                self.assertEqual([surface for _, _, surface in prepared["units"][:3]], [counter, digit, "つよく"])
+                screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                            answer={"boundary": f"REVIEW: {digit} つよく", "grammar": "OK"})])
+                ask.side_effect = [
+                    ({"1": dict(before=[digit, "つよく"], after=[counter, "よく"])}, {}),
+                    ({"1": "OK"}, {}),
+                ]
+                intake = dict(rows=[dict(number=1, text=text, skip=False)])
+                repairs = run(screening, intake)
+                repair, = repairs["rows"]
+                self.assertEqual(repair["status"], "cleared")
+                self.assertEqual([surface for _, _, surface in repair["units"][:3]], [counter, counter, "よく"])
+                self.assertFalse(repair["rounds"][0]["blocked"])
+                draft, = prepare_rows(screening, repairs, intake, self.tokenizer)
+                self.assertEqual([unit["surface"] for unit in draft["units"][:3]], [counter, counter, "よく"])
+                self.assertTrue(all("number" in unit for unit in draft["units"][:2]))
+
     def test_boundary_proposals_cannot_split_an_ordinal(self):
         _, applied, blocked = self.apply(["21st", "シーズン"], ["21st"], ["2", "1st"])
         self.assertFalse(applied)
