@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
+from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, cache_key, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
 from yomi_reading_review import apply_rendaku
 
 
@@ -112,11 +112,38 @@ class RendakuReviewTest(unittest.TestCase):
         pairs = candidate_pairs(rows, lambda surface: ["ハイ", "パイ"] if surface == "杯" else ["ヒ", "ビ"])
         self.assertEqual([p["number"] for p in pairs if is_counter_pair(p, lambda _: True)], [1, 4])
 
+    def test_counter_cache_keys_use_the_last_digit_or_spoken_place(self):
+        groups = [
+            ("0", "０"), ("1", "3万1", "3万21", "30,021"), ("3", "３万２３"),
+            ("10", "3万20", "3万2十"), ("100", "3万200", "3万2百"),
+            ("1000", "3万2000", "3万2千"), ("万", "７，０５０万", "30万", "100,000", "2千3万"),
+            ("億", "2億", "20億", "200,000,000"), ("2.1",), ("001",), ("3万20百",),
+        ]
+
+        def key(numeral, surface):
+            pair = dict(surface=surface, previous=numeral, marked=f"⟦{numeral}｜{surface}⟧",
+                        draft="ホン", alternatives=["ボン", "ポン"])
+            return cache_key(pair, COUNTER_PROMPT)
+
+        for surface in ("本", "杯", "匹"):
+            keys = [{key(numeral, surface) for numeral in group} for group in groups]
+            self.assertTrue(all(len(group) == 1 for group in keys), keys)
+            self.assertEqual(len(set.union(*keys)), len(groups))
+        self.assertNotEqual(key("1", "本"), key("1", "杯"))
+        self.assertEqual(key("21", "人"), key("31", "人"))
+        self.assertNotEqual(key("1", "人"), key("21", "人"))
+        self.assertNotEqual(key("20", "歳"), key("10", "歳"))
+        self.assertNotEqual(key("24", "日"), key("4", "日"))
+        day = dict(surface="日", previous="1", draft="ヒ", alternatives=["ビ"])
+        self.assertNotEqual(cache_key(dict(day, marked="4月⟦1｜日⟧です。"), COUNTER_PROMPT),
+                            cache_key(dict(day, marked="⟦1｜日⟧かかります。"), COUNTER_PROMPT))
+
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")
     def test_counter_check_uses_the_whole_quantity_across_magnitude_units(self, ask, _):
         rows = [draft(1, "７，０５０万", "本", "ポン"), draft(2, "3万", "本", "ホン"),
-                draft(3, "3万1", "本", "ポン")]
+                draft(3, "3万1", "本", "ポン"), draft(4, "1", "本", "ホン"),
+                draft(5, "3万21", "杯", "ハイ"), draft(6, "1", "杯", "ハイ")]
         rows[0]["units"][:1] = [dict(surface="７，０５０", span=(0, 5)), dict(surface="万", span=(5, 6))]
         rows[1]["units"][:1] = [dict(surface="3", span=(0, 1)), dict(surface="万", span=(1, 2))]
         rows[2]["units"][:1] = [dict(surface="3", span=(0, 1)), dict(surface="万", span=(1, 2)),
@@ -127,16 +154,19 @@ class RendakuReviewTest(unittest.TestCase):
             if not pairs:
                 return {}, []
             self.assertEqual((model, instruction), (ASTRA, COUNTER_PROMPT))
-            self.assertEqual([payload(pair) for pair in pairs], ["⟦７，０５０万｜本⟧を超えました。", "⟦3万1｜本⟧"])
-            return {"1.1": "ボン", "3.1": "ポン"}, []
+            self.assertEqual([payload(pair) for pair in pairs],
+                             ["⟦７，０５０万｜本⟧を超えました。", "⟦3万1｜本⟧", "⟦3万21｜杯⟧"])
+            return {"1.1": "ボン", "3.1": "ポン", "5.1": "パイ"}, []
 
         ask.side_effect = respond
         with TemporaryDirectory() as temp:
             report = run({"rows": rows}, compound_cache_path=Path(temp) / "compound.sqlite3")
-        self.assertEqual([pair["previous"] for pair in report["pairs"]], ["７，０５０万", "3万", "3万1"])
-        self.assertEqual(report["counter_sources"], {"fresh": 2, "compound_cache": 1})
+        self.assertEqual([pair["previous"] for pair in report["pairs"]],
+                         ["７，０５０万", "3万", "3万1", "1", "3万21", "1"])
+        self.assertEqual(report["counter_sources"], {"fresh": 3, "compound_cache": 3})
         apply_rendaku({row["number"]: row for row in rows}, report)
-        self.assertEqual([row["units"][-1]["reading"] for row in rows], ["ボン", "ボン", "ポン"])
+        self.assertEqual([row["units"][-1]["reading"] for row in rows],
+                         ["ボン", "ボン", "ポン", "ポン", "パイ", "パイ"])
 
     @patch("yomi_rendaku_review.ask")
     def test_shina_is_always_queried_without_caching(self, ask):

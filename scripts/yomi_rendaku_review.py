@@ -31,6 +31,10 @@ MIXED_COUNTER_NUMBER = re.compile(
 )
 CONTEXTUAL_COUNTERS = {"分", "日"}
 UNCACHED_COUNTERS = {"品"}
+LEXICAL_COUNTER_FORMS = EXCEPTIONS.keys() | {"20歳", "20才"}
+LARGE_NUMBER_UNITS = "万億兆京"
+NUMBER_GROUP = re.compile(r"(?:(?P<thousands>[1-9]?)千)?(?:(?P<hundreds>[1-9]?)百)?"
+                          r"(?:(?P<tens>[1-9]?)十)?(?P<ones>[0-9]?)")
 HONORIFIC_PREFIX_READINGS = {"お": {"オ"}, "ご": {"ゴ"}, "御": {"オ", "ゴ"}}
 VOICING_GROUPS = (
     "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド "
@@ -168,12 +172,54 @@ def is_counter_pair(pair, is_counter):
     return True
 
 
+def counter_number_key(numeral):
+    """Keep the last digit or the last spoken place of an ordinary integer."""
+    if "." in numeral or (numeral.startswith("0") and numeral != "0"):
+        return numeral
+    digits = numeral.replace(",", "")
+    if MIXED_COUNTER_NUMBER.fullmatch(numeral):
+        parts = re.split(f"([{LARGE_NUMBER_UNITS}])", digits)
+        value, previous_place = 0, len(LARGE_NUMBER_UNITS) + 1
+        for index in range(0, len(parts), 2):
+            group = parts[index]
+            place = LARGE_NUMBER_UNITS.index(parts[index + 1]) + 1 if index + 1 < len(parts) else 0
+            if place >= previous_place or (place and not group):
+                return numeral
+            if re.fullmatch(r"0|[1-9][0-9]{0,3}", group):
+                coefficient = int(group)
+            elif match := NUMBER_GROUP.fullmatch(group):
+                thousands, hundreds, tens, ones = match.groups()
+                coefficient = int(ones or "0")
+                for digit, weight in zip((thousands, hundreds, tens), (1000, 100, 10), strict=True):
+                    if digit is not None:
+                        coefficient += int(digit or "1") * weight
+            else:
+                return numeral
+            value += coefficient * 10 ** (4 * place)
+            previous_place = place
+        digits = str(value)
+    elif not ARABIC_NUMERAL.fullmatch(numeral):
+        return numeral
+    significant = digits.rstrip("0")
+    if not significant:
+        return "0"
+    place = len(digits) - len(significant)
+    if place < 4:
+        return significant[-1] if not place else "1" + "0" * place
+    group = place // 4
+    return LARGE_NUMBER_UNITS[group - 1] if group <= len(LARGE_NUMBER_UNITS) else numeral
+
+
 def cache_key(pair, instruction):
     surface = width_key(pair["surface"])
     previous = width_key(pair["previous"])
     context = width_key(pair["marked"]) if instruction == COUNTER_PROMPT and surface in CONTEXTUAL_COUNTERS else None
-    if instruction == COUNTER_PROMPT and surface == "本" and previous.endswith("万"):
-        previous = "万"
+    if instruction == COUNTER_PROMPT and not context:
+        exact = previous.replace(",", "")
+        if numeric_form_key(exact + surface) not in LEXICAL_COUNTER_FORMS:
+            previous = counter_number_key(previous)
+            if numeric_form_key(previous + surface) in LEXICAL_COUNTER_FORMS:
+                previous = f"ending:{previous}"
     return sha256(json_bytes([ASTRA, instruction, previous,
                              surface, voicing_candidates(pair), *([context] if context else [])])).digest()
 
