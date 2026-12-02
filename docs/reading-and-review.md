@@ -531,7 +531,7 @@ Regular integer counter readings share a cache key by counter and numeric ending
 
 ### Reading conventions in the reviewer
 
-The browser highlights a short list of convention-dependent readings as review points. For example, it shows a note under sentences containing `礼拝` even when the reading agrees with the Sudachi baseline. These notes count for `確認ポイントのない文を隠す` and are generated at display time from the source text. Keep the wording grounded in usage, including overlapping conventions such as legal `いごん` and public-facing `ゆいごん`. [Jōdo-shū dictionary](https://jodoshuzensho.jp/daijiten/index.php/礼拝) · [United Church of Christ in Japan](https://uccj.org/newaccount/3308.html) · [Kanagawa Bar Association](https://www.kanaben.or.jp/profile/case/2019/08/post-52.html)
+The browser highlights a short list of convention-dependent readings as review points. For example, it shows a note under sentences containing `礼拝` even when the reading agrees with the Sudachi baseline. These notes count for `確認ポイントのない文を隠す` and are generated at display time from the source text. Convention notes and web evidence use one footnote sequence per sentence, in source order. Evidence and notes covering the same text share a marker. Keep the wording grounded in usage, including overlapping conventions such as legal `いごん` and public-facing `ゆいごん`. [Jōdo-shū dictionary](https://jodoshuzensho.jp/daijiten/index.php/礼拝) · [United Church of Christ in Japan](https://uccj.org/newaccount/3308.html) · [Kanagawa Bar Association](https://www.kanaben.or.jp/profile/case/2019/08/post-52.html)
 
 ### Targeted reading review and web lookup
 
