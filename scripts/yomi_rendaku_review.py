@@ -170,8 +170,11 @@ def is_counter_pair(pair, is_counter):
 
 def cache_key(pair, instruction):
     surface = width_key(pair["surface"])
+    previous = width_key(pair["previous"])
     context = width_key(pair["marked"]) if instruction == COUNTER_PROMPT and surface in CONTEXTUAL_COUNTERS else None
-    return sha256(json_bytes([ASTRA, instruction, width_key(pair["previous"]),
+    if instruction == COUNTER_PROMPT and surface == "本" and previous.endswith("万"):
+        previous = "万"
+    return sha256(json_bytes([ASTRA, instruction, previous,
                              surface, voicing_candidates(pair), *([context] if context else [])])).digest()
 
 

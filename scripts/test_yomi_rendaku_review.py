@@ -115,24 +115,28 @@ class RendakuReviewTest(unittest.TestCase):
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")
     def test_counter_check_uses_the_whole_quantity_across_magnitude_units(self, ask, _):
-        rows = [draft(n, "７，０５０万", "本", "ポン") for n in (1, 2)]
-        for row in rows:
-            row["units"][:1] = [dict(surface="７，０５０", span=(0, 5)), dict(surface="万", span=(5, 6))]
+        rows = [draft(1, "７，０５０万", "本", "ポン"), draft(2, "3万", "本", "ホン"),
+                draft(3, "3万1", "本", "ポン")]
+        rows[0]["units"][:1] = [dict(surface="７，０５０", span=(0, 5)), dict(surface="万", span=(5, 6))]
+        rows[1]["units"][:1] = [dict(surface="3", span=(0, 1)), dict(surface="万", span=(1, 2))]
+        rows[2]["units"][:1] = [dict(surface="3", span=(0, 1)), dict(surface="万", span=(1, 2)),
+                               dict(surface="1", span=(2, 3))]
+        rows[0]["text"] += "を超えました。"
 
         def respond(pairs, model, instruction, payload, *_):
             if not pairs:
                 return {}, []
             self.assertEqual((model, instruction), (ASTRA, COUNTER_PROMPT))
-            self.assertEqual([payload(pair) for pair in pairs], ["⟦７，０５０万｜本⟧"])
-            return {pairs[0]["id"]: "ボン"}, []
+            self.assertEqual([payload(pair) for pair in pairs], ["⟦７，０５０万｜本⟧を超えました。", "⟦3万1｜本⟧"])
+            return {"1.1": "ボン", "3.1": "ポン"}, []
 
         ask.side_effect = respond
         with TemporaryDirectory() as temp:
             report = run({"rows": rows}, compound_cache_path=Path(temp) / "compound.sqlite3")
-        self.assertEqual([pair["previous"] for pair in report["pairs"]], ["７，０５０万"] * 2)
-        self.assertEqual(report["counter_sources"], {"fresh": 1, "compound_cache": 1})
+        self.assertEqual([pair["previous"] for pair in report["pairs"]], ["７，０５０万", "3万", "3万1"])
+        self.assertEqual(report["counter_sources"], {"fresh": 2, "compound_cache": 1})
         apply_rendaku({row["number"]: row for row in rows}, report)
-        self.assertEqual([row["units"][-1]["reading"] for row in rows], ["ボン", "ボン"])
+        self.assertEqual([row["units"][-1]["reading"] for row in rows], ["ボン", "ボン", "ポン"])
 
     @patch("yomi_rendaku_review.ask")
     def test_shina_is_always_queried_without_caching(self, ask):

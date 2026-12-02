@@ -527,6 +527,8 @@ Set `お｜方` to `カタ` when the preceding unit is tagged as honorific `オ`
 
 Split Arabic number–counter pairs with dictionary-attested initial-voicing alternatives go directly to Astra. Keep the full adjacent quantity in the marked span even when Sudachi separates a magnitude, as in `⟦７，０５０万｜本⟧`. The response is one ordered array of counter readings. Existing calendar exceptions and date ranges retain their separate handling. Counter decisions have their own cache keys. Context-sensitive counters such as `分` include the marked sentence in the key. `品` bypasses both the compound cache and the API response cache. Fresh Astra judgments for counters and compounds are highlighted even when they agree with the draft. Cached judgments add no highlight of their own.
 
+Quantities ending in `万` share the `万本` cache entry for the counter `本`. The first request keeps the original quantity and its sentence. A quantity such as `3万1本` uses its own key because its final digit determines the counter reading.
+
 ### Targeted reading review and web lookup
 
 Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.
