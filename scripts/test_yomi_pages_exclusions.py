@@ -86,6 +86,31 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(receipts, {submission: {"status": "applied"},
                                         stale: {"status": "rejected", "issue": 12, "reason": "Stale revision"}})
 
+    def test_completed_reading_correction_stays_completed_but_clear_opens_detail(self):
+        old = dict(reading="ボシ", ruby=[[0, 2, "ボシ"]])
+        choice = dict(reading="ハハコ", ruby=[[0, 2, "ハハコ"]])
+        unit = dict(surface="母子", start=0, end=2, choices=[old, choice], target=True, changes=[], review=[], **old)
+        row = dict(number=1, status="draft", text="母子", units=[unit])
+        entry = dict(number=1, revision="base", state="completed")
+        edit = dict(doc=1, sentence=1, span=[0, 2], prior="ボシ")
+        issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "base"})
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(dict(entry, sentences=[row])))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[entry])))
+            index, docs = apply(bundle, dict(issue, operations=[dict(edit, op="reading", reading="ハハコ")]), {}, {})
+            self.assertEqual(index["documents"][0]["state"], "completed")
+            self.assertEqual(docs[1]["state"], "completed")
+            self.assertEqual(docs[1]["sentences"][0]["units"][0]["reading"], "ハハコ")
+
+            def review(cases):
+                key, = cases
+                return {key: dict(units=[dict(surface="母子", reading="ハハコ")], note_ja="確認結果")}
+
+            _, docs = apply(bundle, dict(issue, operations=[dict(edit, op="clear")]), {}, {}, request=review)
+            self.assertEqual(docs[1]["state"], "detail")
+
     def test_clear_range_and_comment_reopen_detailed_review(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

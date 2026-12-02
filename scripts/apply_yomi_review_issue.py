@@ -753,8 +753,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                         or not extension[0] <= span[0] < span[1] <= extension[1]):
                     raise ValueError("Invalid extension for cleared reading")
                 pending.setdefault((number, sid), []).append((span, extension))
-            if doc["state"] == "completed":
-                doc["state"] = "bulk"
+                if doc["state"] == "completed":
+                    doc["state"] = "bulk"
         elif action in {"skip", "unskip"}:
             if row is None:
                 doc["skipped"] = action == "skip"
