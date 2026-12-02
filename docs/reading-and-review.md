@@ -529,6 +529,10 @@ Split Arabic number–counter pairs with dictionary-attested initial-voicing alt
 
 Regular integer counter readings share a cache key by counter and numeric ending. A nonzero ones digit stays as is, so `3万21本` shares `1本` and `3万21杯` shares `1杯`. For trailing zeros, use the last spoken unit. For example, `3万20本` shares `10本`, and `７，０５０万本` and `30万本` share `万本`. The request on a miss keeps the original quantity and its sentence. Zero has its own key. Decimals, leading-zero strings and unrecognized number forms retain the exact number. Context-sensitive counters such as `日` and `分` retain the full marked sentence, and lexical forms such as `1人` and `20歳` have distinct entries.
 
+### Reading conventions in the reviewer
+
+The browser highlights a short list of convention-dependent readings as review points. For example, it shows a note under sentences containing `礼拝` even when the reading agrees with the Sudachi baseline. These notes count for `確認ポイントのない文を隠す` and are generated at display time from the source text. Keep the wording grounded in usage, including overlapping conventions such as legal `いごん` and public-facing `ゆいごん`. [Jōdo-shū dictionary](https://jodoshuzensho.jp/daijiten/index.php/礼拝) · [United Church of Christ in Japan](https://uccj.org/newaccount/3308.html) · [Kanagawa Bar Association](https://www.kanaben.or.jp/profile/case/2019/08/post-52.html)
+
 ### Targeted reading review and web lookup
 
 Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.
