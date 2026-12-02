@@ -9,6 +9,18 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def test_open_issues_reads_every_page_and_skips_missing_authors(self):
+        def page(*nodes):
+            return {"data": {"repository": {"issues": {"nodes": nodes}}}}
+
+        author = {"login": "reviewer"}
+        pages = [page(dict(number=7, body="", author=None), dict(number=8, body="first", author=author)),
+                 page(dict(number=9, body="second", author=author))]
+        with patch.object(worker, "gh", return_value=pages) as gh:
+            self.assertEqual(worker.open_issues(), [dict(number=8, body="first", user=author),
+                                                    dict(number=9, body="second", user=author)])
+        self.assertEqual(gh.call_args.args[:3], ("graphql", "--paginate", "--slurp"))
+
     def test_recovers_pushed_release_without_reimporting_or_closing_early(self):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)

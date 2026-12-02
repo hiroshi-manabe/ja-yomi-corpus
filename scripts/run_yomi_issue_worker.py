@@ -25,6 +25,14 @@ STATE = ROOT / "local-data/review-import/state.json"
 FILES = {"reviewed.json": REVIEWED, "boundary-joins.json": JOIN_FILE,
          "dictionary-boundary-joins.json": DICTIONARY_JOIN_FILE, "state.json": STATE}
 FENCE = re.compile(r"\s*```json\s+(.*?)\s*```\s*", re.S)
+OPEN_ISSUES_QUERY = """query($owner: String!, $name: String!, $endCursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, orderBy: {field: CREATED_AT, direction: ASC}, first: 100, after: $endCursor) {
+      nodes { number body author { login } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}"""
 
 
 def gh(*args):
@@ -32,8 +40,12 @@ def gh(*args):
 
 
 def open_issues():
-    pages = gh("--paginate", "--slurp", f"repos/{REPO}/issues?state=open&sort=created&direction=asc&per_page=100")
-    return [issue for page in pages for issue in page if "pull_request" not in issue]
+    owner, name = REPO.split("/", 1)
+    pages = gh("graphql", "--paginate", "--slurp", "-f", f"owner={owner}", "-f", f"name={name}",
+               "-f", f"query={OPEN_ISSUES_QUERY}")
+    return [dict(number=issue["number"], body=issue["body"], user=issue["author"])
+            for page in pages for issue in page["data"]["repository"]["issues"]["nodes"]
+            if issue and issue["author"]]
 
 
 def body_digest(issue):
