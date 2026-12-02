@@ -32,83 +32,282 @@
   {
     "surface": "名セリフ",
     "reading": "メイセリフ",
-    "replaces": ["メイゼリフ"],
-    "ruby": [[0, 1, "メイ"]],
-    "sudachi": {"connection": 5145, "cost": 6379, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "名台詞"}
+    "replaces": [
+      "メイゼリフ"
+    ],
+    "ruby": [
+      [
+        0,
+        1,
+        "メイ"
+      ]
+    ],
+    "sudachi": {
+      "connection": 5145,
+      "cost": 6379,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "normalized": "名台詞"
+    }
   },
   {
     "surface": "或いは",
     "reading": "アルイハ",
-    "replaces": ["アルイワ"],
-    "ruby": [[0, 1, "アル"]],
-    "sudachi": {"connection": 5930, "cost": 6610, "pos": ["接続詞", "*", "*", "*", "*", "*"]}
+    "replaces": [
+      "アルイワ"
+    ],
+    "ruby": [
+      [
+        0,
+        1,
+        "アル"
+      ]
+    ],
+    "sudachi": {
+      "connection": 5930,
+      "cost": 6610,
+      "pos": [
+        "接続詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "でも",
     "reading": "デモ",
-    "sudachi": {"connection": 5930, "cost": 6793, "pos": ["接続詞", "*", "*", "*", "*", "*"]}
+    "sudachi": {
+      "connection": 5930,
+      "cost": 6793,
+      "pos": [
+        "接続詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "jr.",
     "reading": "ジュニア",
-    "sudachi": {"connection": 5139, "cost": 3500, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "Jr."}
+    "sudachi": {
+      "connection": 5139,
+      "cost": 3500,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "normalized": "Jr."
+    }
   },
   {
     "surface": "sr.",
     "reading": "シニア",
-    "sudachi": {"connection": 5139, "cost": 3500, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "Sr."}
+    "sudachi": {
+      "connection": 5139,
+      "cost": 3500,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "normalized": "Sr."
+    }
   },
   {
     "surface": "mrs.",
     "reading": "ミセス",
-    "sudachi": {"connection": 5144, "cost": 3500, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "Mrs."}
+    "sudachi": {
+      "connection": 5144,
+      "cost": 3500,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "normalized": "Mrs."
+    }
   },
   {
     "surface": "mt.",
     "reading": "マウント",
-    "sudachi": {"connection": 5139, "cost": 3500, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "Mt."}
+    "sudachi": {
+      "connection": 5139,
+      "cost": 3500,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "normalized": "Mt."
+    }
   },
   {
     "surface": "価格.com",
     "reading": "カカクドットコム",
-    "ruby": [[0, 2, "カカク"], [2, 6, "ドットコム"]]
+    "ruby": [
+      [
+        0,
+        2,
+        "カカク"
+      ],
+      [
+        2,
+        6,
+        "ドットコム"
+      ]
+    ]
   },
   {
     "surface": "3D",
     "reading": "スリーディー",
-    "sudachi": {"connection": 5144, "cost": 3854, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}
+    "sudachi": {
+      "connection": 5144,
+      "cost": 3854,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "3d",
     "reading": "スリーディー",
-    "sudachi": {"connection": 5144, "cost": 3854, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "3D"}
+    "sudachi": {
+      "connection": 5144,
+      "cost": 3854,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "normalized": "3D"
+    }
   },
   {
     "surface": "四ツ谷",
     "reading": "ヨツヤ",
-    "ruby": [[0, 1, "ヨ"], [2, 3, "ヤ"]]
+    "ruby": [
+      [
+        0,
+        1,
+        "ヨ"
+      ],
+      [
+        2,
+        3,
+        "ヤ"
+      ]
+    ]
   },
   {
     "surface": "四ッ谷",
     "reading": "ヨツヤ",
-    "ruby": [[0, 1, "ヨ"], [2, 3, "ヤ"]]
+    "ruby": [
+      [
+        0,
+        1,
+        "ヨ"
+      ],
+      [
+        2,
+        3,
+        "ヤ"
+      ]
+    ]
   },
   {
     "surface": "八ツ場",
     "reading": "ヤンバ",
-    "ruby": [[0, 3, "ヤンバ"]],
-    "sudachi": {"connection": 4792, "cost": 6725, "pos": ["名詞", "固有名詞", "地名", "一般", "*", "*"]}
+    "ruby": [
+      [
+        0,
+        3,
+        "ヤンバ"
+      ]
+    ],
+    "sudachi": {
+      "connection": 4792,
+      "cost": 6725,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "地名",
+        "一般",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "八ッ場",
     "reading": "ヤンバ",
-    "ruby": [[0, 3, "ヤンバ"]],
-    "sudachi": {"connection": 4792, "cost": 6725, "pos": ["名詞", "固有名詞", "地名", "一般", "*", "*"]}
+    "ruby": [
+      [
+        0,
+        3,
+        "ヤンバ"
+      ]
+    ],
+    "sudachi": {
+      "connection": 4792,
+      "cost": 6725,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "地名",
+        "一般",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "自転車",
     "reading": "ジテンシャ",
-    "sudachi": {"connection": 5139, "cost": 7750, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}
+    "sudachi": {
+      "connection": 5139,
+      "cost": 7750,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "椎間板",
@@ -117,22 +316,69 @@
       "connection": 5146,
       "right_connection": 5774,
       "cost": 14195,
-      "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
       "a_units": [
-        ["椎間", "名詞", "普通名詞", "一般", "*", "*", "*", "ツイカン"],
-        ["板", "接尾辞", "名詞的", "一般", "*", "*", "*", "バン"]
+        [
+          "椎間",
+          "名詞",
+          "普通名詞",
+          "一般",
+          "*",
+          "*",
+          "*",
+          "ツイカン"
+        ],
+        [
+          "板",
+          "接尾辞",
+          "名詞的",
+          "一般",
+          "*",
+          "*",
+          "*",
+          "バン"
+        ]
       ]
     }
   },
   {
     "surface": "業者",
     "reading": "ギョウシャ",
-    "sudachi": {"connection": 5146, "cost": 6661, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}
+    "sudachi": {
+      "connection": 5146,
+      "cost": 6661,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "市長",
     "reading": "シチョウ",
-    "sudachi": {"connection": 5146, "cost": 7283, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"]}
+    "sudachi": {
+      "connection": 5146,
+      "cost": 7283,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   },
   {
     "surface": "副市長",
@@ -141,10 +387,35 @@
       "connection": 5933,
       "right_connection": 5146,
       "cost": 11147,
-      "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
       "a_units": [
-        ["副", "接頭辞", "*", "*", "*", "*", "*", "フク"],
-        ["市長", "名詞", "普通名詞", "一般", "*", "*", "*", "シチョウ"]
+        [
+          "副",
+          "接頭辞",
+          "*",
+          "*",
+          "*",
+          "*",
+          "*",
+          "フク"
+        ],
+        [
+          "市長",
+          "名詞",
+          "普通名詞",
+          "一般",
+          "*",
+          "*",
+          "*",
+          "シチョウ"
+        ]
       ]
     }
   },
@@ -155,71 +426,1166 @@
       "connection": 5146,
       "right_connection": 5774,
       "cost": 12600,
-      "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
       "a_units": [
-        ["市長", "名詞", "普通名詞", "一般", "*", "*", "*", "シチョウ"],
-        ["選", "接尾辞", "名詞的", "一般", "*", "*", "*", "セン"]
+        [
+          "市長",
+          "名詞",
+          "普通名詞",
+          "一般",
+          "*",
+          "*",
+          "*",
+          "シチョウ"
+        ],
+        [
+          "選",
+          "接尾辞",
+          "名詞的",
+          "一般",
+          "*",
+          "*",
+          "*",
+          "セン"
+        ]
       ]
     }
   },
   {
     "surface": "描く",
     "reading": "カク",
-    "sudachi": {"connection": 1297, "cost": 9071, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "終止形-一般"]}
+    "sudachi": {
+      "connection": 1297,
+      "cost": 9071,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "終止形-一般"
+      ]
+    }
   },
   {
     "surface": "描く",
     "reading": "カク",
-    "sudachi": {"connection": 1299, "cost": 8034, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連体形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1299,
+      "cost": 8034,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連体形-一般"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描か",
     "reading": "カカ",
-    "sudachi": {"connection": 1295, "cost": 9674, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "未然形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1295,
+      "cost": 9674,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "未然形-一般"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描き",
     "reading": "カキ",
-    "sudachi": {"connection": 1303, "cost": 7916, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連用形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1303,
+      "cost": 7916,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連用形-一般"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描い",
     "reading": "カイ",
-    "sudachi": {"connection": 1301, "cost": 9719, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連用形-イ音便"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1301,
+      "cost": 9719,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連用形-イ音便"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描け",
     "reading": "カケ",
-    "sudachi": {"connection": 1287, "cost": 11276, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "仮定形-一般"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1287,
+      "cost": 11276,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "仮定形-一般"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描け",
     "reading": "カケ",
-    "sudachi": {"connection": 1291, "cost": 9706, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "命令形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1291,
+      "cost": 9706,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "命令形"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描こ",
     "reading": "カコ",
-    "sudachi": {"connection": 1293, "cost": 10372, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "意志推量形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1293,
+      "cost": 10372,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "意志推量形"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描こう",
     "reading": "カコウ",
-    "sudachi": {"connection": 1293, "cost": 10371, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "意志推量形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1293,
+      "cost": 10371,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "意志推量形"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描こっ",
     "reading": "カコッ",
-    "sudachi": {"connection": 1293, "cost": 10371, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "意志推量形"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1293,
+      "cost": 10371,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "意志推量形"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描きゃ",
     "reading": "カキャ",
-    "sudachi": {"connection": 1289, "cost": 9531, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "仮定形-融合"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1289,
+      "cost": 9531,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "仮定形-融合"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
   },
   {
     "surface": "描きゃ",
     "reading": "カキャ",
-    "sudachi": {"connection": 1306, "cost": 10356, "pos": ["動詞", "一般", "*", "*", "五段-カ行", "連用形-融合"], "normalized": "描く", "dictionary_form": ["描く", "カク"]}
+    "sudachi": {
+      "connection": 1306,
+      "cost": 10356,
+      "pos": [
+        "動詞",
+        "一般",
+        "*",
+        "*",
+        "五段-カ行",
+        "連用形-融合"
+      ],
+      "normalized": "描く",
+      "dictionary_form": [
+        "描く",
+        "カク"
+      ]
+    }
+  },
+  {
+    "surface": "物足りな",
+    "reading": "モノタリナ",
+    "sudachi": {
+      "connection": 5170,
+      "right_connection": 5170,
+      "cost": 8574,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "語幹-一般"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りない",
+    "reading": "モノタリナイ",
+    "sudachi": {
+      "connection": 5166,
+      "right_connection": 5166,
+      "cost": 6431,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "終止形-一般"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 309,
+            "sentence": 5544,
+            "reason": "「物足りな」は形容詞「物足りない」の語幹で、接尾辞「さ」が付いて名詞になっている。",
+            "label": "形容詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "物足りない",
+    "reading": "モノタリナイ",
+    "sudachi": {
+      "connection": 5172,
+      "right_connection": 5172,
+      "cost": 5654,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "連体形-一般"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りなかっ",
+    "reading": "モノタリナカッ",
+    "sudachi": {
+      "connection": 5178,
+      "right_connection": 5178,
+      "cost": 7696,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "連用形-促音便"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りなかろ",
+    "reading": "モノタリナカロ",
+    "sudachi": {
+      "connection": 5164,
+      "right_connection": 5164,
+      "cost": 8838,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "意志推量形"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りなかろう",
+    "reading": "モノタリナカロウ",
+    "sudachi": {
+      "connection": 5164,
+      "right_connection": 5164,
+      "cost": 8838,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "意志推量形"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りなきゃ",
+    "reading": "モノタリナキャ",
+    "sudachi": {
+      "connection": 5162,
+      "right_connection": 5162,
+      "cost": 8734,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "仮定形-融合"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りなく",
+    "reading": "モノタリナク",
+    "sudachi": {
+      "connection": 5176,
+      "right_connection": 5176,
+      "cost": 5259,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "連用形-一般"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "物足りなけれ",
+    "reading": "モノタリナケレ",
+    "sudachi": {
+      "connection": 5160,
+      "right_connection": 5160,
+      "cost": 8711,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "仮定形-一般"
+      ],
+      "normalized": "物足りない",
+      "dictionary_form": [
+        "物足りない",
+        "モノタリナイ"
+      ]
+    }
+  },
+  {
+    "surface": "なので",
+    "reading": "ナノデ",
+    "sudachi": {
+      "connection": 5930,
+      "right_connection": 5930,
+      "cost": 7392,
+      "pos": [
+        "接続詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 311,
+            "sentence": 5578,
+            "reason": "文頭で前文の内容を理由として受け、後続の文に結びつける独立した接続詞。",
+            "label": "接続詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "かるぽーと",
+    "reading": "カルポート",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 312,
+            "sentence": 5590,
+            "reason": "高知市文化プラザの愛称で、読みはひらがな表記から確認できる。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "負けず嫌い",
+    "reading": "マケズギライ",
+    "sudachi": {
+      "connection": 5673,
+      "right_connection": 5673,
+      "cost": 7765,
+      "pos": [
+        "形状詞",
+        "一般",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 318,
+            "sentence": 5661,
+            "reason": "負けることを嫌う性質を表す定着した語で、例文では「な」を伴って名詞を修飾している。",
+            "label": "形容動詞"
+          },
+          {
+            "document": 318,
+            "sentence": 5665,
+            "reason": "負けることを嫌う性質を表す定着した語で、例文では「な」を伴って名詞を修飾している。",
+            "label": "形容動詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "いかんなく",
+    "reading": "イカンナク",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 323,
+            "sentence": 5731,
+            "reason": "「遺憾なく」の仮名表記で、「十分に、余すところなく」の意味で使われる定着した副詞。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "もったいな",
+    "reading": "モッタイナ",
+    "sudachi": {
+      "connection": 5170,
+      "right_connection": 5170,
+      "cost": 8574,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "語幹-一般"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいない",
+    "reading": "モッタイナイ",
+    "sudachi": {
+      "connection": 5166,
+      "right_connection": 5166,
+      "cost": 6431,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "終止形-一般"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 324,
+            "sentence": 5751,
+            "reason": "無駄にしたり価値を生かせなかったりすることを惜しむ、一般的な形容詞。",
+            "label": "形容詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "もったいない",
+    "reading": "モッタイナイ",
+    "sudachi": {
+      "connection": 5172,
+      "right_connection": 5172,
+      "cost": 5654,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "連体形-一般"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいなかっ",
+    "reading": "モッタイナカッ",
+    "sudachi": {
+      "connection": 5178,
+      "right_connection": 5178,
+      "cost": 7696,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "連用形-促音便"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいなかろ",
+    "reading": "モッタイナカロ",
+    "sudachi": {
+      "connection": 5164,
+      "right_connection": 5164,
+      "cost": 8838,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "意志推量形"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいなかろう",
+    "reading": "モッタイナカロウ",
+    "sudachi": {
+      "connection": 5164,
+      "right_connection": 5164,
+      "cost": 8838,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "意志推量形"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいなきゃ",
+    "reading": "モッタイナキャ",
+    "sudachi": {
+      "connection": 5162,
+      "right_connection": 5162,
+      "cost": 8734,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "仮定形-融合"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいなく",
+    "reading": "モッタイナク",
+    "sudachi": {
+      "connection": 5176,
+      "right_connection": 5176,
+      "cost": 5259,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "連用形-一般"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "もったいなけれ",
+    "reading": "モッタイナケレ",
+    "sudachi": {
+      "connection": 5160,
+      "right_connection": 5160,
+      "cost": 8711,
+      "pos": [
+        "形容詞",
+        "一般",
+        "*",
+        "*",
+        "形容詞",
+        "仮定形-一般"
+      ],
+      "normalized": "もったいない",
+      "dictionary_form": [
+        "もったいない",
+        "モッタイナイ"
+      ]
+    }
+  },
+  {
+    "surface": "ケン太",
+    "reading": "ケンタ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 325,
+            "sentence": 5758,
+            "reason": "「ケン」と「太（タ）」からなる男性名の表記で、読みはこの文書固有のものではない。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 325,
+            "sentence": 5763,
+            "reason": "「ケン」と「太（タ）」からなる男性名の表記で、読みはこの文書固有のものではない。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 325,
+            "sentence": 5768,
+            "reason": "「ケン」と「太（タ）」からなる男性名の表記で、読みはこの文書固有のものではない。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 325,
+            "sentence": 5769,
+            "reason": "「ケン」と「太（タ）」からなる男性名の表記で、読みはこの文書固有のものではない。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 325,
+            "sentence": 5771,
+            "reason": "「ケン」と「太（タ）」からなる男性名の表記で、読みはこの文書固有のものではない。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "ならでは",
+    "reading": "ナラデハ",
+    "sudachi": {
+      "connection": 5771,
+      "right_connection": 5771,
+      "cost": 10168,
+      "pos": [
+        "接尾辞",
+        "名詞的",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 328,
+            "sentence": 5798,
+            "reason": "名詞に付いて「それに特有である」ことを表し、「ならではの」の形で後続の名詞を修飾する定着した表現。",
+            "label": "接尾辞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "お土産",
+    "reading": "オミヤゲ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 335,
+            "sentence": 5883,
+            "reason": "旅先などで買う品や贈り物を指す一般的な名詞で、オミヤゲは定着した読み。",
+            "label": "普通名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "新高輪",
+    "reading": "シンタカナワ",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 336,
+            "sentence": 5898,
+            "reason": "正式名称「グランドプリンスホテル新高輪」で施設を識別する固有名部分であり、読みは「シンタカナワ」。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "氷ノ山",
+    "reading": "ヒョウノセン",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 339,
+            "sentence": 5923,
+            "reason": "兵庫県と鳥取県の境にある山の名称で、この読みが定着している。",
+            "label": "固有名詞"
+          },
+          {
+            "document": 339,
+            "sentence": 5923,
+            "reason": "兵庫県と鳥取県の境にある山の名称で、この読みが定着している。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "何かしら",
+    "reading": "ナニカシラ",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 343,
+            "sentence": 5971,
+            "reason": "「何かしらの〜」など、特定しない物事を表す定着した語で、既存項目に同じ読みがない。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "PS3",
+    "reading": "ピーエススリー",
+    "sudachi": {
+      "connection": 4786,
+      "right_connection": 4786,
+      "cost": 3881,
+      "pos": [
+        "名詞",
+        "固有名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 344,
+            "sentence": 5986,
+            "reason": "ゲーム機「PlayStation 3」の定着した略称で、この読みで再利用できるため、一語として登録する。",
+            "label": "固有名詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "さっと",
+    "reading": "サット",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 351,
+            "sentence": 6100,
+            "reason": "動作が素早く行われる様子を表す一般的な副詞で、用例では「帰った」を修飾している。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "surface": "共に",
+    "reading": "トモニ",
+    "sudachi": {
+      "connection": 5,
+      "right_connection": 5,
+      "cost": 6340,
+      "pos": [
+        "副詞",
+        "*",
+        "*",
+        "*",
+        "*",
+        "*"
+      ]
+    },
+    "registration_history": [
+      {
+        "submission": "7e6feffa-c12b-4598-9a88-d041d3ef5958",
+        "date": "2026-12-01T16:19:02+00:00",
+        "issue": 6,
+        "action": "registered",
+        "sources": [
+          {
+            "document": 355,
+            "sentence": 6149,
+            "reason": "「両方とも」の意味で使われる一般的な副詞。",
+            "label": "副詞"
+          }
+        ]
+      }
+    ]
   }
 ]
