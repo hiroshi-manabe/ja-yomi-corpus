@@ -23,10 +23,20 @@ const readingConventions = new Map([
   ["開眼", "仏像や位牌の供養では「かいげん」、視力を得る意味では「かいがん」。"],
   ["母子", "「ぼし」「ははこ」とも読む。「おやこ」と読む例もある。"],
   ["父子", "通常は「ふし」。文章によっては「おやこ」とも読む。"],
+  ["供花", "葬儀では通常「きょうか」。仏前に供える花は「くげ」とも読む。"],
+  ["御影堂", "寺院によって読みが異なる。西本願寺は「ごえいどう」、知恩院は「みえいどう」。"],
+  ["血脈", "仏教で教えや戒を受け継ぐ系譜やその証書は「けちみゃく」。"],
+  ["生花", "池坊のいけばなの様式名は「しょうか」。"],
+  ["雲母摺", "浮世絵などの摺りの技法は「きらずり」。"],
+  ["注ぐ", "酒や茶を器に入れるときは「つぐ」「そそぐ」とも読む。「川が海に注ぐ」「力を注ぐ」「視線を注ぐ」は「そそぐ」。"],
 ]);
-const fixedFamilyCompounds = {母子: "(?!家庭|健康手帳)", 父子: "(?!家庭|相伝)"};
+const readingConventionForms = {
+  母子: "母子(?!家庭|健康手帳)",
+  父子: "父子(?!家庭|相伝)",
+  注ぐ: "(?<pour>(?<!降り|ふり)注(?:[がぎぐげ]|ごう|い[だで]))",
+};
 const readingConventionPattern = new RegExp([...readingConventions.keys()]
-  .map(word => word + (fixedFamilyCompounds[word] ?? "")).join("|"), "gu");
+  .map(word => readingConventionForms[word] ?? word).join("|"), "gu");
 const voiceGroups = "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド ハバパ ヒビピ フブプ ヘベペ ホボポ".split(" ");
 const escapedKey = "ja-yomi-review-v1";
 const previewKey = escapedKey + "-preview:" + new URL("./", import.meta.url).pathname;
@@ -87,10 +97,14 @@ function groupText(text, originalOffset, highlightedSpaces) {
 }
 
 function readingConventionMatches(text) {
-  return Array.from(text.matchAll(readingConventionPattern), match => {
+  const points = [];
+  for (const match of text.matchAll(readingConventionPattern)) {
+    const word = match.groups.pour ? "注ぐ" : match[0];
+    if (word === "生花" && !/池坊/u.test(text) && !/^生花(?:正風体|新風体)/u.test(text.slice(match.index))) continue;
     const start = [...text.slice(0, match.index)].length;
-    return {word: match[0], start, end: start + [...match[0]].length};
-  });
+    points.push({word, start, end: start + [...match[0]].length});
+  }
+  return points;
 }
 
 function renderSourceText(text, start, sentence) {
