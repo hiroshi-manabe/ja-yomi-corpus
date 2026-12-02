@@ -142,6 +142,8 @@ class PagesExclusionTests(unittest.TestCase):
     def test_kana_marks_open_one_range_and_register_the_final_join(self):
         with TemporaryDirectory() as temp:
             bundle = Path(temp) / "pages"
+            lexicon = Path(temp) / "reviewed.json"
+            lexicon.write_text("[]", encoding="utf-8")
             (bundle / "documents").mkdir(parents=True)
             parts = [dict(surface="またして", reading="マタシテ"), dict(surface="も", reading="モ")]
             units = [dict(part, start=a, end=b, target=False, choices=[], ruby=[], review=[], changes=[])
@@ -164,7 +166,7 @@ class PagesExclusionTests(unittest.TestCase):
             marks = [dict(op="mark_kana", doc=10, sentence=1, span=[u["start"], u["end"]], prior=u["reading"])
                      for u in units]
             index, updated = apply(bundle, issue("r0", [*marks, dict(op="approve_bulk", doc=10)]),
-                                   {}, state, request=review)
+                                   {}, state, request=review, lexicon=lexicon)
             detail = updated[10]
             self.assertEqual(detail["state"], "detail")
             self.assertEqual(detail["sentences"][0]["detail"][0]["span"], [0, 5])
@@ -175,11 +177,11 @@ class PagesExclusionTests(unittest.TestCase):
             approve = dict(op="approve_details", doc=10)
             bad = issue(detail["revision"], [dict(replacement, register=[[0, 4]]), approve])
             with self.assertRaisesRegex(ValueError, "must match a unit"):
-                apply(next_bundle, bad, {}, deepcopy(state))
+                apply(next_bundle, bad, {}, deepcopy(state), lexicon=lexicon)
             submitted = issue(detail["revision"], [dict(replacement, register=[[0, 5]]), approve])
             decision = dict(pos="副詞", lemma="またしても", reading="マタシテモ", reason="反復を表す副詞")
             with patch("apply_yomi_review_issue.classify_dictionary_candidates", return_value=({"1": decision}, {})) as classify:
-                _, completed = apply(next_bundle, submitted, {}, state)
+                _, completed = apply(next_bundle, submitted, {}, state, lexicon=lexicon)
             classify.assert_called_once()
             final = completed[10]["sentences"][0]
             self.assertEqual(completed[10]["state"], "completed")
@@ -376,27 +378,36 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual(highlights["V"], ["Reading differs from prepared Sudachi"])
 
     def test_only_fresh_astra_checks_add_rendaku_highlights(self):
-        text = "会社。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
-        prepared["sudachi_meta"] = [dict(reading="カイシャ"), dict(reading="。")]
-        _, units = reading_view(prepared, prepared["units"])
-        attach_reading(units[0], "カイシャ")
-        original = [dict(number=n, text=text, status="draft", units=deepcopy(units), sudachi_baseline=prepared)
-                    for n in (1, 2)]
-        project_drafts(original)
-        pairs = [dict(number=n, id=f"{n}.1", span=[0, 2], surface="会社", draft="カイシャ",
-                      compound="COMPOUND", astra_source=source, voicing=dict(accepted_reading=kana))
-                 for n, source, kana in ((1, "fresh", "カイシャ"), (2, "compound_cache", "ガイシャ"))]
-        with patch("yomi_reading_review.APIQueryCache"):
-            result = run(dict(rows=original), dict(pairs=pairs), dict(documents=[]))
-        source = dict(rows=[dict(number=n, text=text, status="ready_for_reading") for n in (1, 2)])
-        with TemporaryDirectory() as temp:
-            output = Path(temp) / "pages"
-            build(result, dict(rows=original), source, [dict(number=1, sentences=[1, 2])], output)
-            a, b = json.loads((output / "documents/1.json").read_bytes())["sentences"]
-        self.assertEqual(a["units"][0]["changes"], ["Rendaku checked by Astra"])
-        self.assertEqual(b["units"][0]["reading"], "ガイシャ")
-        self.assertEqual(b["units"][0]["changes"], [])
+        tokenizer = annotation_dictionary().create()
+        for text, surface, draft, cached, kind, label in (
+            ("会社。", "会社", "カイシャ", "ガイシャ", "COMPOUND", "Rendaku checked by Astra"),
+            ("７，０５０万本。", "本", "ボン", "ポン", "COUNTER", "Counter checked by Astra"),
+        ):
+            with self.subTest(kind=kind), TemporaryDirectory() as temp:
+                tokens = tokenizer.tokenize(text, SplitMode.B)
+                prepared = prepare_annotation(text, lambda _: tokens)
+                prepared["sudachi_meta"] = sudachi_baseline_metadata(text, tokens, tokenizer)
+                _, units = reading_view(prepared, prepared["units"])
+                for unit in units:
+                    if "number" in unit:
+                        attach_reading(unit, draft if unit["surface"] == surface else "マン")
+                target = next(unit for unit in units if unit["surface"] == surface)
+                original = [dict(number=n, text=text, status="draft", units=deepcopy(units), sudachi_baseline=prepared)
+                            for n in (1, 2)]
+                project_drafts(original)
+                pairs = [dict(number=n, id=f"{n}.{target['number']}", span=target["span"], surface=surface, draft=draft,
+                              compound=kind, astra_source=origin, voicing=dict(accepted_reading=kana))
+                         for n, origin, kana in ((1, "fresh", draft), (2, "compound_cache", cached))]
+                with patch("yomi_reading_review.APIQueryCache"):
+                    result = run(dict(rows=original), dict(pairs=pairs), dict(documents=[]))
+                source = dict(rows=[dict(number=n, text=text, status="ready_for_reading") for n in (1, 2)])
+                output = Path(temp) / "pages"
+                build(result, dict(rows=original), source, [dict(number=1, sentences=[1, 2])], output)
+                first, second = [next(unit for unit in row["units"] if unit["surface"] == surface)
+                                 for row in json.loads((output / "documents/1.json").read_bytes())["sentences"]]
+                self.assertIn(label, first["changes"])
+                self.assertEqual(second["reading"], cached)
+                self.assertEqual(second["changes"], [])
 
     def test_unskip_records_a_sentence_change_without_changing_its_reading(self):
         row = dict(number=1, text="A", status="skip_alphabet", restorable=dict(status="draft", units=[

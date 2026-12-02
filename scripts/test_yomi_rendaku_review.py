@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
+from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
 from yomi_reading_review import apply_rendaku
 
 
@@ -111,6 +111,28 @@ class RendakuReviewTest(unittest.TestCase):
                 draft(3, "１４", "日", "ビ"), draft(4, "17", "日", "ビ")]
         pairs = candidate_pairs(rows, lambda surface: ["ハイ", "パイ"] if surface == "杯" else ["ヒ", "ビ"])
         self.assertEqual([p["number"] for p in pairs if is_counter_pair(p, lambda _: True)], [1, 4])
+
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_counter_check_uses_the_whole_quantity_across_magnitude_units(self, ask, _):
+        rows = [draft(n, "７，０５０万", "本", "ポン") for n in (1, 2)]
+        for row in rows:
+            row["units"][:1] = [dict(surface="７，０５０", span=(0, 5)), dict(surface="万", span=(5, 6))]
+
+        def respond(pairs, model, instruction, payload, *_):
+            if not pairs:
+                return {}, []
+            self.assertEqual((model, instruction), (ASTRA, COUNTER_PROMPT))
+            self.assertEqual([payload(pair) for pair in pairs], ["⟦７，０５０万｜本⟧"])
+            return {pairs[0]["id"]: "ボン"}, []
+
+        ask.side_effect = respond
+        with TemporaryDirectory() as temp:
+            report = run({"rows": rows}, compound_cache_path=Path(temp) / "compound.sqlite3")
+        self.assertEqual([pair["previous"] for pair in report["pairs"]], ["７，０５０万"] * 2)
+        self.assertEqual(report["counter_sources"], {"fresh": 1, "compound_cache": 1})
+        apply_rendaku({row["number"]: row for row in rows}, report)
+        self.assertEqual([row["units"][-1]["reading"] for row in rows], ["ボン", "ボン"])
 
     @patch("yomi_rendaku_review.ask")
     def test_shina_is_always_queried_without_caching(self, ask):

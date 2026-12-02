@@ -7,6 +7,7 @@ from functools import cache
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sqlite3
 
 from sudachipy import SplitMode
@@ -24,6 +25,10 @@ SOL = "gpt-6.2-sol"
 ASTRA = "gpt-6.2-astra"
 COMPOUND_CACHE_PATH = CACHE_DIR / "rendaku-compounds.sqlite3"
 COUNTER_POS = {("接尾辞", "名詞的", "助数詞"), ("名詞", "普通名詞", "助数詞可能")}
+MIXED_COUNTER_NUMBER = re.compile(
+    rf"(?<![0-9０-９A-Za-zＡ-Ｚａ-ｚ,.，．]){ARABIC_NUMERAL.pattern}"
+    rf"(?:[十百千万億兆京](?:{ARABIC_NUMERAL.pattern})?)+\Z"
+)
 CONTEXTUAL_COUNTERS = {"分", "日"}
 UNCACHED_COUNTERS = {"品"}
 HONORIFIC_PREFIX_READINGS = {"お": {"オ"}, "ご": {"ゴ"}, "御": {"オ", "ゴ"}}
@@ -64,11 +69,12 @@ def voicing_decision(draft, proposal):
     return decision
 
 
-def candidate_pairs(rows, lookup, *, tokenize=None):
+def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
     pairs = []
     for row in rows:
         previous = None
         honorific_spans = None
+        unit_starts = {unit["span"][0] for unit in row.get("units", ())}
         for unit in row.get("units", ()):
             surface = unit["surface"]
             if surface.isspace():
@@ -94,9 +100,14 @@ def candidate_pairs(rows, lookup, *, tokenize=None):
                         if prefix == "オ" and surface == "方":
                             fixed_reading = "カタ"
                 if alternatives or fixed_reading:
+                    if adjacent and is_counter is not None and is_counter(surface):
+                        numeral = MIXED_COUNTER_NUMBER.search(text, 0, middle)
+                        if numeral and numeral.start() <= start and numeral.start() in unit_starts:
+                            start = numeral.start()
                     pair = dict(
                         id=f'{row["number"]}.{unit["number"]}', number=row["number"], span=unit["span"],
-                        previous=previous["surface"], surface=surface, draft=unit["reading"], alternatives=alternatives,
+                        previous=text[start:middle] if adjacent else previous["surface"],
+                        surface=surface, draft=unit["reading"], alternatives=alternatives,
                         marked=text[:start] + f"⟦{text[start:middle]}｜{text[middle:end]}⟧" + text[end:],
                     )
                     if fixed_reading:
@@ -148,7 +159,7 @@ def voicing_candidates(pair):
 
 def is_counter_pair(pair, is_counter):
     numeral, surface = pair["previous"], pair["surface"]
-    if not ARABIC_NUMERAL.fullmatch(numeral) or not is_counter(surface):
+    if not (ARABIC_NUMERAL.fullmatch(numeral) or MIXED_COUNTER_NUMBER.fullmatch(numeral)) or not is_counter(surface):
         return False
     if surface == "日":
         before = pair["marked"].split("⟦", 1)[0]
@@ -227,10 +238,10 @@ def run(readings, *, compound_cache_path=COMPOUND_CACHE_PATH):
     dictionary = annotation_dictionary()
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     tokenizer = dictionary.create()
-    pairs = candidate_pairs(readings["rows"], lookup,
-                            tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B))
     is_counter = cache(lambda surface: surface == "人" or any(
         entry.part_of_speech()[:3] in COUNTER_POS for entry in dictionary.lookup(surface)))
+    pairs = candidate_pairs(readings["rows"], lookup, tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B),
+                            is_counter=is_counter)
     counters, other_pairs = [], []
     for pair in pairs:
         if fixed := pair.get("fixed_reading"):
