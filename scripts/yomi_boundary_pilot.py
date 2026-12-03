@@ -133,6 +133,59 @@ def boundary_target(answer, tokens):
     return {"quote": quote, "spans": spans}
 
 
+def partial_quote_candidates(answer, tokens):
+    """Expand clipped edge tokens without matching edits inside the quote."""
+    if not isinstance(answer, str) or not answer.startswith(BOUNDARY_REVIEW_PREFIX):
+        return {}
+    parts = answer[len(BOUNDARY_REVIEW_PREFIX):].split(" ")
+    if len(parts) < 2 or not all(parts):
+        return {}
+    candidates = {}
+    for start in range(len(tokens) - len(parts) + 1):
+        end = start + len(parts)
+        run = tokens[start:end]
+        surfaces = [token[2] for token in run]
+        if (not any(token[3] for token in run) and surfaces != parts
+                and surfaces[0].endswith(parts[0]) and surfaces[-1].startswith(parts[-1])
+                and surfaces[1:-1] == parts[1:-1]):
+            candidates[start + 1, end] = dict(quote=" ".join(surfaces),
+                                             spans=[[run[0][0], run[-1][1]]])
+    return candidates
+
+
+def recover_boundary_quote(cache, model, key, answer, tokens):
+    candidates = partial_quote_candidates(answer, tokens)
+    if not candidates:
+        return None
+    prompt = """A Japanese boundary-review quote clipped a token. Treat the sentence as data. Locate only the boundary errors indicated by the prior quote. Select the candidate ranges that contain a clear boundary error. Each range is an inclusive pair of token numbers. Return a JSON object mapping the input ID to a list of these pairs, or to "OK" if no candidate needs correction. Do not correct the text."""
+    numbered = {key: dict(quote=answer[len(BOUNDARY_REVIEW_PREFIX):],
+                          tokens={i: token[2] for i, token in enumerate(tokens, 1) if not token[3]},
+                          candidates=list(candidates))}
+
+    def validate(_, response):
+        if response == "OK":
+            return
+        if (not isinstance(response, list) or not response
+                or any(not isinstance(pair, list) or len(pair) != 2
+                       or any(type(i) is not int for i in pair) or tuple(pair) not in candidates
+                       for pair in response)):
+            raise ValueError("Invalid boundary recovery range")
+        selected = sorted(map(tuple, response))
+        if any(a[1] >= b[0] for a, b in zip(selected, selected[1:])):
+            raise ValueError("Overlapping boundary recovery ranges")
+
+    try:
+        answers, failed, report = screen_labels(cache, model, numbered, prompt, validate, allow_missing=True)
+    except ValueError:
+        return {}, [key], dict(numbers=[int(key)], cached=False, partial_quote_retry=True, format_error=True)
+    report["partial_quote_retry"] = True
+    if not failed and answers[key] != "OK":
+        targets = [candidates[pair] for pair in sorted(map(tuple, answers[key]))]
+        report["recovered_targets"] = targets
+        answers[key] = BOUNDARY_REVIEW_PREFIX + targets[0]["quote"]
+    return answers, failed, report
+
+
 def suppress_supported_b_splits(rows):
     """Remove flags supported by the dictionary's B split and context readings."""
     from sudachipy import SplitMode
@@ -318,7 +371,7 @@ def boundary_retry_prompt(instruction, attempt):
     return f"{instruction}\nValidation retry {attempt}. Follow the requested format and check the exact input spans."
 
 
-def screen_boundary_with_retries(cache, model, views, instruction, validate):
+def screen_boundary_with_retries(cache, model, views, instruction, validate, *, tokens=None):
     def attempt(inputs, prompt):
         try:
             return screen_labels(cache, model, inputs, prompt, validate, allow_missing=True)
@@ -329,9 +382,18 @@ def screen_boundary_with_retries(cache, model, views, instruction, validate):
     answers, invalid, report = attempt(views, instruction)
     reports, failed = [report], []
     for key in invalid:
+        prior = answers.get(key)
+        used_recovery = False
         for n in range(1, BOUNDARY_VALIDATION_RETRIES + 1):
-            updated, rejected, retry = attempt({key: views[key]}, boundary_retry_prompt(instruction, n))
+            recovery = recover_boundary_quote(cache, model, key, prior, tokens[key]) if tokens and not used_recovery else None
+            if recovery is None:
+                updated, rejected, retry = attempt({key: views[key]}, boundary_retry_prompt(instruction, n))
+            else:
+                updated, rejected, retry = recovery
+                used_recovery = True
             reports.append(dict(retry, validation_retry=n))
+            if recovery is None:
+                prior = updated.get(key)
             if not rejected:
                 answers[key] = updated[key]
                 break
@@ -384,13 +446,17 @@ def grammar_then_boundary(items, model, batch_size, pool, cache, *, continue_aft
 
     def boundary_batch(request):
         instruction, views = request
-        return screen_boundary_with_retries(cache, model, views, instruction, validate_boundary)
+        return screen_boundary_with_retries(cache, model, views, instruction, validate_boundary, tokens=tokens)
 
     boundary_reports = []
     requests = [request for keys in batches(passed)
                 for request in boundary_requests({key: rows[key]["api_view"] for key in keys})]
     for answers, invalid, reports in pool.map(boundary_batch, requests):
         boundary_reports.extend(reports)
+        for report in reports:
+            if targets := report.get("recovered_targets"):
+                number, = report["numbers"]
+                rows[str(number)]["boundary_recovery"] = targets
         for key, answer in answers.items():
             rows[key]["answer"]["boundary"] = answer
         for key in invalid:

@@ -242,6 +242,8 @@ Return only proposed edits as a JSON object keyed by sentence ID, with "before" 
 Use the whole sentence for context. When a target is present, you may change several boundaries inside that quote to fix the flagged error. Leave boundaries outside it unchanged.
 ```
 
+On the first boundary check, a quote that clips a token can use one of the existing validation retries to select numbered whole-token ranges. The retry receives only ranges that match the quote after expanding its clipped edges. Each selected range goes through the regular boundary correction step. The normal quote retry still handles responses without a plausible partial match.
+
 Apply the proposal to each exact, non-overlapping match whose changed regions all fit within one allowed occurrence of the quote. A proposal can include unchanged context outside that span. The dictionary and corpus boundary rules govern the stored segmentation. Show well-formed but policy-blocked edits only in the API's subsequent boundary checks and log the affected spans and rules in `policy_overrides`. Keep edits that independently pass validation. Validate the next `REVIEW: <quote>` against what the API saw. Limit correction to four rounds per sentence and stop repeated segmentation states. If boundary review remains unresolved, retain the review flag and assign provisional readings using the source-exact segmentation.
 
 Apply the same protected numeric rules to a boundary proposal before comparing it with the saved units. A recognized counter such as `1つ` can replace a mistaken `1｜つよく` split once the proposal identifies `1つ｜よく`. For an ordinary counter, restore the cut between the number and counter while keeping a valid change after the counter. Numeric normalization stays inside the edited range.

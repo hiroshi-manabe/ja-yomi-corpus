@@ -421,8 +421,10 @@ def run(screening, intake=None):
         if view != row["api_view"]:
             raise ValueError(f"Current boundaries differ from saved screening for sentence {number}")
         units = prepared["units"]
+        recovered = row.get("boundary_recovery", ())
         states.append(dict(number=number, prepared=prepared, raw=raw, status="pending", rounds=[],
-                           target=boundary_target(answer, tokens) if quoted else None,
+                           target=recovered[0] if recovered else boundary_target(answer, tokens) if quoted else None,
+                           remaining_targets=list(recovered[1:]),
                            initial_units=units, api_units=list(units), seen={(tuple(units), tuple(units), ())},
                            source_confirmation_pending=isinstance(row.get("source_confirmation"), dict),
                            source_space_joins=[]))
@@ -460,7 +462,10 @@ def run(screening, intake=None):
                 else:
                     prepared["units"] = units
                     state["source_space_joins"].extend(record.get("source_space_joins", ()))
-                    changed.append(state)
+                    if state["remaining_targets"]:
+                        state["target"] = state["remaining_targets"].pop(0)
+                    else:
+                        changed.append(state)
             if changed:
                 views = {str(s["number"]): compact_boundary_view(dict(s["prepared"], units=s["api_units"]),
                                                                 s["source_space_joins"])
@@ -493,7 +498,7 @@ def run(screening, intake=None):
         if state["status"] == "pending":
             state.update(status="review", reason="round_limit")
         prepared = state.pop("prepared")
-        del state["seen"], state["raw"], state["target"], state["api_units"], state["source_confirmation_pending"]
+        del state["seen"], state["raw"], state["target"], state["remaining_targets"], state["api_units"], state["source_confirmation_pending"]
         rows.append(dict(**state, text=prepared["text"], units=prepared["units"],
                          kanji_digit_runs=prepared["kanji_digit_runs"], kaomoji_spans=prepared["kaomoji_spans"]))
     calls.extend(dict(call, step="source_recheck") for call in recheck_sources(rows, cache))

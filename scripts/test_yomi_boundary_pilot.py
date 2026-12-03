@@ -71,6 +71,39 @@ class BoundaryPilotTest(unittest.TestCase):
 
     @patch("yomi_boundary_pilot.APIQueryCache")
     @patch("yomi_boundary_pilot.chat_query")
+    def test_partial_quote_retry_recovers_distinct_whole_token_ranges(self, query, _):
+        text = "寂地峡は紅葉の名所で、渓谷を流れる清流・寂地川は「名水百選」のひとつ。"
+        def respond(cache, body, parse, **kwargs):
+            prompt, payload = (message["content"] for message in body["messages"])
+            data = json.loads(payload)
+            if prompt == SOURCE_SCREEN_INSTRUCTION:
+                value = "OK"
+            elif prompt == BOUNDARY_QUOTE_INSTRUCTION:
+                value = "REVIEW: 寂 地"
+            else:
+                self.assertEqual(data["1"]["quote"], "寂 地")
+                self.assertEqual(data["1"]["candidates"], [[1, 2], [14, 15]])
+                self.assertEqual([data["1"]["tokens"][k] for k in ("1", "2", "14", "15")],
+                                 ["寂", "地峡", "寂", "地川"])
+                value = [[14, 15], [1, 2]]
+            response = {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({"1": value})}}],
+                        "usage": {}}
+            return parse(response), False
+
+        query.side_effect = respond
+        report = run([text], "gpt-6.2-sol", "en", 10, 1, labels_only=True, grammar=True)
+        row, = report["rows"]
+        self.assertNotIn("format_error", row)
+        self.assertEqual(row["answer"]["boundary"], "REVIEW: 寂 地峡")
+        self.assertEqual(row["boundary_recovery"], [
+            {"quote": "寂 地峡", "spans": [[0, 3]]},
+            {"quote": "寂 地川", "spans": [[20, 23]]},
+        ])
+        self.assertTrue(report["batches"][-1]["partial_quote_retry"])
+        self.assertEqual(query.call_count, 3)
+
+    @patch("yomi_boundary_pilot.APIQueryCache")
+    @patch("yomi_boundary_pilot.chat_query")
     def test_grammar_gate_runs_before_quoted_boundary_screening(self, query, _):
         clean = "昨日は三日月(>_<)。"
         defective = "資料をを机に置いた。"
