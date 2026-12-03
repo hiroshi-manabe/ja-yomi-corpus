@@ -16,7 +16,7 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed
 from yomi_reading_review import document_index, marked
 from yomi_rendaku_review import SOL
-from yomi_segmentation import is_formula_one
+from yomi_segmentation import is_formula_one, prepare_units, sudachi_b
 
 FIXED_POS = {
     "普通名詞": ("名詞", "普通名詞", "一般"),
@@ -148,7 +148,10 @@ def classify(batch, api_cache, *, instruction=None):
 
 def run(drafts, reviewed, correction, documents):
     groups = candidate_groups(drafts, reviewed, correction, documents)
-    return classify_groups(groups, indexed(reviewed), cache(annotation_dictionary().lookup),
+    dictionary = annotation_dictionary()
+    tokenizer = dictionary.create()
+    return classify_groups(groups, indexed(reviewed), cache(dictionary.lookup),
+                           tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B),
                            blocked=disabled_pairs(json.loads(REVIEWED.read_bytes())))
 
 
@@ -212,7 +215,24 @@ def candidate_examples(occurrences, rows, limit=3):
     return examples
 
 
-def classify_groups(groups, rows, lookup, *, blocked=()):
+def regular_verb_readings(text, tokenize):
+    """Read multi-token verb forms that the standard inflection rules join."""
+    tokens = tuple(m for m in tokenize(text) if m.begin() < m.end())
+    starts = {m.begin(): i for i, m in enumerate(tokens)}
+    stops = {m.end(): i + 1 for i, m in enumerate(tokens)}
+    raw = [(m.begin(), m.end(), m.surface()) for m in tokens]
+    readings = {}
+    for start, end, _ in prepare_units(text, lambda _: tokens, original=raw):
+        parts = tokens[starts[start]:stops[end]]
+        if (len(parts) > 1 and parts[0].part_of_speech()[0] == "動詞"
+                and not any(m.is_oov() for m in parts)):
+            readings[start, end] = "".join(m.reading_form() for m in parts)
+    return readings
+
+
+def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=()):
+    tokenize = tokenize or sudachi_b(reviewed=True)
+    inflections = cache(lambda number: regular_verb_readings(rows[number]["text"], tokenize))
     candidates, payload = {}, {}
     for surface, reading, occurrences in classification_items(groups):
         key = str(len(candidates) + 1)
@@ -226,6 +246,9 @@ def classify_groups(groups, rows, lookup, *, blocked=()):
             continue
         if any(entry.reading_form() == reading for entry in entries):
             candidate.update(status="existing_surface")
+            continue
+        if all(inflections(item["number"]).get(tuple(item["span"])) == reading for item in occurrences):
+            candidate.update(status="existing_inflection")
             continue
         candidate.update(status="pending")
         examples = candidate_examples(occurrences, rows)
@@ -280,7 +303,9 @@ def main():
     dictionary = annotation_dictionary()
     known_readings = cache(lambda surface: dictionary_readings(surface, dictionary))
     groups, rows = completed_reading_groups(args.bundle, known_readings)
+    tokenizer = dictionary.create()
     result = classify_groups(groups, rows, cache(dictionary.lookup),
+                             tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B),
                              blocked=disabled_pairs(json.loads(REVIEWED.read_bytes())))
     result.update(source="completed_review", completed_sentences=len(rows))
     with args.output.open("x", encoding="utf-8") as stream:

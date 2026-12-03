@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from yomi_annotation_pipeline import apply_dictionary_join_decisions
-from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, sudachi_pos
+from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, run, sudachi_pos
 
 
 class DictionaryCandidateTests(unittest.TestCase):
@@ -81,6 +81,37 @@ class DictionaryCandidateTests(unittest.TestCase):
             ("Ｆ１", "エフワン"): [dict(number=1, span=(0, 2), document=1,
                                        boundary_change=False, reading_change=False)],
         })
+
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.classify")
+    def test_known_verb_endings_are_filtered_only_when_the_reading_matches(self, classify, _):
+        rows, repairs, documents = [], [], []
+        examples = (
+            ("見つけ", "て", "ミツケテ"),
+            ("作っ", "たり", "ツクッタリ"),
+            ("作っ", "たり", "ヅクッタリ"),
+            ("作っ", "たり、1本を読む", "ツクッタリイッポンヲヨム"),
+        )
+        for number, (stem, ending, reading) in enumerate(examples, 1):
+            surface = stem + ending
+            text = "これを" + surface + "。"
+            start, cut, end = 3, 3 + len(stem), 3 + len(surface)
+            rows.append(dict(number=number, text=text, status="draft", units=[
+                dict(span=(start, end), surface=surface, reading=reading, method="api"),
+            ]))
+            repairs.append(dict(number=number, text=text, status="cleared", initial_units=[
+                (0, start, "これを"), (start, cut, stem), (cut, end, ending), (end, end + 1, "。"),
+            ]))
+            documents.append(dict(text=text, sentences=[dict(number=number, start=0, end=len(text))]))
+
+        answer = dict(pos=None, lemma=None, reading=None, reason="No entry proposed.")
+        classify.side_effect = lambda batch, _: ({key: answer for key in batch}, {})
+        report = run(dict(rows=rows), dict(rows=rows), dict(rows=repairs), dict(documents=documents))
+        self.assertEqual([item["status"] for item in report["candidates"].values()],
+                         ["existing_inflection", "existing_inflection", "skip", "skip"])
+        classify.assert_called_once()
+        self.assertEqual([item["proposed_reading"] for item in classify.call_args.args[0].values()],
+                         ["ヅクッタリ", "ツクッタリイッポンヲヨム"])
 
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
