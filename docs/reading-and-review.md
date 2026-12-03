@@ -541,6 +541,8 @@ The browser highlights a short list of convention-dependent readings as review p
 
 Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.
 
+When the reading API proposed ナド for a standalone `等` and it remains ナド after review, Sol gets the full sentence with that occurrence marked. It prefers トウ when either reading is natural and can retain ナド in context. The alternate reading stays selectable. The call uses the shared API cache, and a malformed response leaves the existing reading in place.
+
 ```sh
 umask 077
 python scripts/yomi_reading_review.py readings.json rendaku-review.json source-documents.json reviewed-readings.json \

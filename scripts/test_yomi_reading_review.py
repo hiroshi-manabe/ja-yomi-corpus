@@ -36,6 +36,42 @@ class ReadingReviewTest(unittest.TestCase):
         unresolved = result["rows"][1]["units"][0]
         self.assertEqual((unresolved["reading"], unresolved["review"]), (None, ["no_candidate"]))
 
+    @patch("yomi_reading_review.APIQueryCache")
+    @patch("yomi_reading_review.chat_query")
+    def test_standalone_nado_gets_a_contextual_tie_breaker(self, query, _):
+        def row(number, text, surface, reading):
+            item = draft(number, surface, reading)
+            start = text.index(surface)
+            item["text"] = text
+            item["units"][0].update(span=[start, start + len(surface)], api_reading=reading, review=[])
+            return item
+
+        rows = [
+            row(1, "書籍・雑誌等を扱う。", "等", "ナド"),
+            row(2, "そんなことをする等とは思わなかった。", "等", "ナド"),
+            row(3, "私等が行く。", "等", "ラ"),
+            row(4, "費用等を見直す。", "等", "トウ"),
+            row(5, "書籍等々を扱う。", "等々", "ナド"),
+            row(6, "各種手数料等を示す。", "等", "ナド"),
+        ]
+
+        def respond(cache, body, parse):
+            sentence = body["messages"][-1]["content"]
+            answer = {"書籍・雑誌⟦等⟧を扱う。": "トウ",
+                      "そんなことをする⟦等⟧とは思わなかった。": "ナド",
+                      "各種手数料⟦等⟧を示す。": "invalid"}[sentence]
+            return parse(dict(choices=[dict(finish_reason="stop", message=dict(content=answer))], usage={})), False
+
+        query.side_effect = respond
+        result = run({"rows": rows}, {"pairs": []}, {"documents": []})
+        self.assertEqual(query.call_count, 3)
+        self.assertEqual([row["units"][0]["reading"] for row in result["rows"]],
+                         ["トウ", "ナド", "ラ", "トウ", "ナド", "ナド"])
+        self.assertEqual(result["rows"][0]["units"][0]["api_reading"], "ナド")
+        self.assertEqual(result["rows"][0]["units"][0]["reading_alternatives"][0]["reading"], "ナド")
+        self.assertEqual(result["rows"][0]["ruby"], [dict(span=(5, 6), reading="トウ")])
+        self.assertTrue(result["reading_review"]["calls"][-1]["format_error"])
+
     def test_public_evidence_requires_a_resolved_cited_reading(self):
         result = dict(reading="マサル", search_count=1,
                       findings_ja="原作にルビがあります。 ([例](https://example.test/book))",
