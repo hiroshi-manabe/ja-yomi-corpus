@@ -12,6 +12,7 @@ import unicodedata
 
 from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query
 from yomi_boundary_pilot import request_body
+from yomi_optional_readings import laughter_spans
 from yomi_segmentation import ARABIC_NUMERAL, SHORT_DESIGNATION, has_english_ordinal_suffix, hyphenated_designations
 
 MODEL = "gpt-6.2-sol"
@@ -109,8 +110,9 @@ def alphabet_targets(text):
                         if has_english_ordinal_suffix(text, start, end)}
     designations = {match.span() for match in SHORT_DESIGNATION.finditer(text)}
     established = [match.span() for match, reading in hyphenated_designations(text) if reading]
+    laughter = set(laughter_spans(text))
     spans = [(start, end, surface) for start, end, surface in alphabet_spans(text)
-             if (start, end) not in ordinal_suffixes and (start, end) not in designations
+             if (start, end) not in laughter and (start, end) not in ordinal_suffixes and (start, end) not in designations
              and not any(a <= start < end <= b for a, b in established)]
     symbols = [unicodedata.normalize("NFKC", surface) for _, _, surface in spans]
     unit_parts = [symbol in UNIT_SYMBOLS or (symbol[-1:] in {"2", "3"} and symbol[:-1] in UNIT_SYMBOLS)

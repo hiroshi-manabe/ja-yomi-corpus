@@ -166,6 +166,51 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(updated_docs[10]["state"], "detail")
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
+    def test_explicit_no_reading_does_not_escalate_but_clearing_an_omission_does(self):
+        text = "七五三w。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        celebration, laughter = [unit for unit in units if unit.get("allow_no_reading")]
+        attach_reading(celebration, "シチゴサン")
+        draft = dict(number=1, text=text, status="draft", units=units)
+        project_drafts([draft])
+        source = dict(rows=[dict(number=1, text=text, units=prepared["units"], status="ready_for_reading")])
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp) / "pages"
+            build(dict(rows=[draft]), dict(rows=[draft]), source, [dict(number=10, sentences=[1])], bundle)
+            doc = json.loads((bundle / "documents/10.json").read_bytes())
+            pub = doc["sentences"][0]["units"]
+            self.assertEqual([choice["reading"] for choice in pub[1]["choices"]], ["ダブリュー", None])
+            base = dict(format="ja-yomi-review-issue-v1", revisions={"10": doc["revision"]})
+            approval = dict(op="approve_bulk", doc=10)
+
+            omit = dict(op="reading", doc=10, sentence=1, span=list(celebration["span"]),
+                        prior="シチゴサン", reading=None)
+            issue = dict(base, submission=str(uuid4()), operations=[omit, approval])
+            with patch("apply_yomi_review_issue.request_reviews") as request:
+                _, docs = apply(bundle, issue, {}, {}, request=request)
+                request.assert_not_called()
+            self.assertEqual(docs[10]["state"], "completed")
+            unit = docs[10]["sentences"][0]["units"][0]
+            self.assertIsNone(unit["reading"])
+            self.assertEqual(unit["ruby"], [])
+            self.assertEqual(unit["review"], [])
+
+            clear = dict(op="clear", doc=10, sentence=1, span=list(laughter["span"]), prior=None, reading=None)
+            issue = dict(base, submission=str(uuid4()), operations=[clear, approval])
+
+            def review(cases):
+                key, = cases
+                self.assertEqual(cases[key]["surface"], "w")
+                self.assertEqual(cases[key]["prior_units"], [dict(surface="w", reading=None)])
+                return {key: dict(units=[dict(surface="w", reading=None)], note_ja="笑いを示す表記。")}
+
+            _, docs = apply(bundle, issue, {}, {}, request=review)
+            self.assertEqual(docs[10]["state"], "detail")
+            row = docs[10]["sentences"][0]
+            self.assertEqual(row["detail"][0]["span"], list(laughter["span"]))
+            self.assertIsNone(row["units"][1]["reading"])
+
     def test_kana_marks_open_one_range_and_register_the_final_join(self):
         self.check_marked_range_registration(
             [dict(surface="またして", reading="マタシテ"), dict(surface="も", reading="モ")],

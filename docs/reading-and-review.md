@@ -80,6 +80,8 @@ Use source offsets for the morpheme, the ruby base and any proposed replacement.
 
 ### Reading targets and visible kana
 
+In the reviewer, `∅` is a selectable, deliberate omission for digit-by-digit kanji sequences and standalone lowercase `w` or `ｗ` units. A sentence-final laughter marker defaults to omission. An ordinary letter defaults to its letter reading. Long press shows `―` and requests detailed review even when no ruby was present before. Confirmed omissions display the unchanged source without ruby.
+
 | Unit | Reading policy |
 |---|---|
 | Contains a kanji, a Latin letter, or a Greek letter | Assign a reading to the full unit, including mixed spellings such as `関ジャニ∞`, `A子`, and `μm`. Use context to decide how a symbol in the unit contributes to the reading. |
@@ -155,7 +157,7 @@ Keep `皆様・皆さま・みな様・みなさま`, `皆さん・みなさん`
 
 Apply the numeric inventory directly to fresh Sudachi segmentation. Merge a listed expression such as `１つ` when its outer edges align with the units, and separate `間` in numeric durations. Keep `6｜日` in `5、6日` and preserve forms such as `1｜本`. Keep `1日` together through boundary review and reading assignment. Its final split follows the accepted reading. [Reading-dependent numeric units](numbers-and-repair.md#special-numeric-reading-units) Imported BCCWJ units retain their existing reading-backed numeric decisions.
 
-In fresh source text, group digit-by-digit kanji sequences such as `一二三八`, `二〇二四`, and `二○二四` into single units. Preserve each exact source spelling, including `○` and `◯`. `kanji_digit_runs` records the protected spans with a null reading and the status `intentionally_unannotated_kanji_numeral`. A run with a plausible lexical use, such as the celebration `七五三`, the name `一二三`, or `四六` in `四六時中`, carries `needs_kanji_numeral_context` for a separate contextual decision. Boundary repair preserves each span. Retain existing lexical units such as `四半期` in `第三四半期` when a raw digit match would cut into them. Sequences containing place-value units follow the ordinary numeric rules.
+In fresh source text, group digit-by-digit kanji sequences such as `一二三八`, `二〇二四`, and `二○二四` into single units. Preserve each exact source spelling, including `○` and `◯`. `kanji_digit_runs` records the protected spans with a null reading and the status `intentionally_unannotated_kanji_numeral`. A run with a plausible lexical use, such as the celebration `七五三`, the name `一二三`, or `四六` in `四六時中`, carries `needs_kanji_numeral_context` and is sent for contextual reading. The API can explicitly return `NO_READING` for numeric use. Boundary repair preserves each span. Retain existing lexical units such as `四半期` in `第三四半期` when a raw digit match would cut into them. Sequences containing place-value units follow the ordinary numeric rules.
 
 After the inflection and numeric rules, isolate `・` or `･` between Katakana characters and isolate brackets and quotation marks. For example, use `サントメ｜・｜プリンシペ`, `新開｜（｜しんがい｜）`, and `⚫︎｜「｜肝｜」`. A parenthetical can be source evidence for a reading or ordinary prose. Keep its text and let the API determine its role. A variation selector stays attached to the preceding character, and recognized kaomoji such as `＼(^o^)／` form single spans with the established カオモジ reading policy. The separator inventory preserves units such as `Wi-Fi` and `Q&A`.
 

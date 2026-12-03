@@ -1,4 +1,4 @@
-import {allocateRangeReadings, hiragana, katakana, parseUnits, printUnits, searchMatcher, surfaceText, validReading} from "./syntax.js?v=kilogram-sign";
+import {allocateRangeReadings, allowsNoReading, hiragana, katakana, parseUnits, printUnits, searchMatcher, surfaceText, validReading} from "./syntax.js?v=optional-reading";
 import {candidateKey, dictionaryVotes, editReplayBase, editorReplayEdit, freezeDictionaryVotes,
   isAnnotationEdit, isReviewRangeEdit, reviewMarkOperation,
   openSessionStore, prepareSubmission, reconcileSubmissions, replaySession, staleDocuments,
@@ -698,25 +698,31 @@ function readingChoice(doc, sentence, unit, indexAt) {
   const key = base + (unit.layout ? ":" + JSON.stringify(unit.layout) : "");
   const priorKey = unit.layout?.choice === null ? base : key;
   const existing = edits.get(key) ?? edits.get(priorKey);
-  const displayed = existing?.op === "clear" ? null : existing?.reading ?? unit.reading;
+  const cleared = existing?.op === "clear";
+  const displayed = cleared ? null : existing ? existing.reading : unit.reading;
   const choices = unit.choices.map(choice => choice.reading);
-  function change(reading) {
+  const optional = choices.includes(null);
+  function change(reading, clear = false) {
     if (priorKey !== key) edits.delete(priorKey);
-    if (reading !== null && reading === unit.reading) record(key, null);
-    else record(key, {op: reading === null ? "clear" : "reading", doc: doc.number, sentence: sentence.number,
+    if (!clear && reading === unit.reading && (reading !== null || !unit.review.length)) record(key, null);
+    else record(key, {op: clear ? "clear" : "reading", doc: doc.number, sentence: sentence.number,
       span: [unit.start, unit.end], prior: unit.reading, reading,
       ...(unit.layout ? {layout: unit.layout} : {})});
     draw(key + ":" + indexAt);
   }
-  return {key, displayed, choices, clear: () => change(null), next: () => {
-    if (choices.length) {
-      const current = choices.indexOf(displayed);
-      change(current + 1 >= choices.length ? null : choices[current + 1]);
-    } else if (existing?.op === "clear") {
+  return {key, displayed, choices, cleared, clear: () => change(null, true), next: () => {
+    if (optional) {
+      const current = cleared ? -1 : choices.indexOf(displayed);
+      change(choices[(current + 1) % choices.length]);
+    } else if (choices.length) {
+      const next = choices[choices.indexOf(displayed) + 1];
+      if (next === undefined) change(null, true);
+      else change(next);
+    } else if (cleared) {
       if (priorKey !== key) edits.delete(priorKey);
       record(key, null);
       draw(key + ":" + indexAt);
-    } else change(null);
+    } else change(null, true);
   }};
 }
 
@@ -807,10 +813,16 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
   const control = editing ? readingChoice(doc, sentence, unit, 0) : {
     displayed: unit.reading, choices: unit.choices.map(choice => choice.reading),
   };
+  const omitted = control.displayed === null && !control.cleared && control.choices.includes(null) &&
+    (!missingReading || (editing && edits.get(control.key)?.op === "reading"));
+  if (omitted && !editing) {
+    appendSurface(box, 0, chars.length);
+    return box;
+  }
   const current = unit.choices.find(choice => choice.reading === control.displayed);
   const bases = current?.ruby?.length ? current.ruby : control.displayed === unit.reading ? unit.ruby : [];
   const pieces = bases.length ? bases : [[0, chars.length, control.displayed]];
-  const pair = !unit.rendaku_separate && control.choices.some(kana => kana !== control.displayed && control.displayed &&
+  const pair = !unit.rendaku_separate && control.choices.some(kana => kana && kana !== control.displayed && control.displayed &&
     kana.slice(1) === control.displayed.slice(1) &&
     voiceGroups.some(group => group.includes(kana[0]) && group.includes(control.displayed[0])));
   let end = 0;
@@ -820,7 +832,7 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
     appendSurface(ruby, start, stop);
     const rt = element("rt");
     if (reading && pair && start === 0) rt.append(element("span", hiragana(reading[0]), "voicing"), hiragana(reading.slice(1)));
-    else rt.textContent = reading ? hiragana(reading) : "―";
+    else rt.textContent = reading ? hiragana(reading) : omitted ? "∅" : "―";
     ruby.append(rt);
     if (!editing) {
       box.append(ruby);
@@ -834,10 +846,10 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
     const position = 1 + control.choices.indexOf(control.displayed);
     const description = chars.slice(start, stop).join("") + "・" +
       (control.displayed ? hiragana(control.displayed) + " " + position + "/" + control.choices.length :
-        missingReading ? "読み未取得" : "読みなし");
+        control.cleared ? "詳細処理に送る" : omitted ? "読みなし" : "読み未取得");
     trigger.title = description + (box.title ? " · " + box.title : "") + " · クリックで変更、長押しで消去";
     trigger.setAttribute("aria-label", trigger.title);
-    if (edits.has(control.key)) ruby.classList.add(control.displayed ? "edited" : "cleared");
+    if (edits.has(control.key)) ruby.classList.add(control.cleared ? "cleared" : "edited");
     bindRuby(ruby, readingChoice(doc, sentence, unit, i));
     box.append(ruby);
     end = stop;
@@ -1362,6 +1374,7 @@ function detailRangeEditor(doc, sentence, span, onChange) {
       const label = element("label", unit.surface + " ");
       const field = element("input");
       field.value = unit.reading ?? "";
+      if (allowsNoReading(unit.surface)) field.placeholder = "読みなし";
       field.setAttribute("aria-label", unit.surface + " の読み");
       const registration = element("label");
       const checkbox = element("input");

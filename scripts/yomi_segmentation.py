@@ -12,9 +12,10 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
+from yomi_optional_readings import KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 26
+ANNOTATION_POSTPROCESS_VERSION = 27
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -81,7 +82,6 @@ MIDDLE_DOT_WORDS = frozenset(
 )
 MIDDLE_DOT_WORD_LIMIT = 2 * max(map(len, MIDDLE_DOT_WORDS))
 WEEKEND_DAY_LIST = re.compile(r"土[・･]日曜(?:日)?")
-KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
 TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六七八九壱弐参壹貳參")
 TSU_NATIVE_READINGS = {"ヒト", "フタ", "ミッ", "ヨッ", "イツ", "ムッ", "ナナ", "ヤッ", "ココノ"}
@@ -545,7 +545,7 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, r
             parts = weekend_day_parts(match)
             cuts.difference_update(range(match.start() + 1, match.end()))
             cuts.update(end for _, end, _ in parts)
-    for start, end in (*numeral_spans, *kaomoji_spans):
+    for start, end in (*laughter_spans(text), *numeral_spans, *kaomoji_spans):
         cuts.difference_update(range(start + 1, end))
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):

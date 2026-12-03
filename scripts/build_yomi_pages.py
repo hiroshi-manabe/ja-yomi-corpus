@@ -18,6 +18,7 @@ from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
+from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
@@ -316,7 +317,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 start, end = unit["span"]
                 span = start, end
                 surface, reading = unit["surface"], unit["reading"]
-                target = "number" in unit or unit.get("method") == "weekday_list"
+                optional = unit.get("allow_no_reading", False)
+                target = optional or "number" in unit or unit.get("method") == "weekday_list"
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []
@@ -339,12 +341,14 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 reading_choices = []
                 if target:
                     candidates = {alt["reading"] for alt in unit.get("reading_alternatives", ())}
-                    candidates.update(lookup(surface))
+                    candidates.update((optional and optional_reading_choices(surface)) or lookup(surface))
                     frequencies = {kana: history[surface, kana] for kana in candidates}
                     for kana in ranked(candidates, reading, Counter(frequencies)):
                         bases = ruby if kana == reading and ruby else projection(surface, kana)
                         if bases or kana == reading:
                             reading_choices.append(dict(reading=kana, ruby=bases))
+                    if optional:
+                        reading_choices.append(dict(reading=None, ruby=[]))
                     if 1 < len(surface) <= 16:
                         for cut in range(1, len(surface)):
                             for part in (surface[:cut], surface[cut:]):

@@ -20,6 +20,7 @@ from yomi_boundary_joins import RULES, join_matches, token_signature
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
+from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
 
@@ -114,6 +115,8 @@ def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
     defaults = prepared_alphabet_readings(prepared["text"])
+    laughter = set(laughter_spans(prepared["text"]))
+    w_units = {(a, b) for a, b, surface in alphabet_spans(prepared["text"]) if W_RUN.fullmatch(surface)}
     weekday_readings = weekend_day_readings(prepared["text"])
     range_readings = range_day_readings(prepared["text"], units)
     numbered, view, records = 0, [], []
@@ -124,19 +127,21 @@ def reading_view(prepared, units, *, target_spans=None):
         if span in faces:
             record.update(reading="カオモジ", method="kaomoji")
             display = ""
-        elif span in numeral_status:
-            record.update(method=numeral_status[span])
-        elif surface == "〇":
-            record.update(method="no_reading_target")
+        elif span in w_units:
+            reading, = optional_reading_choices(surface)
+            record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
-        elif reading_target(surface):
-            record["method"] = "api"
+        elif span in numeral_status or reading_target(surface):
+            record["method"] = numeral_status.get(span, "api")
+            if span in numeral_status:
+                record["allow_no_reading"] = True
             if span in range_readings:
                 record["fixed_reading"] = range_readings[span]
             if reading := kilogram_reading(surface) or FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):
                 record["prepared_reading"] = reading
-            if target_spans is None or span in target_spans:
+            if (record["method"] != "intentionally_unannotated_kanji_numeral"
+                    and (target_spans is None or span in target_spans)):
                 numbered += 1
                 record["number"] = str(numbered)
                 display = f"[{numbered}:{surface}]"
@@ -299,6 +304,9 @@ def attach_reading(unit, raw):
     if fixed := unit.get("fixed_reading"):
         unit.update(reading=fixed, review=[])
         return
+    if raw == "NO_READING" and unit.get("allow_no_reading"):
+        unit.update(reading=None, review=[])
+        return
     if raw is None:
         if "prepared_reading" in unit:
             unit["reading"] = unit["prepared_reading"]
@@ -324,7 +332,10 @@ def attach_reading(unit, raw):
 def assign_batch(batch, cache):
     views = {str(row["number"]): row["api_view"] for row in batch}
     targets = {str(row["number"]): {u["number"] for u in row["units"] if "number" in u} for row in batch}
-    body = request_body(views, MODEL, INSTRUCTION)
+    instruction = INSTRUCTION
+    if any(u.get("allow_no_reading") and "number" in u for row in batch for u in row["units"]):
+        instruction += ' For a run of kanji digits, return "NO_READING" if used as a number, or kana for a name or lexical use.'
+    body = request_body(views, MODEL, instruction)
     body["max_completion_tokens"] = 4096
 
     def parse(response):
@@ -379,7 +390,8 @@ def project_drafts(rows, *, evidence_rows=None):
             if unit.get("method") == "weekday_list":
                 ruby.append(dict(span=unit["span"], reading=unit["reading"]))
                 continue
-            if "number" not in unit or not unit["reading"] or "visible_kana_mismatch" in unit["review"]:
+            if (("number" not in unit and not unit.get("allow_no_reading"))
+                    or not unit["reading"] or "visible_kana_mismatch" in unit.get("review", ())):
                 continue
             if is_one_day_duration(unit):
                 continue

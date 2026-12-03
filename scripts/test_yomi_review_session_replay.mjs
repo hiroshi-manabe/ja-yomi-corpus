@@ -87,6 +87,21 @@ test("a numeric mark replays alongside cleared ruby without giving the number a 
   assert.equal(payload.operations[0].prior, null);
 });
 
+test("an explicit no-reading choice stays separate from a cancelled reading", () => {
+  const celebration = unit("七五三", "シチゴサン");
+  celebration.choices.push({reading: null});
+  const old = {...doc("old", sentence(10, celebration)), state: "bulk"};
+  const current = {...old, revision: "new"};
+  for (const op of ["reading", "clear"]) {
+    const saved = {...session(old, [["1:10:0", {op, doc: 1, sentence: 10,
+      span: [0, 3], prior: "シチゴサン", reading: null}]]), mode: "in-progress", queue: "bulk"};
+    const replayed = replaySession(saved, {documents: [current]}, [current]);
+    const {payload} = prepareSubmission(replayed, new Set([1]), replayed.edits.map(([, edit]) => edit));
+    assert.equal(payload.operations[0].op, op);
+    assert.equal(payload.operations[0].reading, null);
+  }
+});
+
 test("a selected boundary and its dependent reading fail as a group", () => {
   const option = {units: [{surface: "年", reading: "ネン"}, {surface: "生", reading: "ウマレ"}]};
   const joined = {...unit("年生", "ネンウマレ"), split_suggestions: [option]};

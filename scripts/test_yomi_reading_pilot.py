@@ -5,6 +5,7 @@ from unittest.mock import patch
 from sudachipy import Dictionary, SplitMode
 
 from build_yomi_pages import prepared_readings
+from yomi_alphabet_intake import alphabet_targets
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import MIDDLE_DOT_WORDS, prepare_annotation, sudachi_b
@@ -355,6 +356,51 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertEqual((unit["reading"], unit["review"]), ("エム", ["no_candidate"]))
         attach_reading(unit, "メートル")
         self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
+
+    def test_laughter_runs_and_standalone_variables_have_different_defaults(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, surface, expected in (
+            ("それは無理w", "w", None),
+            ("笑ったｗ。", "ｗ", None),
+            ("これは無理www。", "www", None),
+            ("幅w。", "w", "ダブリュー"),
+            ("w=10。", "w", "ダブリュー"),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                _, units = reading_view(prepared, prepared["units"])
+                optional, = (unit for unit in units if unit.get("allow_no_reading"))
+                self.assertEqual((optional["surface"], optional["reading"]), (surface, expected))
+                self.assertNotIn("number", optional)
+                self.assertNotIn(surface, alphabet_targets(text))
+                self.assertEqual("".join(unit["surface"] for unit in units), text)
+
+        url = "URLはwww.example.comです。"
+        prepared = prepare_annotation(url, tokenize)
+        _, units = reading_view(prepared, prepared["units"])
+        self.assertIn("www.example.com", alphabet_targets(url))
+        self.assertFalse(any(unit.get("allow_no_reading") for unit in units))
+
+    def test_kanji_digits_separate_an_explicit_omission_from_an_unknown_reading(self):
+        text = "二〇二六年の七五三に加藤一二三が来た。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        digits, celebration, name = [unit for unit in units if unit.get("allow_no_reading")]
+        self.assertEqual((digits["surface"], digits["reading"]), ("二〇二六", None))
+        self.assertNotIn("number", digits)
+        self.assertIn("number", celebration)
+        self.assertIn("number", name)
+        attach_reading(celebration, None)
+        self.assertEqual(celebration["review"], ["no_candidate"])
+        attach_reading(celebration, "NO_READING")
+        self.assertIsNone(celebration["reading"])
+        self.assertEqual(celebration["review"], [])
+        attach_reading(celebration, "シチゴサン")
+        attach_reading(name, "ヒフミ")
+        row = dict(status="draft", units=[digits, celebration, name])
+        project_drafts([row])
+        self.assertEqual(row["ruby"], [dict(span=celebration["span"], reading="シチゴサン"),
+                                       dict(span=name["span"], reading="ヒフミ")])
 
     def test_kilogram_fallback_uses_the_exact_source_unit(self):
         tokenize = sudachi_b(reviewed=True)

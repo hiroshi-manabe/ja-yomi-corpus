@@ -15,6 +15,7 @@ from bccwj_benchmark_alignment import KANJI, KANA
 from bccwj_full_b import numeric_form_key
 from sample_bccwj_benchmark import LABELS, PREVIEW_LOCATIONS
 from yomi_lexicon import GENERATED, annotation_dictionary, corrected_reading, reviewed_entries
+from yomi_optional_readings import DIGIT_RUN
 
 
 # Exact source spellings and accepted readings checked in the 7,000-sentence draw.
@@ -69,6 +70,8 @@ def latin(char):
 
 
 def pieces(surface):
+    if DIGIT_RUN.fullmatch(surface):
+        return [("base", 0, len(surface), surface)]
     if any(map(latin, surface)) and re.fullmatch(
             r"[A-Za-z0-9.?!&'’‐‑-]+", width_key(surface)):
         return [("latin_base", 0, len(surface), surface)]
