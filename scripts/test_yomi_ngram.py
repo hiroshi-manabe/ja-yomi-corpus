@@ -387,6 +387,24 @@ class NgramTests(unittest.TestCase):
                 row = prepare_annotation(text, tokenize)
                 self.assertEqual([unit[2] for unit in row["units"]], expected)
 
+    def test_sentence_initial_dewa_joins_only_connective_uses(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("では、始めましょう。", ["では", "、", "始めましょう", "。"]),
+            ("では何をしますか。", ["では", "何", "を", "します", "か", "。"]),
+            ("「では、また。」", ["「", "では", "、", "また", "。", "」"]),
+            ("ではでは、また。", ["では", "では", "、", "また", "。"]),
+            ("ではありがとう。", ["では", "ありがとう", "。"]),
+            ("ではない。", ["で", "は", "ない", "。"]),
+            ("ではなく！", ["で", "は", "なく", "！"]),
+            ("では ありません。", ["で", "は", " ", "ありません", "。"]),
+            ("ではいけません。", ["で", "は", "いけません", "。"]),
+            ("ここでは使えません。", ["ここ", "で", "は", "使えません", "。"]),
+            ("ではじめた人もいた。", ["で", "はじめた", "人", "も", "いた", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([unit[2] for unit in prepare_annotation(text, tokenize)["units"]], expected)
+
     def test_native_tsu_counts_require_sudachi_numeral_and_counter_tags(self):
         tokenize = sudachi_b(reviewed=True)
         for text in (

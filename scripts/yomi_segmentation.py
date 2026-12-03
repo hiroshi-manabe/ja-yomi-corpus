@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 27
+ANNOTATION_POSTPROCESS_VERSION = 28
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -66,6 +66,9 @@ CONNECTIVES = re.compile(
     r"ので(?![はも]|あれば|あろう|(?:ある|あった)(?=[、。！？]|$))"
     r"|にもかかわらず(?!に)"
 )
+INITIAL_DEWA = re.compile(r'^[\s「『（(【〈《“"｢]*(?P<connective>(?:では)+)')
+DEWA_PREDICATES = {"ない", "無い", "ある", "有る", "在る", "ござる", "御座る"}
+DEWA_NEGATIVE_ENDINGS = re.compile(r"\s*(?:いけ(?:な|ませ)|ならな|なりませ)")
 FIXED_EXPRESSION_READINGS = {
     "皆様": "ミナサマ", "皆さま": "ミナサマ", "みな様": "ミナサマ", "みなさま": "ミナサマ",
     "皆さん": "ミナサン", "みなさん": "ミナサン",
@@ -520,6 +523,21 @@ def weekend_day_readings(text):
             for start, end, kana in weekend_day_parts(match) if kana}
 
 
+def initial_dewa_spans(text, tokens):
+    match = INITIAL_DEWA.match(text)
+    if not match or not tokens:
+        return
+    start, end = match.span("connective")
+    following = next((token for token in tokens if token.begin() >= end and token.surface().strip()), None)
+    if (following is not None and following.part_of_speech()[0] in {"動詞", "形容詞"}
+            and following.dictionary_form() in DEWA_PREDICATES):
+        return
+    if DEWA_NEGATIVE_ENDINGS.match(text, end):
+        return
+    for offset in range(start, end, 2):
+        yield offset, offset + 2
+
+
 def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, raw=()):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
@@ -554,6 +572,9 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, r
         start, end = match.span()
         if start in cuts and end in cuts:
             cuts.difference_update(range(start + 1, end))
+    for start, end in initial_dewa_spans(text, raw):
+        if start in cuts and end in cuts:
+            cuts.discard(start + 1)
     result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
     for rule in approved_boundary_joins():
         result = join_units(text, result, rule)
