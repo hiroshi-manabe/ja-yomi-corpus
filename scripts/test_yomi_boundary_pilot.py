@@ -20,6 +20,31 @@ class BoundaryPilotTest(unittest.TestCase):
             (MASKING_BOUNDARY_INSTRUCTION, {"2": views["2"], "3": views["3"]}),
         ])
 
+    def test_generated_potentials_keep_inflections_together(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("無駄をなくせる。", ["無駄", "を", "なくせる", "。"]),
+            ("無駄を無くせた。", ["無駄", "を", "無くせた", "。"]),
+            ("手間をなくせない。", ["手間", "を", "なくせない", "。"]),
+            ("納得できるまで迷える。", ["納得", "できる", "まで", "迷える", "。"]),
+            ("この対策で業績を持ち直せる。", ["この", "対策", "で", "業績", "を", "持ち直せる", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([word for _, _, word in prepare_annotation(text, tokenize)["units"]], expected)
+        stem = next(m for m in tokenize("無駄を無くせた。") if m.surface() == "無くせ")
+        self.assertEqual((stem.dictionary_form(), stem.reading_form()), ("無くせる", "ナクセ"))
+
+    def test_generated_potentials_yield_to_existing_readings_and_particles(self):
+        tokenize = sudachi_b(reviewed=True)
+        self.assertEqual([(m.surface(), m.reading_form(), m.dictionary_id()) for m in tokenize("糸が切れる。")
+                          if m.surface() == "切れる"], [("切れる", "キレル", 0)])
+        for text, expected in (
+            ("ここで軽食もとれる。", ["ここ", "で", "軽食", "も", "とれる", "。"]),
+            ("今後はいずれ変わる。", ["今後", "は", "いずれ", "変わる", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([word for _, _, word in prepare_annotation(text, tokenize)["units"]], expected)
+
     def test_short_designations_get_a_separate_boundary_instruction(self):
         ((instruction, views),) = boundary_requests({"1": "録音機 の Ｔ ３ を 試した 。"})
         self.assertIn(SHORT_DESIGNATION_BOUNDARY, instruction)

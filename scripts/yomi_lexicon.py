@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from yomi_sudachi_core import annotation_system_dictionary, excluded_headwords
+import yomi_sudachi_potentials as potentials
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED = ROOT / "lexicon" / "reviewed.json"
@@ -37,10 +38,9 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     lexical_source = source.read_bytes()
     entries = [row for row in json.loads(lexical_source) if "sudachi" in row and not row.get("disabled")
                and row["surface"] not in excluded_headwords()]
-    if not entries:
-        return None
     system = annotation_system_dictionary(GENERATED)
-    revision = sha256(lexical_source + Path(__file__).read_bytes() + system.name.encode()).hexdigest()
+    revision = sha256(lexical_source + Path(__file__).read_bytes() + system.name.encode()
+                      + Path(potentials.__file__).read_bytes() + potentials.TEMPLATES.read_bytes()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
     with Path(sudachipy.__file__).open("rb") as extension:
@@ -49,6 +49,7 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     compiled = destination / "user.dic"
     if compiled.is_file():
         return compiled
+    entries.extend(list(potentials.potential_rows(system, entries)))
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory) as scratch:
         staged = Path(scratch) / "dictionary"
@@ -75,7 +76,7 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
                                  word, *spec["pos"], kana, spec.get("normalized", word),
                                  form_id, "B" if a_units else "A", a_split, "*", "*", "*"])
         sudachipy.build_user_dic(system=str(system), lex=[user_csv], output=staged / "user.dic",
-                                 description="ja-yomi-corpus reviewed readings")
+                                 description="ja-yomi-corpus reviewed and generated entries")
         try:
             staged.rename(destination)
         except OSError:
@@ -89,7 +90,7 @@ def annotation_dictionary(*, source=REVIEWED, directory=GENERATED):
 
     compiled = build_annotation_dictionary(directory, source=source)
     system = str(annotation_system_dictionary(GENERATED))
-    config = Config(user=[str(compiled)]) if compiled else Config()
+    config = Config(user=[str(compiled)])
     return Dictionary(dict=system, config=config)
 
 
