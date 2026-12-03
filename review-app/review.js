@@ -1669,7 +1669,8 @@ function renderDocument(doc) {
       const tentative = status === "boundary_review" && sentence.tentative_boundary;
       const qualifier = tentative?.source_recheck === "ok" ? "（原文の再確認では問題なし・暫定の区切り）" :
         tentative ? "（暫定の区切り）" : "";
-      row.append(element("p", notes[status] + qualifier, "sentence-note"));
+      const reason = status === "skip_source" && sentence.source_skip_note;
+      row.append(element("p", notes[status] + qualifier + (reason ? " — " + reason : ""), "sentence-note"));
     }
     if (sentence.units?.some(unit => unit.target && !unit.reading && unit.review.length)) {
       row.append(element("p", "要確認（読み未取得）", "sentence-note"));

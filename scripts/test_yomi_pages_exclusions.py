@@ -560,12 +560,15 @@ class PagesExclusionTests(unittest.TestCase):
         for unit, raw in zip(targets, ("コク?", "キョウ"), strict=True):
             attach_reading(unit, raw)
         project_drafts([draft])
-        rows = [dict(number=1, text=text, status="skip_source", restorable=dict(draft=draft, row=draft))]
+        note = "「国共」は「国境」の誤変換と判定。"
+        rows = [dict(number=1, text=text, status="skip_source", reason=dict(reason=note),
+                     restorable=dict(draft=draft, row=draft))]
         source = dict(rows=[dict(number=1, text=text, status="ready_for_reading")])
         with TemporaryDirectory() as temporary:
             bundle = Path(temporary) / "pages"
             build(dict(rows=rows), dict(rows=[]), source, [dict(number=1, sentences=[1])], bundle)
             doc = json.loads((bundle / "documents/1.json").read_bytes())
+            self.assertEqual(doc["sentences"][0]["source_skip_note"], note)
             issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
                          revisions={"1": doc["revision"]}, operations=[dict(op="unskip", doc=1, sentence=1)])
             with patch("yomi_api_cache.urlopen", side_effect=AssertionError("unexpected API request")):

@@ -262,6 +262,11 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             if text != source_rows[number]["text"]:
                 raise ValueError(f"Unmatched source for sentence {number}")
             line = dict(number=number, text=text, status=row["status"])
+            if row["status"] == "skip_source" and isinstance(reason := row.get("reason"), dict):
+                note = ("語の途中に空白があるため。" if reason.get("kind") == "space_inside_word"
+                        else reason.get("reason"))
+                if isinstance(note, str) and note.strip():
+                    line["source_skip_note"] = note.strip()
             visible_sources.add((doc["number"], number))
             if row.get("unskipped"):
                 line["unskipped"] = True
