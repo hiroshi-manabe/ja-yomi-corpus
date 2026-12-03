@@ -701,6 +701,8 @@ function readingChoice(doc, sentence, unit, indexAt) {
   const cleared = existing?.op === "clear";
   const displayed = cleared ? null : existing ? existing.reading : unit.reading;
   const choices = unit.choices.map(choice => choice.reading);
+  const start = choices.indexOf(unit.reading);
+  if (start > 0) choices.push(...choices.splice(0, start));
   const optional = choices.includes(null);
   function change(reading, clear = false) {
     if (priorKey !== key) edits.delete(priorKey);
