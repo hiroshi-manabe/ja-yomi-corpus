@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from yomi_reading_review import parse_search, run, web_evidence_index
+from yomi_reading_review import confirmed_search_evidence, parse_search, run, web_evidence_index
 
 
 def draft(number, surface, reading):
@@ -47,6 +47,15 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual(evidence, {(2, (4, 5), "勝", "マサル"): dict(
             reading="マサル", note_ja="原作にルビがあります。",
             sources=[dict(url="https://example.test/book", title="原作")])})
+
+    def test_markdown_link_is_preserved_for_display_but_is_not_a_citation(self):
+        findings = "別資料も参照。 ([資料](https://example.test/other))"
+        result = dict(reading="マサル", search_count=1, findings_ja=findings)
+        self.assertIsNone(confirmed_search_evidence(result, "マサル"))
+        evidence = confirmed_search_evidence(
+            dict(result, citations=[dict(url="https://example.test/book")]), "マサル")
+        self.assertEqual(evidence["note_ja"], findings)
+        self.assertEqual([source["url"] for source in evidence["sources"]], ["https://example.test/book"])
 
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.search")

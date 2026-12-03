@@ -902,17 +902,54 @@ function renderReadingFootnotes(sentence, text, notes) {
   });
 }
 
+function readingLinkURL(value) {
+  if (!/^https?:\/\//i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? null : url.href;
+  } catch {
+    return null;
+  }
+}
+
+function readingSourceLink(label, url, title = "") {
+  const link = element("a", label);
+  link.href = url;
+  if (title) link.title = title;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+const markdownReadingLink = /(?<![!\\])\[([^\]\r\n]+)\]\((?:<([^<>\s\\]+)>|((?:[^\s()<>\\]|\([^\s()<>\\]*\))+))(?:[ \t]+"([^"\r\n]*)")?\)/gu;
+
+function appendReadingNote(line, note, linkedURLs = new Set()) {
+  let cursor = 0;
+  for (const match of note.matchAll(markdownReadingLink)) {
+    const [, label, bracketed, destination, title] = match;
+    const url = readingLinkURL(bracketed ?? destination);
+    if (!url) continue;
+    line.append(note.slice(cursor, match.index));
+    line.append(linkedURLs.has(url) ? label : readingSourceLink(label, url, title));
+    linkedURLs.add(url);
+    cursor = match.index + match[0].length;
+  }
+  line.append(note.slice(cursor));
+}
+
 function renderReadingSource(note) {
-  const line = element("p", note.mark + " " + note.note_ja, "sentence-note reading-source");
+  const line = element("p", note.mark + " ", "sentence-note reading-source");
   line.id = note.id;
-  for (const [i, source] of note.sources.entries()) {
-    if (!/^https?:\/\//i.test(source.url)) continue;
-    const link = element("a", note.sources.length === 1 ? "出典" : "出典" + (i + 1));
-    link.href = source.url;
-    link.title = source.title;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    line.append(" ", link);
+  const sources = new Map();
+  for (const source of note.sources) {
+    const url = readingLinkURL(source.url);
+    if (url && !sources.has(url)) sources.set(url, source.title);
+  }
+  appendReadingNote(line, note.note_ja, new Set(sources.keys()));
+  let i = 0;
+  for (const [url, title] of sources) {
+    const label = sources.size === 1 ? "出典" : "出典" + ++i;
+    line.append(" ", readingSourceLink(label, url, title));
   }
   return line;
 }
@@ -1681,8 +1718,12 @@ function renderDocument(doc) {
         if (!detailedSearch.has(item)) {
           if (item.sources?.length) row.append(renderReadingSource({...item, mark: span,
             id: "detail-source-" + sentence.number + "-" + i}));
-          else row.append(element("p", (span ? span + " · " : "") + item.note_ja +
-            (item.web_search ? "（ウェブ検索あり）" : ""), "sentence-note"));
+          else {
+            const line = element("p", span ? span + " · " : "", "sentence-note");
+            appendReadingNote(line, item.note_ja);
+            if (item.web_search) line.append("（ウェブ検索あり）");
+            row.append(line);
+          }
         }
         if (annotationEditing && item.span) rangeEditors.append(detailRangeEditor(doc, sentence, item.span, refreshRevert));
       }
