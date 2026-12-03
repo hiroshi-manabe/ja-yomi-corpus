@@ -170,6 +170,32 @@ class DictionaryCandidateTests(unittest.TestCase):
         self.assertEqual(rows[2]["units"][0]["review"], ["alphanumeric_join_review"])
         self.assertEqual(decisions["split_reading_calls"], [])
 
+    @patch("yomi_dictionary_candidates.classify")
+    def test_skip_recovery_restores_a_model_code_with_a_tentative_boundary(self, classify):
+        text = "ニチバン１４５Ｎです。"
+        initial = [(0, 4, "ニチバン"), (4, 7, "１４５"), (7, 8, "Ｎ"),
+                   (8, 10, "です"), (10, 11, "。")]
+        joined = [initial[0], (4, 8, "１４５Ｎ"), *initial[3:]]
+        row = dict(number=1, status="draft", text=text, units=[
+            dict(span=(a, b), surface=s, reading=r, method=m)
+            for (a, b, s), r, m in zip(
+                joined, ["ニチバン", "イチヨンゴエヌ", "デス", None],
+                ["visible_kana", "api", "visible_kana", "no_reading_target"], strict=True
+            )
+        ], ruby=[dict(span=(4, 8), reading="イチヨンゴエヌ")],
+            tentative_boundary=dict(spans=[[4, 8]], units=joined))
+        reviewed = dict(rows=[row])
+        correction = dict(rows=[dict(number=1, status="review", text=text, initial_units=initial)])
+        documents = dict(documents=[dict(text=text, sentences=[dict(number=1, start=0, end=len(text))])])
+        result = run(reviewed, reviewed, correction, documents, joins_only=True)
+        apply_dictionary_join_decisions(reviewed, result)
+        classify.assert_not_called()
+        self.assertEqual(result["split_reading_calls"], [])
+        self.assertEqual([(u["surface"], u["reading"]) for u in row["units"][1:3]],
+                         [("１４５", None), ("Ｎ", "エヌ")])
+        self.assertEqual(row["ruby"], [dict(span=(7, 8), reading="エヌ")])
+        self.assertEqual(row["tentative_boundary"], dict(spans=[[4, 8]], units=initial))
+
     def test_sudachi_pos_mapping(self):
         self.assertEqual(sudachi_pos(dict(pos="接続詞", reading="マタハ")), ("接続詞", "*", "*", "*", "*", "*"))
         self.assertEqual(sudachi_pos(dict(pos="副詞", reading="ナントカ")),

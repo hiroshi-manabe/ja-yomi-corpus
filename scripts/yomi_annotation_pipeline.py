@@ -66,7 +66,10 @@ def annotate_skips(reviewed, documents, *, saved_screening=None, saved_repairs=N
                     if row["number"] not in numbers and row["status"] not in review.PRIVATE_STATUSES and "text" in row]
     final = review.run({**drafts, "rows": [*drafts["rows"], *context_only]}, voiced, documents, allow_web_search=False)
     final["rows"] = [row for row in final["rows"] if row["number"] in numbers]
-    return dict(screening=screening, correction=repairs, drafts=drafts, rendaku=voiced, reviewed=final)
+    joins = dictionary_candidates.run(drafts, final, repairs, documents, joins_only=True)
+    apply_dictionary_join_decisions(final, joins)
+    return dict(screening=screening, correction=repairs, drafts=drafts, rendaku=voiced, reviewed=final,
+                dictionary_joins=joins)
 
 
 def attach_skip_annotations(reviewed, restore):
@@ -135,6 +138,10 @@ def apply_dictionary_join_decisions(reviewed, report):
         spans = splits[edit["number"]]
         retained = [u for u in row["units"] if tuple(u["span"]) not in spans]
         row["units"] = sorted([*retained, *edit["units"]], key=lambda unit: tuple(unit["span"]))
+        if tentative := row.get("tentative_boundary"):
+            row["tentative_boundary"] = {
+                **tentative, "units": [(*u["span"], u["surface"]) for u in row["units"]],
+            }
         retained_ruby = [item for item in row["ruby"] if not any(
             a <= item["span"][0] and item["span"][1] <= b for a, b in spans)]
         row["ruby"] = sorted([*retained_ruby, *edit["ruby"]], key=lambda item: tuple(item["span"]))

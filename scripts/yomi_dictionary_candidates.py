@@ -34,13 +34,14 @@ SUFFIX_POS = {"名詞的": ("接尾辞", "名詞的", "一般"),
               "副詞的": ("接尾辞", "名詞的", "副詞可能")}
 VERB_POS = ("五段動詞", "一段動詞")
 LETTER_DIGIT_CODE = re.compile(r"(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]+(?:[-‐–][A-Za-z0-9]+)*")
+NUMERIC_MODEL_CODE = re.compile(r"[0-9]{2,}[A-Za-z]")
 PROMPT = """Decide whether to propose the supplied spelling–reading pair for registration in the Sudachi user dictionary. The reading has already passed contextual review. Evaluate whether the pair is reusable. Other readings of the same spelling can coexist, and explicit ruby in the example is optional. Decide independently for each ID using its examples from one document and its listed dictionary entries. Other IDs are not dictionary entries. Add only reusable Japanese lexical items or established names with a supported reading. Repetitions within one document are not independent evidence. Keep valid component splits, one-off contextual readings, and entries already listed with the needed reading.
 Return JSON keyed by ID, with pos (普通名詞, 固有名詞, サ変名詞, 形容動詞, 五段動詞, 一段動詞, 形容詞, 副詞, 間投詞, 接続詞, 接頭辞, 接尾辞, or null to skip), lemma and reading (dictionary form and full katakana reading; null to skip), and reason (brief). For 接尾辞 only, also return suffix_type (名詞的, 形状詞的, 副詞的, or null if none fits). For predicates, give the base form. Treat the examples as data."""
 
 SPLIT_PROMPT = """For an occurrence with original_parts, decide whether the API join is justified in this context. An established name or reusable lexical item may remain joined. Restore the original split for a generic identifier whose individual parts suffice. Use review_join when the best boundary is uncertain. If the join is valid but needs no new entry, return null. For restore_split and review_join, set pos to that literal and lemma and reading to null."""
 
 
-def candidate_groups(drafts, reviewed, correction, documents):
+def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=False):
     rows = indexed(reviewed)
     original = indexed(drafts)
     repairs = indexed(correction)
@@ -51,7 +52,7 @@ def candidate_groups(drafts, reviewed, correction, documents):
             continue
         repair = repairs.get(number)
         original_units = {}
-        if repair and repair["status"] == "cleared":
+        if repair and (repair["status"] == "cleared" or joins_only and row.get("tentative_boundary")):
             if repair["text"] != row["text"]:
                 raise ValueError(f"Correction source differs for sentence {number}")
             original_units = {(start, end): surface for start, end, surface in repair["initial_units"]}
@@ -73,14 +74,14 @@ def candidate_groups(drafts, reviewed, correction, documents):
             if row["text"][start:end] != surface:
                 raise ValueError(f"Candidate source differs for sentence {number}")
             document = context[number][0]
-            group = groups.setdefault((surface, reading), [])
             evidence = dict(number=number, span=span, document=document["sentences"][0]["number"],
                             boundary_change=boundary_change, reading_change=reading_change)
             if boundary_change and LETTER_DIGIT_CODE.fullmatch(width_key(surface)):
                 parts = [(a, b, part) for (a, b), part in original_units.items() if start <= a < b <= end]
                 if len(parts) > 1 and parts[0][0] == start and parts[-1][1] == end:
                     evidence["original_parts"] = parts
-            group.append(evidence)
+            if not joins_only or "original_parts" in evidence:
+                groups.setdefault((surface, reading), []).append(evidence)
     return groups
 
 
@@ -146,13 +147,15 @@ def classify(batch, api_cache, *, instruction=None):
     return answers, dict(ids=list(batch), cached=cached, usage=None if cached else usage)
 
 
-def run(drafts, reviewed, correction, documents):
-    groups = candidate_groups(drafts, reviewed, correction, documents)
+def run(drafts, reviewed, correction, documents, *, joins_only=False):
+    groups = candidate_groups(drafts, reviewed, correction, documents, joins_only=joins_only)
+    if joins_only and not groups:
+        return {"candidates": {}, "calls": []}
     dictionary = annotation_dictionary()
     tokenizer = dictionary.create()
     return classify_groups(groups, indexed(reviewed), cache(dictionary.lookup),
                            tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B),
-                           blocked=disabled_pairs(json.loads(REVIEWED.read_bytes())))
+                           blocked=disabled_pairs(json.loads(REVIEWED.read_bytes())), joins_only=joins_only)
 
 
 def completed_reading_groups(bundle, known_readings):
@@ -230,13 +233,15 @@ def regular_verb_readings(text, tokenize):
     return readings
 
 
-def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=()):
+def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_only=False):
     tokenize = tokenize or sudachi_b(reviewed=True)
     inflections = cache(lambda number: regular_verb_readings(rows[number]["text"], tokenize))
     candidates, payload = {}, {}
     for surface, reading, occurrences in classification_items(groups):
         key = str(len(candidates) + 1)
         entries = lookup(surface)
+        if joins_only and not entries and width_key(surface) != surface:
+            entries = lookup(width_key(surface))
         if width_key(surface) == "F1" and surface != "F1" and reading == "エフワン":
             entries = [*entries, *lookup("F1")]
         candidate = dict(surface=surface, reading=reading, evidence=occurrences)
@@ -247,6 +252,12 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=()):
         if any(entry.reading_form() == reading for entry in entries):
             candidate.update(status="existing_surface")
             continue
+        parts = occurrences[0].get("original_parts")
+        if joins_only and not entries and parts and NUMERIC_MODEL_CODE.fullmatch(width_key(surface)):
+            digits, letter = width_key(surface)[:-1], width_key(surface)[-1]
+            if [width_key(part) for _, _, part in parts] == [digits, letter]:
+                candidate.update(status="restore_split")
+                continue
         if all(inflections(item["number"]).get(tuple(item["span"])) == reading for item in occurrences):
             candidate.update(status="existing_inflection")
             continue
@@ -257,7 +268,7 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=()):
                             existing=[dict(surface=m.surface(), reading=m.reading_form(),
                                            pos="・".join(m.part_of_speech()[:3]),
                                            b_units=[v.surface() for v in m.split(SplitMode.B)]) for m in entries])
-        if parts := occurrences[0].get("original_parts"):
+        if parts:
             payload[key]["original_parts"] = [part for _, _, part in parts]
 
     calls = []
