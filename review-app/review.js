@@ -607,7 +607,7 @@ function dictionaryBadge(entry, text, editing) {
   return badge;
 }
 
-function votedDictionaryBadge(entry, editing, prefix) {
+function votedDictionaryBadge(entry, editing) {
   const key = candidateKey(entry);
   const vote = selectedDictionaryVotes.get(key);
   const decision = activeSession?.dictionaryDecisions?.[key] ?? vote;
@@ -616,7 +616,7 @@ function votedDictionaryBadge(entry, editing, prefix) {
   const proposal = decision ? decision.proposal : entry.decision.proposal;
   const surface = proposal?.lemma ?? entry.surface;
   const reading = proposal?.reading ?? entry.reading;
-  const text = prefix + surface + "（" + hiragana(reading) + "）";
+  const text = "辞書候補 · " + surface + "（" + hiragana(reading) + "）";
   const toggle = editing && mode === "in-progress" && vote;
   const badge = toggle ? button(text, () => {
     if (!canEdit()) return;
@@ -675,26 +675,16 @@ function dictionaryNotes(entries, editing) {
   if (!candidates.size && !registrations.size) return null;
 
   const notes = element("ul", undefined, "dictionary-notes");
-  const grouped = candidates.size > 1;
-  const controls = element("ul", undefined, "dictionary-candidates");
   for (const entry of candidates.values()) {
-    const prefix = grouped ? "" : "辞書候補 · ";
     const item = element("li", undefined, "dictionary-candidate");
     if (entry.kind === "candidate") {
-      item.append(...votedDictionaryBadge(entry, editing, prefix));
+      item.append(...votedDictionaryBadge(entry, editing));
     } else {
       item.classList.add("dictionary-proposed");
       const term = entry.lemma && entry.lemma !== entry.surface ? entry.surface + " → " + entry.lemma : entry.surface;
-      item.append(dictionaryBadge(entry, prefix + term + "（" + entry.reading + "）", editing));
+      item.append(dictionaryBadge(entry, "辞書候補 · " + term + "（" + entry.reading + "）", editing));
     }
-    (grouped ? controls : notes).append(item);
-  }
-  if (grouped) {
-    const group = element("li", undefined, "dictionary-candidate");
-    const disclosure = element("details");
-    disclosure.append(element("summary", "辞書候補（" + candidates.size + "件）", "dictionary-vote-label"), controls);
-    group.append(disclosure);
-    notes.append(group);
+    notes.append(item);
   }
   for (const entry of registrations.values()) {
     const term = entry.lemma && entry.lemma !== entry.surface ? entry.surface + " → " + entry.lemma : entry.surface;
