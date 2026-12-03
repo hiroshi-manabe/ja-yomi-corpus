@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from run_yomi_batch import tick as batch_tick
 from run_yomi_queue import tick
 from yomi_api_cache import json_bytes
 
@@ -23,6 +24,37 @@ def visible(size):
 
 
 class QueueTests(unittest.TestCase):
+    def test_local_queue_skips_finished_groups_and_uses_its_own_capacity(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            groups = [group(root, slot) for slot in range(7)]
+            (groups[0] / "prefetched.json").touch()
+            (groups[1] / "started").touch()
+            with (patch("run_yomi_queue.live_index") as live,
+                  patch("run_yomi_queue.advance_group") as advance):
+                tick(root, None, None, root / "lexicon.json", local_only=True, max_in_flight=4)
+            live.assert_not_called()
+            self.assertEqual([call.args[0] for call in advance.call_args_list], groups[1:5])
+            self.assertTrue(all(call.kwargs == {"local_only": True} for call in advance.call_args_list))
+            self.assertFalse((groups[5] / "started").exists())
+
+    def test_local_batch_marks_a_built_bundle_without_publishing(self):
+        with TemporaryDirectory() as temp:
+            directory = group(Path(temp), 1)
+            bundle = directory / "new-documents"
+            with (patch("run_yomi_batch.BatchRequests") as batch,
+                  patch("run_yomi_batch.run_documents", return_value=10),
+                  patch("run_yomi_batch.build_new_documents", return_value=bundle) as build,
+                  patch("run_yomi_batch.publish") as publish):
+                batch.return_value.collect.return_value = False
+                batch.return_value.pending = {}
+                batch_tick(directory, None, 10, local_only=True)
+                batch_tick(directory, None, 10, local_only=True)
+            build.assert_called_once()
+            publish.assert_not_called()
+            self.assertEqual((directory / "prefetched.json").read_bytes(),
+                             json_bytes({"documents": 10, "bundle": bundle.name}))
+
     def test_pipeline_upgrade_only_applies_to_new_groups(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

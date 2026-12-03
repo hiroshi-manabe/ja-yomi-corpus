@@ -23,20 +23,26 @@ def live_index():
         return json.load(response)
 
 
-def tick(root, repo, generation, publication_lexicon, next_pipeline=None):
-    index = live_index()
-    active_generation = index.get("annotation_queue")
-    if active_generation not in (None, generation):
-        raise ValueError("Pages contains a different annotation queue")
-    visible = {entry["number"]: entry for entry in index["documents"]} if active_generation == generation else {}
+def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, local_only=False,
+         max_in_flight=MAX_IN_FLIGHT):
+    visible = {}
+    if not local_only:
+        index = live_index()
+        active_generation = index.get("annotation_queue")
+        if active_generation not in (None, generation):
+            raise ValueError("Pages contains a different annotation queue")
+        if active_generation == generation:
+            visible = {entry["number"]: entry for entry in index["documents"]}
     ready = sum(entry["state"] == "bulk" and entry["count"] > 0 for entry in visible.values())
     queued, active = [], []
-    unpublished = 0
+    unpublished = prefetched = 0
     for group in sorted(root.glob("group-*")):
         numbering = load(group / "numbering.json")
         if len(numbering) != GROUP_SIZE:
             raise ValueError(f"{group.name} must have {GROUP_SIZE} documents")
-        if all(entry["number"] in visible for entry in numbering):
+        if local_only and (group / "prefetched.json").exists():
+            prefetched += GROUP_SIZE
+        elif all(entry["number"] in visible for entry in numbering):
             if not (group / "published.json").exists():
                 active.append(group)  # Finish verifying the already deployed group.
         elif (group / "started").exists():
@@ -44,27 +50,34 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None):
             unpublished += 1
         else:
             queued.append(group)
-    capacity = max(0, MAX_IN_FLIGHT - unpublished)
+    capacity = max(0, max_in_flight - unpublished)
     shortage = max(0, READY_TARGET - ready - unpublished * GROUP_SIZE)
-    adding = min(capacity, (shortage + GROUP_SIZE - 1) // GROUP_SIZE)
+    adding = capacity if local_only else min(capacity, (shortage + GROUP_SIZE - 1) // GROUP_SIZE)
     for group in queued[:adding]:
         pin = group / "pipeline-directory.txt"
         if next_pipeline is not None and not pin.exists():
             save(pin, str(next_pipeline).encode())
         (group / "started").touch()
         active.append(group)
-    print(f"{ready} editable, {unpublished} unpublished groups in flight, {min(adding, len(queued))} started", flush=True)
-    if shortage and not queued and not active:
+    if local_only:
+        print(f"{prefetched} prefetched, {unpublished} groups in flight, {min(adding, len(queued))} started", flush=True)
+    else:
+        print(f"{ready} editable, {unpublished} unpublished groups in flight, {min(adding, len(queued))} started", flush=True)
+    if not local_only and shortage and not queued and not active:
         print("The selected source pool is exhausted", flush=True)
     for group in active:
         try:
             pin = group / "pipeline-directory.txt"
             if pin.exists():
                 pipeline = Path(pin.read_text(encoding="utf-8"))
+                mode_args = ["--local-only"] if local_only else [str(repo.resolve()), "--sync-pages", "--generation",
+                                                                 generation, "--publication-lexicon",
+                                                                 str(publication_lexicon.resolve())]
                 subprocess.run([sys.executable, str(pipeline / "scripts/run_yomi_batch.py"), str(group.resolve()),
-                                str(repo.resolve()), "--workers", str(GROUP_SIZE), "--sync-pages", "--generation",
-                                generation, "--publication-lexicon", str(publication_lexicon.resolve())],
+                                "--workers", str(GROUP_SIZE), *mode_args],
                                cwd=pipeline, check=True)
+            elif local_only:
+                advance_group(group, None, GROUP_SIZE, local_only=True)
             else:
                 advance_group(group, repo, GROUP_SIZE, publication_lexicon=publication_lexicon,
                               sync_pages=True, generation=generation)
@@ -77,7 +90,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--publication-lexicon", type=Path, default=REVIEWED)
+    parser.add_argument("--local-only", action="store_true", help="Process staged groups without updating Pages")
+    parser.add_argument("--max-in-flight", type=int, default=MAX_IN_FLIGHT)
     args = parser.parse_args()
+    if args.max_in_flight < 1:
+        parser.error("--max-in-flight must be positive")
     os.umask(0o077)
     root = args.directory.resolve()
     config = load(root / "queue.json")
@@ -91,7 +108,8 @@ def main():
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
             return
-        tick(root, root / "checkout", config["generation"], args.publication_lexicon, next_pipeline)
+        tick(root, root / "checkout", config.get("generation") if args.local_only else config["generation"],
+             args.publication_lexicon, next_pipeline, local_only=args.local_only, max_in_flight=args.max_in_flight)
 
 
 if __name__ == "__main__":

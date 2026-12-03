@@ -176,8 +176,9 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
     print("Verified the new document revisions on GitHub Pages", flush=True)
 
 
-def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None):
-    if (root / "published.json").exists():
+def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None, local_only=False):
+    marker = root / ("prefetched.json" if local_only else "published.json")
+    if marker.exists():
         return
     numbering = load(root / "numbering.json")
     source_hash = sha256(REVIEWED.read_bytes()).hexdigest()
@@ -193,6 +194,9 @@ def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False,
     print(f"{done}/{len(numbering)} documents complete. {len(transport.pending)} new requests ready.", flush=True)
     if done == len(numbering):
         additions = build_new_documents(root, numbering)
+        if local_only:
+            save(marker, yomi_api_cache.json_bytes({"documents": len(numbering), "bundle": additions.name}))
+            return
         PAGES_LOCK.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with PAGES_LOCK.open("a") as lock:
             flock(lock, LOCK_EX)
@@ -210,12 +214,17 @@ def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Private directory containing sentences, documents and numbering JSON")
-    parser.add_argument("pages_repo", type=Path)
+    parser.add_argument("pages_repo", type=Path, nargs="?")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--publication-lexicon", type=Path, default=REVIEWED)
     parser.add_argument("--sync-pages", action="store_true", help="Rebuild the batch's dedicated checkout from origin/main")
     parser.add_argument("--generation", help="Rolling queue generation for groups that share its Pages checkout")
+    parser.add_argument("--local-only", action="store_true", help="Build the review bundle without publishing to Pages")
     args = parser.parse_args()
+    if args.local_only and (args.pages_repo is not None or args.sync_pages or args.generation):
+        parser.error("--local-only cannot be combined with Pages arguments")
+    if not args.local_only and args.pages_repo is None:
+        parser.error("pages_repo is required unless --local-only is used")
     checkout_root = args.directory.parent if args.generation else args.directory
     if args.sync_pages and args.pages_repo.resolve() != (checkout_root / "checkout").resolve():
         parser.error("--sync-pages requires the batch directory's dedicated checkout")
@@ -226,7 +235,7 @@ def main():
         except BlockingIOError:
             return
         tick(args.directory, args.pages_repo, args.workers, publication_lexicon=args.publication_lexicon,
-             sync_pages=args.sync_pages, generation=args.generation)
+             sync_pages=args.sync_pages, generation=args.generation, local_only=args.local_only)
 
 
 if __name__ == "__main__":

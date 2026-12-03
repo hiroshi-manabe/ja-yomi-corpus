@@ -445,6 +445,8 @@ The worker pins the active Sudachi dictionary for the run. When all documents fi
 
 For a rolling queue upgrade, set `next_pipeline` in the private `queue.json` to a separate checkout. Each newly started group records that checkout in `pipeline-directory.txt`; its later ticks use the same checkout. Existing groups without a pin continue in the scheduler's checkout.
 
+To prefetch a fixed set of groups privately, invoke `python scripts/run_yomi_queue.py PRIVATE_QUEUE --local-only --max-in-flight 6` from a pinned pipeline snapshot. Stage each ten-document group in that queue separately from the Pages queue. The worker saves each finished review bundle in `new-documents` and marks the group with `prefetched.json`. The queue stops submitting requests when all staged groups have finished.
+
 The sentence input contains `rows` with unique numeric `number` values, a privacy `status`, and `text` on `ready_for_reading` rows. The document manifest contains `documents` with `sentences` listing each `number`, `start`, and `end` in source coordinates. Include the full document and its URL when cleared for targeted reading lookup. The pipeline writes one local receipt per stage.
 
 For a reversible automatic skip, the pipeline saves the result of boundary and reading annotation with web search disabled in `08-skip-restore.json`. The original skip remains the visible status. Unskip previews the saved annotation immediately and the issue importer restores it directly. A boundary-review skip still gets provisional readings on its saved split. Unskip preserves the tentative boundaries and reading flags for ordinary review.
