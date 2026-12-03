@@ -20,7 +20,7 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings
-from yomi_reading_review import web_evidence_index
+from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
                                has_english_ordinal_suffix, range_day_readings, weekend_day_parts, weekend_day_readings)
@@ -233,7 +233,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
     restore_units = [u for row in rows.values() for u in row.get("restorable", {}).get("row", {}).get("units", ())]
-    evidence = collect_dictionary_evidence({u["surface"] for u in chain(all_units, restore_units) if "number" in u}, dictionary)
+    evidence = collect_dictionary_evidence(
+        {u["surface"] for u in chain(all_units, restore_units)
+         if "number" in u or u.get("method") == "verified_name"}, dictionary)
     ruby_dictionary = load_ruby_dictionary()
     history = Counter((u["surface"], u["reading"]) for u in all_units
                       if u["reading"] and u.get("review_correction"))
@@ -318,7 +320,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 span = start, end
                 surface, reading = unit["surface"], unit["reading"]
                 optional = unit.get("allow_no_reading", False)
-                target = optional or "number" in unit or unit.get("method") == "weekday_list"
+                target = optional or "number" in unit or unit.get("method") in {"weekday_list", "verified_name"}
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []
@@ -367,8 +369,12 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 elif (target and (original := split_baseline.get((start, end, surface))) and original != reading
                         and (suggestions := split_suggestions(surface, reading))):
                     line["units"][-1]["split_suggestions"] = suggestions
-                if target and not unit.get("review") and (note := search_evidence.get((number, (start, end), surface, reading))):
-                    line["units"][-1]["web_evidence"] = note
+                if target and not unit.get("review"):
+                    note = search_evidence.get((number, span, surface, reading))
+                    if not note and (name_evidence := unit.get("name_evidence")):
+                        note = confirmed_search_evidence({**name_evidence, "reading": reading}, reading)
+                    if note:
+                        line["units"][-1]["web_evidence"] = note
             strip_standalone_zero_ruby(line)
             split_existing_weekend_day_lists(line)
         if not lines and not any(rows[number]["status"] == FILTERED_HTML_ENTITY for number in doc["sentences"]):

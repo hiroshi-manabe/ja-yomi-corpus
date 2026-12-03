@@ -190,7 +190,7 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True):
             batch["numbers"] = [passed[number - 1]["number"] for number in batch["numbers"]]
     record("02-screening", screening)
     repairs = record("03-correction", correction.run(screening, intake))
-    drafts = reading.run(screening, repairs, intake)
+    drafts = reading.run(screening, repairs, intake, documents=documents)
     drafts_by_number = reading.indexed(drafts)
     alphabet_skips = {row["number"] for row in intake["rows"] if row["skip"]}
     drafts["rows"] = []

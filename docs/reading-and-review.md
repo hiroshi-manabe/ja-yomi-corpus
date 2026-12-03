@@ -8,7 +8,7 @@ The [corpus reader and review app design](corpus-review-app.md) specifies the ge
 2. **Deterministic postprocessing** applies the inflection, numeric, punctuation and kaomoji rules to the source spans.
 3. **API boundary correction** reviews those spans in context and returns joins or splits over the original text. When the boundary view contains a masking candidate symbol, the initial check and correction recheck remind Sol to flag splits within a masked word and preserve standalone marks.
 4. **Masking intake** sends Sol individual corrected units that contain both a masking candidate symbol and a letter or number. Standalone symbols, kaomoji, and units handled by the kanji-numeral rules bypass it. Cache each verdict by width-normalized unit using the shared API cache. A clear masking verdict skips the sentence and preserves its original text. The reading receipt records decisions under `masking`.
-5. **API reading assignment** supplies readings in standard katakana spelling for ruby on the corrected spans. Reading and ruby spans must fit inside their assigned unit.
+5. **Reading assignment** prefills verified name readings on matching units and sends the remaining targets to the reading API. Readings use standard katakana spelling, and ruby spans must fit inside their assigned unit.
 6. **Rendaku and targeted reading review** apply accepted rendaku decisions, then use Sol to resolve flagged readings in context or to look up specific evidence on the web.
 7. **API final review** checks boundaries, readings, and their attachment to the original text together. Surface any uncertain or inconsistent spans for review.
 8. **Sampled human review** checks a subset of the results, including cases flagged by the API and a sample of automatically accepted units to estimate missed errors.
@@ -536,6 +536,12 @@ Regular integer counter readings share a cache key by counter and numeric ending
 ### Reading conventions in the reviewer
 
 The browser highlights a short list of convention-dependent readings as review points. For example, it shows a note under sentences containing `礼拝` even when the reading agrees with the Sudachi baseline. These notes count for `確認ポイントのない文を隠す` and are generated at display time from the source text. Convention notes and web evidence use one footnote sequence per sentence, in source order. Evidence and notes covering the same text share a marker. Keep the wording grounded in usage, including overlapping conventions such as legal `いごん` and public-facing `ゆいごん`. [Jōdo-shū dictionary](https://jodoshuzensho.jp/daijiten/index.php/礼拝) · [United Church of Christ in Japan](https://uccj.org/newaccount/3308.html) · [Kanagawa Bar Association](https://www.kanaben.or.jp/profile/case/2019/08/post-52.html)
+
+### Name reading prefills
+
+After boundary and masking checks, Sol lists kanji-containing names of people and fictional characters in the remaining selected sentences. Each exact spelling gets one proposed split per document. Sol supplies readings for familiar names identified from context. For other names it searches for identity and readings of the supplied parts. An unresolved part stays blank in the name receipt.
+
+A verified part prefills an annotation only when it exactly matches a final unit and its reading passes the visible-kana check. These units are omitted from ordinary reading requests and retain search evidence for the review footnote. Blank parts and changed boundaries use the normal reading pipeline. Name decisions and calls are stored in the local draft receipt and use the shared API cache. Restoration of skipped sentences continues without a name lookup.
 
 ### Targeted reading review and web lookup
 

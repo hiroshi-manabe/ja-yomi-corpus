@@ -60,7 +60,7 @@ def candidate_groups(drafts, reviewed, correction, documents):
         for unit in row["units"]:
             surface, reading = unit["surface"], unit["reading"]
             if (not reading or not READING_KANA.fullmatch(reading) or unit.get("review")
-                    or unit["method"] not in {"api", "visible_kana"} or surface in excluded_headwords()):
+                    or unit["method"] not in {"api", "visible_kana", "verified_name"} or surface in excluded_headwords()):
                 continue
             span = tuple(unit["span"])
             prior = prior_readings.get((span, surface))

@@ -20,6 +20,7 @@ from yomi_boundary_joins import RULES, join_matches, token_signature
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
+from yomi_name_readings import run as name_reading_prefills
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
@@ -119,14 +120,12 @@ def reading_view(prepared, units, *, target_spans=None):
     w_units = {(a, b) for a, b, surface in alphabet_spans(prepared["text"]) if W_RUN.fullmatch(surface)}
     weekday_readings = weekend_day_readings(prepared["text"])
     range_readings = range_day_readings(prepared["text"], units)
-    numbered, view, records = 0, [], []
+    numbered, records = 0, []
     for start, end, surface in units:
         span = (start, end)
         record = dict(span=span, surface=surface, reading=None)
-        display = surface
         if span in faces:
             record.update(reading="カオモジ", method="kaomoji")
-            display = ""
         elif span in w_units:
             reading, = optional_reading_choices(surface)
             record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
@@ -144,15 +143,17 @@ def reading_view(prepared, units, *, target_spans=None):
                     and (target_spans is None or span in target_spans)):
                 numbered += 1
                 record["number"] = str(numbered)
-                display = f"[{numbered}:{surface}]"
         elif READING_KANA.fullmatch(kana := kana_view(surface)):
             record.update(reading=kana, method="visible_kana")
         else:
             record.update(method="no_reading_target")
-        if display.strip():
-            view.append(display)
         records.append(record)
-    return " ".join(view), records
+    return api_reading_view(records), records
+
+
+def api_reading_view(units):
+    return " ".join(f'[{unit["number"]}:{unit["surface"]}]' if "number" in unit else unit["surface"]
+                    for unit in units if unit["method"] != "kaomoji" and unit["surface"].strip())
 
 
 BASELINE_READING_DEFAULTS = {
@@ -379,7 +380,8 @@ def assign_isolated(batch, cache):
 
 def project_drafts(rows, *, evidence_rows=None):
     source = rows if evidence_rows is None else evidence_rows
-    surfaces = {u["surface"] for r in source for u in r.get("units", ()) if "number" in u and u["reading"]}
+    surfaces = {u["surface"] for r in source for u in r.get("units", ())
+                if ("number" in u or u.get("method") == "verified_name") and u["reading"]}
     evidence = collect_dictionary_evidence(surfaces, annotation_dictionary())
     ruby_dictionary = load_ruby_dictionary()
     for row in rows:
@@ -390,7 +392,7 @@ def project_drafts(rows, *, evidence_rows=None):
             if unit.get("method") == "weekday_list":
                 ruby.append(dict(span=unit["span"], reading=unit["reading"]))
                 continue
-            if (("number" not in unit and not unit.get("allow_no_reading"))
+            if (("number" not in unit and unit.get("method") != "verified_name" and not unit.get("allow_no_reading"))
                     or not unit["reading"] or "visible_kana_mismatch" in unit.get("review", ())):
                 continue
             if is_one_day_duration(unit):
@@ -404,22 +406,53 @@ def project_drafts(rows, *, evidence_rows=None):
         row["ruby"] = ruby
 
 
-def run(screening, correction, intake):
+def run(screening, correction, intake, *, documents=None):
     rows = prepare_rows(screening, correction, intake, annotation_dictionary().create(), read_tentative=True)
-    return assign_prepared_rows(rows)
+    return assign_prepared_rows(rows) if documents is None else assign_prepared_rows(rows, documents=documents)
 
 
-def assign_prepared_rows(rows, *, retain_masked=False):
+def prefill_name_readings(rows, prefills):
+    for row in rows:
+        if not (matches := prefills.get(str(row["number"]))):
+            continue
+        noted = set()
+        changed = False
+        for unit in row["units"]:
+            span = tuple(unit["span"])
+            if ("number" not in unit or unit["method"] != "api"
+                    or unit.get("fixed_reading") or span not in matches):
+                continue
+            kana, name_span, evidence = matches[span]
+            candidate = unit.copy()
+            attach_reading(candidate, kana)
+            if candidate["review"]:
+                continue
+            unit.pop("number")
+            unit.update(method="verified_name", reading=candidate["reading"], review=[])
+            changed = True
+            if evidence and name_span not in noted:
+                unit["name_evidence"] = {key: evidence[key] for key in ("search_count", "findings_ja", "citations")}
+                noted.add(name_span)
+        if changed:
+            row["api_view"] = api_reading_view(row["units"])
+
+
+def assign_prepared_rows(rows, *, retain_masked=False, documents=None):
     masking = screen_masking(rows)
     if not retain_masked:
         apply_skips(rows, masking)
+    cache = APIQueryCache()
+    name_receipts = []
+    if documents is not None:
+        prefills, name_receipts = name_reading_prefills(rows, documents, cache)
+        prefill_name_readings(rows, prefills)
     targets = [row for row in rows if any("number" in u for u in row.get("units", ()))]
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
-    cache = APIQueryCache()
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]
     project_drafts(rows)
-    return dict(model=MODEL, instruction=INSTRUCTION, masking=masking, calls=calls, rows=rows)
+    return dict(model=MODEL, instruction=INSTRUCTION, masking=masking, calls=calls,
+                name_readings=name_receipts, rows=rows)
 
 
 def preview(rows):

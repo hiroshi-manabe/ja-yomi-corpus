@@ -1,0 +1,96 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from build_yomi_pages import build
+from yomi_name_readings import name_parts
+from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, reading_view
+
+
+def draft(number, surfaces):
+    text = "".join(surfaces)
+    units = []
+    for surface in surfaces:
+        start = units[-1][1] if units else 0
+        units.append((start, start + len(surface), surface))
+    view, readings = reading_view(dict(text=text, kaomoji_spans=[], kanji_digit_runs=[]), units)
+    return dict(number=number, text=text, status="draft", units=readings, api_view=view)
+
+
+class NameReadingTest(unittest.TestCase):
+    @patch("yomi_reading_pilot.assign_isolated")
+    @patch("yomi_name_readings.responses_query")
+    @patch("yomi_name_readings.chat_query")
+    def test_verified_parts_bypass_ordinary_reading_and_blanks_do_not(self, inventory, search, ordinary):
+        rows = [draft(1, ["宇都宮", "啓", "と", "高倉", "ケン太", "。"])]
+        documents = {"documents": [{"sentences": [{"number": 1, "start": 0}]}]}
+        names = [
+            dict(surface="宇都宮啓", parts=["宇都宮", "啓"], lines=[1], decision="SEARCH", readings=[], clue=""),
+            dict(surface="高倉ケン太", parts=["高倉", "ケン太"], lines=[1], decision="SEARCH", readings=[], clue=""),
+        ]
+
+        def classify(cache, body, parse):
+            response = dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps({"names": names})))])
+            return parse(response), False
+
+        def lookup(cache, body, parse):
+            payload = json.loads(body["input"])
+            kana = ["ウツノミヤ", "オサム"] if payload["surface"] == "宇都宮啓" else ["", "ケンタ"]
+            response = dict(status="completed", output=[
+                dict(type="web_search_call", status="completed", action=dict(type="search")),
+                dict(type="message", content=[dict(type="output_text", text=json.dumps(
+                    dict(identity="MATCHED", readings=kana, evidence_ja="出典で確認。")),
+                    annotations=[dict(type="url_citation", url="https://example.com/", title="Reference")])]),
+            ])
+            return parse(response), False
+
+        def assign(batch, cache):
+            row, = batch
+            self.assertEqual(row["api_view"], "宇都宮 啓 と [3:高倉] ケン太 。")
+            unit, = [unit for unit in row["units"] if "number" in unit]
+            unit.update(reading="タカクラ", review=[])
+            return []
+
+        inventory.side_effect = classify
+        search.side_effect = lookup
+        ordinary.side_effect = assign
+        result = assign_prepared_rows(rows, documents=documents)
+        row, = result["rows"]
+        self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]],
+                         [("宇都宮", "ウツノミヤ"), ("啓", "オサム"), ("と", "ト"),
+                          ("高倉", "タカクラ"), ("ケン太", "ケンタ"), ("。", None)])
+        self.assertEqual([r["reading"] for r in row["ruby"]], ["ウツノミヤ", "オサム", "タカクラ", "タ"])
+        self.assertEqual([u["surface"] for u in row["units"] if "name_evidence" in u], ["宇都宮", "ケン太"])
+        self.assertEqual(search.call_count, 2)
+
+        baseline = [(*unit["span"], unit["surface"]) for unit in row["units"]]
+        row["sudachi_baseline"] = dict(units=baseline, sudachi_b=baseline, sudachi_meta=[
+            dict(reading="ヒロシ" if unit["surface"] == "啓" else unit["reading"] or unit["surface"]) for unit in row["units"]
+        ])
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "pages"
+            source = {"rows": [dict(number=1, text=row["text"], status="ready_for_reading")]}
+            build(result, result, source, [dict(number=1, sentences=[1])], output)
+            public = json.loads((output / "documents/1.json").read_bytes())["sentences"][0]["units"]
+        by_surface = {unit["surface"]: unit for unit in public}
+        self.assertTrue(by_surface["啓"]["target"])
+        self.assertIn("Reading differs from prepared Sudachi", by_surface["啓"]["changes"])
+        self.assertTrue(by_surface["宇都宮"]["web_evidence"]["sources"])
+
+
+    def test_crossing_unit_stays_ordinary_and_long_names_take_priority(self):
+        names = {
+            "慎": dict(parts=["慎"], readings=["シン"], lines=["1", "2"]),
+            "慎 泰俊": dict(parts=["慎", "泰俊"], readings=["", "テジュン"], lines=["1"]),
+        }
+        text = "慎 泰俊と慎"
+        matches = {span: data for span, *data in name_parts(text, names, "1")}
+        self.assertEqual(list(matches), [(2, 4), (5, 6)])
+        self.assertEqual(list(name_parts(text, names, "3")), [])
+        row = draft(1, ["慎 泰俊", "と", "慎"])
+        prefill_name_readings([row], {"1": matches})
+        self.assertEqual(row["api_view"], "[1:慎 泰俊] と 慎")
+        self.assertEqual(row["units"][0]["method"], "api")
+        self.assertEqual(row["units"][-1]["reading"], "シン")
