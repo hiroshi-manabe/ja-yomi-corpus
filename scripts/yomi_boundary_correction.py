@@ -16,7 +16,8 @@ from yomi_boundary_pilot import (
     dictionary_split_support, request_body, screen_boundary_with_retries, source_view, verify_source_evidence,
 )
 from yomi_lexicon import annotation_dictionary
-from yomi_segmentation import ARABIC_NUMERAL, annotation_postprocess, checked_units, numeric_postprocess, prepare_annotation
+from yomi_segmentation import (ARABIC_NUMERAL, PERCENT_SIGNS, annotation_postprocess, checked_units,
+                               numeric_postprocess, prepare_annotation)
 
 MODEL = "gpt-6.2-sol"
 MAX_ROUNDS = 4
@@ -99,7 +100,7 @@ def protected_numeric_spans(prepared, raw=()):
 
 
 def normalize_numeric_edit(text, proposed, raw, start, end):
-    if not ARABIC_NUMERAL.search(text, start, end):
+    if not ARABIC_NUMERAL.search(text, start, end) and PERCENT_SIGNS.isdisjoint(text[start:end]):
         return proposed, set()
     units = [(a, b, text[a:b]) for a, b in pairwise(sorted(proposed))]
     normalized, protected = numeric_postprocess(text, units, raw)

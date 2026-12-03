@@ -183,6 +183,44 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertEqual([unit["surface"] for unit in draft["units"][:3]], [counter, counter, "よく"])
                 self.assertTrue(all("number" in unit for unit in draft["units"][:2]))
 
+    @patch("yomi_boundary_correction.ask")
+    def test_percentage_join_only_changes_the_recheck_view(self, ask):
+        for numeral, sign in (("6.1", "%"), ("６．１", "％")):
+            with self.subTest(numeral=numeral):
+                text = numeral + sign + "増えた。"
+                prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+                screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                            answer={"boundary": f"REVIEW: {numeral} {sign}", "grammar": "OK"})])
+                ask.side_effect = [
+                    ({"1": dict(before=[numeral, sign], after=[numeral + sign])}, {}),
+                    ({"1": "OK"}, {}),
+                ]
+                repairs = run(screening)
+                row, = repairs["rows"]
+                self.assertEqual(row["status"], "cleared")
+                self.assertEqual(row["units"], prepared["units"])
+                self.assertEqual(row["rounds"][0]["rescreen_view"], numeral + sign + " 増えた 。")
+                self.assertEqual(row["rounds"][0]["blocked"], [
+                    dict(span=[0, len(numeral) + 1], reason="protected_numeric_boundary")])
+                intake = dict(rows=[dict(number=1, text=text, skip=False)])
+                draft, = prepare_rows(screening, repairs, intake, self.tokenizer)
+                self.assertEqual([(unit["surface"], unit.get("number")) for unit in draft["units"][:2]],
+                                 [(numeral, None), (sign, None)])
+
+    def test_normalizing_percent_boundaries_keeps_other_changes_in_the_proposal(self):
+        before = ["6.1", "%", "の", "内", "分泌"]
+        after = ["6.1%", "の", "内分泌"]
+        units, applied, blocked = self.apply(before + ["。"], before, after, target=dict(spans=[[0, 8]]))
+        self.assertEqual([unit[2] for unit in units], ["6.1", "%", "の", "内分泌", "。"])
+        self.assertEqual(applied, [[5, 8]])
+        self.assertEqual(blocked, [dict(span=[0, 4], reason="protected_numeric_boundary")])
+
+    def test_a_percentage_sign_stays_separate_from_the_following_word(self):
+        units, applied, blocked = self.apply(["6.1", "%", "増", "。"], ["%", "増"], ["%増"])
+        self.assertEqual([unit[2] for unit in units], ["6.1", "%", "増", "。"])
+        self.assertFalse(applied)
+        self.assertEqual(blocked, [dict(span=[3, 5], reason="protected_numeric_boundary")])
+
     def test_boundary_proposals_cannot_split_an_ordinal(self):
         _, applied, blocked = self.apply(["21st", "シーズン"], ["21st"], ["2", "1st"])
         self.assertFalse(applied)

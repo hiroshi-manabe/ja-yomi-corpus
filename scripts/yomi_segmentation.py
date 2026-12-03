@@ -14,7 +14,7 @@ from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 25
+ANNOTATION_POSTPROCESS_VERSION = 26
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -25,6 +25,7 @@ CONTRACTED_AUXILIARIES = {
 DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
 NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
 ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
+PERCENT_SIGNS = frozenset("%％")
 ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
@@ -370,6 +371,9 @@ def numeric_postprocess(text, units, morphemes=()):
             fused_starts.add(start)
     for match in ARABIC_NUMERAL.finditer(text):
         start, end = match.span()
+        if text[end:end + 1] in PERCENT_SIGNS:
+            cuts.update((end, end + 1))
+            protected.update(((end, end), (end + 1, end + 1)))
         if start and text[start - 1] in KANJI_NUMERAL_UNITS:
             cuts.add(start)
             protected.add((start, start))
