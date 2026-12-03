@@ -1403,7 +1403,7 @@ function detailRangeEditor(doc, sentence, span, onChange) {
       checkbox.type = "checkbox";
       checkbox.setAttribute("aria-label", unit.surface + "の辞書登録");
       checkbox.checked = draft.register.some(matches);
-      const existing = element("small", "辞書に同じ読みあり");
+      const existing = element("small", "同じ表記・同じ読みの項目が辞書にあります", "existing-dictionary-reading");
       const known = doc.split_readings?.[unit.surface];
       const validEntry = () => /^[ァ-ヺー]+$/u.test(unit.reading ?? "") && validReading(unit);
       function updateRegistration() {

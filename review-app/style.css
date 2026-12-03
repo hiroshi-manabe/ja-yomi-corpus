@@ -239,6 +239,7 @@ a { color: var(--accent); }
 .range-markers, .range-readings { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem; }
 .range-readings input:not([type=checkbox]) { width: min(10em, 40vw); }
 .range-reading-unit { display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem; }
+.existing-dictionary-reading { color: var(--exclusion-ink); }
 
 .detail-editors { min-width: 0; border: 0; padding: 0; margin: .35rem 0; }
 .detail-editors:disabled { opacity: .48; }
