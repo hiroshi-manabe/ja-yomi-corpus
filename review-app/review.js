@@ -1,8 +1,8 @@
 import {allocateRangeReadings, hiragana, katakana, parseUnits, printUnits, searchMatcher, surfaceText, validReading} from "./syntax.js?v=live-search";
 import {canExtendReviewRange, candidateKey, dictionaryVotes, editReplayBase, editorReplayEdit, freezeDictionaryVotes,
-  isAnnotationEdit, isKanaReviewUnit,
+  isAnnotationEdit, isReviewRangeEdit, reviewMarkOperation,
   openSessionStore, prepareSubmission, reconcileSubmissions, replaySession, staleDocuments,
-  submissionReservation} from "./review-sessions.js?v=kana-range-review";
+  submissionReservation} from "./review-sessions.js?v=numeric-range-review";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -695,7 +695,7 @@ function dictionaryNotes(entries, editing) {
 
 function resetReviewExtensions(doc, sentence, unit) {
   for (const [key, op] of edits) {
-    if (op.doc !== doc.number || op.sentence !== sentence.number || !["clear", "mark_kana"].includes(op.op) ||
+    if (op.doc !== doc.number || op.sentence !== sentence.number || !isReviewRangeEdit(op.op) ||
         !op.include || unit.start >= op.include[1] || unit.end <= op.include[0]) continue;
     const {include, ...base} = op;
     storeEdit(key, base);
@@ -730,11 +730,11 @@ function readingChoice(doc, sentence, unit, indexAt) {
   }};
 }
 
-function bindKanaMark(box, doc, sentence, unit) {
+function bindReviewMark(box, doc, sentence, unit, action) {
   const layoutKey = unit.layout ? ":" + JSON.stringify(unit.layout) : "";
-  const key = doc.number + ":" + sentence.number + ":" + unit.start + ":kana-review" + layoutKey;
+  const key = doc.number + ":" + sentence.number + ":" + unit.start + (action === "mark_kana" ? ":kana-review" : ":number-review") + layoutKey;
   const marked = edits.has(key);
-  box.classList.add("kana-review-control");
+  box.classList.add("review-mark-control");
   box.classList.toggle("cleared", marked);
   box.setAttribute("role", "button");
   box.setAttribute("aria-pressed", String(marked));
@@ -745,7 +745,7 @@ function bindKanaMark(box, doc, sentence, unit) {
     if (event.target.closest("button") || !canEdit()) return;
     if (marked) resetReviewExtensions(doc, sentence, unit);
     record(key, marked ? null : {
-      op: "mark_kana", doc: doc.number, sentence: sentence.number,
+      op: action, doc: doc.number, sentence: sentence.number,
       span: [unit.start, unit.end], prior: unit.reading, ...(unit.layout ? {layout: unit.layout} : {})
     });
     draw(key);
@@ -811,7 +811,8 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
   if (missingReading) box.title = [box.title, "要確認（読み未取得）"].filter(Boolean).join(" · ");
   if (!unit.target) {
     appendSurface(box, 0, chars.length);
-    if (editing && doc.state === "bulk" && isKanaReviewUnit(unit)) bindKanaMark(box, doc, sentence, unit);
+    const mark = reviewMarkOperation(unit);
+    if (editing && doc.state === "bulk" && mark) bindReviewMark(box, doc, sentence, unit, mark);
     return box;
   }
   const control = editing ? readingChoice(doc, sentence, unit, 0) : {
@@ -1201,7 +1202,7 @@ function bulkClearedRanges(doc, sentence, units) {
   const bySpan = new Map(units.map((u, i) => [u.start + ":" + u.end, i]));
   const groups = [];
   for (const [editKey, op] of edits) {
-    if (!editKey.startsWith(key) || !["clear", "mark_kana"].includes(op.op)) continue;
+    if (!editKey.startsWith(key) || !isReviewRangeEdit(op.op)) continue;
     const i = bySpan.get(op.span.join(":"));
     if (i === undefined || (op.layout && JSON.stringify(units[i].layout) !== JSON.stringify(op.layout))) continue;
     if (!op.layout && units[i].layout?.choice != null) continue;
@@ -1441,7 +1442,7 @@ function resolvesRequiredBoundary(op, required) {
 
 function openSentenceEditor(doc, sentence, text, key) {
   if (editors.has(key)) return;
-  if (sentenceAnnotationEdits(doc, sentence).some(([, op]) => op.op === "clear" || op.op === "mark_kana")) {
+  if (sentenceAnnotationEdits(doc, sentence).some(([, op]) => isReviewRangeEdit(op.op))) {
     notice("読みの取り消しや詳細処理の指定を解除してから編集してください。");
     return;
   }
@@ -2103,7 +2104,7 @@ async function prepareIssue() {
         const active = layout.rule ? Boolean(activeSession.boundaryJoins?.includes(layout.rule)) === layout.join :
           layout.dictionary ? layout.dictionary.every(selectedJoin) && !op.span.some(selectedJoin) : choice === layout.choice;
         if (active) layoutReadings.push(op);
-      } else if (!(["reading", "clear", "mark_kana"].includes(op.op) && (edits.has(scope + ":" + op.span[0] + ":split") ||
+      } else if (!((op.op === "reading" || isReviewRangeEdit(op.op)) && (edits.has(scope + ":" + op.span[0] + ":split") ||
           op.span.some(cut => edits.has(dictionaryJoinKey(scope, cut)))))) {
         operations.push(op);
       }

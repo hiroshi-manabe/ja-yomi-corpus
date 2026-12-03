@@ -143,8 +143,8 @@ rt { font-size: .49em; user-select: none; }
 .reading-review { text-decoration: underline dotted; text-underline-offset: .17em; }
 .edited { background: var(--accent-soft); }
 .cleared { border-bottom: 2px dashed var(--focus); }
-.kana-review-control { cursor: pointer; }
-.kana-review-control:hover { background: var(--accent-soft); }
+.review-mark-control { cursor: pointer; }
+.review-mark-control:hover { background: var(--accent-soft); }
 .sentence.skipped:not(.search-hit) { background: var(--skip-sheet); }
 .skipped .text { color: #6d756c; }
 .skipped .id, .skipped .sentence-note { color: var(--skip-ink); }

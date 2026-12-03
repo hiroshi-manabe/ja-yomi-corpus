@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {editReplayBase, replaySession} from "../review-app/review-sessions.js";
+import {editReplayBase, prepareSubmission, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -64,6 +64,26 @@ test("a kana mark replays against the same reading and boundaries", () => {
     mode: "in-progress", queue: "bulk"};
   assert.equal(replaySession(saved, {documents: [current]}, [current]).edits.length, 1);
   assert.equal(replaySession(saved, {documents: [merged]}, [merged]).replayWarning.failed, 1);
+});
+
+test("a numeric mark replays alongside cleared ruby without giving the number a reading", () => {
+  const number = {...unit("１００", null), target: false};
+  const equal = unit("均", "キン", undefined, 3);
+  const old = {...doc("old", sentence(10, number, equal)), state: "bulk"};
+  const current = {...old, revision: "new"};
+  const saved = {...session(old, [
+    ["1:10:0:number-review", {op: "mark_number", doc: 1, sentence: 10, span: [0, 3], prior: null}],
+    ["1:10:3", {op: "clear", doc: 1, sentence: 10, span: [3, 4], prior: "キン"}],
+  ]), mode: "in-progress", queue: "bulk"};
+  assert.equal(reviewMarkOperation(number), "mark_number");
+  assert.equal(reviewMarkOperation({...number, surface: "1,000.5"}), "mark_number");
+  assert.equal(reviewMarkOperation({...number, surface: "〇"}), null);
+  assert.equal(reviewMarkOperation({...number, target: true}), null);
+  const replayed = replaySession(saved, {documents: [current]}, [current]);
+  assert.equal(replayed.edits.length, 2);
+  const {payload} = prepareSubmission(replayed, new Set([1]), replayed.edits.map(([, edit]) => edit));
+  assert.deepEqual(payload.operations.map(op => op.op), ["mark_number", "clear", "approve_bulk"]);
+  assert.equal(payload.operations[0].prior, null);
 });
 
 test("a selected boundary and its dependent reading fail as a group", () => {
