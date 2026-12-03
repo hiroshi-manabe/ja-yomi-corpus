@@ -26,6 +26,8 @@ TERMINAL = "終止形-一般"
 # Derived forms compete in the lattice with the ordinary dictionary's entries.
 GENERATED_COST_PENALTY = 2200
 COMPETING_PARSE_PENALTY = 12000
+# Keep the generated verb from taking over the food name きしめん.
+LEMMA_COST_PENALTIES = {"きしめる": 12000}
 PARTICLE_PREFIXES = frozenset("はもがとてでをにへのかや")
 
 
@@ -139,7 +141,7 @@ def potential_rows(system, reviewed):
                for m in dictionary.lookup(lemma)):
             continue
         generated.add(pair)
-        penalty = GENERATED_COST_PENALTY
+        penalty = GENERATED_COST_PENALTY + LEMMA_COST_PENALTIES.get(lemma, 0)
         # Prefer a productive passive or causative where Sudachi already
         # recognizes one. The potential stays available as another candidate.
         short_kana = len(surface) == 2 and all("ぁ" <= character <= "ゖ" for character in surface)
