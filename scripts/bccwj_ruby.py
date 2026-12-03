@@ -47,6 +47,7 @@ REVIEWED_BY_WIDTH.update({(width_key(row["surface"]), row["reading"]): tuple(map
                           for row in reviewed_entries() if "ruby" in row})
 RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
 STRETCH = re.compile(r"[ーｰ〜～]+")
+KILOGRAM_SIGN = "㎏"
 
 
 def reviewed_alignment(surface, reading):
@@ -76,7 +77,7 @@ def pieces(surface):
     for c in surface:
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
-        elif latin(c):
+        elif c == KILOGRAM_SIGN or latin(c):
             kinds.append("latin_base")
         elif KANJI.fullmatch(c) or (allow_digits and c.isdecimal()):
             kinds.append("base")

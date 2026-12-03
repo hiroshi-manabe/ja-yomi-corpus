@@ -13,7 +13,7 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import STRETCH, collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
+from bccwj_ruby import KILOGRAM_SIGN, STRETCH, collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_joins import RULES, join_matches, token_signature
@@ -99,6 +99,17 @@ def prepared_alphabet_readings(text):
     return readings
 
 
+def kilogram_reading(surface):
+    if width_key(surface) in {"kg", KILOGRAM_SIGN}:
+        return QUANTITY_READINGS["kg"]
+    return None
+
+
+def reading_target(surface):
+    return surface != "〇" and (surface == KILOGRAM_SIGN or bool(
+        KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS))
+
+
 def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
@@ -119,11 +130,11 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(method="no_reading_target")
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
-        elif KANJI.search(surface) or any(map(alphabet_letter, surface)) or numeric_form_key(surface) in EXCEPTIONS:
+        elif reading_target(surface):
             record["method"] = "api"
             if span in range_readings:
                 record["fixed_reading"] = range_readings[span]
-            if reading := FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):
+            if reading := kilogram_reading(surface) or FIXED_EXPRESSION_READINGS.get(surface, defaults.get(span)):
                 record["prepared_reading"] = reading
             if target_spans is None or span in target_spans:
                 numbered += 1

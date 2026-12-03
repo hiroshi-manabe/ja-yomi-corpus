@@ -1,6 +1,6 @@
 const kana = /^[ァ-ヺー]+$/u;
 const anchor = /[ァ-ヺー]/gu;
-const bearing = /[\p{Script=Han}\p{Script=Latin}\p{Script=Greek}]/u;
+const bearing = /[\p{Script=Han}\p{Script=Latin}\p{Script=Greek}㎏]/u;
 
 export const katakana = value => value.normalize("NFKC").replace(/[ぁ-ゖ]/gu,
   character => String.fromCodePoint(character.codePointAt(0) + 0x60));

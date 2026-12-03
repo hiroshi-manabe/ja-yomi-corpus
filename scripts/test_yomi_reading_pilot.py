@@ -356,6 +356,36 @@ class ReadingPilotTest(unittest.TestCase):
         attach_reading(unit, "メートル")
         self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
 
+    def test_kilogram_fallback_uses_the_exact_source_unit(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, surface in (
+            ("10kg増えた。", "kg"),
+            ("単位はkgです。", "kg"),
+            ("10kg/m²です。", "kg"),
+            ("比重は10g/kgです。", "kg"),
+            ("単位はｋｇです。", "ｋｇ"),
+            ("10㎏増えた。", "㎏"),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                _, units = reading_view(prepared, prepared["units"])
+                unit, = (u for u in units if u["surface"] == surface)
+                self.assertIn("number", unit)
+                self.assertEqual(prepared_readings(prepared)[unit["span"]], "キログラム")
+                self.assertEqual("".join(u["surface"] for u in units), text)
+                row = dict(status="draft", units=[unit])
+                for api_reading, expected in ((None, "キログラム"), ("kg", "キログラム"), ("キロ", "キロ")):
+                    attach_reading(unit, api_reading)
+                    project_drafts([row])
+                    self.assertEqual(unit["reading"], expected)
+                    self.assertEqual(row["ruby"], [dict(span=unit["span"], reading=expected)])
+
+        text = "型番はABkgCDです。"
+        prepared = prepare_annotation(text, tokenize)
+        _, units = reading_view(prepared, prepared["units"])
+        identifier, = (u for u in units if u["surface"] == "ABkgCD")
+        self.assertNotIn("prepared_reading", identifier)
+
     def test_split_day_in_numeric_range_uses_the_regular_reading(self):
         text = "2～5日間、4〜14日間、５、６日、14日間。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

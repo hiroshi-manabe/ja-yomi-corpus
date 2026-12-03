@@ -15,11 +15,8 @@ from uuid import UUID
 
 from sudachipy import SplitMode
 
-from bccwj_benchmark_alignment import KANJI
-from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
 from build_yomi_pages import APP, build, ranked, split_existing_weekend_day_lists, strip_standalone_zero_ruby
-from yomi_alphabet_intake import alphabet_letter
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -31,7 +28,8 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_h
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
-from yomi_reading_pilot import READING_KANA, assign_prepared_rows, kana_view, reading_view, sudachi_baseline_metadata
+from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
+                                sudachi_baseline_metadata)
 from yomi_reading_review import SEARCH_PROMPT, confirmed_search_evidence, marked, search
 import yomi_reading_review
 from yomi_rendaku_review import SOL
@@ -163,8 +161,7 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     end = start + len(surface)
     if surface == "〇":
         reading = None
-    target = surface != "〇" and bool(KANJI.search(surface) or any(map(alphabet_letter, surface))
-                                     or numeric_form_key(surface) in EXCEPTIONS)
+    target = reading_target(surface)
     if not target and reading is None and READING_KANA.fullmatch(kana_view(surface)):
         reading = kana_view(surface)
     bases = project(surface, reading, evidence)[1] if reading and target else ()

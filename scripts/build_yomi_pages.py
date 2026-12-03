@@ -18,7 +18,7 @@ from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
-from yomi_reading_pilot import READING_KANA, indexed, prepared_alphabet_readings
+from yomi_reading_pilot import READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings
 from yomi_reading_review import web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
@@ -95,7 +95,7 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     result = {}
     for start, end, surface in units:
         span = start, end
-        if reading := FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span)):
+        if reading := kilogram_reading(surface) or FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span)):
             result[span] = reading
             continue
         # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
