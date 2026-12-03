@@ -810,7 +810,7 @@ function renderUnit(doc, sentence, unit, editing, footnotes, markers = []) {
   const current = unit.choices.find(choice => choice.reading === control.displayed);
   const bases = current?.ruby?.length ? current.ruby : control.displayed === unit.reading ? unit.ruby : [];
   const pieces = bases.length ? bases : [[0, chars.length, control.displayed]];
-  const pair = control.choices.some(kana => kana !== control.displayed && control.displayed &&
+  const pair = !unit.rendaku_separate && control.choices.some(kana => kana !== control.displayed && control.displayed &&
     kana.slice(1) === control.displayed.slice(1) &&
     voiceGroups.some(group => group.includes(kana[0]) && group.includes(control.displayed[0])));
   let end = 0;
@@ -1071,7 +1071,7 @@ function renderBoundaryReadings(doc, sentence, editing, footnotes) {
       const shift = right.start - left.start;
       fragment.append(renderUnit(doc, sentence, {
         ...left, end: right.end, surface: left.surface + right.surface, reading: first?.reading ?? null,
-        ruby: first?.ruby ?? [], target: left.target || right.target, choices, web_evidence: null,
+        ruby: first?.ruby ?? [], target: left.target || right.target, choices, web_evidence: null, rendaku_separate: false,
         layout: {rule, join: true},
         changes: [...new Set([...left.changes, ...right.changes, "Boundary correction"])],
         review: [...left.review, ...right.review]
@@ -1123,7 +1123,7 @@ function renderDictionaryBoundaries(doc, sentence, editing, footnotes) {
       markers.push({cut: right.start - unit.start, node: marker(right.start)});
       cuts.push(right.start);
       unit = {...unit, end: right.end, surface: unit.surface + right.surface, reading: first?.reading ?? null,
-        ruby: first?.ruby ?? [], target: unit.target || right.target, choices, web_evidence: null,
+        ruby: first?.ruby ?? [], target: unit.target || right.target, choices, web_evidence: null, rendaku_separate: false,
         changes: [...new Set([...unit.changes, ...right.changes, "Boundary correction"])],
         review: [...unit.review, ...right.review]};
     }

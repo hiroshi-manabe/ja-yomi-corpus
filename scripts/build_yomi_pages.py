@@ -353,6 +353,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 line["units"].append(dict(start=start, end=end, surface=surface, reading=reading,
                                           target=target, ruby=ruby, choices=reading_choices,
                                           changes=changes, review=unit.get("review", [])))
+                if unit.get("rendaku_separate"):
+                    line["units"][-1]["rendaku_separate"] = True
                 if use_context_baseline:
                     line["units"][-1]["context_reading"] = context_reading
                 if not target and (suggestions := kana_boundary_suggestions(

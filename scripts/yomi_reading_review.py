@@ -73,6 +73,8 @@ def apply_rendaku(rows, report):
         if len(units) != 1 or units[0]["surface"] != pair["surface"]:
             raise ValueError(f'Rendaku receipt disagrees with draft {pair["id"]}')
         unit, = units
+        if pair["compound"] == "SEPARATE":
+            unit["rendaku_separate"] = True
         voicing = pair.get("voicing", {})
         accepted = voicing.get("accepted_reading")
         if source := pair.get("astra_source"):

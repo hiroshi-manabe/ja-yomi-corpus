@@ -453,6 +453,32 @@ class PagesExclusionTests(unittest.TestCase):
                 self.assertEqual(second["reading"], cached)
                 self.assertEqual(second["changes"], [])
 
+    def test_pages_keep_reading_choices_when_sol_marks_a_pair_as_separate(self):
+        text = "青い箱。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        readings = {"青い": "アオイ", "箱": "ハコ"}
+        for unit in units:
+            if "number" in unit:
+                attach_reading(unit, readings[unit["surface"]])
+        box = next(unit for unit in units if unit["surface"] == "箱")
+        original = [dict(number=n, text=text, status="draft", units=deepcopy(units)) for n in (1, 2)]
+        project_drafts(original)
+        verdict = dict(number=1, id=f"1.{box['number']}", span=box["span"], surface="箱",
+                       draft="ハコ", compound="SEPARATE")
+        with patch("yomi_reading_review.APIQueryCache"):
+            result = run(dict(rows=original), dict(pairs=[verdict]), dict(documents=[]))
+        source = dict(rows=[dict(number=n, text=text, units=prepared["units"], status="ready_for_reading")
+                            for n in (1, 2)])
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "pages"
+            build(result, dict(rows=original), source, [dict(number=1, sentences=[1, 2])], output)
+            separate, unchecked = [next(unit for unit in row["units"] if unit["surface"] == "箱")
+                                   for row in json.loads((output / "documents/1.json").read_bytes())["sentences"]]
+        self.assertTrue(separate.pop("rendaku_separate"))
+        self.assertEqual(separate, unchecked)
+        self.assertGreaterEqual({choice["reading"] for choice in separate["choices"]}, {"ハコ", "バコ"})
+
     def test_unskip_records_a_sentence_change_without_changing_its_reading(self):
         row = dict(number=1, text="A", status="skip_alphabet", restorable=dict(status="draft", units=[
             dict(start=0, end=1, surface="A", reading="エー", target=True, ruby=[[0, 1, "エー"]],
