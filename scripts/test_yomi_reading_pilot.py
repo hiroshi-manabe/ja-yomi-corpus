@@ -209,6 +209,18 @@ class ReadingPilotTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual([m.surface() for m in tokenize.tokenize(text, SplitMode.B)], expected)
 
+    def test_te_joins_the_verb_before_a_separate_wa(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("ご依頼につきましては、", ["ご", "依頼", "に", "つきまして", "は", "、"]),
+            ("開催に当たりましては、", ["開催", "に", "当たりまして", "は", "、"]),
+            ("食べてはいけません。", ["食べて", "は", "いけません", "。"]),
+            ("書いては消す。", ["書いて", "は", "消す", "。"]),
+            ("ましてや本人は知りません。", ["まして", "や", "本人", "は", "知りません", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([unit[2] for unit in prepare_annotation(text, tokenize)["units"]], expected)
+
     def test_middle_dot_katakana_exceptions_keep_the_word_and_derive_the_reading(self):
         tokenize = sudachi_b(reviewed=True)
         for surface in sorted(MIDDLE_DOT_WORDS | {"ｶﾌｪ･ｵ･ﾚ"}):
