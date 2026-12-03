@@ -200,7 +200,7 @@ def range_indices(row, span):
 def kana_review_unit(unit):
     surface = unit["surface"]
     return (not unit["target"] and bool(unit["reading"])
-            and KANA_SURFACE.fullmatch(surface) and bool(re.search(r"[ぁ-ゖァ-ヺｦ-ﾟ]", surface))
+            and KANA_SURFACE.fullmatch(surface)
             and READING_KANA.fullmatch(kana_view(surface)))
 
 
@@ -754,14 +754,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     unit.pop("web_evidence", None)
                 unit.update(**choice, changes=["Human review"], review=[])
             else:
-                span = op["span"]
-                extension = op.get("include", span)
-                first, last = range_indices(row, extension)
-                parts = row["units"][first:last]
-                if ([parts[0]["start"], parts[-1]["end"]] != extension
-                        or not extension[0] <= span[0] < span[1] <= extension[1]):
-                    raise ValueError("Invalid extension for cleared reading")
-                pending.setdefault((number, sid), []).append((span, extension))
+                pending.setdefault((number, sid), []).append(op["span"])
                 if doc["state"] == "completed":
                     doc["state"] = "bulk"
         elif action in {"skip", "unskip"}:
@@ -924,18 +917,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         row = next(item for item in doc["sentences"] if item["number"] == sid)
         if doc.get("skipped") or row["status"].startswith("skip_"):
             continue
-        clears = pending.get((number, sid), [])
-        cleared = {tuple(span) for span, _ in clears}
-        ranges = []
-        for _, span in clears:
-            first, last = range_indices(row, span)
-            if [row["units"][first]["start"], row["units"][last-1]["end"]] != span:
-                raise ValueError("Clear range does not match the final saved boundaries")
-            if any((unit["start"], unit["end"]) not in cleared and (
-                    unit["target"] or not READING_KANA.fullmatch(kana_view(unit["surface"])))
-                   for unit in row["units"][first:last]):
-                raise ValueError("A cleared range can extend only over other cleared units or visible kana")
-            ranges.append(span)
+        ranges = pending.get((number, sid), []).copy()
+        saved_spans = {(unit["start"], unit["end"]) for unit in row.get("units", ())}
+        if any(tuple(span) not in saved_spans for span in ranges):
+            raise ValueError("Marked range does not match the final saved boundaries")
         comment, followup = comments.get((number, sid), (None, []))
         for span in followup:
             if any(unit["start"] < span[1] and span[0] < unit["end"] for unit in row.get("units", ())):

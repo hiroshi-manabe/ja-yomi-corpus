@@ -1,8 +1,8 @@
 import {allocateRangeReadings, hiragana, katakana, parseUnits, printUnits, searchMatcher, surfaceText, validReading} from "./syntax.js?v=live-search";
-import {canExtendReviewRange, candidateKey, dictionaryVotes, editReplayBase, editorReplayEdit, freezeDictionaryVotes,
+import {candidateKey, dictionaryVotes, editReplayBase, editorReplayEdit, freezeDictionaryVotes,
   isAnnotationEdit, isReviewRangeEdit, reviewMarkOperation,
   openSessionStore, prepareSubmission, reconcileSubmissions, replaySession, staleDocuments,
-  submissionReservation} from "./review-sessions.js?v=numeric-range-review";
+  submissionReservation} from "./review-sessions.js?v=direct-review-marks";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -693,15 +693,6 @@ function dictionaryNotes(entries, editing) {
   return notes;
 }
 
-function resetReviewExtensions(doc, sentence, unit) {
-  for (const [key, op] of edits) {
-    if (op.doc !== doc.number || op.sentence !== sentence.number || !isReviewRangeEdit(op.op) ||
-        !op.include || unit.start >= op.include[1] || unit.end <= op.include[0]) continue;
-    const {include, ...base} = op;
-    storeEdit(key, base);
-  }
-}
-
 function readingChoice(doc, sentence, unit, indexAt) {
   const base = doc.number + ":" + sentence.number + ":" + unit.start;
   const key = base + (unit.layout ? ":" + JSON.stringify(unit.layout) : "");
@@ -711,7 +702,6 @@ function readingChoice(doc, sentence, unit, indexAt) {
   const choices = unit.choices.map(choice => choice.reading);
   function change(reading) {
     if (priorKey !== key) edits.delete(priorKey);
-    if (reading !== null && existing?.op === "clear") resetReviewExtensions(doc, sentence, unit);
     if (reading !== null && reading === unit.reading) record(key, null);
     else record(key, {op: reading === null ? "clear" : "reading", doc: doc.number, sentence: sentence.number,
       span: [unit.start, unit.end], prior: unit.reading, reading,
@@ -743,7 +733,6 @@ function bindReviewMark(box, doc, sentence, unit, action) {
   box.tabIndex = 0;
   const toggle = event => {
     if (event.target.closest("button") || !canEdit()) return;
-    if (marked) resetReviewExtensions(doc, sentence, unit);
     record(key, marked ? null : {
       op: action, doc: doc.number, sentence: sentence.number,
       span: [unit.start, unit.end], prior: unit.reading, ...(unit.layout ? {layout: unit.layout} : {})
@@ -1198,51 +1187,27 @@ function restoredSentence(sentence) {
 }
 
 function bulkClearedRanges(doc, sentence, units) {
-  const key = doc.number + ":" + sentence.number + ":";
-  const bySpan = new Map(units.map((u, i) => [u.start + ":" + u.end, i]));
-  const groups = [];
-  for (const [editKey, op] of edits) {
-    if (!editKey.startsWith(key) || !isReviewRangeEdit(op.op)) continue;
-    const i = bySpan.get(op.span.join(":"));
-    if (i === undefined || (op.layout && JSON.stringify(units[i].layout) !== JSON.stringify(op.layout))) continue;
-    if (!op.layout && units[i].layout?.choice != null) continue;
-    const [lo, hi] = op.include ?? op.span;
-    const first = units.findIndex(u => u.start === lo), last = units.findIndex(u => u.end === hi);
-    groups.push({first: first < 0 ? i : first, last: last < 0 ? i : last, members: [{editKey, op, i}]});
+  const prefix = doc.number + ":" + sentence.number + ":";
+  const bySpan = new Map(units.map(unit => [[unit.start, unit.end].join(":"), unit]));
+  const marked = new Set();
+  for (const [key, op] of edits) {
+    if (!key.startsWith(prefix) || !isReviewRangeEdit(op.op)) continue;
+    const unit = bySpan.get(op.span.join(":"));
+    if (!unit || (op.layout && JSON.stringify(unit.layout) !== JSON.stringify(op.layout))) continue;
+    if (!op.layout && unit.layout?.choice != null) continue;
+    marked.add(unit);
   }
-  const merged = [];
-  for (const group of groups.sort((a, b) => a.first - b.first)) {
-    const last = merged.at(-1);
-    if (last && group.first <= last.last + 1) {
-      last.last = Math.max(last.last, group.last);
-      last.members.push(...group.members);
-    } else merged.push(group);
+  const ranges = [];
+  for (const unit of units) {
+    if (!marked.has(unit)) continue;
+    const last = ranges.at(-1);
+    if (last?.end === unit.start) last.end = unit.end;
+    else ranges.push({start: unit.start, end: unit.end});
   }
   const box = element("div", undefined, "range-actions");
-  for (const group of merged) {
-    const {first, last, members} = group;
-    const line = element("div", undefined, "actions");
-    line.append(element("span", "詳細処理の範囲 " + surfaceText(units.slice(first, last + 1))));
-    const setBounds = (left, right) => {
-      for (const {editKey, op} of members) {
-        storeEdit(editKey, {...op, include: [units[left].start, units[right].end]});
-      }
-      rememberWork();
-      draw();
-    };
-    if (canExtendReviewRange(units[first-1])) line.append(button("← かなを足す", () => setBounds(first-1, last)));
-    if (canExtendReviewRange(units[last+1])) line.append(button("かなを足す →", () => setBounds(first, last+1)));
-    if (members.some(({op}) => op.include)) {
-      line.append(button("追加を取り消す", () => {
-        for (const {editKey, op} of members) {
-          const {include, ...clear} = op;
-          storeEdit(editKey, clear);
-        }
-        rememberWork();
-        draw();
-      }));
-    }
-    box.append(line);
+  const source = [...sentence.text];
+  for (const {start, end} of ranges) {
+    box.append(element("div", "詳細処理の範囲 " + source.slice(start, end).join("")));
   }
   return box;
 }

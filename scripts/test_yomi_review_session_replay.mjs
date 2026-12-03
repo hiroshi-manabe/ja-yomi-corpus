@@ -55,6 +55,7 @@ test("an exclusion only carries forward for the same source", () => {
 
 test("a kana mark replays against the same reading and boundaries", () => {
   const kana = {...unit("またして", "マタシテ"), target: false};
+  assert.equal(reviewMarkOperation({...kana, surface: "ー", reading: "ー"}), "mark_kana");
   const mo = {...unit("も", "モ", undefined, 4), target: false};
   const old = {...doc("old", sentence(10, kana, mo)), state: "bulk"};
   const current = {...old, revision: "new"};

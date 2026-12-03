@@ -171,7 +171,7 @@ The worker reads a local queue manifest, a dedicated Pages checkout and one inpu
 
 ## Review ranges and comments
 
-Adjacent cleared readings are reviewed together. A reviewer can include neighboring kana using the range controls in bulk review. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
+In bulk review, click or tap kana-only units or standalone Arabic numerals to mark them directly. Touching marks and cleared ruby are reviewed together. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
 
 The detailed range editor can join or split at every character boundary. It uses visible kana, the existing reading, and source-specific dictionary candidates to distribute readings. Reviewers can type readings directly when there is no reliable distribution. A row can be edited or commented on. Adding a comment after editing asks for confirmation, then suspends the edits. **クリア** removes the comment and restores suspended edits. **元に戻す** restores the published segmentation and reading. The issue includes the active edits or the comment. The importer uses the comment to request another API review of that row's published ranges and returns the row to detailed review.
 

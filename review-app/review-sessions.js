@@ -53,14 +53,12 @@ const skipped = row => row.status.startsWith("skip_");
 const sentenceIn = (doc, number) => doc?.sentences.find(row => row.number === number && row.status !== "excluded");
 const spanUnit = (units, [start, end]) => units.find(unit => unit.start === start && unit.end === end);
 const sameSpan = (first, second) => first?.[0] === second?.[0] && first?.[1] === second?.[1];
-export const canExtendReviewRange = unit => Boolean(unit && !unit.target && unit.reading &&
-  /^[\p{Script=Hiragana}\p{Script=Katakana}ーｰ〜～・･]+$/u.test(unit.surface));
 export const isReviewRangeEdit = action => ["clear", "mark_kana", "mark_number"].includes(action);
 
 export function reviewMarkOperation(unit) {
   if (!unit || unit.target) return null;
   if (!unit.reading && /^[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?$/u.test(unit.surface)) return "mark_number";
-  if (canExtendReviewRange(unit) && /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(unit.surface)) return "mark_kana";
+  if (unit.reading && /^[\p{Script=Hiragana}\p{Script=Katakana}ーｰ〜～・･]+$/u.test(unit.surface)) return "mark_kana";
   return null;
 }
 
@@ -81,7 +79,7 @@ export function editReplayBase(doc, edit) {
   if (!row) return undefined;
   const units = row.units ?? [];
   if (edit.layout) {
-    const [start, end] = edit.include ?? edit.span;
+    const [start, end] = edit.span;
     const joins = row.tentative_boundary?.joins?.filter(join =>
       start <= join.cut && join.cut <= end && join.rule === edit.layout.rule);
     const related = units.filter(unit => (unit.start < end && start < unit.end) ||
@@ -104,7 +102,7 @@ export function editReplayBase(doc, edit) {
   if (edit.op === "join_dictionary_boundaries") {
     return JSON.stringify(row.dictionary_joins?.filter(choice => edit.cuts.includes(choice.cut)) ?? []);
   }
-  const span = edit.include ?? edit.span;
+  const span = edit.span;
   return span ? [...row.text].slice(...span).join("") : row.text;
 }
 
@@ -133,9 +131,7 @@ function replayableEdit(edit, doc, previous) {
     const mark = edit.op !== "clear" && edit.op !== "reading";
     if ((mark ? reviewMarkOperation(unit) !== edit.op : !unit?.target) || unit.reading !== edit.prior) return false;
     if (edit.op === "reading") return unit.choices.some(choice => choice.reading === edit.reading);
-    const [start, end] = edit.include ?? edit.span;
-    const range = unitsIn(available, [start, end]);
-    return range[0]?.start === start && range.at(-1)?.end === end;
+    return true;
   }
   if (base === undefined) return false;
   switch (edit.op) {
@@ -180,23 +176,6 @@ export function replaySession(session, index, docs, previousDocs = new Map()) {
     } else if (split !== undefined && originalEdits.get(scope + split + ":split")?.choice === choice) {
       groups.push([key, scope + split + ":split"]);
     }
-  }
-  for (const [key, edit] of kept) {
-    if (!stale.has(edit.doc) || !isReviewRangeEdit(edit.op) || !edit.include || edit.layout) continue;
-    const row = availableRow(sentenceIn(compatible.get(edit.doc), edit.sentence));
-    const dependencies = [key];
-    for (const unit of unitsIn(row, edit.include)) {
-      if (sameSpan([unit.start, unit.end], edit.span)) continue;
-      if (unit.target) {
-        const dependent = [...kept].find(([, op]) => op.op === "clear" && !op.layout && op.doc === edit.doc &&
-          op.sentence === edit.sentence && sameSpan(op.span, [unit.start, unit.end]));
-        if (dependent) dependencies.push(dependent[0]);
-        else kept.delete(key);
-      } else if (!canExtendReviewRange(unit)) {
-        kept.delete(key);
-      }
-    }
-    groups.push(dependencies);
   }
   let removed;
   do {

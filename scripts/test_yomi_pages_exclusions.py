@@ -129,8 +129,10 @@ class PagesExclusionTests(unittest.TestCase):
                                                                                  state="bulk")])))
             submitted = str(uuid4())
             issue = dict(format="ja-yomi-review-issue-v1", submission=submitted, revisions={"10": "base"},
-                         operations=[dict(op="clear", doc=10, sentence=1, span=[1, 2], prior="チャ", include=[0, 5]),
+                         operations=[dict(op="mark_kana", doc=10, sentence=1, span=[0, 1], prior="オ"),
+                                     dict(op="clear", doc=10, sentence=1, span=[1, 2], prior="チャ"),
                                      dict(op="clear", doc=10, sentence=1, span=[2, 3], prior="ヤ"),
+                                     dict(op="mark_kana", doc=10, sentence=1, span=[3, 5], prior="サン"),
                                      dict(op="approve_bulk", doc=10)])
             proposed = [dict(surface=w, reading=r) for w, r in (("お茶", "オチャ"), ("屋", "ヤ"), ("さん", "サン"))]
 
