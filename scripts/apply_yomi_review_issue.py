@@ -29,6 +29,7 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_h
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
+from yomi_numeric_readings import NUMERIC_REVIEW, covers_mixed_numerals, mixed_arabic_numeral
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
                                 sudachi_baseline_metadata)
@@ -87,7 +88,10 @@ def check_range_units(units, surface):
 
 
 def request_reviews(cases):
-    body = request_body(cases, SOL, PROMPT)
+    instruction = PROMPT
+    if any(mixed_arabic_numeral(case["surface"]) for case in cases.values()):
+        instruction += " Include the reading of every Arabic number within a mixed unit."
+    body = request_body(cases, SOL, instruction)
     body["max_completion_tokens"] = 4096
 
     def parse(response):
@@ -251,6 +255,8 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
             replacement = updated_unit(surface, reading, start, lookup, evidence)
             if model:
                 replacement["changes"] = ["Model review"]
+        if model and reading and mixed_arabic_numeral(surface) and not covers_mixed_numerals(surface, reading):
+            replacement["review"] = list(dict.fromkeys([*replacement["review"], NUMERIC_REVIEW]))
         replacements.append(replacement)
         start = end
     row["units"][first:last] = replacements
@@ -959,7 +965,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if evidence:
                     if len(units) == 1 and units[0]["reading"] == evidence["reading"]:
                         units[0]["web_evidence"] = evidence
-                        units[0]["review"] = []
+                        units[0]["review"] = [flag for flag in units[0]["review"] if flag == NUMERIC_REVIEW]
                     else:
                         note["sources"] = evidence["sources"]
             note["web_search"] = answer.get("web_search", 0)

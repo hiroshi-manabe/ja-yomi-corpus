@@ -2,6 +2,7 @@
 
 import re
 
+ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
 KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
 DIGIT_RUN = re.compile(rf"(?:[{KANJI_DIGITS}][\ufe00-\ufe0f\U000e0100-\U000e01ef]*){{2,}}")
 W_RUN = re.compile(r"[wｗ]+")

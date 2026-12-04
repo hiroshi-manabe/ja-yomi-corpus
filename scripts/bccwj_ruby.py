@@ -12,10 +12,9 @@ import tempfile
 import unicodedata
 
 from bccwj_benchmark_alignment import KANJI, KANA
-from bccwj_full_b import numeric_form_key
 from sample_bccwj_benchmark import LABELS, PREVIEW_LOCATIONS
 from yomi_lexicon import GENERATED, annotation_dictionary, corrected_reading, reviewed_entries
-from yomi_optional_readings import DIGIT_RUN
+from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN
 
 
 # Exact source spellings and accepted readings checked in the 7,000-sentence draw.
@@ -88,17 +87,19 @@ def mixed_initial_letter_reading(surface):
 def pieces(surface):
     if DIGIT_RUN.fullmatch(surface):
         return [("base", 0, len(surface), surface)]
+    if ARABIC_NUMERAL.fullmatch(surface):
+        return None
     if any(map(latin, surface)) and re.fullmatch(
             r"[A-Za-z0-9.?!&'’‐‑-]+", width_key(surface)):
         return [("latin_base", 0, len(surface), surface)]
     kinds = []
-    allow_digits = bool(KANJI.search(surface)) or bool(re.fullmatch(r"[0-9]+つ", numeric_form_key(surface)))
-    for c in surface:
+    numeral_positions = {i for match in ARABIC_NUMERAL.finditer(surface) for i in range(*match.span())}
+    for i, c in enumerate(surface):
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
         elif c == KILOGRAM_SIGN or latin(c) or greek(c):
             kinds.append("latin_base")
-        elif KANJI.fullmatch(c) or (allow_digits and c.isdecimal()):
+        elif KANJI.fullmatch(c) or i in numeral_positions:
             kinds.append("base")
         elif KANA.fullmatch(katakana(c)) or c in "〜～":
             kinds.append("anchor")

@@ -12,7 +12,7 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 from bccwj_ruby import STRETCH, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
-from yomi_optional_readings import KANJI_DIGITS, laughter_spans
+from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
 ANNOTATION_POSTPROCESS_VERSION = 29
@@ -25,7 +25,6 @@ CONTRACTED_AUXILIARIES = {
 }
 DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
 NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
-ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
 PERCENT_SIGNS = frozenset("%％")
 ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
