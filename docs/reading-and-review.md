@@ -433,6 +433,18 @@ python scripts/yomi_annotation_pipeline.py source-sentences.json source-document
 
 Pass `--batch other-sentences.json other-documents.json` for each additional input batch in the same task. Use unique sentence IDs across the batches.
 
+### Deferred Cloud Run migration
+
+Cloud Run is the proposed replacement for the corpus work considered for Lightsail. The migration is deferred. The Mac runs the workers today, and GitHub Pages serves the review UI.
+
+- **Batch prefetch.** Run one existing worker tick as a Cloud Run Job triggered by Cloud Scheduler. Each tick collects completed OpenAI batches, submits eligible requests for the next wave, saves progress, and exits. Keep prefetched bundles private until they are ready to publish. Choose a polling interval that accounts for the one-minute billing minimum per Cloud Run Job instance. [Scheduled jobs](https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule) · [Cloud Run pricing](https://cloud.google.com/run/pricing)
+- **Issue intake.** Start with the existing GitHub issue polling loop as a scheduled job. If faster pickup is useful, add a Cloud Run service that verifies signed GitHub webhooks and triggers the worker. Keep issue application, dictionary updates, and Pages publication in the worker. [GitHub webhook validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
+- **Direct issue submission.** Keep browsing public on GitHub Pages. Add an authenticated Cloud Run endpoint that accepts the review payload and creates the issue. Keep GitHub and OpenAI credentials in Secret Manager. [Cloud Run secrets](https://docs.cloud.google.com/run/docs/configuring/services/secrets)
+
+The Mac workers use SQLite caches, local locks, OpenAI Batch IDs and receipts, and a Git checkout. For the first migration, restore the working state into each job's local workspace and save consistent SQLite snapshots and checkpoints in private Cloud Storage or R2. Use a single-writer lock outside the container so overlapping invocations cannot submit the same Batch wave or overwrite shared state. Cloud Run's local filesystem is temporary, and a mounted Cloud Storage bucket lacks the file locking required for shared SQLite. [Cloud Run container filesystem](https://docs.cloud.google.com/run/docs/container-contract) · [Cloud Storage mount limitations](https://docs.cloud.google.com/run/docs/configuring/services/cloud-storage-volume-mounts)
+
+Move Batch prefetch first. Before switching it over, verify that a fresh container can resume an in-flight batch from saved state without submitting it twice. Move issue intake next, then add direct submission. The simplified/traditional Chinese conversion API can move separately as a Cloud Run service if it is stateless.
+
 ### Scheduled Batch API annotation
 
 Put the fixed selection in a private directory with `sentences.json`, `documents.json`, and `numbering.json`. Each numbering entry specifies its internal `number`, selected sentence IDs, and its target `display_number` on Pages. Run a tick with the project’s Python and the data repository checkout.
