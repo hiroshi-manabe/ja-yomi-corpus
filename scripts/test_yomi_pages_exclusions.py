@@ -10,8 +10,9 @@ from sudachipy import SplitMode
 
 from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, write_bundle
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, mark_first_dictionary_uses,
-                              mark_first_rendaku_reviews, reading_split_suggestions)
+from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches,
+                              mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
+                              refresh_dictionary_boundary_matches)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
@@ -22,6 +23,30 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_boundary_match_badge_requires_corrected_unit_and_exact_dictionary_reading(self):
+        report = dict(candidates={
+            "1": dict(surface="引き出物", reading="ヒキデモノ", status="existing_surface", evidence=[
+                dict(number=8528, span=[0, 4], boundary_change=True),
+                dict(number=8529, span=[0, 4], boundary_change=False),
+                dict(number=8530, span=[0, 4], boundary_change=True),
+                dict(number=8531, span=[0, 4], boundary_change=True),
+            ]),
+        })
+        unit = dict(start=0, end=4, surface="引き出物", reading="ヒキデモノ", changes=["Boundary correction"])
+        doc = dict(sentences=[
+            dict(number=8528, units=[unit]),
+            dict(number=8529, units=[unit]),
+            dict(number=8530, units=[dict(unit, reading="ヒキダシモノ")]),
+            dict(number=8531, units=[dict(unit, changes=[])]),
+        ])
+        matches = dictionary_boundary_matches(report)
+        self.assertTrue(refresh_dictionary_boundary_matches(doc, matches))
+        self.assertEqual([row["number"] for row in doc["sentences"] if "dictionary" in row], [8528])
+        self.assertEqual(doc["sentences"][0]["dictionary"],
+                         [dict(kind="boundary_match", span=[0, 4], surface="引き出物", reading="ヒキデモノ")])
+        self.assertEqual(unit["changes"], ["Boundary correction"])
+        self.assertFalse(refresh_dictionary_boundary_matches(doc, matches))
+
     def test_dictionary_first_use_survives_publication_until_approval(self):
         def row(number, surface, reading, *, status="draft", actual=True):
             return dict(number=number, status=status,

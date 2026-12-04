@@ -13,8 +13,9 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 from apply_yomi_review_issue import revision, update_public_dictionary_history
-from build_yomi_pages import (build, mark_first_dictionary_uses, mark_first_rendaku_reviews,
-                              refresh_alphabet_ruby, refresh_kaomoji, reviewed_dictionary_forms)
+from build_yomi_pages import (build, dictionary_boundary_matches, mark_first_dictionary_uses, mark_first_rendaku_reviews,
+                              refresh_alphabet_ruby, refresh_dictionary_boundary_matches, refresh_kaomoji,
+                              reviewed_dictionary_forms)
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
@@ -153,12 +154,15 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         first_uses = index.setdefault("dictionary_first_uses", {})
         forms = reviewed_dictionary_forms(load(publication_lexicon))
         for number in sorted(docs, key=expected.__getitem__):
-            reviewed = load(root / "receipts" / str(number) / "06-reading-review.json")
+            receipts = root / "receipts" / str(number)
+            reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
             faces = refresh_kaomoji(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
-            if refresh_alphabet_ruby(doc) or faces or marked or dictionary_marked:
+            matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
+            boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
+            if refresh_alphabet_ruby(doc) or faces or marked or dictionary_marked or boundary_marked:
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

@@ -1019,6 +1019,14 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                          for cut in range(1, len(word)) for part in (word[:cut], word[cut:])}
             doc["split_readings"] = {part: reading for part, reading in doc["split_readings"].items()
                                      if part in surviving}
+        for row in doc["sentences"]:
+            if badges := row.get("dictionary"):
+                if any(badge["kind"] == "boundary_match" for badge in badges):
+                    units = {(u["start"], u["end"], u["surface"], u["reading"]) for u in row.get("units", ())}
+                    row["dictionary"] = [badge for badge in badges if badge["kind"] != "boundary_match"
+                                         or (*badge["span"], badge["surface"], badge["reading"]) in units]
+                    if not row["dictionary"]:
+                        row.pop("dictionary")
         if doc["state"] in {"completed", "excluded"} and "dictionary_first_uses" in index:
             complete_first_dictionary_uses(doc, index["dictionary_first_uses"])
         revision(doc)

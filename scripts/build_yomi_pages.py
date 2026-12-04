@@ -356,6 +356,40 @@ def registration_proposals(report):
     return proposals
 
 
+def dictionary_boundary_matches(report):
+    matches = defaultdict(set)
+    for candidate in report["candidates"].values():
+        if candidate["status"] == "existing_surface":
+            for item in candidate["evidence"]:
+                if item["boundary_change"]:
+                    matches[item["number"]].add((*item["span"], candidate["surface"], candidate["reading"]))
+    return matches
+
+
+def add_dictionary_boundary_matches(row, matches):
+    badges = [dict(kind="boundary_match", span=[u["start"], u["end"]], surface=u["surface"], reading=u["reading"])
+              for u in row.get("units", ()) if "Boundary correction" in u["changes"]
+              and (u["start"], u["end"], u["surface"], u["reading"]) in matches]
+    if not badges:
+        return False
+    existing = row.setdefault("dictionary", [])
+    new = [badge for badge in badges if badge not in existing]
+    if not new:
+        return False
+    existing.extend(new)
+    existing.sort(key=lambda item: (tuple(item["span"]), item["kind"]))
+    return True
+
+
+def refresh_dictionary_boundary_matches(doc, matches):
+    changed = False
+    for row in doc["sentences"]:
+        if candidates := matches.get(row["number"]):
+            for annotation in (row, row.get("restorable", {})):
+                changed |= add_dictionary_boundary_matches(annotation, candidates)
+    return changed
+
+
 def build(reviewed, drafts, source, numbering, destination, *, dictionary_candidates=None):
     rows, initial = indexed(reviewed), indexed(drafts)
     source_rows = indexed(source)
@@ -379,6 +413,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     history = Counter((u["surface"], u["reading"]) for u in all_units
                       if u["reading"] and u.get("review_correction"))
     proposals = registration_proposals(dictionary_candidates) if dictionary_candidates is not None else {}
+    boundary_matches = dictionary_boundary_matches(dictionary_candidates) if dictionary_candidates is not None else {}
     search_evidence = web_evidence_index(reviewed)
 
     @cache
@@ -521,6 +556,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                         line["units"][-1]["web_evidence"] = note
             strip_standalone_zero_ruby(line)
             split_existing_weekend_day_lists(line)
+            if matches := boundary_matches.get(number):
+                add_dictionary_boundary_matches(line, matches)
         if not lines and not any(rows[number]["status"] == FILTERED_HTML_ENTITY for number in doc["sentences"]):
             continue
         count = sum(line["status"] != "excluded" for line in lines)
