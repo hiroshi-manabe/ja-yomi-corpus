@@ -107,7 +107,8 @@ def git(repo, *args):
     return subprocess.check_output(["/usr/bin/git", "-C", str(repo), *args], text=True).strip()
 
 
-def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None):
+def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None,
+            preserve_annotations=False):
     attempted = root / "publish-commit.txt"
     previous_release = False
     if sync_pages:
@@ -161,13 +162,16 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
-            faces = refresh_kaomoji(doc)
+            repaired = False
+            if not preserve_annotations:
+                repaired = refresh_kaomoji(doc)
+                repaired |= refresh_alphabet_ruby(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
-            if refresh_alphabet_ruby(doc) or faces or marked or dictionary_marked or boundary_marked or names_marked:
+            if repaired or marked or dictionary_marked or boundary_marked or names_marked:
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from run_yomi_batch import tick as batch_tick
-from run_yomi_queue import tick
+from run_yomi_queue import load, publish_prefetched, tick
 from yomi_api_cache import json_bytes
 
 
@@ -24,6 +24,40 @@ def visible(size):
 
 
 class QueueTests(unittest.TestCase):
+    def test_prefetched_groups_publish_together_even_when_the_bulk_queue_is_full(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [dict(number=n, display_number=n + 300) for n in range(20)]
+            for slot in range(3):
+                path = group(root, slot)
+                if slot == 2:
+                    continue
+                (path / "numbering.json").write_bytes(json_bytes(entries[slot * 10:slot * 10 + 10]))
+                (path / "prefetched.json").write_bytes(json_bytes({"documents": 10, "bundle": "new-documents"}))
+                (path / "new-documents/documents").mkdir(parents=True)
+                (path / "new-documents/index.json").write_bytes(json_bytes({
+                    "documents": entries[slot * 10:slot * 10 + 10], "dictionary_proposals": {"term": [slot]},
+                }))
+            index = dict(annotation_queue="current", documents=visible(200))
+
+            def publish(stage, repo, numbering, additions, **options):
+                self.assertEqual(numbering, entries)
+                self.assertEqual(load(additions / "index.json")["dictionary_proposals"], {"term": None})
+                self.assertTrue((stage / "receipts/0").is_symlink())
+                self.assertTrue(options["preserve_annotations"])
+
+            with (patch("run_yomi_queue.PAGES_LOCK", root / "pages.lock"),
+                  patch("run_yomi_queue.REVIEW_IMPORT", root),
+                  patch("run_yomi_queue.live_index", return_value=index),
+                  patch("run_yomi_queue.git", return_value=json_bytes(index)),
+                  patch("run_yomi_queue.publish", side_effect=publish) as promotion,
+                  patch("run_yomi_queue.advance_group") as advance):
+                tick(root, root / "checkout", "current", root / "lexicon.json", prefetch_spool=root)
+                self.assertFalse(publish_prefetched(root, root / "checkout", "current", root / "lexicon.json",
+                                                    {entry["number"]: entry for entry in entries}))
+            promotion.assert_called_once()
+            advance.assert_not_called()
+
     def test_local_queue_skips_finished_groups_and_uses_its_own_capacity(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

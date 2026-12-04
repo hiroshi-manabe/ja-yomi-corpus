@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
-from run_yomi_batch import LIVE, load, tick as advance_group
+from run_yomi_batch import LIVE, PAGES_LOCK, REVIEW_IMPORT, git, load, publish, tick as advance_group
+from yomi_api_cache import json_bytes
 from yomi_batch_requests import save
 from yomi_lexicon import REVIEWED
 
@@ -23,8 +25,71 @@ def live_index():
         return json.load(response)
 
 
+def prefetched_groups(spool, published):
+    groups = []
+    for marker in sorted(spool.glob("group-*/prefetched.json")):
+        group = marker.parent
+        numbering = load(group / "numbering.json")
+        present = [entry["number"] in published for entry in numbering]
+        if any(present):
+            if not all(present) or any(published[entry["number"]]["display_number"] != entry["display_number"]
+                                       for entry in numbering):
+                raise ValueError(f"{group.name} overlaps existing Pages numbering")
+            continue
+        receipt = load(marker)
+        if len(numbering) != GROUP_SIZE or receipt != {"documents": GROUP_SIZE, "bundle": "new-documents"}:
+            raise ValueError(f"Invalid prefetch receipt in {group.name}")
+        groups.append((group, numbering))
+    return groups
+
+
+def publish_prefetched(spool, repo, generation, publication_lexicon, visible):
+    if not prefetched_groups(spool, visible):
+        return False
+    with PAGES_LOCK.open("a") as lock:
+        flock(lock, LOCK_EX)
+        if (REVIEW_IMPORT / "worker/pending").is_dir():
+            print("Waiting for pending review issue publication", flush=True)
+            return True
+        git(repo, "fetch", "--quiet", "origin", "main")
+        upstream = json.loads(git(repo, "show", "origin/main:docs/index.json"))
+        if upstream.get("annotation_queue") != generation:
+            raise ValueError("Prefetched groups require the active Pages queue")
+        groups = prefetched_groups(spool, {entry["number"]: entry for entry in upstream["documents"]})
+        if not groups:
+            print("Waiting for prefetched documents to reach Pages", flush=True)
+            return True
+        with TemporaryDirectory(dir=spool) as scratch:
+            stage = Path(scratch)
+            additions = stage / "bundle"
+            (additions / "documents").mkdir(parents=True)
+            (stage / "receipts").mkdir()
+            combined = {"documents": [], "dictionary_proposals": {}}
+            numbering = []
+            for group, entries in groups:
+                bundle = group / "new-documents"
+                index = load(bundle / "index.json")
+                if {item["number"] for item in index["documents"]} != {item["number"] for item in entries}:
+                    raise ValueError(f"Prefetched documents disagree with numbering in {group.name}")
+                numbering.extend(entries)
+                combined["documents"].extend(index["documents"])
+                catalog = combined["dictionary_proposals"]
+                for key, pos in index.get("dictionary_proposals", {}).items():
+                    catalog[key] = pos if catalog.get(key, pos) == pos else None
+                for entry in entries:
+                    number = str(entry["number"])
+                    (additions / "documents" / f"{number}.json").symlink_to((bundle / "documents" / f"{number}.json").resolve())
+                    (stage / "receipts" / number).symlink_to((group / "receipts" / number).resolve())
+            if len({entry["display_number"] for entry in numbering}) != len(numbering):
+                raise ValueError("Duplicate display numbers among prefetched groups")
+            save(additions / "index.json", json_bytes(combined))
+            publish(stage, repo, numbering, additions, publication_lexicon=publication_lexicon,
+                    sync_pages=True, generation=generation, preserve_annotations=True)
+    return True
+
+
 def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, local_only=False,
-         max_in_flight=MAX_IN_FLIGHT):
+         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None):
     visible = {}
     if not local_only:
         index = live_index()
@@ -33,6 +98,8 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
             raise ValueError("Pages contains a different annotation queue")
         if active_generation == generation:
             visible = {entry["number"]: entry for entry in index["documents"]}
+        if prefetch_spool is not None and publish_prefetched(prefetch_spool, repo, generation, publication_lexicon, visible):
+            return
     ready = sum(entry["state"] == "bulk" and entry["count"] > 0 for entry in visible.values())
     queued, active = [], []
     unpublished = prefetched = 0
@@ -98,6 +165,9 @@ def main():
     os.umask(0o077)
     root = args.directory.resolve()
     config = load(root / "queue.json")
+    prefetch_spool = config.get("prefetch_spool")
+    if prefetch_spool is not None:
+        prefetch_spool = (root / prefetch_spool).resolve(strict=True)
     next_pipeline = config.get("next_pipeline")
     if next_pipeline is not None:
         next_pipeline = (root / next_pipeline).resolve(strict=True)
@@ -109,7 +179,8 @@ def main():
         except BlockingIOError:
             return
         tick(root, root / "checkout", config.get("generation") if args.local_only else config["generation"],
-             args.publication_lexicon, next_pipeline, local_only=args.local_only, max_in_flight=args.max_in_flight)
+             args.publication_lexicon, next_pipeline, local_only=args.local_only, max_in_flight=args.max_in_flight,
+             prefetch_spool=prefetch_spool)
 
 
 if __name__ == "__main__":

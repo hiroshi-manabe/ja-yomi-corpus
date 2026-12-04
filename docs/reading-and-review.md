@@ -460,7 +460,7 @@ The worker pins the active Sudachi dictionary for the run. When all documents fi
 
 For a rolling queue upgrade, set `next_pipeline` in the private `queue.json` to a separate checkout. Each newly started group records that checkout in `pipeline-directory.txt`; its later ticks use the same checkout. Existing groups without a pin continue in the scheduler's checkout.
 
-To prefetch a fixed set of groups privately, invoke `python scripts/run_yomi_queue.py PRIVATE_QUEUE --local-only --max-in-flight 6` from a pinned pipeline snapshot. Stage each ten-document group in that queue separately from the Pages queue. The worker saves each finished review bundle in `new-documents` and marks the group with `prefetched.json`. The queue stops submitting requests when all staged groups have finished.
+To prefetch a fixed set of groups, invoke `python scripts/run_yomi_queue.py PRIVATE_QUEUE --local-only --max-in-flight 6` from a pinned pipeline snapshot. The worker saves each finished ten-document review bundle in `new-documents` and writes `prefetched.json`. Set `prefetch_spool` in the Pages queue's private `queue.json` to that directory. The Pages worker publishes all finished bundles from the spool together, using their saved annotations. The 200-document threshold controls when the rolling queue starts more annotation work.
 
 The sentence input contains `rows` with unique numeric `number` values, a privacy `status`, and `text` on `ready_for_reading` rows. The document manifest contains `documents` with `sentences` listing each `number`, `start`, and `end` in source coordinates. Include the full document and its URL when cleared for targeted reading lookup. The pipeline writes one local receipt per stage.
 
