@@ -17,6 +17,39 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_bulk_registration_defers_only_candidates_that_overlap_detailed_review(self):
+        pos = ["副詞", "*", "*", "*", "*", "*"]
+        def candidate(surface, reading, start):
+            span = [start, start + len(surface)]
+            proposal = dict(lemma=surface, reading=reading, pos=pos)
+            badge = dict(kind="candidate", surface=surface, reading=reading, span=span,
+                         decision=dict(label="副詞", reason="定着した副詞。", proposal=proposal))
+            return dict(start=span[0], end=span[1], surface=surface, reading=reading), badge
+
+        unrelated_unit, unrelated = candidate("ぴたりと", "ピタリト", 0)
+        pending_unit, pending = candidate("ぴくりと", "ピクリト", 4)
+        row = dict(number=8, status="draft", units=[unrelated_unit, pending_unit],
+                   dictionary=[unrelated, pending], detail=[dict(span=[4, 8])])
+        docs = {1: dict(state="detail", sentences=[row])}
+        enabled = {candidate_vote_key(b): b["decision"]["proposal"] for b in row["dictionary"]}
+        def compile_rows(proposal, pos, dictionary, templates):
+            return [proposal]
+        with patch("apply_yomi_review_issue.registration_rows", side_effect=compile_rows):
+            added, deferred = register_proposals(docs, {1}, proposal_occurrences(docs), set(), {}, None, enabled)
+            self.assertEqual([entry["lemma"] for entry in added], ["ぴたりと"])
+            self.assertEqual(deferred, [candidate_vote_key(pending)])
+            self.assertEqual(row["dictionary"][0]["kind"], "registered")
+            self.assertEqual(row["dictionary"][1]["approved_proposal"], pending["decision"]["proposal"])
+
+            row.pop("detail")
+            docs[1]["state"] = "completed"
+            added, deferred = register_proposals(docs, {1}, proposal_occurrences(docs), set(), {}, None,
+                                                 dictionary_review=False)
+            self.assertEqual([entry["lemma"] for entry in added], ["ぴくりと"])
+            self.assertFalse(deferred)
+            self.assertNotIn("approved_proposal", row["dictionary"][1])
+            self.assertEqual(row["dictionary"][1]["kind"], "registered")
+
     def test_unchanged_sudachi_analysis_does_not_request_a_review(self):
         before, after = Mock(), Mock()
         tokens = [("本", "ホン"), ("または", "マタハ"), ("冊子を選ぶ。", "サッシヲエラブ。")]

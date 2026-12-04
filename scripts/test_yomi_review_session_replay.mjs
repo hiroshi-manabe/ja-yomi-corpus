@@ -20,6 +20,16 @@ function session(old, edits, editors = []) {
     edits: edits.map(([key, edit]) => [key, {...edit, replayBase: editReplayBase(old, edit)}]), editors};
 }
 
+test("detailed review submits explicit registrations without repeating bulk votes", () => {
+  const scope = {mode: "in-progress", queue: "detail", docs: [{number: 1, revision: "r1"}]};
+  const explicit = {op: "replace_range", doc: 1, sentence: 8884, span: [0, 2],
+    units: [{surface: "水底", reading: "ミズソコ"}], register: [[0, 2]]};
+  const votes = new Map([['["今にも","イマニモ"]', {enabled: true}]]);
+  const {payload} = prepareSubmission(scope, new Set([1]), [explicit], new Set(), votes);
+  assert.deepEqual(payload.operations, [explicit, {op: "approve_details", doc: 1}]);
+  assert.equal(Object.hasOwn(payload, "dictionary_review"), false);
+});
+
 test("a valid sibling survives while a changed reading and changed full line fail", () => {
   const old = doc("old", sentence(10, unit("甲", "コウ", "キノエ")), sentence(20, unit("乙", "オツ", "キノト")));
   const current = doc("new", old.sentences[0], sentence(20, unit("乙", "キノト", "オツ")));

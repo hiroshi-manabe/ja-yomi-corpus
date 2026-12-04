@@ -298,7 +298,7 @@ def eligible_votes(docs, approvals):
 
 
 def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None, *,
-                       blocked=(), origins=None, validated=()):
+                       blocked=(), origins=None, validated=(), dictionary_review=True):
     plans, pending_badges = {}, []
     deferred = set()
     templates = load(TEMPLATES)
@@ -323,25 +323,34 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
             current = {(u["start"], u["end"], u["surface"]): u["reading"] for u in row.get("units", ())}
             badges = []
             for entry in row["dictionary"]:
-                voted = entry["kind"] == "candidate" and enabled is not None
-                if entry["kind"] != "proposed" and not voted:
+                carried = entry.get("approved_proposal")
+                voted = entry["kind"] == "candidate"
+                if not carried and not (dictionary_review and (entry["kind"] == "proposed" or voted and enabled is not None)):
                     badges.append(entry)
                     continue
                 key = candidate_vote_key(entry) if voted else proposal_key(entry)
                 span = (*entry["span"], entry["surface"])
                 original = snapshots.get((number, row["number"], span, key))
-                if (key not in enabled if voted else key in disabled) or not original or original != current.get(span):
+                declined = not carried and (key not in enabled if voted else key in disabled)
+                if declined or original != entry["reading"] or original != current.get(span):
                     continue
-                if doc["state"] == "completed" and row["status"] == "draft" and not doc.get("skipped"):
-                    if voted and key not in supported:
+                if doc["state"] in {"completed", "detail"} and row["status"] == "draft" and not doc.get("skipped"):
+                    if voted and not carried and key not in supported:
                         deferred.add(key)
                         badges.append(entry)
                         continue
-                    proposal = enabled[key] if voted else entry
+                    proposal = carried or (enabled[key] if voted else entry)
                     target = proposal_key(proposal)
                     if target in blocked:
                         continue
-                    pos = proposal["pos"] if voted else catalog.get(key)
+                    pos = proposal.get("pos") if voted or carried else catalog.get(key)
+                    if doc["state"] == "detail" and any(
+                            not note.get("span") or span[0] < note["span"][1] and note["span"][0] < span[1]
+                            for note in row.get("detail", ())):
+                        deferred.add(key)
+                        badges.append({**entry, "approved_proposal": dict(lemma=proposal["lemma"],
+                                                                        reading=proposal["reading"], pos=pos)})
+                        continue
                     if target not in plans:
                         forms = registration_rows(proposal, pos, dictionary, templates)
                         if forms is not None:
@@ -363,6 +372,7 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                 source.update(reason=entry["decision"]["reason"], label=entry["decision"]["label"])
             origins.setdefault(target, []).append(source)
         entry["kind"] = "registered"
+        entry.pop("approved_proposal", None)
         if proposal:
             entry.update(lemma=proposal["lemma"], reading=proposal["reading"])
             entry.pop("decision")
@@ -660,13 +670,16 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     dictionary_review = issue.get("dictionary_review")
     validated = ()
+    has_carried_proposals = any(entry.get("approved_proposal") for doc in docs.values()
+                                for row in doc["sentences"] for entry in row.get("dictionary", ()))
+    snapshots = proposal_occurrences(docs) if dictionary_review is not None or has_carried_proposals else {}
+    disabled, enabled = set(), None
     if "dictionary_review" in issue:
         if (not isinstance(dictionary_review, dict) or set(dictionary_review) not in
                 ({"disabled"}, {"disabled", "enabled"}, {"disabled", "enabled", "support"})
                 or not isinstance(dictionary_review["disabled"], list)
                 or any(not isinstance(key, str) for key in dictionary_review["disabled"])):
             raise ValueError("Invalid dictionary review")
-        snapshots = proposal_occurrences(docs)
         disabled = set(dictionary_review["disabled"])
         if not disabled <= {key for _, _, _, key in snapshots}:
             raise ValueError("Disabled dictionary candidate is absent from the submitted documents")
@@ -993,11 +1006,12 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         registration["boundary_joins"] = sorted(rule for rule, join in boundary_choices.items() if join)
     if dictionary_boundary_joins:
         registration["dictionary_boundary_joins"] = dictionary_boundary_joins
-    if dictionary_review is not None:
+    if dictionary_review is not None or has_carried_proposals:
         origins = {}
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,
                                              index.get("dictionary_proposals", {}), dictionary, enabled,
-                                             blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated)
+                                             blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated,
+                                             dictionary_review=dictionary_review is not None)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
     if requested_registrations:
         register_requested(docs, requested_registrations, dictionary, disabled_pairs(load(lexicon)), registration)
