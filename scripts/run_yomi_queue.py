@@ -89,7 +89,7 @@ def publish_prefetched(spool, repo, generation, publication_lexicon, visible):
 
 
 def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, local_only=False,
-         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None):
+         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None, ready_target=READY_TARGET):
     visible = {}
     if not local_only:
         index = live_index()
@@ -118,7 +118,7 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
         else:
             queued.append(group)
     capacity = max(0, max_in_flight - unpublished)
-    shortage = max(0, READY_TARGET - ready - unpublished * GROUP_SIZE)
+    shortage = max(0, ready_target - ready - unpublished * GROUP_SIZE)
     adding = capacity if local_only else min(capacity, (shortage + GROUP_SIZE - 1) // GROUP_SIZE)
     for group in queued[:adding]:
         pin = group / "pipeline-directory.txt"
@@ -165,6 +165,9 @@ def main():
     os.umask(0o077)
     root = args.directory.resolve()
     config = load(root / "queue.json")
+    ready_target = config.get("ready_target", READY_TARGET)
+    if type(ready_target) is not int or ready_target < 1:
+        parser.error("ready_target must be a positive integer")
     prefetch_spool = config.get("prefetch_spool")
     if prefetch_spool is not None:
         prefetch_spool = (root / prefetch_spool).resolve(strict=True)
@@ -180,7 +183,7 @@ def main():
             return
         tick(root, root / "checkout", config.get("generation") if args.local_only else config["generation"],
              args.publication_lexicon, next_pipeline, local_only=args.local_only, max_in_flight=args.max_in_flight,
-             prefetch_spool=prefetch_spool)
+             prefetch_spool=prefetch_spool, ready_target=ready_target)
 
 
 if __name__ == "__main__":

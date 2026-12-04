@@ -24,6 +24,21 @@ def visible(size):
 
 
 class QueueTests(unittest.TestCase):
+    def test_configured_target_starts_a_group_below_500_only(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            first, second = (group(root, i) for i in range(2))
+            with (patch("run_yomi_queue.live_index") as live,
+                  patch("run_yomi_queue.advance_group") as advance):
+                live.return_value = dict(annotation_queue="current", documents=visible(500))
+                tick(root, root / "checkout", "current", root / "lexicon.json", ready_target=500)
+                advance.assert_not_called()
+                live.return_value["documents"] = visible(499)
+                tick(root, root / "checkout", "current", root / "lexicon.json", ready_target=500)
+            self.assertTrue((first / "started").exists())
+            self.assertFalse((second / "started").exists())
+            advance.assert_called_once()
+
     def test_prefetched_groups_publish_together_even_when_the_bulk_queue_is_full(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
