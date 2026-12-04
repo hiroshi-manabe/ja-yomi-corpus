@@ -567,6 +567,8 @@ After boundary and masking checks, Sol lists kanji-containing names of people an
 
 A verified part prefills an annotation only when it exactly matches a final unit and its reading passes the visible-kana check. These units are omitted from ordinary reading requests and retain search evidence for the review footnote. Blank parts and changed boundaries use the normal reading pipeline. Name decisions and calls are stored in the local draft receipt and use the shared API cache. Restoration of skipped sentences continues without a name lookup.
 
+Names accepted from the model's knowledge display the informational footnote `著名人判定（検索なし）` while the displayed readings match the accepted name. Repeated mentions share the footnote number within a sentence.
+
 ### Targeted reading review and web lookup
 
 Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.

@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from build_yomi_pages import build
+from build_yomi_pages import build, known_name_notes, refresh_known_name_notes
 from yomi_name_readings import name_parts
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, reading_view
 
@@ -20,6 +20,30 @@ def draft(number, surfaces):
 
 
 class NameReadingTest(unittest.TestCase):
+    def test_known_name_notes_keep_full_repeated_spans_and_require_matching_readings(self):
+        row = draft(1, ["夏目", "漱石", "と", "夏目", "漱石", "。"])
+        names = {"夏目漱石": dict(parts=["夏目", "漱石"], readings=["ナツメ", "ソウセキ"],
+                              lines=["1"], decision="KNOWN")}
+        prefills = {span: data for span, *data in name_parts(row["text"], names, "1")}
+        prefill_name_readings([row], {"1": prefills})
+        report = dict(rows=[row], name_readings=[dict(numbers=["1"], names=names)])
+        notes = known_name_notes(report)
+        self.assertEqual(notes[1], [
+            dict(span=[0, 4], parts=[[0, 2, "ナツメ"], [2, 4, "ソウセキ"]]),
+            dict(span=[5, 9], parts=[[5, 7, "ナツメ"], [7, 9, "ソウセキ"]]),
+        ])
+        units = [dict(start=u["span"][0], end=u["span"][1], reading=u["reading"], review=[])
+                 for u in row["units"]]
+        public = dict(number=1, units=units)
+        doc = dict(sentences=[public])
+        self.assertTrue(refresh_known_name_notes(doc, notes))
+        self.assertEqual(public["known_names"], notes[1])
+        units[1]["reading"] = "ソセキ"
+        self.assertTrue(refresh_known_name_notes(doc, notes))
+        self.assertEqual(public["known_names"], notes[1][1:])
+        names["夏目漱石"]["decision"] = "SEARCH"
+        self.assertEqual(known_name_notes(report), {})
+
     @patch("yomi_reading_pilot.assign_isolated")
     @patch("yomi_name_readings.responses_query")
     @patch("yomi_name_readings.chat_query")

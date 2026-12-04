@@ -19,6 +19,7 @@ from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
+from yomi_name_readings import name_parts
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
@@ -32,6 +33,50 @@ ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
+
+
+def known_name_notes(drafts):
+    """Recover model-known name provenance from the saved reading requests."""
+    rows = indexed(drafts)
+    notes = {}
+    for receipt in drafts.get("name_readings", ()):
+        names = receipt["names"]
+        for line in receipt["numbers"]:
+            row = rows[int(line)]
+            units = {tuple(unit["span"]): unit for unit in row.get("units", ())}
+            by_name = defaultdict(list)
+            for (start, end), kana, name_span, evidence in name_parts(row["text"], names, line):
+                if evidence is None and names[row["text"][slice(*name_span)]]["decision"] == "KNOWN":
+                    by_name[name_span].append((start, end, kana))
+            for span, parts in sorted(by_name.items()):
+                matching = [units.get((start, end), {}) for start, end, _ in parts]
+                if (any(unit.get("method") == "verified_name" for unit in matching)
+                        and all(unit.get("reading") == part[2] and unit.get("method") in {"verified_name", "visible_kana"}
+                                for part, unit in zip(parts, matching, strict=True))):
+                    notes.setdefault(row["number"], []).append(dict(span=list(span), parts=list(map(list, parts))))
+    return notes
+
+
+def set_known_name_notes(row, notes):
+    readings = {(u["start"], u["end"], u["reading"]) for u in row.get("units", ())
+                if not u["review"] and not u.get("web_evidence")}
+    matched = [note for note in notes if all(tuple(part) in readings for part in note["parts"])]
+    if matched == row.get("known_names", []):
+        return False
+    if matched:
+        row["known_names"] = matched
+    else:
+        row.pop("known_names", None)
+    return True
+
+
+def refresh_known_name_notes(doc, notes):
+    changed = False
+    for row in doc["sentences"]:
+        if names := notes.get(row["number"]):
+            for annotation in (row, row.get("restorable", {})):
+                changed |= set_known_name_notes(annotation, names)
+    return changed
 
 
 def reviewed_dictionary_forms(lexicon):
@@ -415,6 +460,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     proposals = registration_proposals(dictionary_candidates) if dictionary_candidates is not None else {}
     boundary_matches = dictionary_boundary_matches(dictionary_candidates) if dictionary_candidates is not None else {}
     search_evidence = web_evidence_index(reviewed)
+    known_names = known_name_notes(drafts)
 
     @cache
     def projection(surface, reading):
@@ -558,6 +604,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             split_existing_weekend_day_lists(line)
             if matches := boundary_matches.get(number):
                 add_dictionary_boundary_matches(line, matches)
+            if names := known_names.get(number):
+                set_known_name_notes(line, names)
         if not lines and not any(rows[number]["status"] == FILTERED_HTML_ENTITY for number in doc["sentences"]):
             continue
         count = sum(line["status"] != "excluded" for line in lines)
