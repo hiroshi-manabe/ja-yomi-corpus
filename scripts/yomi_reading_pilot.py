@@ -13,7 +13,8 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import KILOGRAM_SIGN, STRETCH, collect_dictionary_evidence, kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key
+from bccwj_ruby import (KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
+                        kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_joins import RULES, join_matches, token_signature
@@ -49,12 +50,6 @@ def is_one_day_duration(unit):
 
 
 
-LATIN_LETTER_READINGS = dict(zip(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-    "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー "
-    "ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット".split(),
-    strict=True,
-))
 QUANTITY_READINGS = {
     "mm": "ミリメートル", "cm": "センチメートル", "m": "メートル", "km": "キロメートル",
     "mg": "ミリグラム", "g": "グラム", "kg": "キログラム", "t": "トン",

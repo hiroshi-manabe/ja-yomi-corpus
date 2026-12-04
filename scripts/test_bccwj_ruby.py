@@ -44,6 +44,15 @@ class RubyAlignmentTest(unittest.TestCase):
                              ("visually_reviewed",((0,1,"エー"),(1,2,"コ"))))
         self.assertEqual(project("ｶﾞ月","ガゲツ",Counter()), ("unique",((2,3,"ゲツ"),)))
 
+    def test_greek_letter_bases_and_mixed_latin_kana_projection(self):
+        for surface, reading in (("σ", "シグマ"), ("π", "パイ"), ("α", "アルファ"), ("Ω", "オメガ")):
+            self.assertEqual(project(surface, reading, {}), ("unique", ((0, 1, reading),)))
+        for surface in ("B型", "Ｂ型"):
+            self.assertEqual(project(surface, "ビーガタ", {}),
+                             ("unique", ((0, 1, "ビー"), (1, 2, "ガタ"))))
+        self.assertEqual(project("Ｂ型", "ビガタ", {}), ("ambiguous_alignment", ()))
+        self.assertEqual(project("AB型", "エービーガタ", {}), ("ambiguous_alignment", ()))
+
     def test_reviewed_name_spans_and_kana_anchor_variants(self):
         for surface in ("四ツ谷", "四ッ谷"):
             self.assertEqual(project(surface, "よつや", Counter()),

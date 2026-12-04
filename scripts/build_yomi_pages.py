@@ -11,7 +11,8 @@ from shutil import copyfile
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import alignments, collect_dictionary_evidence, dictionary_readings, katakana, load_ruby_dictionary, project, width_key
+from bccwj_ruby import (alignments, collect_dictionary_evidence, dictionary_readings, greek, katakana,
+                        load_ruby_dictionary, mixed_initial_letter_reading, project, width_key)
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import json_bytes
@@ -29,6 +30,30 @@ APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
+
+
+def refresh_alphabet_ruby(doc):
+    """Recover missing ruby in bundles produced with the previous alignment rules."""
+    changed = False
+    for row in doc["sentences"]:
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                flags = {"no_alignment", "ambiguous_alignment"}.intersection(unit["review"])
+                if not (flags and unit["reading"] and not unit["ruby"]):
+                    continue
+                surface, reading = unit["surface"], unit["reading"]
+                if not (any(map(greek, surface)) or mixed_initial_letter_reading(surface)):
+                    continue
+                _, bases = project(surface, reading, {})
+                if not bases:
+                    continue
+                unit["ruby"] = list(map(list, bases))
+                unit["review"] = [flag for flag in unit["review"] if flag not in flags]
+                for choice in unit["choices"]:
+                    if choice["reading"] == reading:
+                        choice["ruby"] = unit["ruby"]
+                changed = True
+    return changed
 
 
 def mark_first_rendaku_reviews(doc, reviewed, seen):

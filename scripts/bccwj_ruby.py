@@ -49,6 +49,12 @@ REVIEWED_BY_WIDTH.update({(width_key(row["surface"]), row["reading"]): tuple(map
 RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
 STRETCH = re.compile(r"[ーｰ〜～]+")
 KILOGRAM_SIGN = "㎏"
+LATIN_LETTER_READINGS = dict(zip(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー "
+    "ピー キュー アール エス ティー ユー ブイ ダブリュー エックス ワイ ゼット".split(),
+    strict=True,
+))
 
 
 def reviewed_alignment(surface, reading):
@@ -69,6 +75,16 @@ def latin(char):
     return bool(re.fullmatch(r"[A-Za-zⅠⅤⅩⅬⅭⅮⅯⅰⅴⅹⅼⅽⅾⅿ]", width_key(char)))
 
 
+def greek(char):
+    return char.isalpha() and "GREEK" in unicodedata.name(char, "")
+
+
+def mixed_initial_letter_reading(surface):
+    if len(surface) > 1 and KANJI.search(surface[1:]):
+        return LATIN_LETTER_READINGS.get(width_key(surface[0]).upper())
+    return None
+
+
 def pieces(surface):
     if DIGIT_RUN.fullmatch(surface):
         return [("base", 0, len(surface), surface)]
@@ -80,7 +96,7 @@ def pieces(surface):
     for c in surface:
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
-        elif c == KILOGRAM_SIGN or latin(c):
+        elif c == KILOGRAM_SIGN or latin(c) or greek(c):
             kinds.append("latin_base")
         elif KANJI.fullmatch(c) or (allow_digits and c.isdecimal()):
             kinds.append("base")
@@ -186,11 +202,15 @@ def project(surface, kana, evidence, *, ruby_dictionary=None):
     def score(option):
         product = 1
         for a,b,k in option:
-            product *= 1 + 100*evidence[width_key(surface[a:b]),k]
+            product *= 1 + 100*evidence.get((width_key(surface[a:b]), k), 0)
         return product
     ranked = sorted(choices, key=score, reverse=True)
     if score(ranked[0]) > score(ranked[1]):
         return "dictionary_ranked", ranked[0]
+    if letter_reading := mixed_initial_letter_reading(surface):
+        matching = [option for option in choices if option[0] == (0, 1, letter_reading)]
+        if len(matching) == 1:
+            return "unique", matching[0]
     return "ambiguous_alignment", ()
 
 

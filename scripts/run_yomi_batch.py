@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 from apply_yomi_review_issue import revision, update_public_dictionary_history
-from build_yomi_pages import build, mark_first_rendaku_reviews
+from build_yomi_pages import build, mark_first_rendaku_reviews, refresh_alphabet_ruby
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
@@ -149,9 +149,11 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         seen = set(index.get("rendaku_review_seen", ()))
         for number in sorted(docs, key=expected.__getitem__):
             reviewed = load(root / "receipts" / str(number) / "06-reading-review.json")
-            if mark_first_rendaku_reviews(docs[number], reviewed, seen):
-                revision(docs[number])
-                new_documents[number]["revision"] = docs[number]["revision"]
+            doc = docs[number]
+            marked = mark_first_rendaku_reviews(doc, reviewed, seen)
+            if refresh_alphabet_ruby(doc) or marked:
+                revision(doc)
+                new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)
         index["documents"].extend({**new_documents[n], "display_number": display} for n, display in expected.items())
         index["documents"].sort(key=lambda entry: entry["display_number"])
