@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 28
+ANNOTATION_POSTPROCESS_VERSION = 29
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -30,6 +30,9 @@ PERCENT_SIGNS = frozenset("%％")
 ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
 LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
+KAOMOJI_POINTING_HAND = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９])[mｍ][9９]$")
+KAOMOJI_SNEEZE = re.compile(r"[･・][：:]∴")
+KAOMOJI_TEARS = re.compile(r"(?<=[ぁ-ゖァ-ヺ一-龯々ー])[;；]{2,}(?=[)）、。!?！？\s]|$)")
 DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
 DESIGNATION_NEIGHBORS = "A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿@＠/／&＆'’"
 DESIGNATION_HYPHENS = "－‐‑–-"
@@ -614,6 +617,26 @@ def join_connectives(text, units, tokens):
     return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))]
 
 
+def kaomoji_extensions(text, spans):
+    """Recognize attached gestures around known faces and standalone tears."""
+    for start, end in spans:
+        if text[start] not in "(（" or text[end - 1] not in ")）":
+            continue
+        before, after = text[:start], text[end:]
+        outer_start, outer_end = start, end
+        if hand := KAOMOJI_POINTING_HAND.search(before):
+            outer_start = hand.start()
+        if (start and end < len(text) and width_key(text[start - 1]) == width_key(text[end]) == "o"
+                and (start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2]))
+                and (end + 1 == len(text) or not ORDINAL_NEIGHBOR.fullmatch(text[end + 1]))):
+            outer_start, outer_end = start - 1, end + 1
+        if any(mouth in text[start:end] for mouth in "<＜") and (spray := KAOMOJI_SNEEZE.match(after)):
+            outer_end = end + spray.end()
+        if (outer_start, outer_end) != (start, end):
+            yield outer_start, outer_end
+    yield from (match.span() for match in KAOMOJI_TEARS.finditer(text))
+
+
 def prepare_annotation(text, tokenize):
     """Return original Sudachi B units and the units sent for boundary review."""
     tokens = tokenize(text)
@@ -629,6 +652,7 @@ def prepare_annotation(text, tokenize):
         if start and end < len(text) and text[start - 1] in "\\＼" and text[end] in "/／":
             start, end = start - 1, end + 1
         spans.append((start, end))
+    spans += list(kaomoji_extensions(text, spans))
     kaomoji = []
     for start, end in sorted(spans):
         if selectors := VARIATION_SELECTORS.match(text, end):

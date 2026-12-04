@@ -453,6 +453,21 @@ class NgramTests(unittest.TestCase):
                 self.assertIn((2, len(text) - 1, face), result["units"])
         self.assertEqual(prepare_annotation("(笑)", tokenize)["kaomoji_spans"], [])
 
+    def test_kaomoji_keeps_attached_gestures_and_excludes_neighboring_text(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("チャンスが…m9（・∀・）ﾋﾞｼｯ!!", ["m9（・∀・）"]),
+            ("虫(シロアリみたいなの；；)がうじゃうじゃ。", ["；；"]),
+            ("o(^▽^)o 本当に綺麗な花嫁！", ["o(^▽^)o"]),
+            ("(*｀＜´)･:∴ へ～ クシュンッ !", ["(*｀＜´)･:∴"]),
+            ("品番Am9（・∀・）、foo(^^)orange", ["（・∀・）", "(^^)"]),
+        ):
+            with self.subTest(text=text):
+                prepared = prepare_annotation(text, tokenize)
+                spans = prepared["kaomoji_spans"]
+                self.assertEqual([text[a:b] for a, b in spans], expected)
+                self.assertTrue(all((a, b, text[a:b]) in prepared["units"] for a, b in spans))
+
     def test_annotation_groups_digit_runs_and_records_contextual_exceptions(self):
         tokenize = sudachi_b()
         for text, expected in (

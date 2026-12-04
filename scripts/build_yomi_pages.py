@@ -24,12 +24,43 @@ from yomi_reading_pilot import READING_KANA, indexed, kilogram_reading, prepared
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
-                               has_english_ordinal_suffix, range_day_readings, weekend_day_parts, weekend_day_readings)
+                               has_english_ordinal_suffix, kaomoji_extensions, range_day_readings, weekend_day_parts,
+                               weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
+
+
+def refresh_kaomoji(doc):
+    """Repair saved face spans without regenerating the surrounding annotation."""
+    changed = False
+    for row in doc["sentences"]:
+        for annotation in (row, row.get("restorable", {})):
+            if not (units := annotation.get("units")):
+                continue
+            text = row["text"]
+            faces = [(u["start"], u["end"]) for u in units if u["reading"] == "カオモジ" and not u["target"]]
+            for start, end in kaomoji_extensions(text, faces):
+                if any(a <= start and end <= b for a, b in faces):
+                    continue
+                first = next((i for i, u in enumerate(units) if u["start"] == start), None)
+                last = next((i for i, u in enumerate(units) if u["end"] == end), None)
+                if first is None or last is None:
+                    continue
+                surface = text[start:end]
+                if tentative := annotation.get("tentative_boundary"):
+                    spans = tentative["units"]
+                    left = next((i for i, (a, _, _) in enumerate(spans) if a == start), None)
+                    right = next((i for i, (_, b, _) in enumerate(spans) if b == end), None)
+                    if left is None or right is None:
+                        continue
+                    spans[left:right+1] = [[start, end, surface]]
+                units[first:last+1] = [dict(start=start, end=end, surface=surface, reading="カオモジ",
+                                            target=False, ruby=[], choices=[], changes=[], review=[])]
+                changed = True
+    return changed
 
 
 def refresh_alphabet_ruby(doc):
