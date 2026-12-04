@@ -31,6 +31,56 @@ APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
+FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
+
+
+def reviewed_dictionary_forms(lexicon):
+    return {
+        (width_key(form["surface"]).lower(), form["reading"]): key
+        for key, group in registration_groups(lexicon).items()
+        if any(event["action"] in {"registered", "rejected"}
+               for event in registration_base(group).get("registration_history", ()))
+        for form in group if not form.get("disabled")
+    }
+
+
+def mark_first_dictionary_uses(doc, forms, first_uses):
+    """Reserve the first reviewable Sudachi use of each registered lemma."""
+    if doc.get("skipped") or doc["state"] not in {"bulk", "completed"}:
+        return False
+    changed = False
+    for row in doc["sentences"]:
+        if row["status"] not in {"draft", "boundary_review"}:
+            continue
+        for badge in row.get("dictionary", ()):
+            if badge["kind"] != "registered" or not badge.get("review_registered"):
+                continue
+            key = forms.get((width_key(badge["surface"]).lower(), badge["reading"]))
+            if key is None or key in first_uses:
+                continue
+            start, end = badge["span"]
+            unit = next((u for u in row.get("units", ()) if u["start"] < end and start < u["end"]), None)
+            if unit is None:
+                continue
+            if doc["state"] == "completed":
+                first_uses[key] = True
+            else:
+                first_uses[key] = doc["number"]
+                if FIRST_DICTIONARY_USE not in unit["changes"]:
+                    unit["changes"].append(FIRST_DICTIONARY_USE)
+                    changed = True
+    return changed
+
+
+def complete_first_dictionary_uses(doc, first_uses):
+    for key, document in first_uses.items():
+        if document is not True and document == doc["number"]:
+            first_uses[key] = True
+    for row in doc["sentences"]:
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                if FIRST_DICTIONARY_USE in unit["changes"]:
+                    unit["changes"].remove(FIRST_DICTIONARY_USE)
 
 
 def refresh_kaomoji(doc):
@@ -317,13 +367,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         raise ValueError("Numbering must cover each sentence exactly once with unique document numbers")
     dictionary = annotation_dictionary()
     lexicon = json.loads(REVIEWED.read_bytes())
-    review_registrations = {
-        (width_key(form["surface"]).lower(), form["reading"])
-        for group in registration_groups(lexicon).values()
-        if any(event["action"] in {"registered", "rejected"}
-               for event in registration_base(group).get("registration_history", ()))
-        for form in group if not form.get("disabled")
-    }
+    review_registrations = reviewed_dictionary_forms(lexicon)
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]

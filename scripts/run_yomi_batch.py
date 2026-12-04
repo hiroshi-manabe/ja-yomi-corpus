@@ -13,7 +13,8 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 from apply_yomi_review_issue import revision, update_public_dictionary_history
-from build_yomi_pages import build, mark_first_rendaku_reviews, refresh_alphabet_ruby, refresh_kaomoji
+from build_yomi_pages import (build, mark_first_dictionary_uses, mark_first_rendaku_reviews,
+                              refresh_alphabet_ruby, refresh_kaomoji, reviewed_dictionary_forms)
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
@@ -129,6 +130,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
                 raise ValueError("Map previous review exclusions before switching the queue")
             index.update(documents=[], annotation_queue=generation)
             index.pop("dictionary_proposals", None)
+            index["dictionary_first_uses"] = {key: True for key, status in
+                                              index.get("dictionary_first_uses", {}).items() if status is True}
         elif active_generation != generation:
             raise ValueError("Pages contains a different annotation queue")
     expected = {item["number"]: item["display_number"] for item in numbering}
@@ -147,12 +150,15 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             raise ValueError("The Pages checkout has pending changes")
         docs = {number: load(additions / "documents" / f"{number}.json") for number in new_documents}
         seen = set(index.get("rendaku_review_seen", ()))
+        first_uses = index.setdefault("dictionary_first_uses", {})
+        forms = reviewed_dictionary_forms(load(publication_lexicon))
         for number in sorted(docs, key=expected.__getitem__):
             reviewed = load(root / "receipts" / str(number) / "06-reading-review.json")
             doc = docs[number]
             faces = refresh_kaomoji(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)
-            if refresh_alphabet_ruby(doc) or faces or marked:
+            dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
+            if refresh_alphabet_ruby(doc) or faces or marked or dictionary_marked:
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

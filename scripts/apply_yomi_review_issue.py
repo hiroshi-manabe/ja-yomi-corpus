@@ -16,7 +16,8 @@ from uuid import UUID
 from sudachipy import SplitMode
 
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
-from build_yomi_pages import APP, build, ranked, split_existing_weekend_day_lists, strip_standalone_zero_ruby
+from build_yomi_pages import (APP, build, complete_first_dictionary_uses, ranked,
+                              split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -1018,6 +1019,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                          for cut in range(1, len(word)) for part in (word[:cut], word[cut:])}
             doc["split_readings"] = {part: reading for part, reading in doc["split_readings"].items()
                                      if part in surviving}
+        if doc["state"] in {"completed", "excluded"} and "dictionary_first_uses" in index:
+            complete_first_dictionary_uses(doc, index["dictionary_first_uses"])
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())

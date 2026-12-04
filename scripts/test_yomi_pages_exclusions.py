@@ -10,7 +10,8 @@ from sudachipy import SplitMode
 
 from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, write_bundle
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import FIRST_RENDAKU_REVIEW, build, mark_first_rendaku_reviews, reading_split_suggestions
+from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, mark_first_dictionary_uses,
+                              mark_first_rendaku_reviews, reading_split_suggestions)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
@@ -21,6 +22,49 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_dictionary_first_use_survives_publication_until_approval(self):
+        def row(number, surface, reading, *, status="draft", actual=True):
+            return dict(number=number, status=status,
+                        units=[dict(start=0, end=len(surface), surface=surface, changes=[])],
+                        dictionary=[dict(kind="registered", span=[0, len(surface)], surface=surface, reading=reading,
+                                         review_registered=actual)])
+
+        forms = {("ざっと", "ザット"): "adverb", ("仮る", "カル"): "verb", ("仮た", "カタ"): "verb",
+                 ("ならでは", "ナラデハ"): "historical"}
+        historical = dict(number=8, state="completed", sentences=[row(80, "ならでは", "ナラデハ")])
+        sentences = [
+            row(90, "ざっと", "ザット", actual=False),
+            row(91, "ざっと", "ザット", status="skip_source"),
+            row(92, "ざっと", "ザット"),
+            row(93, "ざっと", "ザット"),
+            row(94, "仮た", "カタ"),
+            row(95, "仮る", "カル"),
+        ]
+        first = dict(number=1, state="bulk", revision="r1", sentences=sentences)
+        later = dict(number=2, state="bulk", sentences=[row(96, "仮る", "カル"), row(97, "ならでは", "ナラデハ")])
+        first_uses = {}
+        self.assertFalse(mark_first_dictionary_uses(historical, forms, first_uses))
+        self.assertTrue(mark_first_dictionary_uses(first, forms, first_uses))
+        self.assertFalse(mark_first_dictionary_uses(later, forms, first_uses))
+        self.assertEqual([s["number"] for s in sentences if FIRST_DICTIONARY_USE in s["units"][0]["changes"]], [92, 94])
+        self.assertEqual(first_uses, {"adverb": 1, "verb": 1, "historical": True})
+        sentences[2]["units"][0]["changes"].append("Boundary correction")
+
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(first))
+            (bundle / "index.json").write_text(json.dumps(
+                dict(documents=[dict(number=1, revision="r1")], dictionary_first_uses=first_uses)))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r1"},
+                         operations=[dict(op="approve_bulk", doc=1)])
+            index, docs = apply(bundle, issue, {}, {})
+        reviewed = docs[1]["sentences"][2]
+        self.assertEqual(reviewed["units"][0]["changes"], ["Boundary correction"])
+        self.assertEqual(reviewed["dictionary"], sentences[2]["dictionary"])
+        self.assertEqual(index["dictionary_first_uses"], {"adverb": True, "verb": True, "historical": True})
+        self.assertFalse(mark_first_dictionary_uses(later, forms, index["dictionary_first_uses"]))
+
     @patch("yomi_api_cache._api_query", side_effect=AssertionError("Unexpected API call"))
     def test_preselected_html_entity_row_is_omitted_before_annotation_and_publication(self, _):
         text = "星を&nbsp;観察しました。"
