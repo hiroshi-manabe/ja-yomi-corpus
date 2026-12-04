@@ -28,6 +28,44 @@ from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEN
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
+FIRST_RENDAKU_REVIEW = "First review of rendaku"
+
+
+def mark_first_rendaku_reviews(doc, reviewed, seen):
+    """Track published compound readings independently of the API cache."""
+    if doc.get("skipped"):
+        return False
+    changed = False
+    source = indexed(reviewed)
+    for row in doc["sentences"]:
+        if row["status"] not in {"draft", "boundary_review"}:
+            continue
+        original = source.get(row["number"], {})
+        if original.get("text") != row["text"]:
+            continue
+        original_units = original.get("units", ())
+        pairs = {tuple(right["span"]): (left, right)
+                 for left, right in zip(original_units, original_units[1:])
+                 if right.get("rendaku", {}).get("reading") and not right["rendaku"].get("counter")}
+        units = row.get("units", ())
+        for left, right in zip(units, units[1:]):
+            pair = pairs.get((right["start"], right["end"]))
+            if not pair or left["end"] != right["start"]:
+                continue
+            old_left, old_right = pair
+            if (left["start"] != old_left["span"][0] or left["surface"] != old_left["surface"] or
+                    right["surface"] != old_right["surface"] or right["reading"] != old_right["rendaku"]["reading"]):
+                continue
+            key = sha256(json_bytes([width_key(unit["surface"]) for unit in (left, right)]
+                                    + [right["reading"]])).hexdigest()
+            changes = [reason for reason in right["changes"] if reason != "Rendaku checked by Astra"]
+            if key not in seen and FIRST_RENDAKU_REVIEW not in changes:
+                changes.append(FIRST_RENDAKU_REVIEW)
+            seen.add(key)
+            if changes != right["changes"]:
+                right["changes"] = changes
+                changed = True
+    return changed
 
 
 def strip_standalone_zero_ruby(row):
@@ -129,9 +167,10 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     return result
 
 
-def cached_voicing_change(unit, before, after):
+def accepted_voicing_change(unit, before, after):
     decision = unit.get("rendaku", {})
-    return (decision.get("source") in {"compound_cache", "request_cache"} and decision.get("reading") == after
+    return ((not decision.get("counter") or decision.get("source") in {"compound_cache", "request_cache"})
+            and decision.get("reading") == after
             and bool(initial_alternatives(before, (after,))))
 
 
@@ -335,12 +374,12 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 draft_reading = draft.get(span, reading)
                 context_reading = unit.get("context_reading")
                 use_context_baseline = context_reading == reading and context_reading is not None
-                if use_context_baseline and unit.get("rendaku", {}).get("source") != "fresh":
+                if use_context_baseline:
                     baseline_reading = draft_reading = reading
                 if (target and reading and baseline_reading != reading
-                        and not cached_voicing_change(unit, baseline_reading, reading)):
+                        and not accepted_voicing_change(unit, baseline_reading, reading)):
                     changes.append("Reading differs from prepared Sudachi")
-                if draft_reading != reading and not cached_voicing_change(unit, draft_reading, reading):
+                if draft_reading != reading and not accepted_voicing_change(unit, draft_reading, reading):
                     changes.append("Reading review")
                 if unit.get("rendaku", {}).get("source") == "fresh":
                     changes.append("Counter checked by Astra" if unit["rendaku"].get("counter")

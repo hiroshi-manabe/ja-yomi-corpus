@@ -10,7 +10,7 @@ from sudachipy import SplitMode
 
 from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, write_bundle
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import build, reading_split_suggestions
+from build_yomi_pages import FIRST_RENDAKU_REVIEW, build, mark_first_rendaku_reviews, reading_split_suggestions
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
@@ -497,6 +497,38 @@ class PagesExclusionTests(unittest.TestCase):
                 self.assertIn(label, first["changes"])
                 self.assertEqual(second["reading"], cached)
                 self.assertEqual(second["changes"], [])
+
+    def test_first_published_rendaku_ignores_cache_origin_and_skipped_rows(self):
+        def example(number, reading, origin, status="draft", *, counter=False, changes=()):
+            text = "糞会社。"
+            public = dict(number=number, text=text, status=status, units=[
+                dict(start=0, end=1, surface="糞", reading="クソ", changes=[]),
+                dict(start=1, end=3, surface="会社", reading=reading, changes=list(changes)),
+            ])
+            reviewed = dict(number=number, text=text, units=[
+                dict(span=[0, 1], surface="糞"),
+                dict(span=[1, 3], surface="会社", rendaku=dict(reading=reading, source=origin, counter=counter)),
+            ])
+            return public, reviewed
+
+        rows, receipts = zip(
+            example(1, "ガイシャ", "compound_cache", "skip_source"),
+            example(2, "ガイシャ", "compound_cache"),
+            example(3, "ガイシャ", "fresh", changes=("Rendaku checked by Astra", "Boundary correction")),
+            example(4, "カイシャ", "request_cache"),
+            example(5, "ガイシャ", "fresh", counter=True, changes=("Counter checked by Astra",)),
+            strict=True,
+        )
+        seen = set()
+        doc = dict(sentences=rows)
+        report = dict(rows=receipts)
+        self.assertTrue(mark_first_rendaku_reviews(doc, report, seen))
+        self.assertEqual([r["units"][-1]["changes"] for r in rows], [
+            [], [FIRST_RENDAKU_REVIEW], ["Boundary correction"], [FIRST_RENDAKU_REVIEW],
+            ["Counter checked by Astra"],
+        ])
+        self.assertEqual(len(seen), 2)
+        self.assertFalse(mark_first_rendaku_reviews(doc, report, seen))
 
     def test_pages_keep_reading_choices_when_sol_marks_a_pair_as_separate(self):
         text = "青い箱。"

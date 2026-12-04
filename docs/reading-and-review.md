@@ -518,6 +518,8 @@ Flag a dictionary-attested rendaku candidate even when two models agree. Keep th
 
 After draft assignment, find dictionary alternatives that change only the initial kana's voicing or semi-voicing. For each candidate, mark `⟦preceding unit｜target unit⟧` in the original sentence. Sentence starts and punctuation boundaries do not form pairs. Sol first classifies the marked pair as compound, separate or uncertain. Astra sees the sentence and candidates only for a compound verdict. Store the draft, compound verdict and verification reading together for review. Already merged compounds have no internal pair in this pass.
 
+When a document enters Pages review, the publication index records the normalized pair and accepted reading as seen. The first eligible occurrence gets a general review highlight alongside the kana emphasis. API retries and cache hits have no effect on which occurrence is highlighted. Counter checks retain their own review rule.
+
 ```sh
 umask 077
 python scripts/yomi_rendaku_review.py readings.json rendaku-review.json

@@ -12,8 +12,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-from apply_yomi_review_issue import update_public_dictionary_history
-from build_yomi_pages import build
+from apply_yomi_review_issue import revision, update_public_dictionary_history
+from build_yomi_pages import build, mark_first_rendaku_reviews
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
@@ -106,15 +106,15 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
     previous_release = False
     if sync_pages:
         git(repo, "fetch", "--quiet", "origin", "main")
-        if attempted.exists():
-            ancestor = subprocess.run(["/usr/bin/git", "-C", str(repo), "merge-base", "--is-ancestor",
-                                       attempted.read_text().strip(), "origin/main"], check=False)
-            if ancestor.returncode not in (0, 1):
-                ancestor.check_returncode()
-            previous_release = ancestor.returncode == 0
         # The dedicated checkout can be rebuilt after an interrupted copy or push.
         git(repo, "reset", "--hard", "origin/main")
         git(repo, "clean", "-fd", "--", "docs")
+    if attempted.exists():
+        ancestor = subprocess.run(["/usr/bin/git", "-C", str(repo), "merge-base", "--is-ancestor",
+                                   attempted.read_text().strip(), "HEAD"], check=False)
+        if ancestor.returncode not in (0, 1):
+            ancestor.check_returncode()
+        previous_release = ancestor.returncode == 0
     current = repo / "docs"
     index = load(current / "index.json")
     new_index = load(additions / "index.json")
@@ -146,6 +146,13 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         if git(repo, "status", "--porcelain"):
             raise ValueError("The Pages checkout has pending changes")
         docs = {number: load(additions / "documents" / f"{number}.json") for number in new_documents}
+        seen = set(index.get("rendaku_review_seen", ()))
+        for number in sorted(docs, key=expected.__getitem__):
+            reviewed = load(root / "receipts" / str(number) / "06-reading-review.json")
+            if mark_first_rendaku_reviews(docs[number], reviewed, seen):
+                revision(docs[number])
+                new_documents[number]["revision"] = docs[number]["revision"]
+        index["rendaku_review_seen"] = sorted(seen)
         index["documents"].extend({**new_documents[n], "display_number": display} for n, display in expected.items())
         index["documents"].sort(key=lambda entry: entry["display_number"])
         if catalog := new_index.get("dictionary_proposals"):
@@ -156,7 +163,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         (current / "documents").mkdir(exist_ok=True)
         for number in docs:
             name = f"documents/{number}.json"
-            save(current / name, (additions / name).read_bytes())
+            save(current / name, yomi_api_cache.json_bytes(docs[number]))
         save(current / "index.json", yomi_api_cache.json_bytes(index))
         git(repo, "add", "--", "docs")
         git(repo, "diff", "--cached", "--check")
