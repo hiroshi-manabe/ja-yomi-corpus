@@ -271,6 +271,7 @@ def source_reading_pos(surface, entries, gloss, templates):
 def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_only=False):
     tokenize = tokenize or sudachi_b(reviewed=True)
     inflections = cache(lambda number: regular_verb_readings(rows[number]["text"], tokenize))
+    standalone_inflection = cache(lambda surface: regular_verb_readings(surface, tokenize).get((0, len(surface))))
     templates = cache(lambda: json.loads(TEMPLATES.read_bytes())["templates"])
     candidates, payload = {}, {}
     for surface, reading, occurrences in classification_items(groups):
@@ -303,7 +304,8 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_on
             if [width_key(part) for _, _, part in parts] == [digits, letter]:
                 candidate.update(status="restore_split")
                 continue
-        if all(inflections(item["number"]).get(tuple(item["span"])) == reading for item in occurrences):
+        if (all(inflections(item["number"]).get(tuple(item["span"])) == reading for item in occurrences)
+                or (not parts and standalone_inflection(surface) == reading)):
             candidate.update(status="existing_inflection")
             continue
         candidate.update(status="pending")

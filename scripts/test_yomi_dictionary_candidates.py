@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from yomi_annotation_pipeline import apply_dictionary_join_decisions
-from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, run, sudachi_pos
+from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, regular_verb_readings, run, sudachi_pos
+from yomi_segmentation import sudachi_b
 
 
 class DictionaryCandidateTests(unittest.TestCase):
@@ -139,6 +140,25 @@ class DictionaryCandidateTests(unittest.TestCase):
         classify.assert_called_once()
         self.assertEqual([item["proposed_reading"] for item in classify.call_args.args[0].values()],
                          ["ヅクッタリ", "ツクッタリイッポンヲヨム"])
+
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.classify")
+    def test_standalone_verb_analysis_recovers_from_a_token_crossing_the_span(self, classify, _):
+        text = '馬術スペシャルアンバサダーにして櫻坂キャプテンの最新"人馬一体"を観られてよかたー。'
+        surface = "観られて"
+        start = text.index(surface)
+        span = (start, start + len(surface))
+        tokenize = sudachi_b(reviewed=True)
+        self.assertNotIn(span, regular_verb_readings(text, tokenize))
+        evidence = [dict(number=1, span=span, document=1, boundary_change=True)]
+        groups = {(surface, reading): evidence for reading in ("ミラレテ", "カンラレテ")}
+        answer = dict(pos=None, lemma=None, reading=None, reason="No entry proposed.")
+        classify.side_effect = lambda batch, _: ({key: answer for key in batch}, {})
+        report = classify_groups(groups, {1: dict(text=text)}, lambda _: [], tokenize=tokenize)
+        self.assertEqual([item["status"] for item in report["candidates"].values()],
+                         ["existing_inflection", "skip"])
+        self.assertEqual([item["proposed_reading"] for item in classify.call_args.args[0].values()],
+                         ["カンラレテ"])
 
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
