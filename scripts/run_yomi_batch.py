@@ -140,6 +140,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             index.update(documents=[], annotation_queue=generation)
             index.pop("dictionary_proposals", None)
             index.pop("unconfirmed_reading_searches", None)
+            index.pop("reading_frequencies", None)
             index["dictionary_first_uses"] = {key: True for key, status in
                                               index.get("dictionary_first_uses", {}).items() if status is True}
         elif active_generation != generation:

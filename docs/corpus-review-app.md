@@ -57,7 +57,7 @@ Returning from the GitHub issue tab opens the submission confirmation. Choosing 
 
 ### Bulk review
 
-Tap or click a ruby group to cycle through its reading candidates. Show the current reading first. Obtain candidates from the ruby dictionary, the annotation result and accepted correction history. Rank the remaining candidates by historical use, preferring history for the same word and contextual pattern when available. A proposed or cleared reading does not add to that history.
+Tap or click a ruby group to cycle through its reading candidates. Show the current reading first. Obtain candidates from the ruby dictionary, the annotation result and accepted correction history. Rank the remaining candidates by the count for that spelling and reading in completed documents. Keep initial voicing variants adjacent. Skipped sentences, unresolved readings and pending documents do not contribute to the counts.
 
 Keep corresponding voiced and unvoiced candidates adjacent even when their ordinary ranks differ. If the current reading is the voiced member, put its unvoiced counterpart next. Otherwise place the voiced form next to the corresponding unvoiced one. Keep a semivoiced option in that group when present. Use a non-color-only cue for the differing initial kana, such as a slightly larger initial kana plus a marked underline. Show the full candidate and its position in the cycle on focus. The exact visual treatment can be tuned with the pilot.
 

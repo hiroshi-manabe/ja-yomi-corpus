@@ -1207,6 +1207,31 @@ def store_dictionary_boundary_joins(path, accepted):
     dictionary_join_index.cache_clear()
 
 
+def published_reading_frequencies(bundle, index, docs):
+    """Count confirmed readings for surfaces with alternatives in completed documents."""
+    counts, ambiguous = {}, set()
+    for entry in index["documents"]:
+        if entry["state"] != "completed":
+            continue
+        number = entry["number"]
+        doc = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+        if doc.get("skipped"):
+            continue
+        for row in doc["sentences"]:
+            if row["status"] != "draft":
+                continue
+            for unit in row.get("units", ()):
+                reading = unit.get("reading")
+                if not unit.get("target") or not reading or unit.get("review"):
+                    continue
+                surface = unit["surface"]
+                counts.setdefault(surface, Counter())[reading] += 1
+                if any(choice["reading"] and choice["reading"] != reading for choice in unit.get("choices", ())):
+                    ambiguous.add(surface)
+    return {surface: readings for surface, readings in counts.items()
+            if surface in ambiguous or len(readings) > 1}
+
+
 def write_bundle(bundle, destination, index, docs):
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as temporary:
@@ -1223,6 +1248,8 @@ def write_bundle(bundle, destination, index, docs):
                 path.write_bytes(json_bytes(docs[number]))
             else:
                 copyfile(bundle / "documents" / name, path)
+        if docs or "reading_frequencies" not in index:
+            index["reading_frequencies"] = published_reading_frequencies(bundle, index, docs)
         (staged / "index.json").write_bytes(json_bytes(index))
         staged.rename(destination)
 
