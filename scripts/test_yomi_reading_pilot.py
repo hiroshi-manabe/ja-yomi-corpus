@@ -13,6 +13,20 @@ from yomi_sudachi_core import excluded_headwords
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_model_reading_corrections_match_the_exact_unit_and_reading(self):
+        for surface, raw, expected, flags in (
+            ("一部", "イブ", "イチブ", []),
+            ("一部", "イブ?", "イチブ", ["uncertain_reading"]),
+            ("一部", "イチブ", "イチブ", []),
+            ("一部", "イップ", "イップ", []),
+            ("一部分", "イブ", "イブ", []),
+            ("伊部", "イブ", "イブ", []),
+        ):
+            with self.subTest(surface=surface, raw=raw):
+                unit = {"surface": surface}
+                attach_reading(unit, raw)
+                self.assertEqual(unit, dict(surface=surface, reading=expected, api_reading=raw, review=flags))
+
     def test_mixed_arabic_numerals_get_a_reading_without_a_digit_sound_check(self):
         for surface in ("123", "１２３", "6.1", "１，２３４"):
             with self.subTest(surface=surface):

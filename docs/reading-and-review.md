@@ -277,6 +277,8 @@ Send ten corrected sentences at a time. Within each sentence, number every unit 
 
 Sentence selection and the annotation entry point filter sentences containing leftover HTML entities such as `&nbsp;` or `&#160;`. The annotation receipts keep preselected filtered rows locally so their source offsets stay intact. Partial numbered API replies keep their usable readings and send unresolved units to reading review. If the review reply omits a unit or supplies an invalid decision, retry that unit once. Units still missing a reading reach the review page marked `要確認（読み未取得）`.
 
+The [model reading correction table](../scripts/yomi_reading_pilot.py) handles recurring errors by exact unit spelling and returned reading. An exact `一部／イブ` becomes `イチブ` during draft assignment and targeted reading review. The original model response and any uncertainty marker remain available in the review records.
+
 ```sh
 umask 077
 python scripts/yomi_reading_pilot.py screening.json correction.json alphabet-intake.json readings.json \
