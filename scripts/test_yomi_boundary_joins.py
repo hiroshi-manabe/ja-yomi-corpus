@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from apply_yomi_review_issue import apply, store_boundary_joins
+from apply_yomi_review_issue import apply, store_boundary_joins, updated_unit
 from bccwj_ruby import reviewed_alignment
 from build_yomi_pages import build
 from yomi_boundary_joins import approved_boundary_joins
@@ -13,14 +13,14 @@ from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, tentative_boundary
 from yomi_segmentation import prepare_annotation, sudachi_b
+from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class BoundaryJoinTest(unittest.TestCase):
     def test_review_choice_is_linked_and_only_the_join_is_saved(self):
-        tokenize = sudachi_b(reviewed=True)
         rows = []
         for sid, sentence in enumerate(("価格.comの安さ。", "価格.comには商品があります。"), 1):
-            units = prepare_annotation(sentence, tokenize)["units"]
+            units = prepare_fixed_annotation(sentence)["units"]
             repair = dict(reason="all_matches_blocked", units=units, rounds=[dict(
                 proposal={"before": ["価格", ".com"], "after": ["価格.com"]},
                 blocked=[dict(span=[0, 6], reason="dictionary_supported_b_split")])])
@@ -28,8 +28,11 @@ class BoundaryJoinTest(unittest.TestCase):
                              tentative_boundary=tentative_boundary(sentence, repair, None)))
 
         def mock_read(resolutions, docs, dictionary):
+            readings = {"価格": "カカク", ".com": "ドットコム", "価格.com": "カカクコム",
+                        "安": "ヤス", "商品": "ショウヒン"}
             return {(doc, sid): dict(number=sid, text=rows[sid - 1]["text"], status="draft",
-                                    units=[dict(surface=surface, review=[]) for _, _, surface in units])
+                                    units=[updated_unit(surface, readings.get(surface), start, lambda _: (), {})
+                                           for start, _, surface in units])
                     for (doc, sid), units in resolutions.items()}
 
         with TemporaryDirectory() as temp:

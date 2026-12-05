@@ -10,6 +10,7 @@ from yomi_boundary_pilot import (
     verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
+from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class BoundaryPilotTest(unittest.TestCase):
@@ -51,20 +52,18 @@ class BoundaryPilotTest(unittest.TestCase):
         self.assertEqual(views, {"1": "録音機 の Ｔ ３ を 試した 。"})
 
     def test_underscore_kaomoji_keeps_the_following_sound_effect_separate(self):
-        tokenize = sudachi_b(reviewed=True)
         for face in ("(o_ _)o", "（ｏ＿　＿）ｏ", "(__)", "（_ _;)", "_(._.)_", "(°_°)"):
             with self.subTest(face=face):
                 prefix = "転んだ。"
                 text = prefix + face + "ドテッ！"
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 self.assertEqual(prepared["kaomoji_spans"], [(len(prefix), len(prefix + face))])
                 self.assertTrue(any(surface == face for _, _, surface in prepared["units"]))
                 self.assertTrue(any(surface == "ドテッ" for _, _, surface in prepared["units"]))
         text = "func(__)やabc(o_ _)oは識別子です。"
-        self.assertEqual(prepare_annotation(text, tokenize)["kaomoji_spans"], [])
+        self.assertEqual(prepare_fixed_annotation(text)["kaomoji_spans"], [])
 
     def test_compact_faces_keep_their_exact_source_spans(self):
-        tokenize = sudachi_b(reviewed=True)
         for prefix, face, suffix in (
             ("結局どれが自分かわからなかった", "(/_<。)", ""),
             ("", "(＞.)ヾ", "ちーんっ!"),
@@ -73,13 +72,12 @@ class BoundaryPilotTest(unittest.TestCase):
             with self.subTest(face=face):
                 text = prefix + face + suffix
                 start, end = len(prefix), len(prefix + face)
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 self.assertEqual(prepared["kaomoji_spans"], [(start, end)])
                 self.assertIn((start, end, face), prepared["units"])
                 self.assertEqual("".join(surface for a, _, surface in prepared["units"] if a >= end), suffix)
 
     def test_verified_faces_and_gestures_keep_adjacent_words_outside(self):
-        tokenize = sudachi_b(reviewed=True)
         for face, tail in (
             ("^_^", "またね。"), ("orz", "残念。"), ("(〃ω〃)", "うれしい。"),
             ("(/∀\\)", "やった。"), ("_(┐「ε:)_", "ぐったり。"),
@@ -93,17 +91,17 @@ class BoundaryPilotTest(unittest.TestCase):
             with self.subTest(face=face, tail=tail):
                 prefix = "感想"
                 text = prefix + face + tail
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 end = len(prefix + face)
                 self.assertEqual(prepared["kaomoji_spans"], [(len(prefix), end)])
                 self.assertEqual("".join(surface for start, _, surface in prepared["units"] if start >= end), tail)
         for text in ("「モデル:D」", "コロン（:）を使います。", "6/3（月）～7/10（水）", "（一一）", "org_orz"):
             with self.subTest(text=text):
-                self.assertEqual(prepare_annotation(text, tokenize)["kaomoji_spans"], [])
+                self.assertEqual(prepare_fixed_annotation(text)["kaomoji_spans"], [])
 
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation(text)
         view, tokens = boundary_view(prepared)
         self.assertEqual(view, "昨日 は 三 日 月 。")
         self.assertEqual(prepared["kaomoji_spans"], [(6, 11)])
@@ -215,7 +213,7 @@ class BoundaryPilotTest(unittest.TestCase):
     @patch("yomi_boundary_pilot.chat_query")
     def test_saved_skip_draft_keeps_source_verdict_but_runs_boundary_check(self, query):
         text = "資料をを机に置いた。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation(text)
         view, tokens = boundary_view(prepared)
         verdicts = iter(("REVIEW", dict(before="をを", after="を", reason="Duplicated particle"), "OK"))
 

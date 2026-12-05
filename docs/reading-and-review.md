@@ -536,6 +536,8 @@ Use the filename printed by `uv build` if the version, Python ABI, or platform c
 
 The annotation user dictionary is compiled automatically for each native SudachiPy build, including rebuilds with the same package version. The source checkout and compiled extension stay local. [Sudachi source](https://github.com/WorksApplications/sudachi.rs/tree/v0.6.11)
 
+For tests of reading and boundary post-processing, use the [fixed Sudachi fixture](../scripts/yomi_test_fixtures.py) with SudachiPy 0.6.11 and SudachiDict-core 20260428. It uses the annotation core with the project's fixed headword exclusions, an empty user dictionary, and no joins learned through review. Tests that verify dictionary entries or registration use the relevant dictionary explicitly.
+
 
 ### Candidate ranking
 

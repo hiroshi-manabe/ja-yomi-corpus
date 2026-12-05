@@ -10,6 +10,7 @@ from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import MIDDLE_DOT_WORDS, prepare_annotation, sudachi_b
 from yomi_sudachi_core import excluded_headwords
+from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class ReadingPilotTest(unittest.TestCase):
@@ -65,7 +66,6 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertEqual(row["ruby"], [{"span": (3, 5), "reading": "メチャ"}])
 
     def test_elongated_greetings_keep_source_and_derive_one_length_mark(self):
-        tokenize = sudachi_b(reviewed=True)
         for surface, reading in (
             ("ひさしぶりー", "ヒサシブリー"),
             ("ひさしぶりーーー", "ヒサシブリー"),
@@ -75,7 +75,7 @@ class ReadingPilotTest(unittest.TestCase):
         ):
             with self.subTest(surface=surface):
                 text = "ビラ配り" + surface + "！！"
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 view, units = reading_view(prepared, prepared["units"])
                 unit, = (unit for unit in units if unit["surface"] == surface)
                 self.assertEqual(unit["span"], (4, 4 + len(surface)))
@@ -90,7 +90,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("う〜ん", ["う〜ん"]),
         ):
             with self.subTest(text=text):
-                self.assertEqual([part for _, _, part in prepare_annotation(text, tokenize)["units"]], expected)
+                self.assertEqual([part for _, _, part in prepare_fixed_annotation(text)["units"]], expected)
 
     def test_demo_conjunction_competes_with_particle_split(self):
         tokenize = sudachi_b(reviewed=True)
@@ -153,14 +153,13 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertIn((token.begin(), token.end(), surface), prepare_annotation(text, tokenize)["units"])
 
     def test_toka_joins_only_adjacent_particles_with_supporting_context(self):
-        tokenize = sudachi_b(reviewed=True)
         for text, following in (
             ("りんごとかみかんを買った。", "みかん"),
             ("映画とか見る？", "見る"),
             ("理科部とか、物理部にも興味がある。", "、"),
         ):
             with self.subTest(text=text):
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 raw = [surface for _, _, surface in prepared["sudachi_b"]]
                 self.assertIn(("と", "か"), zip(raw, raw[1:]))
                 _, records = reading_view(prepared, prepared["units"])
@@ -176,7 +175,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("勉強しているとか。", ("いる", "と", "か", "。")),
         ):
             with self.subTest(text=text):
-                surfaces = [surface for _, _, surface in prepare_annotation(text, tokenize)["units"]]
+                surfaces = [surface for _, _, surface in prepare_fixed_annotation(text)["units"]]
                 self.assertNotIn("とか", surfaces)
                 self.assertIn(expected, zip(*(surfaces[i:] for i in range(len(expected)))))
 
@@ -210,7 +209,6 @@ class ReadingPilotTest(unittest.TestCase):
             self.assertLessEqual(readings, {entry.reading_form() for entry in entries})
 
     def test_fixed_expression_variants_keep_spelling_and_project_ruby(self):
-        tokenize = sudachi_b(reviewed=True)
         for surface, reading, ruby in (
             ("皆様", "ミナサマ", [(0, 2, "ミナサマ")]),
             ("皆さま", "ミナサマ", [(0, 1, "ミナ")]),
@@ -223,7 +221,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("かみさま", "カミサマ", []),
         ):
             with self.subTest(surface=surface):
-                baseline = prepare_annotation(surface + "に。", tokenize)
+                baseline = prepare_fixed_annotation(surface + "に。")
                 self.assertEqual(baseline["units"][0], (0, len(surface), surface))
                 _, units = reading_view(baseline, baseline["units"], target_spans={(0, len(surface))})
                 unit = units[0]
@@ -240,7 +238,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("女神様に。", ["女神", "様", "に", "。"]),
         ):
             with self.subTest(text=text):
-                self.assertEqual([part for _, _, part in prepare_annotation(text, tokenize)["units"]], expected)
+                self.assertEqual([part for _, _, part in prepare_fixed_annotation(text)["units"]], expected)
 
     def test_annotation_dictionary_removes_list_and_decorative_headwords(self):
         original = Dictionary(dict="core")
@@ -261,7 +259,6 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertEqual([m.surface() for m in tokenize.tokenize(text, SplitMode.B)], expected)
 
     def test_te_joins_the_verb_before_a_separate_wa(self):
-        tokenize = sudachi_b(reviewed=True)
         for text, expected in (
             ("ご依頼につきましては、", ["ご", "依頼", "に", "つきまして", "は", "、"]),
             ("開催に当たりましては、", ["開催", "に", "当たりまして", "は", "、"]),
@@ -270,14 +267,13 @@ class ReadingPilotTest(unittest.TestCase):
             ("ましてや本人は知りません。", ["まして", "や", "本人", "は", "知りません", "。"]),
         ):
             with self.subTest(text=text):
-                self.assertEqual([unit[2] for unit in prepare_annotation(text, tokenize)["units"]], expected)
+                self.assertEqual([unit[2] for unit in prepare_fixed_annotation(text)["units"]], expected)
 
     def test_middle_dot_katakana_exceptions_keep_the_word_and_derive_the_reading(self):
-        tokenize = sudachi_b(reviewed=True)
         for surface in sorted(MIDDLE_DOT_WORDS | {"ｶﾌｪ･ｵ･ﾚ"}):
             with self.subTest(surface=surface):
                 text = f"「{surface}」"
-                baseline = prepare_annotation(text, tokenize)
+                baseline = prepare_fixed_annotation(text)
                 self.assertEqual([w for _, _, w in baseline["units"]], ["「", surface, "」"])
                 _, units = reading_view(baseline, baseline["units"])
                 word = units[1]
@@ -290,23 +286,22 @@ class ReadingPilotTest(unittest.TestCase):
             ("サントメ・プリンシペ", ["サントメ", "・", "プリンシペ"]),
         ):
             with self.subTest(text=text):
-                baseline = prepare_annotation(text, tokenize)
+                baseline = prepare_fixed_annotation(text)
                 self.assertEqual([w for _, _, w in baseline["units"]], expected)
 
     def test_weekend_day_list_keeps_the_dot_and_projects_separate_ruby(self):
-        tokenize = sudachi_b(reviewed=True)
         for text, expected in (
             ("土・日曜", [("土", "ド"), ("・", None), ("日曜", "ニチヨウ")]),
             ("土･日曜日", [("土", "ド"), ("･", None), ("日曜日", "ニチヨウビ")]),
         ):
             with self.subTest(text=text):
-                baseline = prepare_annotation(text, tokenize)
+                baseline = prepare_fixed_annotation(text)
                 _, units = reading_view(baseline, baseline["units"])
                 self.assertEqual([(u["surface"], u["reading"]) for u in units], expected)
                 row = dict(status="draft", units=units)
                 project_drafts([row])
                 self.assertEqual([item["reading"] for item in row["ruby"]], [expected[0][1], expected[2][1]])
-        baseline = prepare_annotation("土を掘る。", tokenize)
+        baseline = prepare_fixed_annotation("土を掘る。")
         _, units = reading_view(baseline, baseline["units"])
         self.assertEqual(units[0]["method"], "api")
 
@@ -404,19 +399,18 @@ class ReadingPilotTest(unittest.TestCase):
             ("Wi‑Fi。", [("Wi‑Fi", "ワイファイ")]),
         ):
             with self.subTest(text=text):
-                prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+                prepared = prepare_fixed_annotation(text)
                 _, units = reading_view(prepared, prepared["units"])
                 self.assertEqual([(u["surface"], u.get("prepared_reading")) for u in units[:-1]], expected)
                 self.assertTrue(all("number" not in u for u in units if u["surface"].isdecimal()))
 
     def test_native_count_spelling_variants_use_the_expected_reading_path(self):
-        prepared = prepare_annotation("３ツとよっつ。", sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation("３ツとよっつ。")
         view, units = reading_view(prepared, prepared["units"])
         self.assertIn("[1:３ツ]", view)
         self.assertEqual(next(unit for unit in units if unit["surface"] == "よっつ")["reading"], "ヨッツ")
 
     def test_native_count_ordinals_split_the_fused_suffix_and_project_digit_ruby(self):
-        tokenize = sudachi_b(reviewed=True)
         for text, count, suffix, reading in (
             ("まず1つめは、", "1つ", "め", "ヒトツ"),
             ("2つめは、", "2つ", "め", "フタツ"),
@@ -425,7 +419,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("２ﾂﾒです。", "２ﾂ", "ﾒ", "フタツ"),
         ):
             with self.subTest(text=text):
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 _, units = reading_view(prepared, prepared["units"])
                 self.assertEqual("".join(unit["surface"] for unit in units), text)
                 index = next(i for i, unit in enumerate(units) if unit["surface"] == count)
@@ -440,12 +434,12 @@ class ReadingPilotTest(unittest.TestCase):
         for text, expected in (("21つめ", ["21", "つめ"]), ("1.2つめ", ["1.2", "つめ"]),
                                ("1つめた", ["1", "つめた"]), ("第1つめ", ["第", "1", "つめ"])):
             with self.subTest(text=text):
-                morphology = prepare_annotation(text, tokenize)
+                morphology = prepare_fixed_annotation(text)
                 self.assertEqual([unit[2] for unit in morphology["units"]], expected)
 
     def test_common_letters_and_quantity_readings_preserve_source_units(self):
         text = "Ｍを購入し、２．５ｔの荷物を10 m運ぶ。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])
         self.assertEqual("".join(unit["surface"] for unit in units), text)
         self.assertEqual({unit["surface"]: unit["prepared_reading"] for unit in units
@@ -459,7 +453,6 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
 
     def test_laughter_runs_and_standalone_variables_have_different_defaults(self):
-        tokenize = sudachi_b(reviewed=True)
         for text, surface, expected in (
             ("それは無理w", "w", None),
             ("笑ったｗ。", "ｗ", None),
@@ -468,7 +461,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("w=10。", "w", "ダブリュー"),
         ):
             with self.subTest(text=text):
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 _, units = reading_view(prepared, prepared["units"])
                 optional, = (unit for unit in units if unit.get("allow_no_reading"))
                 self.assertEqual((optional["surface"], optional["reading"]), (surface, expected))
@@ -477,14 +470,14 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertEqual("".join(unit["surface"] for unit in units), text)
 
         url = "URLはwww.example.comです。"
-        prepared = prepare_annotation(url, tokenize)
+        prepared = prepare_fixed_annotation(url)
         _, units = reading_view(prepared, prepared["units"])
         self.assertIn("www.example.com", alphabet_targets(url))
         self.assertFalse(any(unit.get("allow_no_reading") for unit in units))
 
     def test_kanji_digits_separate_an_explicit_omission_from_an_unknown_reading(self):
         text = "二〇二六年の七五三に加藤一二三が来た。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])
         digits, celebration, name = [unit for unit in units if unit.get("allow_no_reading")]
         self.assertEqual((digits["surface"], digits["reading"]), ("二〇二六", None))
@@ -504,7 +497,6 @@ class ReadingPilotTest(unittest.TestCase):
                                        dict(span=name["span"], reading="ヒフミ")])
 
     def test_kilogram_fallback_uses_the_exact_source_unit(self):
-        tokenize = sudachi_b(reviewed=True)
         for text, surface in (
             ("10kg増えた。", "kg"),
             ("単位はkgです。", "kg"),
@@ -514,7 +506,7 @@ class ReadingPilotTest(unittest.TestCase):
             ("10㎏増えた。", "㎏"),
         ):
             with self.subTest(text=text):
-                prepared = prepare_annotation(text, tokenize)
+                prepared = prepare_fixed_annotation(text)
                 _, units = reading_view(prepared, prepared["units"])
                 unit, = (u for u in units if u["surface"] == surface)
                 self.assertIn("number", unit)
@@ -528,14 +520,14 @@ class ReadingPilotTest(unittest.TestCase):
                     self.assertEqual(row["ruby"], [dict(span=unit["span"], reading=expected)])
 
         text = "型番はABkgCDです。"
-        prepared = prepare_annotation(text, tokenize)
+        prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])
         identifier, = (u for u in units if u["surface"] == "ABkgCD")
         self.assertNotIn("prepared_reading", identifier)
 
     def test_split_day_in_numeric_range_uses_the_regular_reading(self):
         text = "2～5日間、4〜14日間、５、６日、14日間。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])
         self.assertEqual("".join(unit["surface"] for unit in units), text)
         days = [unit for unit in units if unit["surface"] == "日"]
@@ -574,7 +566,7 @@ class ReadingPilotTest(unittest.TestCase):
 
     def test_number_only_reading_targets_and_preserve_original_text(self):
         text = "Ａ子と二○二四年に会った(^^)。"
-        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared = prepare_fixed_annotation(text)
         view, records = reading_view(prepared, prepared["units"])
         self.assertEqual("".join(u["surface"] for u in records), text)
         self.assertNotIn("(^^)", view)
