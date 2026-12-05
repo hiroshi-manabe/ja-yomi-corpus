@@ -63,6 +63,21 @@ class BoundaryPilotTest(unittest.TestCase):
         text = "func(__)やabc(o_ _)oは識別子です。"
         self.assertEqual(prepare_annotation(text, tokenize)["kaomoji_spans"], [])
 
+    def test_compact_faces_keep_their_exact_source_spans(self):
+        tokenize = sudachi_b(reviewed=True)
+        for prefix, face, suffix in (
+            ("結局どれが自分かわからなかった", "(/_<。)", ""),
+            ("", "(＞.)ヾ", "ちーんっ!"),
+            ("", "（＞．）ヾ", "ちーんっ!"),
+        ):
+            with self.subTest(face=face):
+                text = prefix + face + suffix
+                start, end = len(prefix), len(prefix + face)
+                prepared = prepare_annotation(text, tokenize)
+                self.assertEqual(prepared["kaomoji_spans"], [(start, end)])
+                self.assertIn((start, end, face), prepared["units"])
+                self.assertEqual("".join(surface for a, _, surface in prepared["units"] if a >= end), suffix)
+
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))
