@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, write_bundle
+from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, request_reviews, write_bundle
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches,
                               mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
@@ -23,6 +23,20 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    @patch("apply_yomi_review_issue.APIQueryCache")
+    @patch("apply_yomi_review_issue.search")
+    @patch("apply_yomi_review_issue.chat_query")
+    def test_inconclusive_search_can_replace_one_draft_reading_provisionally(self, query, search, _):
+        query.return_value = ({"case": dict(units=[dict(surface="f外", reading="エフソト")],
+                                           note_ja="暫定。", search_lead="f外の読み方")}, False)
+        search.return_value = dict(reading="エフガイ?", search_count=3, findings_ja="関連表記から推定。")
+        cases = {"case": dict(surface="f外", sentence="⟦f外⟧から失礼します。", before=[], after=[],
+                              choices=[], comment=None)}
+        result = request_reviews(cases)["case"]
+        self.assertEqual(result["units"], [dict(surface="f外", reading="エフガイ")])
+        self.assertTrue(result["provisional_reading"])
+        self.assertNotIn("web_evidence", result)
+
     def test_failed_reading_search_records_only_still_provisional_public_units(self):
         unit = dict(start=0, end=3, surface="久保島", reading="クボシマ", review=["uncertain_reading"])
         record = dict(number=9512, span=[0, 3], surface="久保島", reading="クボシマ",
