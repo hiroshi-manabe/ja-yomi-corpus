@@ -13,7 +13,8 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from urllib.request import urlopen
 from uuid import UUID, uuid4
 
-from apply_yomi_review_issue import GENERATED, HISTORY_ISSUE, REVIEWED, load
+from apply_yomi_review_issue import (ACTIONS, GENERATED, HISTORY_ISSUE, REVIEWED, candidate_vote_key,
+                                    eligible_votes, load, proposal_occurrences)
 from run_yomi_batch import LIVE, PAGES_LOCK, git
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
@@ -66,7 +67,8 @@ def parse_submission(issue):
 
 
 def has_receipt(index, number, submission):
-    return index.get("submission_receipts", {}).get(submission) == {"issue": number, "status": "applied"}
+    receipt = index.get("submission_receipts", {}).get(submission, {})
+    return receipt.get("issue") == number and receipt.get("status") in {"applied", "returned"}
 
 
 class RevisionConflict(ValueError):
@@ -145,6 +147,124 @@ def reconcile_revisions(repo, upstream, index, payload):
         return payload
     return {**payload, "revisions": updated,
             "operations": [op for position, op in enumerate(operations) if position not in redundant]}
+
+
+def return_preview(repo, upstream, entry, old_revision, operations):
+    if not entry or entry["state"] == "excluded":
+        return []
+    number = entry["number"]
+    current = load(repo / "docs/documents" / f"{number}.json")
+    try:
+        original = document_at_revision(repo, upstream, number, old_revision)
+    except RevisionConflict:
+        return []
+    if any(original.get(key) != current.get(key) for key in
+           (original.keys() | current.keys()) - {"revision", "sentences"}):
+        return []
+    before = {row["number"]: row for row in original["sentences"]}
+    after = {row["number"]: row for row in current["sentences"]}
+    if any(op.get("sentence") is None and op["op"] not in {"approve_bulk", "approve_details"}
+           for _, op in operations):
+        return []
+    return [pos for pos, op in operations if op.get("sentence") is None
+            or (op["sentence"] in after and before.get(op["sentence"]) == after[op["sentence"]])]
+
+
+def filter_dictionary(repo, review, operations):
+    approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
+    docs = {number: load(repo / "docs/documents" / f"{number}.json") for number in approvals}
+    excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
+    keys = {key for _, _, _, key in proposal_occurrences(docs)}
+    matches = {}
+    for number, row, entry in eligible_votes(docs, approvals):
+        if (number, None) not in excluded and (number, row["number"]) not in excluded:
+            matches.setdefault(candidate_vote_key(entry), []).append(entry["decision"].get("proposal"))
+    result = {"disabled": [key for key in review["disabled"] if key in keys]}
+    if "enabled" in review:
+        result["enabled"] = {key: proposal for key, proposal in review["enabled"].items()
+                             if key in matches and (proposal is None or proposal in matches[key])}
+    return result
+
+
+def plan_review(repo, upstream, index, payload):
+    parent = payload.get("return_of")
+    dropped = payload.get("drop_returned", [])
+    if payload["format"] == HISTORY_ISSUE:
+        if parent or dropped:
+            raise ValueError("Dictionary history is not a returned document submission")
+        return payload, [], [], None, []
+    revisions = payload["revisions"]
+    operations = payload["operations"]
+    if (not isinstance(revisions, dict) or not isinstance(operations, list) or len(operations) > 3000
+            or not isinstance(dropped, list) or any(type(n) is not int for n in dropped)
+            or len(set(dropped)) != len(dropped)):
+        raise ValueError("Invalid review scope")
+    groups = {}
+    for pos, op in enumerate(operations):
+        if type(op["doc"]) is not int or op["op"] not in ACTIONS:
+            raise ValueError("Invalid operation")
+        groups.setdefault(op["doc"], []).append((pos, op))
+    if (set(revisions) != {str(n) for n in groups} or set(dropped) & groups.keys()
+            or not (groups or dropped)):
+        raise ValueError("Invalid document revisions")
+    if parent:
+        receipt = index.get("submission_receipts", {}).get(parent, {})
+        allowed = {entry["doc"] for entry in receipt.get("returned", []) if not entry.get("child")}
+        if not groups.keys() | set(dropped) <= allowed:
+            raise ValueError("Resubmission includes documents outside the return")
+    elif dropped or "return_of" in payload:
+        raise ValueError("Missing return reference")
+
+    effective = {key: val for key, val in payload.items() if key not in {"return_of", "drop_returned"}}
+    entries = {entry["number"]: entry for entry in index["documents"]}
+    accepted, returned, updated = [], [], {}
+    for number, indexed in groups.items():
+        submitted = dict(format=payload["format"], revisions={str(number): revisions[str(number)]},
+                         operations=[op for _, op in indexed])
+        try:
+            result = reconcile_revisions(repo, upstream, index, submitted)
+        except RevisionConflict as conflict:
+            entry = entries.get(number)
+            returned.append(dict(doc=number, reason=str(conflict), revision=entry and entry["revision"],
+                                 replay=return_preview(repo, upstream, entry, revisions[str(number)], indexed)))
+        else:
+            updated.update(result["revisions"])
+            accepted.extend((pos, op) for pos, op in indexed if op in result["operations"])
+    if not updated:
+        return None, [], returned, parent, dropped
+    effective.update(revisions=updated, operations=[op for _, op in sorted(accepted)])
+    if (returned or parent) and "dictionary_review" in effective:
+        effective["dictionary_review"] = filter_dictionary(repo, effective["dictionary_review"], effective["operations"])
+    return effective if effective != payload else payload, list(map(int, updated)), returned, parent, dropped
+
+
+def record_outcome(index, ledger, issue, payload, applied, returned, parent, dropped):
+    receipts = index.setdefault("submission_receipts", {})
+    submission = payload["submission"]
+    originals = ledger.setdefault("submissions", {})
+    original = originals.setdefault(submission, {})
+    original.update(digest=sha256(json_bytes(payload)).hexdigest(), body_digest=body_digest(issue),
+                    issue=issue["number"], parent=parent)
+    if returned:
+        receipts[submission] = dict(issue=issue["number"], status="returned", applied=applied, returned=returned,
+                                    body_digest=body_digest(issue))
+    else:
+        receipts[submission] = dict(issue=issue["number"], status="applied")
+    close = [] if returned else [[issue["number"], body_digest(issue)]]
+    resolved = set(applied) | set(dropped)
+    forwarded = {entry["doc"] for entry in returned}
+    if parent and forwarded:
+        for item in receipts[parent]["returned"]:
+            if item["doc"] in forwarded:
+                item["child"] = submission
+    while parent and resolved:
+        receipt = receipts[parent]
+        receipt["returned"] = [entry for entry in receipt["returned"] if entry["doc"] not in resolved]
+        if not receipt["returned"]:
+            receipt["resolved"] = True
+            close.append([receipt["issue"], originals[parent]["body_digest"]])
+        parent = originals[parent].get("parent")
+    return close
 
 
 def live_index(revision):
@@ -240,7 +360,8 @@ def publish_pending(directory, repo, upstream):
         retry_failed_deployment(upstream)
         print(f"Issue #{number}: waiting for the live Pages receipt", flush=True)
         return
-    close_published(number, job["body"])
+    for target, digest in job.get("close", [[number, job["body"]]]):
+        close_published(target, digest)
     finished = directory / f".finished-{uuid4()}"
     pending.rename(finished)
     rmtree(finished)
@@ -260,7 +381,8 @@ def close_published(number, expected_body):
     print(f"Issue #{number}: confirmed live on Pages and closed as completed", flush=True)
 
 
-def stage_issue(directory, repo, upstream, issue, payload, effective):
+def stage_issue(directory, repo, upstream, issue, payload, plan):
+    effective, applied, returned, parent, dropped = plan
     number, submission = issue["number"], payload["submission"]
     with TemporaryDirectory(dir=directory) as temporary:
         staged = Path(temporary) / "release"
@@ -271,38 +393,43 @@ def stage_issue(directory, repo, upstream, issue, payload, effective):
                 if path.exists():
                     copyfile(path, staged / name)
         before = {name: fingerprint(staged / name) for name in FILES}
-        issue_path = staged / "issue.json"
-        body = issue["body"] if effective is payload else json_bytes(effective).decode()
-        issue_path.write_bytes(json_bytes(dict(number=number, body=body,
-                                               author={"login": issue["user"]["login"]})))
-        result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts/apply_yomi_review_issue.py"), str(repo / "docs"), str(issue_path),
-             str(staged / "pages"), str(staged / "state.json"), "--lexicon", str(staged / "reviewed.json"),
-             "--boundary-joins", str(staged / "boundary-joins.json"),
-             "--dictionary-boundary-joins", str(staged / "dictionary-boundary-joins.json")],
-            capture_output=True, text=True, timeout=1800,
-        )
-        if result.returncode:
-            # Keep model responses and diagnostics out of the ordinary worker log.
-            write_private(directory / f"issue-{number}-error.log", result.stderr.encode())
-            if re.search(r"(?m)^(?:ValueError|KeyError|TypeError|IndexError):", result.stderr):
-                return "validation failed"
-            raise RuntimeError(f"Issue #{number} import failed; see issue-{number}-error.log")
         index_path = staged / "pages/index.json"
-        if not index_path.exists() or not has_receipt(load(index_path), number, submission):
-            return "stale or already recorded without a new Pages bundle"
-        if effective is not payload:
-            ledger_path = staged / "state.json"
-            ledger = load(ledger_path)
-            ledger["submissions"][submission]["digest"] = sha256(json_bytes(payload)).hexdigest()
-            write_private(ledger_path, json_bytes(ledger))
+        ledger_path = staged / "state.json"
+        if effective is not None:
+            issue_path = staged / "issue.json"
+            body = issue["body"] if effective is payload else json_bytes(effective).decode()
+            issue_path.write_bytes(json_bytes(dict(number=number, body=body,
+                                                   author={"login": issue["user"]["login"]})))
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/apply_yomi_review_issue.py"), str(repo / "docs"), str(issue_path),
+                 str(staged / "pages"), str(ledger_path), "--lexicon", str(staged / "reviewed.json"),
+                 "--boundary-joins", str(staged / "boundary-joins.json"), "--dictionary-boundary-joins",
+                 str(staged / "dictionary-boundary-joins.json")],
+                capture_output=True, text=True, timeout=1800,
+            )
+            if result.returncode:
+                write_private(directory / f"issue-{number}-error.log", result.stderr.encode())
+                if re.search(r"(?m)^(?:ValueError|KeyError|TypeError|IndexError):", result.stderr):
+                    return "validation failed"
+                raise RuntimeError(f"Issue #{number} import failed; see issue-{number}-error.log")
+            if not index_path.exists() or not has_receipt(load(index_path), number, submission):
+                return "stale or already recorded without a new Pages bundle"
+            index = load(index_path)
+        else:
+            index = load(repo / "docs/index.json")
+            index_path.parent.mkdir()
+        ledger = load(ledger_path) if ledger_path.exists() else {}
+        close = record_outcome(index, ledger, issue, payload, applied, returned, parent, dropped)
+        write_private(ledger_path, json_bytes(ledger))
+        write_private(index_path, json_bytes(index))
         current = gh(f"repos/{REPO}/issues/{number}")
         if current["state"] != "open" or body_digest(current) != body_digest(issue):
             return "issue changed during import"
-        job = dict(number=number, submission=submission, body=body_digest(issue), base=upstream, before=before)
+        job = dict(number=number, submission=submission, body=body_digest(issue), base=upstream, before=before, close=close)
         write_private(staged / "job.json", json_bytes(job))
         staged.rename(directory / "pending")
-        print(f"Issue #{number}: staged import", flush=True)
+        print(f"Issue #{number}: staged import, {len(applied)} documents applied, "
+              f"{len(returned)} documents returned", flush=True)
     return None
 
 
@@ -337,25 +464,19 @@ def tick(directory, reviewers):
                 ledger = load(STATE).get("submissions", {}) if STATE.exists() else {}
                 if (ledger.get(submission, {}).get("digest") != sha256(json_bytes(payload)).hexdigest()):
                     failure = "issue payload differs from the applied import"
+                elif index["submission_receipts"][submission]["status"] == "returned":
+                    continue
                 else:
                     if has_receipt(live_index(upstream), issue["number"], submission):
                         close_published(issue["number"], digest)
-                    return
+                    continue
             else:
                 try:
-                    effective = reconcile_revisions(repo, upstream, index, payload)
-                except RevisionConflict as conflict:
-                    failure = f"revision conflict ({conflict})"
+                    plan = plan_review(repo, upstream, index, payload)
                 except (KeyError, TypeError, ValueError):
-                    failure = "invalid issue payload"
+                    failure = "invalid issue payload or return scope"
                 else:
-                    if effective is not payload:
-                        documents = sum(rev != payload["revisions"][number]
-                                        for number, rev in effective["revisions"].items())
-                        redundant = len(payload["operations"]) - len(effective["operations"])
-                        print(f"Issue #{number}: updated {documents} revisions; "
-                              f"{redundant} unskips already applied", flush=True)
-                    failure = stage_issue(directory, repo, upstream, issue, payload, effective)
+                    failure = stage_issue(directory, repo, upstream, issue, payload, plan)
                     if failure is None:
                         publish_pending(directory, repo, upstream)
                         return

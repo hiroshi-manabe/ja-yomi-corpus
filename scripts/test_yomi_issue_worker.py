@@ -9,6 +9,45 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def test_partial_review_keeps_other_documents_and_reports_replayable_operations(self):
+        approval = dict(op="approve_bulk", doc=7)
+        reading = dict(op="reading", doc=7, sentence=9)
+        safe_edit = dict(op="reading", doc=7, sentence=10)
+        unaffected = dict(op="approve_bulk", doc=8)
+        payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old", "8": "stable"},
+                       operations=[approval, reading, safe_edit, unaffected])
+        row = dict(number=9, text="原文", status="draft")
+        sibling = dict(number=10, text="そのまま", status="draft")
+        old = dict(number=7, revision="old", state="bulk", sentences=[row, sibling])
+        new = dict(old, revision="new", sentences=[dict(row, units=[]), sibling])
+        index = {"documents": [dict(number=7, revision="new", state="bulk"),
+                               dict(number=8, revision="stable", state="bulk")]}
+        with (patch.object(worker, "document_at_revision", return_value=old),
+              patch.object(worker, "load", return_value=new)):
+            effective, applied, returned, parent, dropped = worker.plan_review(Path("."), "main", index, payload)
+        self.assertEqual(effective["operations"], [unaffected])
+        self.assertEqual(effective["revisions"], {"8": "stable"})
+        self.assertEqual(applied, [8])
+        self.assertEqual(returned, [dict(doc=7, revision="new", replay=[0, 2],
+                                         reason="document 7, sentence 9: edited sentence changed")])
+        self.assertIsNone(parent)
+        self.assertEqual(dropped, [])
+
+    def test_followup_resolves_only_its_documents_and_closes_ancestors(self):
+        index, ledger = {}, {}
+        first = dict(number=5, body="original")
+        returned = [dict(doc=7), dict(doc=8)]
+        self.assertEqual(worker.record_outcome(index, ledger, first, {"submission": "root"}, [6], returned, None, []), [])
+        second = dict(number=6, body="follow-up")
+        self.assertEqual(worker.record_outcome(index, ledger, second, {"submission": "child"}, [],
+                                               [dict(doc=7)], "root", [8]), [])
+        self.assertEqual(index["submission_receipts"]["root"]["returned"], [dict(doc=7, child="child")])
+        third = dict(number=7, body="final")
+        self.assertEqual(worker.record_outcome(index, ledger, third, {"submission": "last"}, [7], [], "child", []),
+                         [[7, worker.body_digest(third)], [6, worker.body_digest(second)], [5, worker.body_digest(first)]])
+        self.assertTrue(index["submission_receipts"]["root"]["resolved"])
+        self.assertTrue(worker.has_receipt(index, 5, "root"))
+
     def test_reconciles_untouched_rows_and_fulfilled_unskip_but_holds_an_overlap(self):
         approve = dict(op="approve_bulk", doc=7)
         unskip = dict(op="unskip", doc=7, sentence=9)
