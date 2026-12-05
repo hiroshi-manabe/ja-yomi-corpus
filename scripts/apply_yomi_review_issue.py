@@ -183,11 +183,15 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     target = optional is not None or reading_target(surface)
     if not target and reading is None and READING_KANA.fullmatch(kana_view(surface)):
         reading = kana_view(surface)
-    bases = project(surface, reading, evidence)[1] if reading and target else ()
+    alignment, bases = project(surface, reading, evidence) if reading and target else (None, ())
+    review = []
     if reading and target and not bases:
-        if not override:
+        if override:
+            bases = ((0, len(surface), reading),)
+        elif alignment == "ambiguous_alignment":
+            review.append(alignment)
+        else:
             raise ValueError("Reading cannot be aligned without an explicit override")
-        bases = ((0, len(surface), reading),)
     if target and not reading and optional is None and not override:
         raise ValueError("New reading-bearing unit needs a reading")
     if reading and not target and reading != kana_view(surface) and not override:
@@ -196,12 +200,12 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     if target:
         for kana in ranked(optional or lookup(surface), reading, Counter()):
             candidate_bases = bases if kana == reading else project(surface, kana, evidence)[1]
-            if candidate_bases:
+            if candidate_bases or kana == reading:
                 choices.append(dict(reading=kana, ruby=candidate_bases))
         if optional is not None:
             choices.append(dict(reading=None, ruby=[]))
     return dict(start=start, end=end, surface=surface, reading=reading, target=target,
-                ruby=bases, choices=choices, changes=["Human review"], review=[])
+                ruby=bases, choices=choices, changes=["Human review"], review=review)
 
 
 def range_indices(row, span):

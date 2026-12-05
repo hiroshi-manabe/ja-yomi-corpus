@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from bccwj_ruby import alignments, dictionary_readings, load_ruby_dictionary, project
+from build_yomi_pages import refresh_ruby_alignments
 from update_ruby_dictionary import update
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import prepare_annotation, sudachi_b
@@ -23,11 +24,15 @@ class RubyAlignmentTest(unittest.TestCase):
         evidence=Counter({("好","ス"):2,("嫌","キラ"):4})
         self.assertEqual(project("好き嫌い","スキキライ",evidence),
                          ("dictionary_ranked",((0,1,"ス"),(2,3,"キラ"))))
+        stored = ((0,1,"スキ"),(2,3,"ラ"))
+        self.assertEqual(project("好き嫌い", "スキキライ", evidence,
+                                 ruby_dictionary={("好き嫌い", "スキキライ"): stored}),
+                         ("dictionary_exact", stored))
 
     def test_reviewed_dictionary_surface_can_contain_punctuation(self):
         self.assertEqual(project("「真」実","シンジツ",Counter()),
                          ("visually_reviewed",((1,2,"シン"),(3,4,"ジツ"))))
-        self.assertEqual(project("「真」実","マコト",Counter()), ("no_alignment",()))
+        self.assertEqual(project("「真」実","マコト",Counter()), ("unique",((0,4,"マコト"),)))
 
     def test_alphabetic_readings_and_original_visible_kana(self):
         self.assertEqual(project("Ａ子","エーコ",Counter()), ("visually_reviewed",((0,1,"エー"),(1,2,"コ"))))
@@ -44,14 +49,24 @@ class RubyAlignmentTest(unittest.TestCase):
                              ("visually_reviewed",((0,1,"エー"),(1,2,"コ"))))
         self.assertEqual(project("ｶﾞ月","ガゲツ",Counter()), ("unique",((2,3,"ゲツ"),)))
 
-    def test_greek_letter_bases_and_mixed_latin_kana_projection(self):
+    def test_kana_free_units_get_whole_unit_ruby(self):
         for surface, reading in (("σ", "シグマ"), ("π", "パイ"), ("α", "アルファ"), ("Ω", "オメガ")):
             self.assertEqual(project(surface, reading, {}), ("unique", ((0, 1, reading),)))
-        for surface in ("B型", "Ｂ型"):
-            self.assertEqual(project(surface, "ビーガタ", {}),
-                             ("unique", ((0, 1, "ビー"), (1, 2, "ガタ"))))
-        self.assertEqual(project("Ｂ型", "ビガタ", {}), ("ambiguous_alignment", ()))
-        self.assertEqual(project("AB型", "エービーガタ", {}), ("ambiguous_alignment", ()))
+        for surface, reading in (("B型", "ビーガタ"), ("Ｂ型", "ビガタ"), ("AB型", "エービーガタ"),
+                                 ("Ｗ杯", "ワールドカップ"), ("携帯", "ケイタイ")):
+            self.assertEqual(project(surface, reading, {}), ("unique", ((0, len(surface), reading),)))
+        self.assertEqual(project("123", "ヒャクニジュウサン", {}), ("no_alignment", ()))
+
+    def test_refresh_removes_placement_flags_and_preserves_reading_uncertainty(self):
+        unit = dict(surface="Ｗ杯", reading="ワールドカップ", target=True, ruby=[],
+                    choices=[dict(reading="ワールドカップ", ruby=[])],
+                    review=["ambiguous_alignment", "uncertain_reading"])
+        doc = dict(number=1, sentences=[dict(restorable=dict(units=[unit]))])
+        self.assertEqual(refresh_ruby_alignments([doc]), {1})
+        self.assertEqual(unit["ruby"], [[0, 2, "ワールドカップ"]])
+        self.assertEqual(unit["choices"][0]["ruby"], unit["ruby"])
+        self.assertEqual(unit["review"], ["uncertain_reading"])
+        self.assertEqual(refresh_ruby_alignments([doc]), set())
 
     def test_reviewed_name_spans_and_kana_anchor_variants(self):
         for surface in ("四ツ谷", "四ッ谷"):

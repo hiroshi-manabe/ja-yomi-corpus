@@ -13,7 +13,7 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import (KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
+from bccwj_ruby import (ALIGNMENT_FLAGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
                         kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
@@ -445,6 +445,7 @@ def project_drafts(rows, *, evidence_rows=None):
                 continue
             alignment, bases = project(unit["surface"], unit["reading"], evidence, ruby_dictionary=ruby_dictionary)
             unit["alignment"] = alignment
+            unit["review"] = [flag for flag in unit.get("review", ()) if flag not in ALIGNMENT_FLAGS]
             if not bases:
                 unit["review"].append(alignment)
             origin = unit["span"][0]

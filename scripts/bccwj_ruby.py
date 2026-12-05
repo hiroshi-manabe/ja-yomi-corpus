@@ -45,6 +45,7 @@ REVIEWED_BY_WIDTH = {(width_key(surface), kana): spans
                      for (surface, kana), spans in REVIEWED_RUBY.items()}
 REVIEWED_BY_WIDTH.update({(width_key(row["surface"]), row["reading"]): tuple(map(tuple, row["ruby"]))
                           for row in reviewed_entries() if "ruby" in row})
+ALIGNMENT_FLAGS = {"no_alignment", "ambiguous_alignment"}
 RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
 STRETCH = re.compile(r"[ーｰ〜～]+")
 KILOGRAM_SIGN = "㎏"
@@ -76,12 +77,6 @@ def latin(char):
 
 def greek(char):
     return char.isalpha() and "GREEK" in unicodedata.name(char, "")
-
-
-def mixed_initial_letter_reading(surface):
-    if len(surface) > 1 and KANJI.search(surface[1:]):
-        return LATIN_LETTER_READINGS.get(width_key(surface[0]).upper())
-    return None
 
 
 def pieces(surface):
@@ -133,8 +128,13 @@ def alignments(surface, kana):
     kana = katakana(kana)
     if reviewed := reviewed_alignment(surface, kana):
         return (reviewed,)
+    if not KANA.fullmatch(kana):
+        return ()
+    if not KANA.search(katakana(surface)) and not ARABIC_NUMERAL.fullmatch(surface) and (
+            KANJI.search(surface) or any(latin(c) or greek(c) or c == KILOGRAM_SIGN for c in surface)):
+        return (((0, len(surface), kana),),)
     groups = pieces(surface)
-    if not groups or not KANA.fullmatch(kana):
+    if not groups:
         return ()
     found = []
 
@@ -166,9 +166,13 @@ def dictionary_readings(surface, lexicon):
 
 
 def collect_dictionary_evidence(surfaces, lexicon):
-    evidence = Counter()
+    surfaces = set(surfaces)
+    evidence = saved_ruby_evidence(ruby_dictionary_version()).copy()
     observed = set()
-    for surface in sorted(surfaces):
+    # Look up the bases themselves even if they occur only inside a mixed unit.
+    bases = {part for surface in surfaces if KANA.search(katakana(surface))
+             for kind, _, _, part in pieces(surface) or () if kind != "anchor"}
+    for surface in sorted(surfaces | bases):
         key = width_key(surface)
         for reading in dictionary_readings(surface, lexicon):
             choices = alignments(surface, reading)
@@ -179,27 +183,43 @@ def collect_dictionary_evidence(surfaces, lexicon):
     return evidence
 
 
-def load_ruby_dictionary(path=RUBY_DICTIONARY):
-    if not path.is_file():
-        return {}
+@lru_cache(maxsize=4)
+def read_ruby_dictionary(path, version):
     with path.open(encoding="utf-8") as stream:
         return {(row["surface"], row["reading"]): tuple(map(tuple, row["ruby"]))
-                for line in stream if (row := json.loads(line))["status"] == "unique"}
+                for line in stream if (row := json.loads(line))["status"] in {"unique", "reviewed", "visually_reviewed"}}
+
+
+def ruby_dictionary_version(path=RUBY_DICTIONARY):
+    return path.stat().st_mtime_ns if path.is_file() else None
+
+
+def load_ruby_dictionary(path=RUBY_DICTIONARY):
+    version = ruby_dictionary_version(path)
+    return read_ruby_dictionary(path, version) if version is not None else {}
+
+
+@lru_cache(maxsize=1)
+def saved_ruby_evidence(version):
+    entries = read_ruby_dictionary(RUBY_DICTIONARY, version) if version is not None else {}
+    observed = {(width_key(surface), reading, width_key(surface[a:b]), kana)
+                for (surface, reading), spans in entries.items() for a, b, kana in spans}
+    return Counter((base, kana) for _, _, base, kana in observed)
 
 
 def project(surface, kana, evidence, *, ruby_dictionary=None):
     kana = katakana(kana)
     if reviewed := reviewed_alignment(surface, kana):
         return "visually_reviewed", reviewed
-    if ruby_dictionary is not None and (stored := ruby_dictionary.get((surface, kana))):
-        # A regenerated rule or a newly reviewed spelling can supersede a stale entry.
-        if alignments(surface, kana) == (stored,):
-            return "unique", stored
     choices = alignments(surface, kana)
     if len(choices) == 1:
         return "unique", choices[0]
     if not choices:
         return "no_alignment", ()
+    if ruby_dictionary is None:
+        ruby_dictionary = load_ruby_dictionary()
+    if ruby_dictionary.get((surface, kana)) in choices:
+        return "dictionary_exact", ruby_dictionary[surface, kana]
     def score(option):
         product = 1
         for a,b,k in option:
@@ -208,10 +228,6 @@ def project(surface, kana, evidence, *, ruby_dictionary=None):
     ranked = sorted(choices, key=score, reverse=True)
     if score(ranked[0]) > score(ranked[1]):
         return "dictionary_ranked", ranked[0]
-    if letter_reading := mixed_initial_letter_reading(surface):
-        matching = [option for option in choices if option[0] == (0, 1, letter_reading)]
-        if len(matching) == 1:
-            return "unique", matching[0]
     return "ambiguous_alignment", ()
 
 

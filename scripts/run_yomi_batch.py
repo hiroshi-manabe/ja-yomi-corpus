@@ -15,7 +15,7 @@ from urllib.request import urlopen
 from apply_yomi_review_issue import revision, update_public_dictionary_history
 from build_yomi_pages import (build, dictionary_boundary_matches, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
-                              refresh_alphabet_ruby, refresh_dictionary_boundary_matches, refresh_kaomoji,
+                              refresh_ruby_alignments, refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_known_name_notes, restore_confirmed_reading_searches, reviewed_dictionary_forms)
 import yomi_api_cache
 from yomi_annotation_pipeline import run
@@ -160,6 +160,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         if git(repo, "status", "--porcelain"):
             raise ValueError("The Pages checkout has pending changes")
         docs = {number: load(additions / "documents" / f"{number}.json") for number in new_documents}
+        ruby_refreshed = refresh_ruby_alignments(docs.values())
         seen = set(index.get("rendaku_review_seen", ()))
         first_uses = index.setdefault("dictionary_first_uses", {})
         forms = reviewed_dictionary_forms(load(publication_lexicon))
@@ -168,10 +169,9 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
-            repaired = False
+            repaired = number in ruby_refreshed
             if not preserve_annotations:
-                repaired = refresh_kaomoji(doc)
-                repaired |= refresh_alphabet_ruby(doc)
+                repaired |= refresh_kaomoji(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
