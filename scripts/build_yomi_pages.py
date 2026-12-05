@@ -21,7 +21,8 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_name_readings import name_parts
 from yomi_optional_readings import optional_reading_choices
-from yomi_reading_pilot import READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings
+from yomi_reading_pilot import (READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings,
+                                resolved_reading_format_failure)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
@@ -554,7 +555,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
             split_baseline = split_candidate_units(baseline, baseline_readings)
-            draft = {tuple(u["span"]): u["reading"] for u in original_draft["units"]}
+            draft_units = {tuple(u["span"]): u for u in original_draft["units"]}
+            draft = {span: u["reading"] for span, u in draft_units.items()}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
             registrations = [dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"],
@@ -601,7 +603,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if (target and reading and baseline_reading != reading
                         and not accepted_voicing_change(unit, baseline_reading, reading)):
                     changes.append("Reading differs from prepared Sudachi")
-                if draft_reading != reading and not accepted_voicing_change(unit, draft_reading, reading):
+                if (draft_reading != reading and not resolved_reading_format_failure(draft_units.get(span, {}), unit)
+                        and not accepted_voicing_change(unit, draft_reading, reading)):
                     changes.append("Reading review")
                 if unit.get("rendaku", {}).get("source") == "fresh":
                     changes.append("Counter checked by Astra" if unit["rendaku"].get("counter")

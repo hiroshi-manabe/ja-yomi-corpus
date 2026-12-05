@@ -68,6 +68,15 @@ class DictionaryCandidateTests(unittest.TestCase):
         self.assertTrue(groups["火振", "ヒブリ"][0]["boundary_change"])
         self.assertTrue(groups["勝", "マサル"][0]["reading_change"])
 
+    def test_resolved_response_format_error_is_not_a_dictionary_candidate(self):
+        surface = "アッという間"
+        row = dict(number=1, status="draft", text=surface, units=[
+            dict(span=[0, len(surface)], surface=surface, reading="アットイウマ", method="api", review=[]),
+        ])
+        drafts = dict(rows=[dict(row, units=[dict(row["units"][0], reading=None, review=["invalid_reading"])])])
+        documents = dict(documents=[dict(text=surface, sentences=[dict(number=1, start=0, end=len(surface))])])
+        self.assertEqual(candidate_groups(drafts, dict(rows=[row]), dict(rows=[]), documents), {})
+
     def test_contextual_formula_one_can_be_proposed_without_a_boundary_edit(self):
         texts = ["Ｆ１日本グランプリを見た。", "F1キーを押した。"]
         rows = [dict(number=i, status="draft", text=text, units=[

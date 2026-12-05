@@ -330,14 +330,32 @@ def attach_reading(unit, raw):
     unit.update(reading=reading, review=flags)
 
 
-def assign_batch(batch, cache):
-    views = {str(row["number"]): row["api_view"] for row in batch}
-    targets = {str(row["number"]): {u["number"] for u in row["units"] if "number" in u} for row in batch}
+READING_FORMAT_FLAGS = {"invalid_reading", "no_candidate"}
+READING_VALIDATION_FLAGS = READING_FORMAT_FLAGS | {"visible_kana_mismatch", NUMERIC_REVIEW}
+
+
+def resolved_reading_format_failure(draft, unit):
+    flags = set(draft.get("review", ()))
+    return bool(flags == {"invalid_reading"} and unit["reading"] and not unit.get("review"))
+
+
+def assign_batch(batch, cache, *, retry=None):
+    units = {str(row["number"]): {unit["number"]: unit for unit in row["units"] if "number" in unit
+                                  and (retry is None or unit["number"] in retry.get(str(row["number"]), ()))}
+             for row in batch}
+    views = {str(row["number"]): row["api_view"] for row in batch if units[str(row["number"])]}
+    targets = {number: keys for number, keys in units.items() if keys}
+    if not targets:
+        return None
     instruction = INSTRUCTION
     if any("number" in u and mixed_arabic_numeral(u["surface"]) for row in batch for u in row["units"]):
         instruction += " Include the reading of every Arabic number inside a numbered unit."
     if any(u.get("allow_no_reading") and "number" in u for row in batch for u in row["units"]):
         instruction += ' For a run of kanji digits, return "NO_READING" if used as a number, or kana for a name or lexical use.'
+    if retry:
+        requested = {number: list(keys) for number, keys in targets.items()}
+        instruction = instruction.replace("Answer every numbered unit.",
+                                          "Answer only these sentence IDs and unit numbers: " + json.dumps(requested) + ".")
     body = request_body(views, MODEL, instruction)
     body["max_completion_tokens"] = 4096
 
@@ -350,34 +368,60 @@ def assign_batch(batch, cache):
         recognized = {}
         for number, keys in targets.items():
             values = answers.get(number)
-            recognized[number] = {key: values[key] for key in keys & values.keys()} if isinstance(values, dict) else {}
+            recognized[number] = {key: values[key] for key in keys.keys() & values.keys()} if isinstance(values, dict) else {}
         return recognized, response["usage"]
 
+    def evaluated(answers):
+        for number, keyed_units in targets.items():
+            for key, unit in keyed_units.items():
+                candidate = unit.copy()
+                attach_reading(candidate, answers[number].get(key))
+                invalid = READING_VALIDATION_FLAGS.intersection(candidate["review"])
+                if key in answers[number] and answers[number][key] is None:
+                    invalid.discard("no_candidate")
+                yield number, key, unit, candidate, invalid
+
     def complete(result):
-        answers, _ = result
-        return all(answers[number].keys() == keys for number, keys in targets.items())
+        return all(not invalid for _, _, _, _, invalid in evaluated(result[0]))
 
     (answers, usage), cached = chat_query(cache, body, parse, cacheable=complete)
-    for row in batch:
-        response = answers[str(row["number"])]
-        for unit in row["units"]:
-            if "number" in unit:
-                attach_reading(unit, response.get(unit["number"]))
-    return dict(numbers=list(views), cached=cached, usage=usage)
+    report = dict(numbers=list(views), cached=cached, usage=usage)
+    failures = {}
+    for number, key, unit, candidate, invalid in evaluated(answers):
+        if not retry or (not invalid and "no_candidate" not in candidate["review"]):
+            unit.update(candidate)
+        if invalid:
+            failures.setdefault(number, {})[key] = candidate["api_reading"]
+    if retry:
+        report["validation_retry"] = True
+    if failures:
+        report["invalid_readings"] = failures
+    return report
 
 
 def assign_isolated(batch, cache):
     try:
-        return [assign_batch(batch, cache)]
+        initial = assign_batch(batch, cache)
     except ValueError:
         failure = dict(numbers=[str(row["number"]) for row in batch], format_error=True)
         if len(batch) == 1:
             for unit in batch[0]["units"]:
                 if "number" in unit:
                     attach_reading(unit, None)
-            return [failure]
-        middle = len(batch) // 2
-        return [failure, *assign_isolated(batch[:middle], cache), *assign_isolated(batch[middle:], cache)]
+            initial = dict(failure, invalid_readings={str(batch[0]["number"]): {
+                unit["number"]: None for unit in batch[0]["units"] if "number" in unit and unit["review"]
+            }})
+        else:
+            middle = len(batch) // 2
+            return [failure, *assign_isolated(batch[:middle], cache), *assign_isolated(batch[middle:], cache)]
+    if not initial.get("invalid_readings"):
+        return [initial]
+    try:
+        retry = assign_batch(batch, cache, retry=initial["invalid_readings"])
+    except ValueError:
+        retry = dict(numbers=initial["numbers"], validation_retry=True, format_error=True)
+    return [initial, retry]
+
 
 
 def project_drafts(rows, *, evidence_rows=None):

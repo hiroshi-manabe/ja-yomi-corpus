@@ -14,7 +14,7 @@ from yomi_boundary_pilot import request_body
 from yomi_dictionary_registration import TEMPLATES, disabled_pairs, proposal_key
 from yomi_sudachi_core import excluded_headwords
 from yomi_lexicon import REVIEWED, annotation_dictionary
-from yomi_reading_pilot import READING_KANA, indexed
+from yomi_reading_pilot import READING_KANA, indexed, resolved_reading_format_failure
 from yomi_reading_review import document_index, marked
 from yomi_rendaku_review import SOL
 from yomi_segmentation import is_formula_one, prepare_units, sudachi_b
@@ -75,7 +75,7 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
             if repair["text"] != row["text"]:
                 raise ValueError(f"Correction source differs for sentence {number}")
             original_units = {(start, end): surface for start, end, surface in repair["initial_units"]}
-        prior_readings = {(tuple(u["span"]), u["surface"]): u["reading"]
+        prior_units = {(tuple(u["span"]), u["surface"]): u
                           for u in original[number].get("units", ())}
         for unit in row["units"]:
             surface, reading = unit["surface"], unit["reading"]
@@ -83,9 +83,10 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
                     or unit["method"] not in {"api", "visible_kana", "verified_name"} or surface in excluded_headwords()):
                 continue
             span = tuple(unit["span"])
-            prior = prior_readings.get((span, surface))
+            prior = prior_units.get((span, surface))
             boundary_change = bool(original_units) and original_units.get(span) != surface
-            reading_change = (span, surface) in prior_readings and prior != reading
+            reading_change = (prior is not None and prior["reading"] != reading
+                              and not resolved_reading_format_failure(prior, unit))
             start, end = span
             formula_one = is_formula_one(row["text"], start, end) and reading == "エフワン"
             document = context[number][0]

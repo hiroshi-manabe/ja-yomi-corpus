@@ -292,7 +292,7 @@ class ReadingPilotTest(unittest.TestCase):
     def test_invalid_reading_batches_keep_valid_sentences(self, assign_batch):
         rows = [dict(number=i, units=[dict(number="1", surface="漢字", reading=None)]) for i in (1, 2, 3)]
 
-        def respond(batch, _):
+        def respond(batch, _, *, retry=False):
             numbers = [str(row["number"]) for row in batch]
             if "2" in numbers:
                 raise ValueError("Incomplete readings")
@@ -304,7 +304,7 @@ class ReadingPilotTest(unittest.TestCase):
         calls = assign_isolated(rows, None)
         self.assertEqual([row["units"][0]["reading"] for row in rows], ["カンジ", None, "カンジ"])
         self.assertEqual(rows[1]["units"][0]["review"], ["no_candidate"])
-        self.assertIn(dict(numbers=["2"], format_error=True), calls)
+        self.assertIn(dict(numbers=["2"], validation_retry=True, format_error=True), calls)
 
     @patch("yomi_reading_pilot.chat_query")
     def test_partial_reading_response_keeps_other_units_in_the_same_sentence(self, query):
@@ -320,6 +320,36 @@ class ReadingPilotTest(unittest.TestCase):
         assign_isolated([dict(number=7, api_view="[1:漢字] [2:xyz] [3:読む]", units=units)], None)
         self.assertEqual([unit["reading"] for unit in units], ["カンジ", None, "ヨム"])
         self.assertEqual(units[1]["review"], ["no_candidate"])
+
+    @patch("yomi_reading_pilot.chat_query")
+    def test_valid_reading_retry_matches_a_valid_first_response(self, query):
+        from copy import deepcopy
+
+        rows = [dict(number=7, api_view="[1:アッという間] [2:読む] [3:名前]", units=[
+            dict(number="1", surface="アッという間", reading=None),
+            dict(number="2", surface="読む", reading=None),
+            dict(number="3", surface="名前", reading=None),
+        ])]
+        immediate, retried = deepcopy(rows), deepcopy(rows)
+        replies = iter((
+            {"1": "アットイウマ", "2": "ヨム", "3": None},
+            {"1": "アッという間", "2": "ヨム", "3": None},
+            {"1": "アットイウマ", "2": "ドク", "3": "ナマエ"},
+        ))
+
+        def respond(cache, body, parse, *, cacheable):
+            answer = next(replies)
+            result = parse(dict(choices=[dict(finish_reason="stop", message=dict(
+                content=json.dumps({"7": answer})))], usage={}))
+            self.assertEqual(cacheable(result), answer["1"] != "アッという間")
+            return result, False
+
+        query.side_effect = respond
+        assign_isolated(immediate, None)
+        first, retry = assign_isolated(retried, None)
+        self.assertEqual(immediate, retried)
+        self.assertEqual(first["invalid_readings"], {"7": {"1": "アッという間"}})
+        self.assertTrue(retry["validation_retry"])
 
     def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
         tokenize = sudachi_b(reviewed=True)
