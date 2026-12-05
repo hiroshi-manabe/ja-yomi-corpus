@@ -386,9 +386,11 @@ def registration_proposals(report):
                                             pos=candidate["sudachi_pos"])
             for item in candidate["evidence"]:
                 key = tuple(item["span"]), candidate["surface"], candidate["reading"]
-                proposals[item["number"]][key] = dict(kind="candidate", span=item["span"],
-                                                       surface=candidate["surface"], reading=candidate["reading"],
-                                                       decision=decision)
+                badge = dict(kind="candidate", span=item["span"], surface=candidate["surface"],
+                             reading=candidate["reading"], decision=decision)
+                if addition := candidate.get("reading_addition"):
+                    badge["reading_addition"] = addition
+                proposals[item["number"]][key] = badge
             continue
         if status != "proposed":
             continue

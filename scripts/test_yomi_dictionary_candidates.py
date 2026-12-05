@@ -82,6 +82,33 @@ class DictionaryCandidateTests(unittest.TestCase):
                                        boundary_change=False, reading_change=False)],
         })
 
+    @patch("yomi_dictionary_candidates.classify", side_effect=AssertionError("Explicit glosses need no classifier"))
+    def test_explicit_source_reading_adds_a_dictionary_candidate_without_boundary_change(self, classify):
+        sentence = "新開の路地裏にある。"
+        text = "「新開（しんがい）地区」を歩く。" + sentence
+        row = dict(number=1, text=sentence, status="draft", units=[
+            dict(span=[0, 2], surface="新開", reading="シンガイ", method="api", review=[]),
+        ])
+        rows = dict(rows=[row])
+        document = dict(text=text, sentences=[dict(number=1, start=len(text)-len(sentence), end=len(text))])
+        report = run(rows, rows, dict(rows=[]), dict(documents=[document]))
+        candidate, = report["candidates"].values()
+        self.assertEqual(candidate["status"], "proposed")
+        self.assertEqual(candidate["answer"]["reading"], "シンガイ")
+        self.assertFalse(candidate["evidence"][0]["boundary_change"])
+        self.assertEqual(candidate["reading_addition"]["source"], "新開（しんがい）")
+        self.assertEqual({(entry["reading"], tuple(entry["pos"][:4]))
+                          for entry in candidate["reading_addition"]["existing"]}, {
+            ("シンカイ", ("名詞", "固有名詞", "人名", "姓")),
+            ("シンカイ", ("名詞", "普通名詞", "一般", "*")),
+        })
+        self.assertFalse(report["calls"])
+        classify.assert_not_called()
+
+        for prefix in ("「大新開（しんがい）地区」。", "「新開（しんがい）地区」と「新開（しんかい）地区」。"):
+            document.update(text=prefix+sentence, sentences=[dict(number=1, start=len(prefix), end=len(prefix+sentence))])
+            self.assertFalse(run(rows, rows, dict(rows=[]), dict(documents=[document]))["candidates"])
+
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
     def test_known_verb_endings_are_filtered_only_when_the_reading_matches(self, classify, _):
