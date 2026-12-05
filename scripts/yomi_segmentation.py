@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 31
+ANNOTATION_POSTPROCESS_VERSION = 32
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -39,9 +39,88 @@ KAOMOJI_SYMBOL_FORMS = re.compile(
     r"|[_＿][（(][.．][_＿][.．][）)][_＿]"
     r"|[（(]°[_＿]°[）)]"
     r"|[（(][/／][_＿][<＜][。｡][）)]"
-    r"|[（(][>＞][.．][）)]ヾ)"
+    r"|[（(][>＞][.．][）)]ヾ"
+    r"|[（(][ \t　]+一一[）)]|[（(][＾^]{2}♪|[（(][＾^][-－][＾^]ゞ[）)]?)"
     rf"(?!{ORDINAL_NEIGHBOR.pattern})"
 )
+KAOMOJI_BRACKETS = re.compile(r"[（(]([^()（）\n]{1,32})[）)]")
+KAOMOJI_STANDALONE = re.compile(
+    rf"(?<!{ORDINAL_NEIGHBOR.pattern})(?:"
+    r"[＾^][ \t　]*[_＿.．–-][ \t　]*[＾^](?:ﾉｼ)?|[>＞][_＿][<＜]|≧[∀▽ｍmω]≦|[oOｏＯ][rRｒＲ][zZｚＺ])"
+    rf"(?!{ORDINAL_NEIGHBOR.pattern})"
+)
+KAOMOJI_LEFT_GESTURE = re.compile(r"[ヽヾΣσ┌٩]$")
+KAOMOJI_RIGHT_GESTURE = re.compile(
+    rf"(?:[/／]{{1,2}}[~～]{{0,3}}|[vVｖＶbｂ][☆★]?)(?!{ORDINAL_NEIGHBOR.pattern})"
+    r"|[ヽヾゞ┘و][☆★]?|(?:ﾉｼ|ノヽ|[ノﾉ丿])[☆★]?(?![ァ-ヺーｦ-ﾟ])|[☆★]"
+)
+# Exact faces observed in the corpus audit, with spaces and width variants folded.
+KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
+ˊ̱˂˃ˋ̱
+〃ω〃
+ˊᵕˋ;
+*´罒`*
+ﾉД`
+-.-
+‘ω’
+*ΦωΦ
+•‿•
+//∇//
+இдஇ;
+/ω＼
+о´∀`о
+"⌒∇⌒"
+/∀\
+｡・д・｡
+･･;
+~_~;
++_+
+ゝω・
+●д●
+●∀●
+ノﾟДﾟ
+ﾟДﾟ
+‘Д’
+嬉´∀｀嬉
+ˊo̴̶̷̤⌄o̴̶̷̤ˋ
+ﾟ∀ﾟ;
+*≧∀≦
+||ﾟДﾟ
+｀･ω･
+;・ω・
+^0^
+ﾟдﾟlll
+=ﾟωﾟ
+・△・;
+´▽`
+*≧▽≦
+pﾟ∀ﾟq
+*≧ｍ≦
+ｷΦдΦ
+┐「ε:
+｡-ω-
+=´▽`=
+ΦωΦ
+^.-
+ρ＿；
+✧д✧
+ˊᗜˋ*
+ﾟ∀ﾟゞ
+。-`ω-
+ﾟдﾟ
+；・∀・
+｡-_-｡
+ﾟдﾟ;
+≧∀≦
+⌒-⌒
+≧ｍ≦
+・Θ・;
+ﾟ∀ﾟﾉ
+ㅅ´˘`
+ﾉД`;
+＠_＠;
+'ω'
+*- -""".splitlines())
 DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
 DESIGNATION_NEIGHBORS = "A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿@＠/／&＆'’"
 DESIGNATION_HYPHENS = "－‐‑–-"
@@ -627,24 +706,49 @@ def join_connectives(text, units, tokens):
 
 
 def kaomoji_extensions(text, spans):
-    """Recognize attached gestures and compact faces missed by the main detector."""
-    for start, end in spans:
-        if text[start] not in "(（" or text[end - 1] not in ")）":
+    """Recover verified faces and attach gesture marks to recognized cores."""
+    candidates = [match.span() for pattern in (KAOMOJI_TEARS, KAOMOJI_SYMBOL_FORMS, KAOMOJI_STANDALONE)
+                  for match in pattern.finditer(text)]
+    for match in KAOMOJI_BRACKETS.finditer(text):
+        start, end = match.span()
+        body = "".join(width_key(match[1]).split())
+        known = any(a <= start and end <= b for a, b in spans)
+        if not known and body not in KAOMOJI_LITERAL_BODIES:
             continue
-        before, after = text[:start], text[end:]
+        left = text[max(0, start - 2):start]
+        right_mark = KAOMOJI_RIGHT_GESTURE.match(text, end)
         outer_start, outer_end = start, end
-        if hand := KAOMOJI_POINTING_HAND.search(before):
+        if hand := KAOMOJI_POINTING_HAND.search(text, max(0, start - 2), start):
             outer_start = hand.start()
-        if (start and end < len(text) and width_key(text[start - 1]) == width_key(text[end]) == "o"
-                and (start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2]))
-                and (end + 1 == len(text) or not ORDINAL_NEIGHBOR.fullmatch(text[end + 1]))):
-            outer_start, outer_end = start - 1, end + 1
-        if any(mouth in text[start:end] for mouth in "<＜") and (spray := KAOMOJI_SNEEZE.match(after)):
-            outer_end = end + spray.end()
-        if (outer_start, outer_end) != (start, end):
-            yield outer_start, outer_end
-    yield from (match.span() for match in KAOMOJI_TEARS.finditer(text))
-    yield from (match.span() for match in KAOMOJI_SYMBOL_FORMS.finditer(text))
+        elif KAOMOJI_LEFT_GESTURE.search(left):
+            outer_start = start - 1
+        elif left and width_key(left[-1]) == "o" and (
+                start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2])):
+            outer_start = start - 1
+            if text[end:end + 1] in ("o", "ｏ") and (
+                    end + 1 == len(text) or not ORDINAL_NEIGHBOR.fullmatch(text[end + 1])):
+                outer_end = end + 1
+        if start and end < len(text):
+            left_arm, right_arm = width_key(text[start - 1]), width_key(text[end])
+            if (left_arm, right_arm) in {("m", "m"), ("_", "_"), ("\\", "/"), ("\\", "_")} and (
+                    (start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2]))
+                    and (end + 1 == len(text) or not ORDINAL_NEIGHBOR.fullmatch(text[end + 1]))):
+                outer_start, outer_end = start - 1, end + 1
+        if right_mark:
+            outer_end = max(outer_end, right_mark.end())
+        if any(mouth in match[1] for mouth in "<＜") and (spray := KAOMOJI_SNEEZE.match(text, end)):
+            outer_end = max(outer_end, spray.end())
+        candidates.append((outer_start, outer_end))
+
+    combined = []
+    for start, end in sorted((*spans, *candidates)):
+        handshake = (combined and text[combined[-1][1]:start] == "八"
+                     and text[combined[-1][1] - 1] in ")）" and text[start] in "(（")
+        if combined and (start < combined[-1][1] or handshake):
+            combined[-1] = combined[-1][0], max(end, combined[-1][1])
+        else:
+            combined.append((start, end))
+    yield from (span for span in combined if span not in spans)
 
 
 def prepare_annotation(text, tokenize):
@@ -662,6 +766,8 @@ def prepare_annotation(text, tokenize):
         if start and end < len(text) and text[start - 1] in "\\＼" and text[end] in "/／":
             start, end = start - 1, end + 1
         spans.append((start, end))
+    spans = [(start, end - 1 if text[end-1] in "ノﾉ" and re.match(r"[ァ-ヺーｦ-ﾟ]", text[end:end+1])
+              else end) for start, end in spans]
     spans += list(kaomoji_extensions(text, spans))
     kaomoji = []
     for start, end in sorted(spans):

@@ -78,6 +78,29 @@ class BoundaryPilotTest(unittest.TestCase):
                 self.assertIn((start, end, face), prepared["units"])
                 self.assertEqual("".join(surface for a, _, surface in prepared["units"] if a >= end), suffix)
 
+    def test_verified_faces_and_gestures_keep_adjacent_words_outside(self):
+        tokenize = sudachi_b(reviewed=True)
+        for face, tail in (
+            ("^_^", "またね。"), ("orz", "残念。"), ("(〃ω〃)", "うれしい。"),
+            ("(/∀\\)", "やった。"), ("_(┐「ε:)_", "ぐったり。"),
+            ("Σ(ﾟдﾟlll)", "びっくり。"), ("٩(ˊᗜˋ*)و", "ﾔｯﾀｰｰ"),
+            ("ヾ(*ΦωΦ)ﾉ", "またね。"), ("(ToT)/~~~", "ない。。"),
+            ("(・∀・)b", "生理期間"), ("(･･;)", "照明のせいかな？"),
+            ("(^_^)", "ノート"), ("(´；ω；｀)", "ﾌﾞﾜｯ"), ("(o_ _)o", "ドテッ！"),
+            ("(*- -)ノヽ", "△ポイッ"), ("(^^♪", "いつもありがとう。"),
+            ("(^-^ゞ", "了解です。"), ("(ノﾟДﾟ)八(ﾟДﾟ )ノ", "わーい。"),
+        ):
+            with self.subTest(face=face, tail=tail):
+                prefix = "感想"
+                text = prefix + face + tail
+                prepared = prepare_annotation(text, tokenize)
+                end = len(prefix + face)
+                self.assertEqual(prepared["kaomoji_spans"], [(len(prefix), end)])
+                self.assertEqual("".join(surface for start, _, surface in prepared["units"] if start >= end), tail)
+        for text in ("「モデル:D」", "コロン（:）を使います。", "6/3（月）～7/10（水）", "（一一）", "org_orz"):
+            with self.subTest(text=text):
+                self.assertEqual(prepare_annotation(text, tokenize)["kaomoji_spans"], [])
+
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))
