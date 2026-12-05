@@ -351,6 +351,14 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertEqual(first["invalid_readings"], {"7": {"1": "アッという間"}})
         self.assertTrue(retry["validation_retry"])
 
+    def test_mijika_uses_conventional_ruby_including_older_baselines(self):
+        tokenize = sudachi_b(reviewed=True)
+        tokens = tokenize("身近な課題です。")
+        self.assertEqual((tokens[0].surface(), tokens[0].reading_form()), ("身近", "ミヂカ"))
+        old = dict(units=[(0, 2, "身近")], sudachi_b=[(0, 2, "身近")],
+                   sudachi_meta=[dict(reading="ミジカ")])
+        self.assertEqual(prepared_readings(old), {(0, 2): "ミヂカ"})
+
     def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
         tokenize = sudachi_b(reviewed=True)
         for text, surfaces in (

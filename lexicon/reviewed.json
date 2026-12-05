@@ -1,5 +1,11 @@
 [
   {
+    "surface": "身近",
+    "reading": "ミヂカ",
+    "replaces": ["ミジカ"],
+    "sudachi": {"connection": 5669, "cost": 8987, "pos": ["形状詞", "一般", "*", "*", "*", "*"]}
+  },
+  {
     "surface": "あっという間",
     "reading": "アットイウマ",
     "sudachi": {"connection": 5144, "cost": 5140, "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"], "normalized": "あっという間"}
