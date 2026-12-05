@@ -545,6 +545,8 @@ After draft assignment, find dictionary alternatives that change only the initia
 
 When a document enters Pages review, the publication index records the normalized pair and accepted reading as seen. The first eligible occurrence gets a general review highlight alongside the kana emphasis. API retries and cache hits have no effect on which occurrence is highlighted. Counter checks retain their own review rule.
 
+The review index also marks a draft reading when its spelling has at least 20 confirmed occurrences across at least 10 completed documents and the reading has never been confirmed for that spelling. Width variants share the same history. An exact spelling–reading pair in the annotation dictionary is exempt. When the dictionary-mismatch cue also applies, the ruby shows one highlight with both reasons in the same note. Each publication recomputes the cue from the current review history without changing document revisions.
+
 ```sh
 umask 077
 python scripts/yomi_rendaku_review.py readings.json rendaku-review.json

@@ -20,7 +20,7 @@ from build_yomi_pages import (build, dictionary_boundary_matches, known_name_not
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
-from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
 
@@ -166,8 +166,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         seen = set(index.get("rendaku_review_seen", ()))
         first_uses = index.setdefault("dictionary_first_uses", {})
         lexicon = load(publication_lexicon)
-        refresh_dictionary_readings = dictionary_reading_annotations(
-            annotation_dictionary(source=publication_lexicon), blocked=disabled_pairs(lexicon))
+        dictionary = annotation_dictionary(source=publication_lexicon)
+        refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
         forms = reviewed_dictionary_forms(lexicon)
         unconfirmed = {}
         for number in sorted(docs, key=expected.__getitem__):
@@ -201,6 +201,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         for number in docs:
             name = f"documents/{number}.json"
             save(current / name, yomi_api_cache.json_bytes(docs[number]))
+        index["first_reading_cues"] = first_reading_cues(current, index, dictionary)
         save(current / "index.json", yomi_api_cache.json_bytes(index))
         git(repo, "add", "--", "docs")
         git(repo, "diff", "--cached", "--check")

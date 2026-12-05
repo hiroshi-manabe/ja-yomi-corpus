@@ -25,7 +25,7 @@ from yomi_boundary_pilot import request_body
 from yomi_dictionary_candidates import (PROMPT as DICTIONARY_PROMPT, classify as classify_dictionary_candidates,
                                         sudachi_pos)
 from yomi_dictionary_preflight import check_registrations
-from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
@@ -1260,7 +1260,7 @@ def published_reading_frequencies(bundle, index, docs):
             if surface in ambiguous or len(readings) > 1}
 
 
-def write_bundle(bundle, destination, index, docs):
+def write_bundle(bundle, destination, index, docs, *, lexicon=REVIEWED):
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent) as temporary:
         staged = Path(temporary) / "pages"
@@ -1278,6 +1278,7 @@ def write_bundle(bundle, destination, index, docs):
                 copyfile(bundle / "documents" / name, path)
         if docs or "reading_frequencies" not in index:
             index["reading_frequencies"] = published_reading_frequencies(bundle, index, docs)
+        index["first_reading_cues"] = first_reading_cues(staged, index, annotation_dictionary(source=lexicon))
         (staged / "index.json").write_bytes(json_bytes(index))
         staged.rename(destination)
 
@@ -1342,7 +1343,7 @@ def main():
                 parser.error("This submission was already applied")
             index = load(args.bundle / "index.json")
             public_receipt(index, submission, "rejected", issue=issue_metadata.get("issue"), reason=rejection.strip())
-            write_bundle(args.bundle, args.destination, index, {})
+            write_bundle(args.bundle, args.destination, index, {}, lexicon=args.lexicon)
             print("Staged a rejected submission receipt")
             return
         if updated is None:
@@ -1365,7 +1366,7 @@ def main():
         store_boundary_joins(args.boundary_joins, receipt.get("boundary_joins", []))
         store_dictionary_boundary_joins(args.dictionary_boundary_joins, receipt.get("dictionary_boundary_joins", []))
         update_public_dictionary_history(args.bundle, index, docs, args.lexicon)
-        write_bundle(args.bundle, args.destination, index, docs)
+        write_bundle(args.bundle, args.destination, index, docs, lexicon=args.lexicon)
         with NamedTemporaryFile(mode="w", dir=args.state.parent, encoding="utf-8", delete=False) as stream:
             json.dump(state, stream, ensure_ascii=False)
             stream.flush()

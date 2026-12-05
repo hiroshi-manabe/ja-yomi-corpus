@@ -1,10 +1,47 @@
 """Compare saved readings with dictionary readings and their written components."""
 
+from collections import Counter, defaultdict
 from functools import cache
 import json
 
 from bccwj_ruby import KANA, KANJI, dictionary_readings, katakana, width_key
 from yomi_dictionary_registration import TEMPLATES, proposal_key
+
+
+def first_reading_cues(bundle, index, dictionary):
+    """Compute display-only cues from the current accepted and pending readings."""
+    def readings(states):
+        for entry in index["documents"]:
+            if entry["state"] not in states:
+                continue
+            doc = json.loads((bundle / "documents" / f'{entry["number"]}.json').read_bytes())
+            if doc.get("skipped"):
+                continue
+            for row in doc["sentences"]:
+                if row["status"] == "excluded" or row["status"].startswith("skip_"):
+                    continue
+                for unit in row.get("units", ()):
+                    if unit.get("target") and unit.get("reading"):
+                        yield entry["number"], row, unit
+
+    counts, sources = defaultdict(Counter), defaultdict(set)
+    for number, row, unit in readings({"completed"}):
+        if row["status"] == "draft" and not unit.get("review"):
+            surface = width_key(unit["surface"])
+            counts[surface][unit["reading"]] += 1
+            sources[surface].add(number)
+    frequent = {surface: (hits.total(), len(sources[surface])) for surface, hits in counts.items()
+                if len(sources[surface]) >= 10 and hits.total() >= 20}
+
+    lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+    cues = {}
+    for number, row, unit in readings({"bulk", "detail"}):
+        surface = width_key(unit["surface"])
+        reading = unit["reading"]
+        if (surface in frequent and reading not in counts[surface]
+                and reading not in lookup(unit["surface"])):
+            cues[f'{number}:{row["number"]}:{unit["start"]}'] = frequent[surface]
+    return cues
 
 
 def is_assigned_reading_addition(badge):

@@ -8,11 +8,35 @@ from bccwj_ruby import alignments, dictionary_readings, load_ruby_dictionary, pr
 from build_yomi_pages import refresh_ruby_alignments
 from update_ruby_dictionary import update
 from yomi_lexicon import annotation_dictionary
-from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class RubyAlignmentTest(unittest.TestCase):
+    def test_first_reading_cue_uses_confirmed_counts_and_exact_dictionary_pairs(self):
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "documents").mkdir()
+            index = {"documents": []}
+
+            def unit(surface, reading, start=0, review=()):
+                return dict(surface=surface, reading=reading, start=start, review=review, target=True)
+
+            def write(number, state, units, skipped=False):
+                index["documents"].append(dict(number=number, state=state))
+                doc = dict(skipped=skipped, sentences=[dict(number=number, status="draft", units=units)])
+                (bundle / "documents" / f"{number}.json").write_text(json.dumps(doc))
+
+            for number in range(1, 11):
+                units = [unit("一部", "イチブ"), unit("下", "シタ")] * 2
+                units += [unit("話", "ハナシ")] * (3 if number <= 9 else 0)
+                units += [unit("分", "ブン")] * (1 if number == 10 else 2)
+                write(number, "completed", units + [unit("一部", "イブ", review=["uncertain"])])
+            write(11, "completed", [unit("一部", "イブ"), unit("分", "ブン")], skipped=True)
+            write(12, "bulk", [unit("一部", "イブ"), unit("下", "モト", 2), unit("話", "ハ", 3),
+                               unit("分", "ブブ", 4), unit("一部", "イチブ", 5)])
+            self.assertEqual(first_reading_cues(bundle, index, annotation_dictionary()), {"12:12:0": (20, 10)})
+
     def test_dictionary_cue_exempts_compositional_variants_and_offers_reading_additions(self):
         examples = (("一部", "イブ"), ("施術", "セジュツ"), ("その後", "ソノゴ"),
                     ("一日", "イチニチ"), ("二人", "ニニン"))
