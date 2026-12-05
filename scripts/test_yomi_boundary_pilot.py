@@ -50,6 +50,19 @@ class BoundaryPilotTest(unittest.TestCase):
         self.assertIn(SHORT_DESIGNATION_BOUNDARY, instruction)
         self.assertEqual(views, {"1": "録音機 の Ｔ ３ を 試した 。"})
 
+    def test_underscore_kaomoji_keeps_the_following_sound_effect_separate(self):
+        tokenize = sudachi_b(reviewed=True)
+        for face in ("(o_ _)o", "（ｏ＿　＿）ｏ", "(__)", "（_ _;)", "_(._.)_", "(°_°)"):
+            with self.subTest(face=face):
+                prefix = "転んだ。"
+                text = prefix + face + "ドテッ！"
+                prepared = prepare_annotation(text, tokenize)
+                self.assertEqual(prepared["kaomoji_spans"], [(len(prefix), len(prefix + face))])
+                self.assertTrue(any(surface == face for _, _, surface in prepared["units"]))
+                self.assertTrue(any(surface == "ドテッ" for _, _, surface in prepared["units"]))
+        text = "func(__)やabc(o_ _)oは識別子です。"
+        self.assertEqual(prepare_annotation(text, tokenize)["kaomoji_spans"], [])
+
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

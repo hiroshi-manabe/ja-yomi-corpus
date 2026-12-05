@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 29
+ANNOTATION_POSTPROCESS_VERSION = 30
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -32,6 +32,14 @@ LATIN_LETTER = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ]")
 KAOMOJI_POINTING_HAND = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ0-9０-９])[mｍ][9９]$")
 KAOMOJI_SNEEZE = re.compile(r"[･・][：:]∴")
 KAOMOJI_TEARS = re.compile(r"(?<=[ぁ-ゖァ-ヺ一-龯々ー])[;；]{2,}(?=[)）、。!?！？\s]|$)")
+KAOMOJI_UNDERSCORES = re.compile(
+    rf"(?<!{ORDINAL_NEIGHBOR.pattern})(?:"
+    r"[（(][oOｏＯ][_＿][ \t　]*[_＿][）)][oOｏＯ]"
+    r"|[（(][_＿][ \t　]*[_＿][;；]?[）)]"
+    r"|[_＿][（(][.．][_＿][.．][）)][_＿]"
+    r"|[（(]°[_＿]°[）)])"
+    rf"(?!{ORDINAL_NEIGHBOR.pattern})"
+)
 DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
 DESIGNATION_NEIGHBORS = "A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿@＠/／&＆'’"
 DESIGNATION_HYPHENS = "－‐‑–-"
@@ -634,6 +642,7 @@ def kaomoji_extensions(text, spans):
         if (outer_start, outer_end) != (start, end):
             yield outer_start, outer_end
     yield from (match.span() for match in KAOMOJI_TEARS.finditer(text))
+    yield from (match.span() for match in KAOMOJI_UNDERSCORES.finditer(text))
 
 
 def prepare_annotation(text, tokenize):
