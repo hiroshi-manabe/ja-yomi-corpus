@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {editReplayBase, firstMissingRuby, prepareSubmission, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+import {dictionaryVotes, editReplayBase, firstMissingRuby, prepareSubmission, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -19,6 +19,22 @@ function session(old, edits, editors = []) {
   return {docs: [{number: old.number, revision: old.revision}], mode: "completed",
     edits: edits.map(([key, edit]) => [key, {...edit, replayBase: editReplayBase(old, edit)}]), editors};
 }
+
+test("an automatic reading-addition proposal always needs an explicit opt-in", () => {
+  const proposal = {lemma: "施術", reading: "セジュツ", pos: ["名詞", "普通名詞", "サ変可能", "*", "*", "*"]};
+  const row = {...sentence(10, unit("施術", "セジュツ", "シジュツ")), dictionary: [
+    {kind: "candidate", surface: "施術", reading: "セジュツ", decision: {proposal, confirmation_required: true}}
+  ]};
+  const documents = [1, 2].map(number => ({...doc("now", row), number, state: "bulk"}));
+  const votes = dictionaryVotes(documents);
+  const [key, vote] = votes.entries().next().value;
+  assert.deepEqual(vote.proposal, proposal);
+  assert.equal(vote.enabled, false);
+  const active = {mode: "in-progress", queue: "bulk", docs: documents};
+  assert.deepEqual(prepareSubmission(active, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {});
+  const optedIn = {...active, dictionaryOverrides: {[key]: true}};
+  assert.deepEqual(prepareSubmission(optedIn, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {[key]: proposal});
+});
 
 test("required ruby blocks approval and allows supplying a reading, clearing it for review, or skipping", () => {
   const missing = {...unit("甲", null, "コウ"), review: ["missing_required_ruby"]};

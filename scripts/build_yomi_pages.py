@@ -16,7 +16,8 @@ from bccwj_ruby import (ALIGNMENT_FLAGS, KANA, alignments, collect_dictionary_ev
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import json_bytes
-from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
+from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
@@ -530,6 +531,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         raise ValueError("Numbering must cover each sentence exactly once with unique document numbers")
     dictionary = annotation_dictionary()
     lexicon = json.loads(REVIEWED.read_bytes())
+    refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
     review_registrations = reviewed_dictionary_forms(lexicon)
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
@@ -700,6 +702,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                       sentences=lines if count else [], split_readings=split_readings)
         if not count:
             public["pre_screened"] = True
+        refresh_dictionary_readings(public)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))

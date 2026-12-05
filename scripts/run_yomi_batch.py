@@ -20,7 +20,9 @@ from build_yomi_pages import (build, dictionary_boundary_matches, known_name_not
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
-from yomi_lexicon import REVIEWED, ROOT
+from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_dictionary_registration import disabled_pairs
+from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
 
 LIVE = "https://hiroshi-manabe.github.io/ja-yomi-corpus-data/"
 REVIEW_IMPORT = ROOT / "local-data/review-import"
@@ -163,7 +165,10 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         ruby_refreshed = refresh_ruby_alignments(docs.values())
         seen = set(index.get("rendaku_review_seen", ()))
         first_uses = index.setdefault("dictionary_first_uses", {})
-        forms = reviewed_dictionary_forms(load(publication_lexicon))
+        lexicon = load(publication_lexicon)
+        refresh_dictionary_readings = dictionary_reading_annotations(
+            annotation_dictionary(source=publication_lexicon), blocked=disabled_pairs(lexicon))
+        forms = reviewed_dictionary_forms(lexicon)
         unconfirmed = {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)

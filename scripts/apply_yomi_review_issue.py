@@ -25,6 +25,7 @@ from yomi_boundary_pilot import request_body
 from yomi_dictionary_candidates import (PROMPT as DICTIONARY_PROMPT, classify as classify_dictionary_candidates,
                                         sudachi_pos)
 from yomi_dictionary_preflight import check_registrations
+from yomi_dictionary_reading_cues import dictionary_reading_annotations
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
@@ -1054,6 +1055,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
     if requested_registrations:
         register_requested(docs, requested_registrations, dictionary, disabled_pairs(load(lexicon)), registration)
+    refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(load(lexicon)))
     edited_readings = {(op["doc"], op.get("sentence")) for op in operations
                        if op["op"] in REVIEW_MARKS | {"reading", "clear", "replace_units", "replace_range", "review_comment",
                                         "split_reading", "revert", "resolve_boundary", "join_dictionary_boundaries"}}
@@ -1088,6 +1090,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                         row.pop("dictionary")
         if doc["state"] in {"completed", "excluded"} and "dictionary_first_uses" in index:
             complete_first_dictionary_uses(doc, index["dictionary_first_uses"])
+        refresh_dictionary_readings(doc)
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())

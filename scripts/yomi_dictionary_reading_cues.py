@@ -1,0 +1,117 @@
+"""Compare saved readings with dictionary readings and their written components."""
+
+from functools import cache
+import json
+
+from bccwj_ruby import KANA, KANJI, dictionary_readings, katakana, width_key
+from yomi_dictionary_registration import TEMPLATES, proposal_key
+
+
+def composes_reading(surface, reading, lookup):
+    """Match kana literally and cover the rest with ordinary dictionary parts."""
+    @cache
+    def match(start, offset):
+        if start == len(surface):
+            return offset == len(reading)
+        for stop in range(start + 1, len(surface) + 1):
+            if start == 0 and stop == len(surface):
+                break
+            part = surface[start:stop]
+            visible = katakana(part)
+            candidates = (visible,) if KANA.fullmatch(visible) else lookup(part)
+            if any(reading.startswith(kana, offset) and match(stop, offset + len(kana))
+                   for kana in candidates):
+                return True
+        return False
+
+    return match(0, 0)
+
+
+def dictionary_reading_annotations(dictionary, *, blocked=()):
+    """Build an annotator shared by bundle creation, issue import and publication."""
+
+    @cache
+    def entries(surface):
+        return tuple(entry for form in dict.fromkeys((surface, width_key(surface))) for entry in dictionary.lookup(form))
+
+    @cache
+    def known(surface):
+        return dictionary_readings(surface, dictionary)
+
+    @cache
+    def ordinary_part(surface):
+        return tuple(kana for kana in known(surface) if any(
+            entry.part_of_speech()[:2] != ("名詞", "固有名詞") and katakana(entry.reading_form()) == kana
+            for entry in entries(surface)))
+
+    @cache
+    def templates():
+        return json.loads(TEMPLATES.read_bytes())["templates"]
+
+    @cache
+    def inspect(surface, reading):
+        known_readings = known(surface) if 0 < len(surface) <= 16 and KANJI.search(surface) else ()
+        if not known_readings or reading in known_readings:
+            return None
+        ordinary = [entry for entry in entries(surface)
+                    if entry.part_of_speech()[:2] != ("名詞", "固有名詞")]
+        if not ordinary:
+            return None
+        pos = next((entry.part_of_speech() for entry in ordinary
+                    if width_key(entry.dictionary_form()) == width_key(surface)
+                    and "/".join(entry.part_of_speech()) in templates()), None)
+        return known_readings, composes_reading(surface, reading, ordinary_part), pos
+
+    def refresh(doc):
+        changed = False
+        for row in doc["sentences"]:
+            for annotation in (row, row.get("restorable", {})):
+                existing = annotation.get("dictionary", [])
+                badges = [badge for badge in existing if not (
+                    badge["kind"] == "candidate" and badge.get("reading_addition", {}).get("confirmation_required")
+                    and not badge.get("approved_proposal"))]
+                evidence = {(tuple(badge["span"]), badge["surface"], badge["reading"])
+                            for badge in badges if badge["kind"] == "registered"
+                            or badge.get("reading_addition", {}).get("source")}
+                occupied = {(tuple(badge["span"]), badge["surface"], badge["reading"]) for badge in badges}
+                known_names = [name["span"] for name in annotation.get("known_names", ())]
+                for unit in annotation.get("units", ()):
+                    reading, surface = unit.get("reading"), unit["surface"]
+                    span = (unit["start"], unit["end"])
+                    key = (span, surface, reading)
+                    inspected = (inspect(surface, reading) if reading and unit.get("target")
+                                 and not unit.get("web_evidence") and key not in evidence
+                                 and not any(a <= span[0] and span[1] <= b for a, b in known_names) else None)
+                    cue = None
+                    if inspected:
+                        alternatives, compositional, pos = inspected
+                        if not compositional:
+                            cue = list(alternatives)
+                        if (doc["state"] == "bulk" and annotation is row and row["status"] == "draft"
+                                and not doc.get("skipped") and not unit.get("review") and pos and key not in occupied):
+                            proposal = dict(lemma=surface, reading=reading, pos=list(pos))
+                            if proposal_key(proposal) not in blocked:
+                                badges.append(dict(kind="candidate", span=list(span), surface=surface, reading=reading,
+                                                   decision=dict(proposal=proposal, label=pos[0],
+                                                                 reason="既存の表記に付与された別の読みです。",
+                                                                 confirmation_required=True),
+                                                   reading_addition=dict(confirmation_required=True, existing=[
+                                                       dict(reading=kana, pos=list(parts)) for kana, parts in sorted({
+                                                           (entry.reading_form(), entry.part_of_speech())
+                                                           for entry in entries(surface)
+                                                       })])))
+                    if cue != unit.get("dictionary_mismatch"):
+                        changed = True
+                        if cue:
+                            unit["dictionary_mismatch"] = cue
+                        else:
+                            unit.pop("dictionary_mismatch", None)
+                if badges != existing:
+                    changed = True
+                    if badges:
+                        annotation["dictionary"] = badges
+                    else:
+                        annotation.pop("dictionary", None)
+        return changed
+
+    return refresh

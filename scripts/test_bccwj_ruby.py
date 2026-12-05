@@ -8,10 +8,26 @@ from bccwj_ruby import alignments, dictionary_readings, load_ruby_dictionary, pr
 from build_yomi_pages import refresh_ruby_alignments
 from update_ruby_dictionary import update
 from yomi_lexicon import annotation_dictionary
+from yomi_dictionary_reading_cues import dictionary_reading_annotations
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class RubyAlignmentTest(unittest.TestCase):
+    def test_dictionary_cue_exempts_compositional_variants_and_offers_opt_in_additions(self):
+        examples = (("一部", "イブ"), ("施術", "セジュツ"), ("その後", "ソノゴ"),
+                    ("一日", "イチニチ"), ("二人", "ニニン"))
+        rows = [dict(number=i, status="draft", units=[
+            dict(start=0, end=len(surface), surface=surface, reading=reading, target=True, review=[])])
+                for i, (surface, reading) in enumerate(examples)]
+        doc = dict(state="bulk", sentences=rows)
+        refresh = dictionary_reading_annotations(annotation_dictionary())
+        self.assertTrue(refresh(doc))
+        self.assertEqual(rows[0]["units"][0]["dictionary_mismatch"], ["イチブ"])
+        self.assertTrue(all("dictionary_mismatch" not in row["units"][0] for row in rows[1:]))
+        entry, = rows[1]["dictionary"]
+        self.assertEqual(entry["decision"]["proposal"]["reading"], "セジュツ")
+        self.assertTrue(entry["decision"]["confirmation_required"])
+        self.assertFalse(refresh(doc))
     def test_visible_kana_anchors(self):
         self.assertEqual(project("未だ","イマダ",Counter()), ("unique",((0,1,"イマ"),)))
         self.assertEqual(project("持ち上げ","モチアゲ",Counter()), ("unique",((0,1,"モ"),(2,3,"ア"))))
