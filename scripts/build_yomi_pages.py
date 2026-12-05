@@ -35,6 +35,27 @@ FIRST_RENDAKU_REVIEW = "First review of rendaku"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 
 
+def restore_confirmed_reading_searches(doc, reviewed):
+    """Attach saved citations to unchanged public readings, including restorable rows."""
+    evidence = web_evidence_index(reviewed)
+    if not evidence:
+        return 0
+    texts = {row["number"]: row.get("text") for row in reviewed["rows"]}
+    restored = 0
+    for row in doc["sentences"]:
+        if not row.get("text") or row["text"] != texts.get(row["number"]):
+            continue
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                if not unit.get("target") or unit.get("review") or unit.get("web_evidence"):
+                    continue
+                key = row["number"], (unit["start"], unit["end"]), unit["surface"], unit["reading"]
+                if note := evidence.get(key):
+                    unit["web_evidence"] = note
+                    restored += 1
+    return restored
+
+
 def record_unconfirmed_reading_searches(doc, reviewed, notes):
     """Expose only spans of published provisional readings that had a search."""
     unresolved = {

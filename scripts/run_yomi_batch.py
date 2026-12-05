@@ -16,7 +16,7 @@ from apply_yomi_review_issue import revision, update_public_dictionary_history
 from build_yomi_pages import (build, dictionary_boundary_matches, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
                               refresh_alphabet_ruby, refresh_dictionary_boundary_matches, refresh_kaomoji,
-                              refresh_known_name_notes, reviewed_dictionary_forms)
+                              refresh_known_name_notes, restore_confirmed_reading_searches, reviewed_dictionary_forms)
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
@@ -76,7 +76,7 @@ def build_new_documents(root, numbering):
         return destination
     kind = {"reviewed": "06-reading-review", "drafts": "04-reading", "candidates": "07-dictionary-candidates"}
     rows = defaultdict(list)
-    candidates = {}
+    candidates, decisions = {}, {}
     for doc in numbering:
         directory = root / "receipts" / str(doc["number"])
         for field, name in kind.items():
@@ -87,12 +87,15 @@ def build_new_documents(root, numbering):
                 rows[field].extend(data["rows"])
                 if field == "drafts":
                     rows["name_readings"].extend(data.get("name_readings", ()))
+                else:
+                    decisions.update(data.get("reading_review", {}).get("decisions", {}))
     source = {"rows": [{"number": row["number"], "status": "excluded"} if row["status"] == "excluded"
                        else {"number": row["number"], "text": row["text"], "status": "ready_for_reading"}
                        for row in rows["reviewed"]]}
     with TemporaryDirectory(dir=root) as scratch:
         staged = Path(scratch) / "new-documents"
-        build({"rows": rows["reviewed"]}, {"rows": rows["drafts"], "name_readings": rows["name_readings"]},
+        build({"rows": rows["reviewed"], "reading_review": {"decisions": decisions}},
+              {"rows": rows["drafts"], "name_readings": rows["name_readings"]},
               source, numbering, staged,
               dictionary_candidates={"candidates": candidates, "voting": "document"})
         staged.rename(destination)
@@ -172,9 +175,10 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
+            search_notes = restore_confirmed_reading_searches(doc, reviewed)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
-            if repaired or marked or dictionary_marked or boundary_marked or names_marked:
+            if repaired or marked or dictionary_marked or boundary_marked or names_marked or search_notes:
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

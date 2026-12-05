@@ -2,6 +2,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+from build_yomi_pages import restore_confirmed_reading_searches
 from yomi_reading_review import confirmed_search_evidence, parse_search, run, web_evidence_index
 
 
@@ -83,6 +84,31 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual(evidence, {(2, (4, 5), "勝", "マサル"): dict(
             reading="マサル", note_ja="原作にルビがあります。",
             sources=[dict(url="https://example.test/book", title="原作")])})
+
+    def test_restore_search_evidence_only_for_matching_public_units(self):
+        web = dict(reading="アサヒ", search_count=1, findings_ja="原文に読みがあります。",
+                   citations=[dict(url="https://example.test/story", title="原文")])
+        unit = dict(start=0, end=1, surface="陽", target=True, reading="アサヒ", review=[])
+        rows = [
+            dict(number=1, text="陽です。", units=[dict(unit)]),
+            dict(number=2, text="陽です。", restorable=dict(units=[dict(unit)])),
+            dict(number=3, text="陽です。", units=[dict(unit, reading="ヨウ")]),
+            dict(number=4, text="陽でした。", units=[dict(unit)]),
+            dict(number=5, text="陽です。", units=[dict(unit, web_evidence={"manual": True})]),
+        ]
+        reviewed = dict(rows=[dict(number=n, text="陽です。") for n in range(1, 6)],
+                        reading_review=dict(decisions={
+                            f"{n}.1": dict(number=n, span=[0, 1], status="resolved", web=web,
+                                          surface="陽", reading="アサヒ") for n in range(1, 6)
+                        }))
+        doc = dict(sentences=rows)
+        self.assertEqual(restore_confirmed_reading_searches(doc, reviewed), 2)
+        self.assertEqual(rows[0]["units"][0]["web_evidence"]["reading"], "アサヒ")
+        self.assertEqual(rows[1]["restorable"]["units"][0]["web_evidence"]["sources"], web["citations"])
+        self.assertNotIn("web_evidence", rows[2]["units"][0])
+        self.assertNotIn("web_evidence", rows[3]["units"][0])
+        self.assertEqual(rows[4]["units"][0]["web_evidence"], {"manual": True})
+        self.assertEqual(restore_confirmed_reading_searches(doc, reviewed), 0)
 
     def test_markdown_link_is_preserved_for_display_but_is_not_a_citation(self):
         findings = "別資料も参照。 ([資料](https://example.test/other))"

@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from run_yomi_batch import tick as batch_tick
+from run_yomi_batch import build_new_documents, tick as batch_tick
 from run_yomi_queue import load, publish_prefetched, tick
 from yomi_api_cache import json_bytes
 
@@ -24,6 +24,28 @@ def visible(size):
 
 
 class QueueTests(unittest.TestCase):
+    def test_new_bundle_forwards_each_documents_search_decisions(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            entries = [dict(number=n, display_number=n) for n in (1, 2)]
+            expected = {f"{n}.1": {"number": n, "status": "resolved"} for n in (1, 2)}
+            for n in (1, 2):
+                directory = root / "receipts" / str(n)
+                directory.mkdir(parents=True)
+                row = dict(number=n, text="陽", status="draft")
+                review = {"decisions": {f"{n}.1": expected[f"{n}.1"]}}
+                (directory / "06-reading-review.json").write_bytes(json_bytes(dict(rows=[row], reading_review=review)))
+                (directory / "04-reading.json").write_bytes(json_bytes(dict(rows=[row])))
+                (directory / "07-dictionary-candidates.json").write_bytes(json_bytes(dict(candidates={})))
+
+            def build(reviewed, drafts, source, numbering, path, **options):
+                self.assertEqual(reviewed["reading_review"]["decisions"], expected)
+                path.mkdir()
+
+            with patch("run_yomi_batch.build", side_effect=build) as builder:
+                build_new_documents(root, entries)
+            builder.assert_called_once()
+
     def test_configured_target_starts_a_group_below_500_only(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
