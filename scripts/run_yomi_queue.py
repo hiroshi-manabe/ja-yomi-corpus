@@ -137,12 +137,13 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
             pin = group / "pipeline-directory.txt"
             if pin.exists():
                 pipeline = Path(pin.read_text(encoding="utf-8"))
-                mode_args = ["--local-only"] if local_only else [str(repo.resolve()), "--sync-pages", "--generation",
-                                                                 generation, "--publication-lexicon",
-                                                                 str(publication_lexicon.resolve())]
-                subprocess.run([sys.executable, str(pipeline / "scripts/run_yomi_batch.py"), str(group.resolve()),
-                                "--workers", str(GROUP_SIZE), *mode_args],
-                               cwd=pipeline, check=True)
+                command = [sys.executable, str(pipeline / "scripts/run_yomi_batch.py"), str(group.resolve())]
+                if local_only:
+                    command.append("--local-only")
+                else:
+                    command.extend([str(repo.resolve()), "--sync-pages", "--generation", generation,
+                                    "--publication-lexicon", str(publication_lexicon.resolve())])
+                subprocess.run([*command, "--workers", str(GROUP_SIZE)], cwd=pipeline, check=True)
             elif local_only:
                 advance_group(group, None, GROUP_SIZE, local_only=True)
             else:

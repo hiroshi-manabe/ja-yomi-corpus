@@ -143,7 +143,7 @@ class QueueTests(unittest.TestCase):
             self.assertEqual([call.args[0] for call in advance.call_args_list], [old, old])
             self.assertEqual([call.kwargs["cwd"] for call in subprocess_run.call_args_list], [pipeline, pipeline])
             for call in subprocess_run.call_args_list:
-                self.assertIn(str(new.resolve()), call.args[0])
+                self.assertEqual(call.args[0][2:4], [str(new.resolve()), str((root / "checkout").resolve())])
                 self.assertIn("current", call.args[0])
 
     def test_waiting_groups_reserve_slots_and_top_up_in_tens(self):
