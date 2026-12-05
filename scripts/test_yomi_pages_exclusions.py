@@ -24,6 +24,22 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 class PagesExclusionTests(unittest.TestCase):
     @patch("apply_yomi_review_issue.APIQueryCache")
+    @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Kana-only ranges do not need search"))
+    @patch("apply_yomi_review_issue.chat_query")
+    def test_kana_with_length_marks_keeps_boundary_review_without_web_search(self, query, search, _):
+        cases = {str(i): dict(surface=surface, sentence=f"⟦{surface}⟧", comment=None)
+                 for i, surface in enumerate(("あま〜い", "あま～い", "ｱﾏｰｲ"))}
+        query.return_value = ({
+            key: dict(units=[dict(surface=case["surface"], reading="アマーイ")],
+                      note_ja="ひとまとまりです。", search_lead="Search anyway")
+            for key, case in cases.items()
+        }, False)
+        result = request_reviews(cases)
+        self.assertEqual(result["0"]["units"], [dict(surface="あま〜い", reading="アマーイ")])
+        search.assert_not_called()
+        query.assert_called_once()
+
+    @patch("apply_yomi_review_issue.APIQueryCache")
     @patch("apply_yomi_review_issue.search")
     @patch("apply_yomi_review_issue.chat_query")
     def test_inconclusive_search_can_replace_one_draft_reading_provisionally(self, query, search, _):
