@@ -87,6 +87,8 @@ In the editor, unescaped spaces separate units, the first unescaped slash in eac
 
 Normalize received readings to katakana. The ordinary validator checks that visible kana occur in order and that each reading-bearing ruby base receives at least one kana, while respecting approved grouped readings and intentional no-ruby classes. Show a prominent warning when a reading violates the ordinary alignment. Allow a deliberate override with a reason and an explicit ruby range, for readings such as the stylized title `その着せ替え人形は恋をする`. Record the override and keep the original surface validation mandatory. [Reading targets and visible kana](reading-and-review.md#reading-targets-and-visible-kana)
 
+Mark missing required readings as `読み未取得`. The browser checks the effective edits before preparing an issue. Supply a reading, send the span to detailed review, or skip or exclude the item to proceed. Intentional omissions and whole-unit ruby satisfy this check. If an older or manually prepared issue still contains a missing required reading, import the other edits and move the affected document to detailed review with the missing span marked. A digit in a reading-bearing unit does not require a separate spoken digit.
+
 ### Search
 
 | Query | Match |

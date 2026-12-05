@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {editReplayBase, prepareSubmission, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+import {editReplayBase, firstMissingRuby, prepareSubmission, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -19,6 +19,20 @@ function session(old, edits, editors = []) {
   return {docs: [{number: old.number, revision: old.revision}], mode: "completed",
     edits: edits.map(([key, edit]) => [key, {...edit, replayBase: editReplayBase(old, edit)}]), editors};
 }
+
+test("required ruby blocks approval and allows supplying a reading, clearing it for review, or skipping", () => {
+  const missing = {...unit("甲", null, "コウ"), review: ["missing_required_ruby"]};
+  const optional = {...unit("w", null), choices: [{reading: null}], review: []};
+  const current = doc("now", sentence(10, missing), sentence(20, optional));
+  const approve = {doc: 1, op: "approve_bulk"};
+  const base = {doc: 1, sentence: 10, span: [0, 1]};
+  assert.deepEqual(firstMissingRuby(current, [approve]), {sentence: 10, surface: "甲"});
+  for (const op of [{...base, op: "reading", reading: "コウ"}, {...base, op: "clear"},
+    {...base, op: "skip"}, {...base, op: "replace_units", units: [{surface: "甲", reading: "コウ"}]}]) {
+    assert.equal(firstMissingRuby(current, [op, approve]), undefined);
+  }
+  assert.ok(firstMissingRuby(current, [{...base, op: "replace_units", units: [{surface: "甲", reading: null}]}, approve]));
+});
 
 test("detailed review submits explicit registrations without repeating bulk votes", () => {
   const scope = {mode: "in-progress", queue: "detail", docs: [{number: 1, revision: "r1"}]};

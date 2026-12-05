@@ -21,7 +21,7 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
 from yomi_optional_readings import optional_reading_choices
-from yomi_reading_pilot import (READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings,
+from yomi_reading_pilot import (READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings, reading_target,
                                 resolved_reading_format_failure)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
@@ -194,6 +194,33 @@ def refresh_kaomoji(doc):
                 units[first:last+1] = [dict(start=start, end=end, surface=surface, reading="カオモジ",
                                             target=False, ruby=[], choices=[], changes=[], review=[])]
                 changed = True
+    return changed
+
+
+def refresh_reading_requirements(doc):
+    """Recover reading targets in old bundles and flag required readings that are missing."""
+    changed = False
+    for row in doc["sentences"]:
+        if not row.get("text"):
+            continue
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                before = unit.get("target", False), unit.get("review", [])
+                flags = [flag for flag in before[1] if flag not in {
+                    "numeric_reading_unverified", "missing_required_ruby"}]
+                if not unit.get("reading"):
+                    surface = unit["surface"]
+                    if surface == "〇" or ARABIC_NUMERAL.fullmatch(surface):
+                        if before[0]:
+                            unit["target"] = False
+                    elif reading_target(surface):
+                        unit["target"] = True
+                optional = any(choice["reading"] is None for choice in unit.get("choices", ()))
+                if unit.get("target") and not unit.get("reading") and (not optional or flags):
+                    flags.append("missing_required_ruby")
+                if before != (unit.get("target", False), flags):
+                    unit["review"] = flags
+                    changed = True
     return changed
 
 

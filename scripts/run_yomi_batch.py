@@ -15,7 +15,7 @@ from urllib.request import urlopen
 from apply_yomi_review_issue import revision, update_public_dictionary_history
 from build_yomi_pages import (build, dictionary_boundary_matches, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
-                              refresh_ruby_alignments, refresh_dictionary_boundary_matches, refresh_kaomoji,
+                              refresh_ruby_alignments, refresh_reading_requirements, refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_known_name_notes, restore_confirmed_reading_searches, reviewed_dictionary_forms)
 import yomi_api_cache
 from yomi_annotation_pipeline import run
@@ -169,7 +169,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
-            repaired = number in ruby_refreshed
+            repaired = refresh_reading_requirements(doc) or number in ruby_refreshed
             if not preserve_annotations:
                 repaired |= refresh_kaomoji(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)

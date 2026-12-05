@@ -13,7 +13,7 @@ from yomi_sudachi_core import excluded_headwords
 
 
 class ReadingPilotTest(unittest.TestCase):
-    def test_mixed_arabic_numerals_get_a_reading_and_flag_omissions(self):
+    def test_mixed_arabic_numerals_get_a_reading_without_a_digit_sound_check(self):
         for surface in ("123", "１２３", "6.1", "１，２３４"):
             with self.subTest(surface=surface):
                 _, (unit,) = reading_view(dict(text=surface, kaomoji_spans=[], kanji_digit_runs=[]),
@@ -35,12 +35,20 @@ class ReadingPilotTest(unittest.TestCase):
                                              [(0, len(surface), surface)])
                 self.assertEqual(view, f"[1:{surface}]")
                 attach_reading(unit, incomplete)
-                self.assertIn("numeric_reading_unverified", unit["review"])
+                self.assertEqual(unit["review"], [])
                 attach_reading(unit, correct)
                 row = dict(status="draft", units=[unit])
                 project_drafts([row])
                 self.assertEqual(unit["review"], [])
                 self.assertEqual([(*base["span"], base["reading"]) for base in row["ruby"]], ruby)
+        surface = "めちゃ×2"
+        _, (unit,) = reading_view(dict(text=surface, kaomoji_spans=[], kanji_digit_runs=[]),
+                                  [(0, len(surface), surface)])
+        attach_reading(unit, "メチャメチャ")
+        row = dict(status="draft", units=[unit])
+        project_drafts([row])
+        self.assertEqual(unit["review"], [])
+        self.assertEqual(row["ruby"], [{"span": (3, 5), "reading": "メチャ"}])
 
     def test_elongated_greetings_keep_source_and_derive_one_length_mark(self):
         tokenize = sudachi_b(reviewed=True)

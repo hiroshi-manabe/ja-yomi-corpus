@@ -48,6 +48,7 @@ REVIEWED_BY_WIDTH.update({(width_key(row["surface"]), row["reading"]): tuple(map
 ALIGNMENT_FLAGS = {"no_alignment", "ambiguous_alignment"}
 RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
 STRETCH = re.compile(r"[ーｰ〜～]+")
+KANA_REPEAT_TWICE = re.compile(r"([ぁ-ゖァ-ヺｦ-ﾟー]+)×[2２]")
 KILOGRAM_SIGN = "㎏"
 LATIN_LETTER_READINGS = dict(zip(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
@@ -130,6 +131,8 @@ def alignments(surface, kana):
         return (reviewed,)
     if not KANA.fullmatch(kana):
         return ()
+    if (repeat := KANA_REPEAT_TWICE.fullmatch(surface)) and kana == katakana(repeat[1]) * 2:
+        return (((repeat.end(1), len(surface), katakana(repeat[1])),),)
     if not KANA.search(katakana(surface)) and not ARABIC_NUMERAL.fullmatch(surface) and (
             KANJI.search(surface) or any(latin(c) or greek(c) or c == KILOGRAM_SIGN for c in surface)):
         return (((0, len(surface), kana),),)

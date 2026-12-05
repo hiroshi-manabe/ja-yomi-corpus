@@ -23,6 +23,31 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_legacy_approval_imports_and_defers_missing_ruby_without_a_model_call(self):
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            doc = dict(number=1, state="bulk", revision="old", sentences=[
+                dict(number=5, status="draft", text="めちゃ×2", units=[
+                    dict(start=0, end=5, surface="めちゃ×2", reading=None, target=False, ruby=[], choices=[],
+                         review=[], changes=[])]),
+                dict(number=6, status="draft", text="123", units=[
+                    dict(start=0, end=3, surface="123", reading=None, target=False, ruby=[], choices=[],
+                         review=[], changes=[])])])
+            entry = dict(number=1, state="bulk", revision="old", count=2)
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[entry])))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "old"},
+                         operations=[dict(op="approve_bulk", doc=1)])
+            with patch("apply_yomi_review_issue.request_reviews", side_effect=AssertionError("unexpected model call")):
+                index, docs = apply(bundle, issue, {}, {})
+            self.assertEqual(index["submission_receipts"][issue["submission"]]["status"], "applied")
+            self.assertEqual(docs[1]["state"], "detail")
+            first, second = docs[1]["sentences"]
+            self.assertEqual(first["detail"][0]["span"], [0, 5])
+            self.assertIn("missing_required_ruby", first["units"][0]["review"])
+            self.assertNotIn("detail", second)
+
     @patch("apply_yomi_review_issue.APIQueryCache")
     @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Kana-only ranges do not need search"))
     @patch("apply_yomi_review_issue.chat_query")

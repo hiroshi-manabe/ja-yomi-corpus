@@ -17,7 +17,7 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
 from build_yomi_pages import (APP, build, complete_first_dictionary_uses, ranked,
-                              split_existing_weekend_day_lists, strip_standalone_zero_ruby)
+                              refresh_reading_requirements, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -29,7 +29,6 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_h
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
-from yomi_numeric_readings import NUMERIC_REVIEW, covers_mixed_numerals, mixed_arabic_numeral
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
                                 sudachi_baseline_metadata)
@@ -94,8 +93,6 @@ def request_reviews(cases):
                  if KANA_WITH_LENGTH_MARKS.fullmatch(katakana(case["surface"].replace("～", "〜")))}
     if kana_only:
         instruction += " Use null for search_lead when the range contains only kana and length marks."
-    if any(mixed_arabic_numeral(case["surface"]) for case in cases.values()):
-        instruction += " Include the reading of every Arabic number within a mixed unit."
     body = request_body(cases, SOL, instruction)
     body["max_completion_tokens"] = 4096
 
@@ -192,8 +189,8 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
             review.append(alignment)
         else:
             raise ValueError("Reading cannot be aligned without an explicit override")
-    if target and not reading and optional is None and not override:
-        raise ValueError("New reading-bearing unit needs a reading")
+    if target and not reading and optional is None:
+        review.append("missing_required_ruby")
     if reading and not target and reading != kana_view(surface) and not override:
         raise ValueError("Kana reading disagrees with the surface")
     choices = []
@@ -271,8 +268,6 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
             replacement = updated_unit(surface, reading, start, lookup, evidence)
             if model:
                 replacement["changes"] = ["Model review"]
-        if model and reading and mixed_arabic_numeral(surface) and not covers_mixed_numerals(surface, reading):
-            replacement["review"] = list(dict.fromkeys([*replacement["review"], NUMERIC_REVIEW]))
         replacements.append(replacement)
         start = end
     row["units"][first:last] = replacements
@@ -786,6 +781,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             unit, = units
             if action == "reading":
                 choice = next((choice for choice in unit["choices"] if choice["reading"] == op["reading"]), None)
+                if not choice and op["reading"] is None:
+                    unit.update(reading=None, ruby=[], changes=["Human review"], review=["missing_required_ruby"])
+                    unit.pop("web_evidence", None)
+                    continue
                 if not choice:
                     raise ValueError("Reading is absent from the candidate snapshot")
                 if choice["reading"] != unit["reading"]:
@@ -996,7 +995,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if evidence:
                     if len(units) == 1 and units[0]["reading"] == evidence["reading"]:
                         units[0]["web_evidence"] = evidence
-                        units[0]["review"] = [flag for flag in units[0]["review"] if flag == NUMERIC_REVIEW]
+                        units[0]["review"] = [flag for flag in units[0]["review"] if flag in {"no_alignment", "ambiguous_alignment"}]
                     else:
                         note["sources"] = evidence["sources"]
             note["web_search"] = answer.get("web_search", 0)
@@ -1020,6 +1019,28 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     for (number, _), row in saved_resolutions.items():
         if docs[number]["state"] == "completed" and any(unit["review"] for unit in row["units"]):
             docs[number]["state"] = "bulk"
+    for doc in docs.values():
+        if doc.get("skipped") or doc["state"] == "excluded":
+            continue
+        for row in doc["sentences"]:
+            if row["status"] == "excluded" or row["status"].startswith("skip_"):
+                continue
+            if not row.get("units") and row.get("text") and reading_target(row["text"]):
+                surface = row["text"]
+                spans = (row.get("tentative_boundary") or {}).get("units") or [(0, len(surface), surface)]
+                row["units"] = [updated_unit(part, None, start, lookup, {}) for start, _, part in spans]
+        refresh_reading_requirements(doc)
+        for row in doc["sentences"]:
+            if row["status"] == "excluded" or row["status"].startswith("skip_"):
+                continue
+            missing = [[unit["start"], unit["end"]] for unit in row.get("units", ())
+                       if "missing_required_ruby" in unit.get("review", ())]
+            uncovered = [span for span in missing if not any(note["span"][0] <= span[0] and span[1] <= note["span"][1]
+                                                            for note in row.get("detail", ()))]
+            for span in merge_review_ranges(uncovered):
+                row.setdefault("detail", []).append(dict(span=span, note_ja="読みが未取得です。区切りと読みを確認してください。"))
+            if missing:
+                doc["state"] = "detail"
     if boundary_choices:
         registration["boundary_joins"] = sorted(rule for rule, join in boundary_choices.items() if join)
     if dictionary_boundary_joins:

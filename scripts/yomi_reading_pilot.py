@@ -22,7 +22,7 @@ from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
-from yomi_numeric_readings import NUMERIC_REVIEW, covers_mixed_numerals, mixed_arabic_numeral
+from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
@@ -324,14 +324,11 @@ def attach_reading(unit, raw):
         pattern = ".*".join(kana_anchor_pattern(anchor).pattern for anchor in anchors)
         if not re.search(pattern, reading):
             flags.append("visible_kana_mismatch")
-    if (mixed_arabic_numeral(surface) and reading != unit.get("prepared_reading")
-            and not covers_mixed_numerals(surface, reading)):
-        flags.append(NUMERIC_REVIEW)
     unit.update(reading=reading, review=flags)
 
 
 READING_FORMAT_FLAGS = {"invalid_reading", "no_candidate"}
-READING_VALIDATION_FLAGS = READING_FORMAT_FLAGS | {"visible_kana_mismatch", NUMERIC_REVIEW}
+READING_VALIDATION_FLAGS = READING_FORMAT_FLAGS | {"visible_kana_mismatch"}
 
 
 def resolved_reading_format_failure(draft, unit):
@@ -348,8 +345,6 @@ def assign_batch(batch, cache, *, retry=None):
     if not targets:
         return None
     instruction = INSTRUCTION
-    if any("number" in u and mixed_arabic_numeral(u["surface"]) for row in batch for u in row["units"]):
-        instruction += " Include the reading of every Arabic number inside a numbered unit."
     if any(u.get("allow_no_reading") and "number" in u for row in batch for u in row["units"]):
         instruction += ' For a run of kanji digits, return "NO_READING" if used as a number, or kana for a name or lexical use.'
     if retry:
