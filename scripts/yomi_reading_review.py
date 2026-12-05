@@ -14,6 +14,7 @@ from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import APIQueryCache, chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
+from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
 from yomi_reading_pilot import READING_KANA, attach_reading, indexed, is_one_day_duration, preview, project_drafts
 from yomi_rendaku_review import SOL
 
@@ -352,6 +353,15 @@ def run(readings, rendaku, documents, *, allow_web_search=True):
         for unit in rows[number]["units"]:
             if "review" in unit:
                 unit["review"] = list(dict.fromkeys(unit["review"]))
+    for number, spans in unverified_name_spans(readings).items():
+        for unit in rows[number].get("units", ()):
+            start, end = unit["span"]
+            if ("number" not in unit or not any(a < end and start < b for a, b in spans)):
+                continue
+            web = decisions.get(f'{number}.{unit["number"]}', {}).get("web")
+            if web and confirmed_search_evidence(web, unit["reading"]):
+                continue
+            unit.setdefault("review", []).append(NAME_SEARCH_UNVERIFIED)
     for case, record in decisions.items():
         unit = units[case][1]
         record.update(reading=unit["reading"], review=list(unit["review"]),

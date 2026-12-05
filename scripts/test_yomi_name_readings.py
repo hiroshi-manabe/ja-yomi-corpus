@@ -5,8 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from build_yomi_pages import build, known_name_notes, refresh_known_name_notes
-from yomi_name_readings import name_parts
+from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_spans
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, reading_view
+from yomi_reading_review import run as review_readings
 
 
 def draft(number, surfaces):
@@ -43,6 +44,31 @@ class NameReadingTest(unittest.TestCase):
         self.assertEqual(public["known_names"], notes[1][1:])
         names["夏目漱石"]["decision"] = "SEARCH"
         self.assertEqual(known_name_notes(report), {})
+
+    @patch("yomi_reading_review.APIQueryCache")
+    @patch("yomi_reading_review.triage_batch")
+    def test_failed_name_search_stays_provisional_after_ordinary_review(self, triage, _):
+        row = draft(1, ["愛希穂", "さん", "。"])
+        row["units"][0].update(reading="アキホ", review=["uncertain_reading"])
+        units = [(*item["span"], item["surface"]) for item in row["units"]]
+        row["sudachi_baseline"] = dict(units=units, sudachi_b=units, sudachi_meta=[
+            dict(reading=kana) for kana in ("アキホ", "サン", "。")
+        ])
+        name = dict(parts=["愛希穂"], lines=["1"], readings=[""], decision="SEARCH",
+                    lookup=dict(identity="MATCHED", readings=[""], search_count=2))
+        drafts = dict(rows=[row], name_readings=[dict(numbers=["1"], names={"愛希穂": name})])
+        self.assertEqual(unverified_name_spans(drafts), {1: [(0, 3)]})
+        triage.return_value = ({"1.1": dict(decision="DECIDE", reading="アキホ", search=None)}, {})
+        reviewed = review_readings(drafts, {"pairs": []}, {"documents": []})
+        result = reviewed["rows"][0]["units"][0]
+        self.assertEqual((result["reading"], result["review"]), ("アキホ", [NAME_SEARCH_UNVERIFIED]))
+        self.assertEqual(reviewed["reading_review"]["decisions"]["1.1"]["status"], "review")
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "pages"
+            source = {"rows": [dict(number=1, text=row["text"], status="ready_for_reading")]}
+            build(reviewed, drafts, source, [dict(number=1, sentences=[1])], output)
+            manifest = json.loads((output / "index.json").read_bytes())
+            self.assertEqual(manifest["unconfirmed_reading_searches"], {"1": [[0, 3]]})
 
     @patch("yomi_reading_pilot.assign_isolated")
     @patch("yomi_name_readings.responses_query")

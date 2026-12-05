@@ -568,7 +568,7 @@ The browser highlights a short list of convention-dependent readings as review p
 
 ### Name reading prefills
 
-After boundary and masking checks, Sol lists kanji-containing names of people and fictional characters in the remaining selected sentences. Each exact spelling gets one proposed split per document. Sol supplies readings for familiar names identified from context. For other names it searches for identity and readings of the supplied parts. An unresolved part stays blank in the name receipt.
+After boundary and masking checks, Sol lists kanji-containing names of people and fictional characters in the remaining selected sentences. Each exact spelling gets one proposed split per document. Sol supplies readings for familiar names identified from context. For other names it searches for identity and readings of the supplied parts. An unresolved part stays blank in the name receipt. A provisional reading from the ordinary reading pass remains a review point even if it matches Sudachi. The reader shows a footnote explaining that the search could not verify it. A later search with supporting evidence can clear that flag.
 
 A verified part prefills an annotation only when it exactly matches a final unit and its reading passes the visible-kana check. These units are omitted from ordinary reading requests and retain search evidence for the review footnote. Blank parts and changed boundaries use the normal reading pipeline. Name decisions and calls are stored in the local draft receipt and use the shared API cache. Restoration of skipped sentences continues without a name lookup.
 

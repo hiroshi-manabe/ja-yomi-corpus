@@ -19,7 +19,7 @@ from yomi_api_cache import json_bytes
 from yomi_dictionary_registration import dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
-from yomi_name_readings import name_parts
+from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings,
                                 resolved_reading_format_failure)
@@ -68,7 +68,7 @@ def record_unconfirmed_reading_searches(doc, reviewed, notes):
         spans = []
         for unit in (row.get("restorable") or row).get("units", ()):
             key = row["number"], unit["start"], unit["end"], unit["surface"], unit["reading"]
-            if unit["reading"] and unit["review"] and key in unresolved:
+            if NAME_SEARCH_UNVERIFIED in unit["review"] or (unit["reading"] and unit["review"] and key in unresolved):
                 spans.append([unit["start"], unit["end"]])
         if spans:
             notes[str(row["number"])] = spans

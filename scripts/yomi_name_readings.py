@@ -123,7 +123,7 @@ def document_names(sentences, cache):
     return dict(names=names, inventory=call)
 
 
-def name_parts(text, names, line):
+def name_parts(text, names, line, *, include_unread=False):
     """Map exact name spellings back to source offsets, taking longer matches first."""
     claimed = set()
     for surface, entry in sorted(names.items(), key=lambda item: -len(item[0])):
@@ -139,9 +139,26 @@ def name_parts(text, names, line):
             offset = 0
             for part, kana in zip(entry["parts"], entry["readings"], strict=True):
                 stop = offset + len(compact(part))
-                if kana:
+                if kana or include_unread:
                     yield (visible[offset], visible[stop - 1] + 1), kana, (start, end), entry.get("lookup")
                 offset = stop
+
+
+NAME_SEARCH_UNVERIFIED = "name_search_unverified"
+
+
+def unverified_name_spans(drafts):
+    """Find source spans that a name lookup could not verify."""
+    texts = {str(row["number"]): row["text"] for row in drafts["rows"] if "text" in row}
+    unresolved = {}
+    for receipt in drafts.get("name_readings", ()):
+        for line in receipt["numbers"]:
+            if text := texts.get(line):
+                spans = [span for span, kana, _, lookup in name_parts(text, receipt["names"], line, include_unread=True)
+                         if not kana and lookup is not None]
+                if spans:
+                    unresolved.setdefault(int(line), []).extend(spans)
+    return unresolved
 
 
 def run(rows, documents, cache):
