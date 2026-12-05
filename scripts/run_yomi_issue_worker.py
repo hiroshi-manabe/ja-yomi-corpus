@@ -69,6 +69,84 @@ def has_receipt(index, number, submission):
     return index.get("submission_receipts", {}).get(submission) == {"issue": number, "status": "applied"}
 
 
+class RevisionConflict(ValueError):
+    """The submitted edits need to be checked against the current documents."""
+
+
+def document_at_revision(repo, upstream, number, revision):
+    path = f"docs/documents/{number}.json"
+    for commit in git(repo, "log", "--format=%H", "--diff-filter=AM", upstream, "--", path).splitlines():
+        document = json.loads(git(repo, "show", f"{commit}:{path}"))
+        if document["revision"] == revision:
+            return document
+    raise RevisionConflict(f"document {number}: submitted revision unavailable")
+
+
+def reconcile_revisions(repo, upstream, index, payload):
+    if payload["format"] == HISTORY_ISSUE:
+        return payload
+    operations = payload["operations"]
+    revisions = payload["revisions"]
+    ids = {op["doc"] for op in operations}
+    if any(type(number) is not int for number in ids) or {str(n) for n in ids} != revisions.keys():
+        raise ValueError("Invalid document revisions")
+    entries = {entry["number"]: entry for entry in index["documents"]}
+    updated = dict(revisions)
+    redundant = set()
+    for number in sorted(ids):
+        old_revision = revisions[str(number)]
+        entry = entries.get(number)
+        if entry is None or entry.get("state") == "excluded":
+            raise RevisionConflict(f"document {number}: document unavailable")
+        if old_revision == entry["revision"]:
+            continue
+        if not isinstance(old_revision, str):
+            raise ValueError("Invalid document revision")
+        old = document_at_revision(repo, upstream, number, old_revision)
+        new = load(repo / "docs/documents" / f"{number}.json")
+        if new["revision"] != entry["revision"]:
+            raise RuntimeError(f"Document {number} revision differs from the Pages index")
+        metadata = {"revision", "sentences"}
+        if any(old.get(key) != new.get(key) for key in (old.keys() | new.keys()) - metadata):
+            raise RevisionConflict(f"document {number}: document metadata changed")
+        previous = {row["number"]: row for row in old["sentences"]}
+        current = {row["number"]: row for row in new["sentences"]}
+        if (list(previous) != list(current)
+                or any(previous[sid].get("text") != row.get("text") for sid, row in current.items())):
+            raise RevisionConflict(f"document {number}: sentence selection changed")
+
+        def dictionary(row):
+            return row.get("dictionary", row.get("restorable", {}).get("dictionary", []))
+
+        for sid, row in current.items():
+            if dictionary(previous[sid]) != dictionary(row):
+                raise RevisionConflict(f"document {number}, sentence {sid}: dictionary candidates changed")
+        for position, op in enumerate(operations):
+            if op["doc"] != number:
+                continue
+            sid = op.get("sentence")
+            if sid is None:
+                if op["op"] not in {"approve_bulk", "approve_details"} and previous != current:
+                    raise RevisionConflict(f"document {number}: document-wide edit overlaps changes")
+            elif sid not in current:
+                raise RevisionConflict(f"document {number}, sentence {sid}: sentence unavailable")
+            elif previous[sid] != current[sid]:
+                before, after = previous[sid], current[sid]
+                if (op == {"op": "unskip", "doc": number, "sentence": sid}
+                        and before["status"].startswith("skip_") and after.get("unskipped")
+                        and after["status"] in {"draft", "boundary_review"}
+                        and any(other["doc"] == number and other.get("sentence") is None
+                                and other["op"] in {"approve_bulk", "approve_details"} for other in operations)):
+                    redundant.add(position)
+                else:
+                    raise RevisionConflict(f"document {number}, sentence {sid}: edited sentence changed")
+        updated[str(number)] = entry["revision"]
+    if updated == revisions:
+        return payload
+    return {**payload, "revisions": updated,
+            "operations": [op for position, op in enumerate(operations) if position not in redundant]}
+
+
 def live_index(revision):
     with urlopen(LIVE + "index.json?review=" + revision, timeout=30) as response:
         return json.load(response)
@@ -182,7 +260,7 @@ def close_published(number, expected_body):
     print(f"Issue #{number}: confirmed live on Pages and closed as completed", flush=True)
 
 
-def stage_issue(directory, repo, upstream, issue, payload):
+def stage_issue(directory, repo, upstream, issue, payload, effective):
     number, submission = issue["number"], payload["submission"]
     with TemporaryDirectory(dir=directory) as temporary:
         staged = Path(temporary) / "release"
@@ -194,7 +272,8 @@ def stage_issue(directory, repo, upstream, issue, payload):
                     copyfile(path, staged / name)
         before = {name: fingerprint(staged / name) for name in FILES}
         issue_path = staged / "issue.json"
-        issue_path.write_bytes(json_bytes(dict(number=number, body=issue["body"],
+        body = issue["body"] if effective is payload else json_bytes(effective).decode()
+        issue_path.write_bytes(json_bytes(dict(number=number, body=body,
                                                author={"login": issue["user"]["login"]})))
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts/apply_yomi_review_issue.py"), str(repo / "docs"), str(issue_path),
@@ -212,6 +291,11 @@ def stage_issue(directory, repo, upstream, issue, payload):
         index_path = staged / "pages/index.json"
         if not index_path.exists() or not has_receipt(load(index_path), number, submission):
             return "stale or already recorded without a new Pages bundle"
+        if effective is not payload:
+            ledger_path = staged / "state.json"
+            ledger = load(ledger_path)
+            ledger["submissions"][submission]["digest"] = sha256(json_bytes(payload)).hexdigest()
+            write_private(ledger_path, json_bytes(ledger))
         current = gh(f"repos/{REPO}/issues/{number}")
         if current["state"] != "open" or body_digest(current) != body_digest(issue):
             return "issue changed during import"
@@ -258,10 +342,23 @@ def tick(directory, reviewers):
                         close_published(issue["number"], digest)
                     return
             else:
-                failure = stage_issue(directory, repo, upstream, issue, payload)
-                if failure is None:
-                    publish_pending(directory, repo, upstream)
-                    return
+                try:
+                    effective = reconcile_revisions(repo, upstream, index, payload)
+                except RevisionConflict as conflict:
+                    failure = f"revision conflict ({conflict})"
+                except (KeyError, TypeError, ValueError):
+                    failure = "invalid issue payload"
+                else:
+                    if effective is not payload:
+                        documents = sum(rev != payload["revisions"][number]
+                                        for number, rev in effective["revisions"].items())
+                        redundant = len(payload["operations"]) - len(effective["operations"])
+                        print(f"Issue #{number}: updated {documents} revisions; "
+                              f"{redundant} unskips already applied", flush=True)
+                    failure = stage_issue(directory, repo, upstream, issue, payload, effective)
+                    if failure is None:
+                        publish_pending(directory, repo, upstream)
+                        return
         held[number] = digest
         write_private(held_path, json_bytes(held))
         print(f"Issue #{number}: {failure}; left open for review", flush=True)

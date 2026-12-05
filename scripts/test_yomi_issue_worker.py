@@ -9,6 +9,29 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def test_reconciles_untouched_rows_and_fulfilled_unskip_but_holds_an_overlap(self):
+        approve = dict(op="approve_bulk", doc=7)
+        unskip = dict(op="unskip", doc=7, sentence=9)
+        reading = dict(op="reading", doc=7, sentence=11)
+        payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old"},
+                       operations=[approve, unskip, reading])
+        skipped = dict(number=9, status="skip_alphabet", text="原文")
+        restored = {**skipped, "status": "draft", "unskipped": True}
+        edited = dict(number=11, status="draft", text="編集")
+        other = dict(number=13, status="draft", text="確認")
+        old = dict(number=7, state="bulk", revision="old", sentences=[skipped, edited, other])
+        new = {**old, "revision": "new", "sentences": [restored, edited, {**other, "units": []}]}
+        index = {"documents": [dict(number=7, revision="new", state="bulk")]}
+        with (patch.object(worker, "document_at_revision", return_value=old),
+              patch.object(worker, "load", return_value=new)):
+            self.assertEqual(worker.reconcile_revisions(Path("."), "main", index, payload),
+                             {**payload, "revisions": {"7": "new"}, "operations": [approve, reading]})
+            new["sentences"][1] = {**edited, "units": []}
+            with self.assertRaisesRegex(worker.RevisionConflict, "document 7, sentence 11"):
+                worker.reconcile_revisions(Path("."), "main", index, payload)
+        self.assertEqual(payload["operations"], [approve, unskip, reading])
+        self.assertEqual(payload["revisions"], {"7": "old"})
+
     def test_open_issues_reads_every_page_and_skips_missing_authors(self):
         def page(*nodes):
             return {"data": {"repository": {"issues": {"nodes": nodes}}}}
