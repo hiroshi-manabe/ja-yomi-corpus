@@ -89,7 +89,7 @@ def has_long_latin_run(text):
     for char in text:
         if char.isalpha() and "LATIN" in unicodedata.name(char, ""):
             run += 1
-            if run == 3:
+            if run == 4:
                 return True
         elif not unicodedata.category(char).startswith("M"):
             run = 0

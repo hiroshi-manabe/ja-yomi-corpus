@@ -18,6 +18,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             "Ｎo.145Nのテープです。", "XDとAFを比較した。", "A1 BC、AB-1、I.B.M.と書いた。",
             "B to Bのデモ。", "Wi-Fi機器を買った。", "11ndという表記を使った。",
             "７－Ｅｌｅｖｅｎで買った。", "ＣＤ－ＲＯＭで保存した。", "M-1グランプリを見た。",
+            "APIとＰＤＦを使った。", "『To Be or Not to Be』を読んだ。", "製品名はÉtéです。", "T3.pngを開いた。",
             "ギリシャ文字はαβγです。", "表記例はαbCです。", "H2OとF1と3Dを比べた。",
         ):
             with self.subTest(text=text):
@@ -28,12 +29,12 @@ class AlphabetIntakeTest(unittest.TestCase):
             ("身長170cmのSt’Peter。", ["St’Peter"]),
             ("パスワードの例はk7NqVです。", ["k7NqV"]),
             ("E-3と RareBrand を比較した。", ["RareBrand"]),
-            ("T3.pngを開いた。", ["T3.png"]),
+            ("T3.jpegを開いた。", ["T3.jpeg"]),
             ("Wi-FiとRareNameを比較した。", ["RareName"]),
             ("参照先は7-Eleven.co.jpと書かれている。", ["Eleven.co.jp"]),
             ("21stGenという名前です。", ["stGen"]),
             ("Ｎo.145NとＡＢＣ123を比べた。", ["ＡＢＣ123"]),
-            ("製品名はÉtéです。", ["Été"]),
+            ("製品名はÉtudeです。", ["Étude"]),
             ("看板に「Stand in line」とある。", ["Stand in line"]),
         ):
             with self.subTest(text=text):
@@ -45,7 +46,7 @@ class AlphabetIntakeTest(unittest.TestCase):
 
     @patch("yomi_alphabet_intake.chat_query")
     def test_exempt_sentences_never_call_the_api(self, chat_query):
-        result = screen(["Aさんに話した。", "距離は160kmです。", "漢字だけ。", "E-3とT3を比べた。"])
+        result = screen(["Aさんに話した。", "距離は160kmです。", "APIとＰＤＦ。", "E-3とT3を比べた。"])
         self.assertEqual(result["asked"], 0)
         self.assertEqual(result["requests"], 0)
         chat_query.assert_not_called()
@@ -53,7 +54,7 @@ class AlphabetIntakeTest(unittest.TestCase):
 
     @patch("yomi_alphabet_intake.request_judgments")
     def test_decisions_follow_expressions_across_sentences(self, request_judgments):
-        sentences = ["説明はExtraNameです。", "JALに乗った。", "それはExtraNameらしい。", "Lobiに入った。"]
+        sentences = ["説明はExtraNameです。", "JetAirに乗った。", "それはExtraNameらしい。", "Lobiに入った。"]
         request_judgments.return_value = [
             ("REVIEW", "The use is ambiguous."),
             ("INTEGRATED", "A conventional name."),
@@ -66,7 +67,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             self.assertEqual(first["rows"][0]["label"], "REVIEW")
             self.assertEqual(first["rows"][2]["reason"], first["rows"][0]["reason"])
             with patch("yomi_alphabet_intake.INSTRUCTION", "A revised instruction."):
-                second = screen(["Ｌｏｂｉで遊ぶ。", "ＪＡＬの便。", "ＥｘｔｒａＮａｍｅを調べる。"], cache_path=path)
+                second = screen(["Ｌｏｂｉで遊ぶ。", "ＪｅｔＡｉｒの便。", "ＥｘｔｒａＮａｍｅを調べる。"], cache_path=path)
             self.assertEqual((second["asked"], second["cache_hits"], second["requests"]), (0, 3, 0))
             self.assertEqual([row["label"] for row in second["rows"]], ["INTEGRATED", "INTEGRATED", "REVIEW"])
             request_judgments.assert_called_once()
@@ -76,10 +77,10 @@ class AlphabetIntakeTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "intake.sqlite3"
             request_judgments.return_value = [("NOT_INTEGRATED", "An English title.")], {}
-            result = screen(["『To Be or Not to Be』を読んだ。"], cache_path=path, query_cache=object())
+            result = screen(["『Stand in line』を読んだ。"], cache_path=path, query_cache=object())
             self.assertEqual(result["asked"], 1)
             self.assertTrue(result["rows"][0]["skip"])
-            self.assertEqual(result["rows"][0]["targets"], ["To Be or Not to Be"])
+            self.assertEqual(result["rows"][0]["targets"], ["Stand in line"])
 
     def test_reading_cues_get_context_keys(self):
         for text in (
@@ -122,8 +123,8 @@ class AlphabetIntakeTest(unittest.TestCase):
             path = Path(directory) / "intake.sqlite3"
             with closing(open_decisions(path)) as db, db:
                 db.execute("INSERT INTO readability_expressions VALUES (?, ?, ?)",
-                           ("No.145N", "NOT_INTEGRATED", "A product identifier."))
-            result = screen(["Ｎo.145Nのテープです。"], cache_path=path)
+                           ("ABC", "NOT_INTEGRATED", "An opaque abbreviation."))
+            result = screen(["ＡＢＣのテープです。"], cache_path=path)
         self.assertFalse(result["rows"][0]["skip"])
         self.assertEqual(result["rows"][0]["targets"], [])
         request_judgments.assert_not_called()
