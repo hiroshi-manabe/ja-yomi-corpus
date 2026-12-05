@@ -77,7 +77,7 @@ class DictionaryRegistrationTest(unittest.TestCase):
             (root / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r", state="bulk")])))
             (root / "documents/1.json").write_text(json.dumps(dict(number=1, state="bulk", revision="r", sentences=[row])))
             lexicon = root / "reviewed.json"
-            copy2(REVIEWED, lexicon)
+            lexicon.write_text("[]\n", encoding="utf-8")
             issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r"},
                          operations=[dict(op="approve_bulk", doc=1)],
                          dictionary_review={"disabled": [], "enabled": {key: proposal}})
@@ -111,7 +111,7 @@ class DictionaryRegistrationTest(unittest.TestCase):
             self.assertIn("または", finding["after"])
             self.assertFalse(annotation_dictionary(source=lexicon, directory=root / "compiled").lookup(surface))
             destination = root / "next"
-            write_bundle(root, destination, index, docs)
+            write_bundle(root, destination, index, docs, lexicon=lexicon)
             restore = dict(format=HISTORY_ISSUE, submission=str(uuid4()), dictionary_actions=[
                 dict(id=entry["id"], revision=entry["revision"], disabled=False)])
             _, changed_docs = apply(destination, restore, {}, state, lexicon=lexicon)
