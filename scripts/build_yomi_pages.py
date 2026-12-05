@@ -35,6 +35,23 @@ FIRST_RENDAKU_REVIEW = "First review of rendaku"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 
 
+def record_unconfirmed_reading_searches(doc, reviewed, notes):
+    """Expose only spans of published provisional readings that had a search."""
+    unresolved = {
+        (record["number"], *record["span"], record["surface"], record["reading"])
+        for record in reviewed.get("reading_review", {}).get("decisions", {}).values()
+        if record["status"] == "review" and record.get("web", {}).get("search_count")
+    }
+    for row in doc["sentences"]:
+        spans = []
+        for unit in (row.get("restorable") or row).get("units", ()):
+            key = row["number"], unit["start"], unit["end"], unit["surface"], unit["reading"]
+            if unit["reading"] and unit["review"] and key in unresolved:
+                spans.append([unit["start"], unit["end"]])
+        if spans:
+            notes[str(row["number"])] = spans
+
+
 def known_name_notes(drafts):
     """Recover model-known name provenance from the saved reading requests."""
     rows = indexed(drafts)
@@ -462,6 +479,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     proposals = registration_proposals(dictionary_candidates) if dictionary_candidates is not None else {}
     boundary_matches = dictionary_boundary_matches(dictionary_candidates) if dictionary_candidates is not None else {}
     search_evidence = web_evidence_index(reviewed)
+    unconfirmed_searches = {}
     known_names = known_name_notes(drafts)
 
     @cache
@@ -615,6 +633,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                       sentences=lines if count else [], split_readings=split_readings)
         if not count:
             public["pre_screened"] = True
+        record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
         entry = dict(number=public["number"], display_number=len(index) + 1, state=public["state"],
@@ -626,6 +645,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
+    if unconfirmed_searches:
+        manifest["unconfirmed_reading_searches"] = unconfirmed_searches
     manifest["dictionary_history"] = dictionary_history(
         lexicon, lambda doc, sentence: (doc, sentence) in visible_sources)
     if dictionary_candidates is not None and published_proposals:

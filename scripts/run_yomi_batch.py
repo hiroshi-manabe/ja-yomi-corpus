@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 from apply_yomi_review_issue import revision, update_public_dictionary_history
 from build_yomi_pages import (build, dictionary_boundary_matches, known_name_notes, mark_first_dictionary_uses,
-                              mark_first_rendaku_reviews,
+                              mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
                               refresh_alphabet_ruby, refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_known_name_notes, reviewed_dictionary_forms)
 import yomi_api_cache
@@ -136,6 +136,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
                 raise ValueError("Map previous review exclusions before switching the queue")
             index.update(documents=[], annotation_queue=generation)
             index.pop("dictionary_proposals", None)
+            index.pop("unconfirmed_reading_searches", None)
             index["dictionary_first_uses"] = {key: True for key, status in
                                               index.get("dictionary_first_uses", {}).items() if status is True}
         elif active_generation != generation:
@@ -158,6 +159,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         seen = set(index.get("rendaku_review_seen", ()))
         first_uses = index.setdefault("dictionary_first_uses", {})
         forms = reviewed_dictionary_forms(load(publication_lexicon))
+        unconfirmed = {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
@@ -171,10 +173,13 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
+            record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if repaired or marked or dictionary_marked or boundary_marked or names_marked:
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)
+        if unconfirmed:
+            index.setdefault("unconfirmed_reading_searches", {}).update(unconfirmed)
         index["documents"].extend({**new_documents[n], "display_number": display} for n, display in expected.items())
         index["documents"].sort(key=lambda entry: entry["display_number"])
         if catalog := new_index.get("dictionary_proposals"):

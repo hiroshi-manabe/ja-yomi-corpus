@@ -572,6 +572,8 @@ A verified part prefills an annotation only when it exactly matches a final unit
 
 Names accepted from the model's knowledge display the informational footnote `著名人判定（検索なし）` while the displayed readings match the accepted name. Repeated mentions share the footnote number within a sentence.
 
+A search that leaves a displayed reading provisional adds the footnote `検索で読みを確認できなかったため、暫定です。` The reading still requires review.
+
 ### Targeted reading review and web lookup
 
 Run this stage on the draft reading and rendaku receipts. Sol with low reasoning sees each flagged unit in its sentence, up to two neighboring sentences on each side, and the draft and dictionary candidates. It can choose a contextual reading, request a specific lookup, or leave the unit for review. For a lookup, the same model receives the complete source document with the target marked at its verified offset.

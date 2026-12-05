@@ -12,7 +12,7 @@ from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, wri
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches,
                               mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
-                              refresh_dictionary_boundary_matches)
+                              record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
@@ -23,6 +23,22 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_failed_reading_search_records_only_still_provisional_public_units(self):
+        unit = dict(start=0, end=3, surface="久保島", reading="クボシマ", review=["uncertain_reading"])
+        record = dict(number=9512, span=[0, 3], surface="久保島", reading="クボシマ",
+                      status="review", web=dict(search_count=3, reading="クボシマ?"))
+        doc = dict(sentences=[dict(number=9512, units=[unit]), dict(number=9513, units=[unit])])
+        report = dict(reading_review=dict(decisions={
+            "first": record, "resolved": dict(record, number=9513, status="resolved"),
+        }))
+        notes = {}
+        record_unconfirmed_reading_searches(doc, report, notes)
+        self.assertEqual(notes, {"9512": [[0, 3]]})
+        unit["reading"] = "クボジマ"
+        notes.clear()
+        record_unconfirmed_reading_searches(doc, report, notes)
+        self.assertEqual(notes, {})
+
     def test_boundary_match_badge_requires_corrected_unit_and_exact_dictionary_reading(self):
         report = dict(candidates={
             "1": dict(surface="引き出物", reading="ヒキデモノ", status="existing_surface", evidence=[
