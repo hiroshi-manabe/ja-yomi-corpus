@@ -7,6 +7,11 @@ from bccwj_ruby import KANA, KANJI, dictionary_readings, katakana, width_key
 from yomi_dictionary_registration import TEMPLATES, proposal_key
 
 
+def is_assigned_reading_addition(badge):
+    addition = badge.get("reading_addition", {})
+    return addition.get("origin") == "assigned" or addition.get("confirmation_required", False)
+
+
 def composes_reading(surface, reading, lookup):
     """Match kana literally and cover the rest with ordinary dictionary parts."""
     @cache
@@ -68,7 +73,7 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
             for annotation in (row, row.get("restorable", {})):
                 existing = annotation.get("dictionary", [])
                 badges = [badge for badge in existing if not (
-                    badge["kind"] == "candidate" and badge.get("reading_addition", {}).get("confirmation_required")
+                    badge["kind"] == "candidate" and is_assigned_reading_addition(badge)
                     and not badge.get("approved_proposal"))]
                 evidence = {(tuple(badge["span"]), badge["surface"], badge["reading"])
                             for badge in badges if badge["kind"] == "registered"
@@ -93,9 +98,8 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                             if proposal_key(proposal) not in blocked:
                                 badges.append(dict(kind="candidate", span=list(span), surface=surface, reading=reading,
                                                    decision=dict(proposal=proposal, label=pos[0],
-                                                                 reason="既存の表記に付与された別の読みです。",
-                                                                 confirmation_required=True),
-                                                   reading_addition=dict(confirmation_required=True, existing=[
+                                                                 reason="既存の表記に付与された別の読みです。"),
+                                                   reading_addition=dict(origin="assigned", existing=[
                                                        dict(reading=kana, pos=list(parts)) for kana, parts in sorted({
                                                            (entry.reading_form(), entry.part_of_speech())
                                                            for entry in entries(surface)

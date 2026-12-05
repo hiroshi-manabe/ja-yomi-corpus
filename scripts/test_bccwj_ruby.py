@@ -13,7 +13,7 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class RubyAlignmentTest(unittest.TestCase):
-    def test_dictionary_cue_exempts_compositional_variants_and_offers_opt_in_additions(self):
+    def test_dictionary_cue_exempts_compositional_variants_and_offers_reading_additions(self):
         examples = (("一部", "イブ"), ("施術", "セジュツ"), ("その後", "ソノゴ"),
                     ("一日", "イチニチ"), ("二人", "ニニン"))
         rows = [dict(number=i, status="draft", units=[
@@ -26,7 +26,7 @@ class RubyAlignmentTest(unittest.TestCase):
         self.assertTrue(all("dictionary_mismatch" not in row["units"][0] for row in rows[1:]))
         entry, = rows[1]["dictionary"]
         self.assertEqual(entry["decision"]["proposal"]["reading"], "セジュツ")
-        self.assertTrue(entry["decision"]["confirmation_required"])
+        self.assertEqual(entry["reading_addition"]["origin"], "assigned")
         self.assertFalse(refresh(doc))
     def test_visible_kana_anchors(self):
         self.assertEqual(project("未だ","イマダ",Counter()), ("unique",((0,1,"イマ"),)))

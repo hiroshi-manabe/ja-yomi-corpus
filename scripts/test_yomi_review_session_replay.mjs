@@ -20,20 +20,20 @@ function session(old, edits, editors = []) {
     edits: edits.map(([key, edit]) => [key, {...edit, replayBase: editReplayBase(old, edit)}]), editors};
 }
 
-test("an automatic reading-addition proposal always needs an explicit opt-in", () => {
+test("an automatic reading-addition proposal defaults on and can be turned off", () => {
   const proposal = {lemma: "施術", reading: "セジュツ", pos: ["名詞", "普通名詞", "サ変可能", "*", "*", "*"]};
   const row = {...sentence(10, unit("施術", "セジュツ", "シジュツ")), dictionary: [
-    {kind: "candidate", surface: "施術", reading: "セジュツ", decision: {proposal, confirmation_required: true}}
+    {kind: "candidate", surface: "施術", reading: "セジュツ", decision: {proposal}, reading_addition: {origin: "assigned"}}
   ]};
   const documents = [1, 2].map(number => ({...doc("now", row), number, state: "bulk"}));
   const votes = dictionaryVotes(documents);
   const [key, vote] = votes.entries().next().value;
   assert.deepEqual(vote.proposal, proposal);
-  assert.equal(vote.enabled, false);
+  assert.equal(vote.enabled, true);
   const active = {mode: "in-progress", queue: "bulk", docs: documents};
-  assert.deepEqual(prepareSubmission(active, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {});
-  const optedIn = {...active, dictionaryOverrides: {[key]: true}};
-  assert.deepEqual(prepareSubmission(optedIn, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {[key]: proposal});
+  assert.deepEqual(prepareSubmission(active, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {[key]: proposal});
+  const optedOut = {...active, dictionaryOverrides: {[key]: false}};
+  assert.deepEqual(prepareSubmission(optedOut, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {});
 });
 
 test("required ruby blocks approval and allows supplying a reading, clearing it for review, or skipping", () => {
