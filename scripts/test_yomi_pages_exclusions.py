@@ -779,8 +779,8 @@ class PagesExclusionTests(unittest.TestCase):
                 self.assertEqual(second["changes"], [])
 
     def test_first_published_rendaku_ignores_cache_origin_and_skipped_rows(self):
-        def example(number, reading, origin, status="draft", *, counter=False, changes=()):
-            text = "糞会社。"
+        def example(number, reading, origin, status="draft", *, counter=False, changes=(), tail="。"):
+            text = "糞会社" + tail
             public = dict(number=number, text=text, status=status, units=[
                 dict(start=0, end=1, surface="糞", reading="クソ", changes=[]),
                 dict(start=1, end=3, surface="会社", reading=reading, changes=list(changes)),
@@ -797,6 +797,8 @@ class PagesExclusionTests(unittest.TestCase):
             example(3, "ガイシャ", "fresh", changes=("Rendaku checked by Astra", "Boundary correction")),
             example(4, "カイシャ", "request_cache"),
             example(5, "ガイシャ", "fresh", counter=True, changes=("Counter checked by Astra",)),
+            example(6, "ガイシャ", "compound_cache", tail="説明会です。"),
+            example(7, "ガイシャ", "compound_cache", tail="説明会でした。"),
             strict=True,
         )
         seen = set()
@@ -805,9 +807,9 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertTrue(mark_first_rendaku_reviews(doc, report, seen))
         self.assertEqual([r["units"][-1]["changes"] for r in rows], [
             [], [FIRST_RENDAKU_REVIEW], ["Boundary correction"], [FIRST_RENDAKU_REVIEW],
-            ["Counter checked by Astra"],
+            ["Counter checked by Astra"], [FIRST_RENDAKU_REVIEW], [],
         ])
-        self.assertEqual(len(seen), 2)
+        self.assertEqual(len(seen), 3)
         self.assertFalse(mark_first_rendaku_reviews(doc, report, seen))
 
     def test_pages_keep_reading_choices_when_sol_marks_a_pair_as_separate(self):

@@ -211,6 +211,12 @@ def counter_number_key(numeral):
     return LARGE_NUMBER_UNITS[group - 1] if group <= len(LARGE_NUMBER_UNITS) else numeral
 
 
+def following_compound_kanji(surface, following):
+    if KANJI_RUN.fullmatch(width_key(surface)) and (run := KANJI_RUN.match(following)):
+        return width_key(run[0])
+    return None
+
+
 def cache_key(pair, instruction):
     surface = width_key(pair["surface"])
     previous = width_key(pair["previous"])
@@ -221,11 +227,9 @@ def cache_key(pair, instruction):
             previous = counter_number_key(previous)
             if numeric_form_key(previous + surface) in LEXICAL_COUNTER_FORMS:
                 previous = f"ending:{previous}"
-    elif instruction == READING_PROMPT and KANJI_RUN.fullmatch(surface):
+    elif instruction == READING_PROMPT:
         # The marked sentence inserts ⟦, ｜ and ⟧ before the following text.
-        following = pair["marked"][pair["span"][1] + 3:]
-        if run := KANJI_RUN.match(following):
-            context = width_key(run[0])
+        context = following_compound_kanji(surface, pair["marked"][pair["span"][1] + 3:])
     return sha256(json_bytes([ASTRA, instruction, previous,
                              surface, voicing_candidates(pair), *([context] if context else [])])).digest()
 

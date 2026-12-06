@@ -25,7 +25,7 @@ from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
-from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
+from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, following_compound_kanji, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
                                has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
                                weekend_day_readings)
@@ -323,8 +323,10 @@ def mark_first_rendaku_reviews(doc, reviewed, seen):
             if (left["start"] != old_left["span"][0] or left["surface"] != old_left["surface"] or
                     right["surface"] != old_right["surface"] or right["reading"] != old_right["rendaku"]["reading"]):
                 continue
-            key = sha256(json_bytes([width_key(unit["surface"]) for unit in (left, right)]
-                                    + [right["reading"]])).hexdigest()
+            signature = [width_key(left["surface"]), width_key(right["surface"]), right["reading"]]
+            if suffix := following_compound_kanji(right["surface"], row["text"][right["end"]:]):
+                signature.append(suffix)
+            key = sha256(json_bytes(signature)).hexdigest()
             changes = [reason for reason in right["changes"] if reason != "Rendaku checked by Astra"]
             if key not in seen and FIRST_RENDAKU_REVIEW not in changes:
                 changes.append(FIRST_RENDAKU_REVIEW)
@@ -550,7 +552,7 @@ def dictionary_candidate_splits(dictionary, lookup):
                        for entry in annotation.get("dictionary", ()) if entry["kind"] in {"candidate", "proposed"}}
             for unit in annotation.get("units", ()) if targets else ():
                 key = (unit["start"], unit["end"]), unit["surface"], unit["reading"]
-                if (key not in targets or any(item["kind"] == "document_candidate"
+                if (key not in targets or any(item.get("kind") == "document_candidate"
                                               for item in unit.get("split_suggestions", ()))
                         or not (option := suggestion(unit["surface"], unit["reading"]))):
                     continue
