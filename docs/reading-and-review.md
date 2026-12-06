@@ -538,6 +538,8 @@ The annotation user dictionary is compiled automatically for each native Sudachi
 
 For tests of reading and boundary post-processing, use the [fixed Sudachi fixture](../scripts/yomi_test_fixtures.py) with SudachiPy 0.6.11 and SudachiDict-core 20260428. It uses the annotation core with the project's fixed headword exclusions, an empty user dictionary, and no joins learned through review. Tests that verify dictionary entries or registration use the relevant dictionary explicitly.
 
+Before boundary review, the [fixed-expression table](../scripts/yomi_segmentation.py) keeps selected terms such as `おじいちゃん`, `お母ちゃん`, `お土産` and `ご褒美` together. A join must start and end at existing unit boundaries. Suffixes such as `たち` stay separate, and a match inside a token such as `ちゃんねる` leaves that token intact.
+
 
 ### Candidate ranking
 

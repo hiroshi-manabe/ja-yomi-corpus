@@ -219,6 +219,14 @@ class ReadingPilotTest(unittest.TestCase):
             ("神様", "カミサマ", [(0, 2, "カミサマ")]),
             ("神さま", "カミサマ", [(0, 1, "カミ")]),
             ("かみさま", "カミサマ", []),
+            ("おじいちゃん", "オジイチャン", []),
+            ("お祖母ちゃん", "オバアチャン", [(1, 3, "バア")]),
+            ("お母ちゃん", "オカアチャン", [(1, 2, "カア")]),
+            ("おばさん", "オバサン", []),
+            ("お土産", "オミヤゲ", [(1, 3, "ミヤゲ")]),
+            ("おもてなし", "オモテナシ", []),
+            ("ごちそうさま", "ゴチソウサマ", []),
+            ("ご褒美", "ゴホウビ", [(1, 3, "ホウビ")]),
         ):
             with self.subTest(surface=surface):
                 baseline = prepare_fixed_annotation(surface + "に。")
@@ -236,6 +244,9 @@ class ReadingPilotTest(unittest.TestCase):
         for text, expected in (
             ("かみ様に。", ["かみ", "様", "に", "。"]),
             ("女神様に。", ["女神", "様", "に", "。"]),
+            ("おばあちゃんたち。", ["おばあちゃん", "たち", "。"]),
+            ("おじいちゃんねる。", ["お", "じい", "ちゃんねる", "。"]),
+            ("必ずお守りいただきます。", ["必ず", "お", "守り", "いただきます", "。"]),
         ):
             with self.subTest(text=text):
                 self.assertEqual([part for _, _, part in prepare_fixed_annotation(text)["units"]], expected)
