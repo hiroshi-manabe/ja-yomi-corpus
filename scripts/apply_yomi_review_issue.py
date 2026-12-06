@@ -173,6 +173,67 @@ def revision(doc):
     doc["revision"] = sha256(json_bytes(doc)).hexdigest()[:20]
 
 
+def search_evidence(row):
+    units = row.get("units", ())
+    notes = list(row.get("search_evidence", ()))
+    notes.extend(dict(note, span=[unit["start"], unit["end"]])
+                 for unit in units if (note := unit.get("web_evidence")))
+    return notes
+
+
+def span_reading(units, span):
+    start, end = span
+    covered = [u for u in units if u["start"] < end and start < u["end"]]
+    if covered and (covered[0]["start"], covered[-1]["end"]) == (start, end):
+        if all(u.get("reading") is not None or not u.get("target") for u in covered):
+            return "".join(u.get("reading") or "" for u in covered)
+    return None
+
+
+def preserve_search_evidence(row, previous):
+    """Keep citations on their original character spans across reading-preserving edits."""
+    before = previous.get("units", ())
+    after = row.get("units", ())
+    shared = ({p for u in before for p in (u["start"], u["end"])} &
+              {p for u in after for p in (u["start"], u["end"])})
+    active, archived = {}, {}
+    original = search_evidence(previous)
+    current = search_evidence(row)
+    original_keys = {json_bytes(note) for note in original}
+    for note in [*original, *current]:
+        span, reading = note["span"], note["reading"]
+        canonical = {key: value for key, value in note.items() if key not in {"match_span", "match_reading"}}
+        key = json_bytes(canonical)
+        actual = span_reading(after, span)
+        if actual == reading:
+            active[key] = canonical
+        elif actual is None and shared and json_bytes(note) in original_keys:
+            start, end = note.get("match_span", span)
+            envelope = [max(p for p in shared if p <= start), min(p for p in shared if p >= end)]
+            old_reading = span_reading(before, envelope)
+            if old_reading is not None and span_reading(after, envelope) == old_reading:
+                active[key] = dict(canonical, match_span=envelope, match_reading=old_reading)
+        elif actual is None and "match_span" in note:
+            if span_reading(after, note["match_span"]) == note["match_reading"]:
+                active[key] = note
+        if key not in active:
+            archived[key] = canonical
+    for unit in after:
+        if note := unit.get("web_evidence"):
+            span = [unit["start"], unit["end"]]
+            key = json_bytes(dict(note, span=span))
+            if active.get(key) == dict(note, span=span):
+                active.pop(key)
+                archived.pop(key, None)
+            else:
+                unit.pop("web_evidence")
+    if active:
+        row["search_evidence"] = list(active.values())
+    else:
+        row.pop("search_evidence", None)
+    return [note for key, note in archived.items() if key not in active]
+
+
 def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     end = start + len(surface)
     if surface == "〇":
@@ -677,6 +738,9 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         raise StaleReviewIssue("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
+    evidence_before = {(number, row["number"]): deepcopy(row)
+                       for number, doc in docs.items() for row in doc["sentences"] if search_evidence(row)}
+    evidence_history = state.get("search_evidence_history", {})
     vote_proofs = dictionary_vote_proofs(docs)
     approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
@@ -732,6 +796,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if sid is None or item["number"] == sid:
                 exclusions.add(sha256(f'{number}:{item["number"]}'.encode()).hexdigest())
                 originals.pop(f'{number}:{item["number"]}', None)
+                evidence_history.pop(f'{number}:{item["number"]}', None)
         if sid is None:
             doc["sentences"] = []
         else:
@@ -999,6 +1064,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                         units[0]["review"] = [flag for flag in units[0]["review"] if flag in {"no_alignment", "ambiguous_alignment"}]
                     else:
                         note["sources"] = evidence["sources"]
+                        row.setdefault("search_evidence", []).append(dict(evidence, span=span))
             note["web_search"] = answer.get("web_search", 0)
             row.setdefault("detail", []).append(note)
             add_range_readings(doc, cases[key]["surface"], lookup)
@@ -1081,6 +1147,12 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             doc["split_readings"] = {part: reading for part, reading in doc["split_readings"].items()
                                      if part in surviving}
         for row in doc["sentences"]:
+            before = evidence_before.get((number, row["number"]))
+            if row["status"] != "excluded" and (before or search_evidence(row)):
+                removed = preserve_search_evidence(row, before or {})
+                if removed:
+                    key = f'{number}:{row["number"]}'
+                    evidence_history.setdefault(key, []).append(dict(submission=identifier, notes=removed))
             if badges := row.get("dictionary"):
                 if any(badge["kind"] == "boundary_match" for badge in badges):
                     units = {(u["start"], u["end"], u["surface"], u["reading"]) for u in row.get("units", ())}
@@ -1094,6 +1166,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())
+    if evidence_history:
+        state["search_evidence_history"] = evidence_history
     if vote_proofs:
         archive = state.setdefault("dictionary_vote_history", {})
         for number, records in vote_proofs.items():

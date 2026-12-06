@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, request_reviews, write_bundle
+from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, request_reviews, updated_unit, write_bundle
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches,
                               mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
@@ -23,6 +23,43 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_search_footnote_survives_boundary_edits_and_archives_replaced_reading(self):
+        evidence = dict(reading="ヘンカンメイジン", note_ja="製品ページに読みが明記されています。",
+                        sources=[dict(url="https://example.com/product", title="Product")])
+        units = [updated_unit("変換名人", evidence["reading"], 0, lambda _: (), {}),
+                 updated_unit("です", "デス", 4, lambda _: (), {})]
+        units[0]["web_evidence"] = evidence
+        doc = dict(number=1, state="completed", revision="old", split_readings={}, sentences=[
+            dict(number=5, status="draft", text="変換名人です", units=units)])
+        state = {}
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+
+            def replace(parts):
+                (bundle / "documents/1.json").write_text(json.dumps(doc))
+                entry = dict(number=1, state="completed", revision=doc["revision"], count=1)
+                (bundle / "index.json").write_text(json.dumps(dict(documents=[entry])))
+                issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                             revisions={"1": doc["revision"]}, operations=[
+                                 dict(op="replace_units", doc=1, sentence=5, units=[
+                                     dict(surface=surface, reading=reading) for surface, reading in parts])])
+                _, docs = apply(bundle, issue, {}, state)
+                doc.update(docs[1])
+                return doc["sentences"][0]
+
+            split = replace([("変換", "ヘンカン"), ("名人", "メイジン"), ("です", "デス")])
+            self.assertEqual(split["search_evidence"], [dict(evidence, span=[0, 4])])
+            merged = replace([("変換名人です", "ヘンカンメイジンデス")])
+            self.assertEqual(merged["search_evidence"], [
+                dict(evidence, span=[0, 4], match_span=[0, 6], match_reading="ヘンカンメイジンデス")])
+            split_again = replace([("変換", "ヘンカン"), ("名人", "メイジン"), ("です", "デス")])
+            self.assertEqual(split_again["search_evidence"], [dict(evidence, span=[0, 4])])
+            self.assertNotIn("search_evidence_history", state)
+            changed = replace([("変換", "ヘンカン"), ("名人", "メイニン"), ("です", "デス")])
+            self.assertNotIn("search_evidence", changed)
+            self.assertEqual(state["search_evidence_history"]["1:5"][0]["notes"], [dict(evidence, span=[0, 4])])
+
     def test_legacy_approval_imports_and_defers_missing_ruby_without_a_model_call(self):
         with TemporaryDirectory() as temp:
             bundle = Path(temp)
