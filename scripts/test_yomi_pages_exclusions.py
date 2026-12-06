@@ -10,7 +10,7 @@ from sudachipy import SplitMode
 
 from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, request_reviews, updated_unit, write_bundle
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches,
+from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches)
 from yomi_kana_boundary import run as resolve_kana_boundaries
@@ -23,6 +23,43 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_candidate_split_preserves_reading_and_withdraws_registration(self):
+        dictionary = annotation_dictionary()
+        def lookup(surface):
+            return dictionary_readings(surface, dictionary)
+
+        surface, reading = "四文屋", "シモンヤ"
+        unit = updated_unit(surface, reading, 0, lookup, {})
+        candidate = dict(kind="candidate", span=[0, 3], surface=surface, reading=reading,
+                         decision=dict(reason="店名", proposal=dict(lemma=surface, reading=reading,
+                                       pos=["名詞", "固有名詞", "一般", "*", "*", "*"])))
+        row = dict(number=1, text=surface, status="draft", units=[unit], dictionary=[candidate])
+        doc = dict(number=1, state="bulk", sentences=[row], split_readings={})
+        refresh = dictionary_candidate_splits(dictionary, lookup)
+        self.assertEqual(refresh(doc), 1)
+        self.assertEqual(refresh(doc), 0)
+        suggestion, = unit["split_suggestions"]
+        expected = [("四", "シ"), ("文", "モン"), ("屋", "ヤ")]
+        self.assertEqual([(p["surface"], p["reading"]) for p in suggestion["units"]], expected)
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            submission = str(uuid4())
+            issue = dict(format="ja-yomi-review-issue-v1", submission=submission, revisions={"1": "old"},
+                         dictionary_review=dict(disabled=[], enabled={
+                             json.dumps([surface, reading], ensure_ascii=False, separators=(",", ":")):
+                                 candidate["decision"]["proposal"]}),
+                         operations=[dict(op="split_reading", doc=1, sentence=1, span=[0, 3], choice=0),
+                                     dict(op="approve_bulk", doc=1)])
+            state = {}
+            _, docs = apply(bundle, issue, {}, state)
+            line, = docs[1]["sentences"]
+            self.assertNotIn("dictionary", line)
+            self.assertEqual([(p["surface"], p["reading"]) for p in line["units"]], expected)
+            self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
+
     def test_search_footnote_survives_boundary_edits_and_archives_replaced_reading(self):
         evidence = dict(reading="ヘンカンメイジン", note_ja="製品ページに読みが明記されています。",
                         sources=[dict(url="https://example.com/product", title="Product")])

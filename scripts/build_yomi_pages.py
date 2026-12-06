@@ -22,12 +22,12 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
 from yomi_optional_readings import optional_reading_choices
-from yomi_reading_pilot import (READING_KANA, indexed, kilogram_reading, prepared_alphabet_readings, reading_target,
-                                resolved_reading_format_failure)
+from yomi_reading_pilot import (READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
+                                reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
-                               has_english_ordinal_suffix, kaomoji_extensions, range_day_readings, weekend_day_parts,
+                               has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
                                weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
@@ -459,6 +459,77 @@ def split_candidate_units(baseline, readings):
             if (a, b) in readings}
 
 
+def dictionary_candidate_splits(dictionary, lookup):
+    """Offer the prepared Sudachi B split when its parts support the full reading."""
+    tokenizer = dictionary.create()
+
+    @cache
+    def suggestion(surface, reading):
+        if not reading or not READING_KANA.fullmatch(reading):
+            return None
+        tokens = tokenizer.tokenize(surface, SplitMode.B)
+        prepared = prepare_annotation(surface, lambda _: tokens)
+        units = prepared["units"]
+        if len(units) < 2:
+            return None
+        prepared["sudachi_meta"] = sudachi_baseline_metadata(surface, tokens, tokenizer)
+        baseline = prepared_readings(prepared, lookup)
+        evidence = collect_dictionary_evidence({part for _, _, part in units}, dictionary)
+        readings = []
+        for start, end, part in units:
+            if not reading_target(part):
+                kana = kana_view(part)
+                readings.append({kana: dict(surface=part, reading=kana, ruby=[], choices=[])}
+                                if READING_KANA.fullmatch(kana) and kana.strip("ー〜") else {})
+                continue
+            known = ranked(lookup(part), baseline.get((start, end)), Counter())
+            choices = {kana: bases for kana in known if (bases := project(part, kana, evidence)[1])}
+            alternatives = [dict(reading=kana, ruby=bases) for kana, bases in choices.items()]
+            for kana in known if start else ():
+                for first in sorted(VOICING_ALTERNATIVES.get(kana[0], ())):
+                    variant = first + kana[1:]
+                    if variant not in choices and (bases := project(part, variant, evidence)[1]):
+                        choices[variant] = bases
+            readings.append({kana: dict(surface=part, reading=kana, ruby=bases,
+                                         choices=[dict(reading=kana, ruby=bases),
+                                                  *(item for item in alternatives if item["reading"] != kana)])
+                             for kana, bases in choices.items()})
+
+        @cache
+        def match(i, offset):
+            if i == len(readings):
+                return () if offset == len(reading) else None
+            for kana, part in readings[i].items():
+                if reading.startswith(kana, offset) and (tail := match(i + 1, offset + len(kana))) is not None:
+                    return (part, *tail)
+            return None
+
+        parts = match(0, 0)
+        return dict(kind="dictionary_candidate", units=parts) if parts else None
+
+    def refresh(doc):
+        if doc["state"] != "bulk" or doc.get("skipped"):
+            return 0
+        added = 0
+        for row in doc["sentences"]:
+            annotation = row.get("restorable", row)
+            targets = {(tuple(entry["span"]), entry["surface"], entry["reading"])
+                       for entry in annotation.get("dictionary", ()) if entry["kind"] in {"candidate", "proposed"}}
+            for unit in annotation.get("units", ()) if targets else ():
+                key = (unit["start"], unit["end"]), unit["surface"], unit["reading"]
+                if key not in targets or not (option := suggestion(unit["surface"], unit["reading"])):
+                    continue
+                signature = [(part["surface"], part["reading"]) for part in option["units"]]
+                options = unit.setdefault("split_suggestions", [])
+                if not any([(part["surface"], part["reading"]) for part in item["units"]] == signature
+                           for item in options):
+                    options.append(option)
+                    added += 1
+        return added
+
+    return refresh
+
+
 def registration_proposals(report):
     proposals = defaultdict(dict)
     for candidate in report["candidates"].values():
@@ -539,6 +610,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     review_registrations = reviewed_dictionary_forms(lexicon)
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
+    refresh_candidate_splits = dictionary_candidate_splits(dictionary, lookup)
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
     restore_units = [u for row in rows.values() for u in row.get("restorable", {}).get("row", {}).get("units", ())]
     evidence = collect_dictionary_evidence(
@@ -707,6 +779,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         if not count:
             public["pre_screened"] = True
         refresh_dictionary_readings(public)
+        refresh_candidate_splits(public)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
