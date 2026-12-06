@@ -8,7 +8,8 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, request_reviews, updated_unit, write_bundle
+from apply_yomi_review_issue import (StaleReviewIssue, apply, public_receipt, refresh_queued_registrations,
+                                     request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits,
@@ -24,6 +25,45 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_registration_refreshes_only_matching_unreviewed_boundaries(self):
+        surface, reading = "なんだかんだ", "ナンダカンダ"
+        form = dict(surface=surface, reading=reading,
+                    sudachi=dict(connection=5, right_connection=5, cost=0, pos=["副詞", "*", "*", "*", "*", "*"]))
+        pieces = [updated_unit("なん", "ナン", 0, lambda _: (), {}),
+                  updated_unit("だ", "ダ", 2, lambda _: (), {}),
+                  updated_unit("かんだ", "カンダ", 3, lambda _: (), {}),
+                  updated_unit("と", "ト", 6, lambda _: (), {})]
+        evidence = dict(reading="ダ", note_ja="読みの根拠", sources=[dict(url="https://example.com")])
+        pieces[1]["web_evidence"] = evidence
+        row = dict(number=101, text=surface + "と", status="draft", units=pieces)
+        mismatched = deepcopy(row)
+        mismatched["number"] = 102
+        mismatched["units"][0]["reading"] = "ナニ"
+        queued = dict(number=1, state="bulk", revision="old", sentences=[row, mismatched])
+        done = dict(number=2, state="completed", revision="old", sentences=[row])
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            lexicon = root / "reviewed.json"
+            lexicon.write_text("[]")
+            store_registrations(lexicon, [form], event=dict(submission="test", date="2026-01-01"))
+            (root / "documents").mkdir()
+            for doc in (queued, done):
+                (root / "documents" / f'{doc["number"]}.json').write_text(json.dumps(doc))
+            index = dict(documents=[dict(number=d["number"], state=d["state"], revision="old") for d in (queued, done)])
+            docs = {}
+            self.assertEqual(refresh_queued_registrations(root, index, docs, lexicon, [form]), 1)
+            self.assertEqual(set(docs), {1})
+            updated, untouched = docs[1]["sentences"]
+            self.assertEqual([(u["surface"], u["reading"]) for u in updated["units"]],
+                             [(surface, reading), ("と", "ト")])
+            self.assertEqual(json.dumps(updated["units"][1], sort_keys=True), json.dumps(pieces[-1], sort_keys=True))
+            self.assertEqual(updated["search_evidence"], [
+                dict(evidence, span=[2, 3], match_span=[0, 6], match_reading=reading)])
+            self.assertEqual(json.dumps(untouched, sort_keys=True), json.dumps(mismatched, sort_keys=True))
+            self.assertEqual(index["documents"][0]["revision"], docs[1]["revision"])
+            self.assertEqual(index["documents"][1]["revision"], "old")
+            self.assertEqual(refresh_queued_registrations(root, index, docs, lexicon, [form]), 0)
+
     def test_unread_kana_number_split_resolves_warning_without_a_model_call(self):
         unit = updated_unit("ポリ２", None, 0, lambda _: (), {})
         self.assertIsNone(missing_kana_number_split(dict(unit, surface="ポリA２")))
@@ -49,7 +89,8 @@ class PagesExclusionTests(unittest.TestCase):
                              [("ポリ", "ポリ", (), []), ("２", None, (), [])])
 
     def test_candidate_split_preserves_reading_and_withdraws_registration(self):
-        dictionary = annotation_dictionary()
+        from sudachipy import Dictionary
+        dictionary = Dictionary(dict="core")
         def lookup(surface):
             return dictionary_readings(surface, dictionary)
 

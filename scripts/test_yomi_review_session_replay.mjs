@@ -95,6 +95,19 @@ test("legacy full-line drafts require their old annotation in the browser cache"
   assert.equal(replaySession(saved, {documents: [current]}, [current], new Map([[1, old]])).edits.length, 1);
 });
 
+test("a dictionary merge preserves edits on unchanged units after reload", () => {
+  const old = {...doc("old", sentence(10,
+    unit("甲", "コウ", "カブト"), unit("乙", "オツ", "オト", 1), unit("丙", "ヘイ", "ヒノエ", 2))), state: "bulk"};
+  const current = {...old, revision: "new", sentences: [sentence(10, unit("甲乙", "コウオツ"), old.sentences[0].units[2])]};
+  const saved = {...session(old, [
+    ["1:10:0", {op: "reading", doc: 1, sentence: 10, span: [0, 1], prior: "コウ", reading: "カブト"}],
+    ["1:10:2", {op: "reading", doc: 1, sentence: 10, span: [2, 3], prior: "ヘイ", reading: "ヒノエ"}],
+  ]), mode: "in-progress", queue: "bulk"};
+  const replayed = replaySession(saved, {documents: [current]}, [current]);
+  assert.deepEqual(replayed.edits.map(([key]) => key), ["1:10:2"]);
+  assert.deepEqual(replayed.replayWarning, {documents: [1], failed: 1});
+});
+
 test("an exclusion only carries forward for the same source", () => {
   const old = doc("old", sentence(10, unit("甲", "コウ")));
   const sameSource = doc("new", sentence(10, unit("甲", "キノエ")));

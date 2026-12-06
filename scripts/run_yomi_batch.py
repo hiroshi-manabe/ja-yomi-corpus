@@ -12,7 +12,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-from apply_yomi_review_issue import revision, update_public_dictionary_history
+from apply_yomi_review_issue import registered_merge_refresh, revision, update_public_dictionary_history
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
@@ -172,6 +172,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
         refresh_candidate_splits = dictionary_candidate_splits(dictionary, lambda surface: dictionary_readings(surface, dictionary))
         forms = reviewed_dictionary_forms(lexicon)
+        refresh_registered_merges = registered_merge_refresh(dictionary, forms)
         unconfirmed = {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)
@@ -181,6 +182,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             if not preserve_annotations:
                 repaired |= refresh_kaomoji(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)
+            registered_merges = refresh_registered_merges(doc)
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
@@ -189,7 +191,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
-            if repaired or marked or dictionary_marked or boundary_marked or candidate_splits or missing_splits or names_marked or search_notes:
+            if (repaired or marked or registered_merges or dictionary_marked or boundary_marked
+                    or candidate_splits or missing_splits or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

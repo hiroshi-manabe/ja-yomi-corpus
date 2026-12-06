@@ -15,10 +15,10 @@ from uuid import UUID
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
-from build_yomi_pages import (APP, build, complete_first_dictionary_uses, ranked,
+from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project, width_key
+from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
-                              split_existing_weekend_day_lists, strip_standalone_zero_ruby)
+                              reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -624,7 +624,7 @@ def annotate_boundaries(resolutions, docs, dictionary):
 
 
 
-def merge_saved_boundaries(row, cuts):
+def merge_saved_boundaries(row, cuts, *, combine_choices=True):
     units = row["units"]
     joined = []
     for unit in units:
@@ -636,8 +636,8 @@ def merge_saved_boundaries(row, cuts):
         surface = left["surface"] + unit["surface"]
         parts = (left, unit)
         choices = {}
-        for a in [left, *left["choices"]]:
-            for b in [unit, *unit["choices"]]:
+        for a in [left, *left["choices"]] if combine_choices else (left,):
+            for b in [unit, *unit["choices"]] if combine_choices else (unit,):
                 if (not a["reading"] and left["target"]) or (not b["reading"] and unit["target"]):
                     continue
                 if reading := (a["reading"] or "") + (b["reading"] or ""):
@@ -656,6 +656,80 @@ def merge_saved_boundaries(row, cuts):
         row["dictionary"] = [badge for badge in row["dictionary"] if tuple(badge["span"]) in spans]
         if not row["dictionary"]:
             row.pop("dictionary")
+
+
+def registered_merge_refresh(dictionary, forms):
+    """Apply only new dictionary units backed by the existing full reading."""
+    if not forms:
+        return lambda doc: 0
+    pattern = re.compile("|".join(map(re.escape, sorted({surface for surface, _ in forms}))))
+    tokenizer = dictionary.create()
+
+    def refresh(doc):
+        if doc["state"] != "bulk" or doc.get("skipped"):
+            return 0
+        merged = 0
+        for row in doc["sentences"]:
+            if (row["status"] != "draft" or row.get("dictionary_joins") or row.get("detail")
+                    or not row.get("units") or not pattern.search(width_key(row["text"]).lower())):
+                continue
+            text = row["text"]
+            tokens = tokenizer.tokenize(text, SplitMode.B)
+            prepared = set(prepare_annotation(text, lambda _: tokens)["units"])
+            cuts, badges = set(), []
+            for token in tokens:
+                if token.dictionary_id() <= 0:
+                    continue
+                surface, reading = token.surface(), katakana(token.reading_form())
+                start, end = token.begin(), token.end()
+                if ((width_key(surface).lower(), reading) not in forms
+                        or (start, end, surface) not in prepared):
+                    continue
+                parts = [unit for unit in row["units"] if unit["start"] < end and start < unit["end"]]
+                if (len(parts) < 2 or any(unit["review"] or any(
+                        option.get("required") for option in unit.get("split_suggestions", ())) for unit in parts)
+                        or span_reading(parts, (start, end)) != reading
+                        or any(a < end and start < b for a, b in
+                               (name["span"] for name in row.get("known_names", ())))):
+                    continue
+                cuts.update(unit["start"] for unit in parts[1:])
+                badges.append(dict(kind="registered", span=[start, end], surface=surface,
+                                   reading=reading, review_registered=True))
+            if cuts:
+                original = deepcopy(row) if search_evidence(row) else None
+                merge_saved_boundaries(row, cuts, combine_choices=False)
+                if original:
+                    preserve_search_evidence(row, original)
+                row.setdefault("dictionary", []).extend(badges)
+                merged += len(badges)
+        return merged
+
+    return refresh
+
+
+def refresh_queued_registrations(bundle, index, docs, lexicon, registrations):
+    if not registrations:
+        return 0
+    registered = reviewed_dictionary_forms(load(lexicon))
+    keys = {(width_key(row["surface"]).lower(), row["reading"]) for row in registrations}
+    forms = {pair: registered[pair] for pair in keys & registered.keys()}
+    if not forms:
+        return 0
+    refresh = registered_merge_refresh(annotation_dictionary(source=lexicon), forms)
+    merged = 0
+    for entry in index["documents"]:
+        if entry["state"] != "bulk":
+            continue
+        number = entry["number"]
+        doc = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+        count = refresh(doc)
+        if count:
+            mark_first_dictionary_uses(doc, forms, index.setdefault("dictionary_first_uses", {}))
+            revision(doc)
+            docs[number] = doc
+            entry["revision"] = doc["revision"]
+            merged += count
+    return merged
 
 
 def resolve_saved_boundary(row, rule, join):
@@ -1433,6 +1507,7 @@ def main():
         if args.destination.exists():
             parser.error("Destination must be a new directory")
         index, docs = updated
+        applied_count = len(docs)
         receipt = state["submissions"][issue["submission"]]
         receipt.update(issue_metadata)
         public_receipt(index, issue["submission"], "applied", issue=issue_metadata.get("issue"))
@@ -1446,6 +1521,7 @@ def main():
                             origins=receipt.get("dictionary_origins"), rejected=rejected)
         store_boundary_joins(args.boundary_joins, receipt.get("boundary_joins", []))
         store_dictionary_boundary_joins(args.dictionary_boundary_joins, receipt.get("dictionary_boundary_joins", []))
+        merged = refresh_queued_registrations(args.bundle, index, docs, args.lexicon, registrations)
         update_public_dictionary_history(args.bundle, index, docs, args.lexicon)
         write_bundle(args.bundle, args.destination, index, docs, lexicon=args.lexicon)
         with NamedTemporaryFile(mode="w", dir=args.state.parent, encoding="utf-8", delete=False) as stream:
@@ -1453,7 +1529,9 @@ def main():
             stream.flush()
             os.fsync(stream.fileno())
         Path(stream.name).replace(args.state)
-        print(f"Applied submission to {len(docs)} documents, registered {len(receipt.get('dictionary_entries', []))} dictionary forms")
+        print(f"Applied submission to {applied_count} documents, registered {len(receipt.get('dictionary_entries', []))} dictionary forms")
+        if merged:
+            print(f"Updated {merged} reading-preserving joins in queued documents")
         if rejected:
             print(f"Dictionary entries held after Sudachi comparison: {len(rejected)}")
         if changes:
