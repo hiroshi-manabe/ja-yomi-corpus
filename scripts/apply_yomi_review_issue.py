@@ -995,17 +995,20 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if doc["state"] == "completed":
                 originals.setdefault(key, deepcopy(row))
                 row["direct_edits"] = row.get("direct_edits", 0) + 1
-            evidence = collect_dictionary_evidence({part["surface"] for part in parts}, dictionary)
-            start = unit["start"]
-            replacements = []
-            for part in parts:
-                replacement = updated_unit(part["surface"], part["reading"], start, lookup, evidence)
-                if "choices" in part:
-                    replacement["choices"] = part["choices"]
-                if not recovering:
-                    replacement["review"] = list(unit["review"])
-                replacements.append(replacement)
-                start = replacement["end"]
+            if suggestion.get("kind") == "document_candidate":
+                replacements = deepcopy(parts)
+            else:
+                evidence = collect_dictionary_evidence({part["surface"] for part in parts}, dictionary)
+                start = unit["start"]
+                replacements = []
+                for part in parts:
+                    replacement = updated_unit(part["surface"], part["reading"], start, lookup, evidence)
+                    if "choices" in part:
+                        replacement["choices"] = part["choices"]
+                    if not recovering:
+                        replacement["review"] = list(unit["review"])
+                    replacements.append(replacement)
+                    start = replacement["end"]
             row["units"][i:i + 1] = replacements
             if badges := row.get("dictionary"):
                 row["dictionary"] = [badge for badge in badges if badge["span"] != op["span"]]

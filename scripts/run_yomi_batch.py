@@ -17,7 +17,8 @@ from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
                               refresh_ruby_alignments, refresh_reading_requirements, refresh_dictionary_boundary_matches, refresh_kaomoji,
-                              refresh_known_name_notes, refresh_missing_kana_number_splits, restore_confirmed_reading_searches,
+                              refresh_document_candidate_joins, refresh_known_name_notes,
+                              refresh_missing_kana_number_splits, restore_confirmed_reading_searches,
                               reviewed_dictionary_forms)
 import yomi_api_cache
 from yomi_annotation_pipeline import run
@@ -186,13 +187,14 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
-            candidate_splits = refresh_candidate_splits(doc)
-            missing_splits = refresh_missing_kana_number_splits(doc)
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
+            candidate_joins = refresh_document_candidate_joins(doc)
+            candidate_splits = refresh_candidate_splits(doc)
+            missing_splits = refresh_missing_kana_number_splits(doc)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (repaired or marked or registered_merges or dictionary_marked or boundary_marked
-                    or candidate_splits or missing_splits or names_marked or search_notes):
+                    or candidate_joins or candidate_splits or missing_splits or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

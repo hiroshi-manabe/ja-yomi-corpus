@@ -8,8 +8,9 @@ from uuid import uuid4
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import apply, load, store_dictionary_boundary_joins
-from build_yomi_pages import build
+from apply_yomi_review_issue import apply, load, revision, store_dictionary_boundary_joins
+from build_yomi_pages import build, refresh_document_candidate_joins
+from yomi_api_cache import json_bytes
 from yomi_boundary_joins import dictionary_join_index
 from yomi_boundary_pilot import boundary_view
 from yomi_lexicon import annotation_dictionary
@@ -18,6 +19,50 @@ from yomi_segmentation import prepare_annotation
 
 
 class DictionaryBoundaryReviewTests(unittest.TestCase):
+    def test_document_candidate_join_is_exact_and_can_restore_each_occurrence(self):
+        def unit(surface, reading, ruby, start=0):
+            return dict(start=start, end=start + len(surface), surface=surface, reading=reading,
+                        ruby=ruby, target=True, choices=[], changes=[], review=[])
+
+        def sentence(number, parts, badges=()):
+            return dict(number=number, status="draft", text="".join(part["surface"] for part in parts),
+                        units=parts, dictionary=list(badges))
+
+        whole = unit("駅前", "エキマエ", [[0, 2, "エキマエ"]])
+        badge = dict(kind="candidate", span=[0, 2], surface="駅前", reading="エキマエ",
+                     decision=dict(reason="駅の前", proposal=dict(lemma="駅前", reading="エキマエ",
+                                   pos=["名詞", "普通名詞", "一般", "*", "*", "*"])))
+        parts = [unit("駅", "エキ", [[0, 1, "エキ"]]), unit("前", "マエ", [[0, 1, "マエ"]], 1)]
+        mismatch = [parts[0], unit("前", "ゼン", [[0, 1, "ゼン"]], 1)]
+        doc = dict(number=1, state="bulk", split_readings={}, sentences=[
+            sentence(1, [whole], [badge]), sentence(2, list(parts)), sentence(3, list(parts)),
+            sentence(4, mismatch)])
+        self.assertEqual(refresh_document_candidate_joins(doc), 2)
+        for row in doc["sentences"][1:3]:
+            self.assertEqual(row["dictionary"], [badge])
+            joined, = row["units"]
+            self.assertEqual(joined["reading"], whole["reading"])
+            self.assertEqual(joined["split_suggestions"][0]["units"], parts)
+        self.assertEqual(doc["sentences"][3]["units"], mismatch)
+        self.assertEqual(refresh_document_candidate_joins(doc), 0)
+
+        with TemporaryDirectory() as directory:
+            bundle = Path(directory)
+            (bundle / "documents").mkdir()
+            revision(doc)
+            (bundle / "documents/1.json").write_bytes(json_bytes(doc))
+            (bundle / "index.json").write_bytes(json_bytes(dict(documents=[
+                dict(number=1, revision=doc["revision"], state="bulk", count=4)])))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                         revisions={"1": doc["revision"]}, operations=[
+                             dict(op="split_reading", doc=1, sentence=2, span=[0, 2], choice=0),
+                             dict(op="approve_bulk", doc=1)])
+            _, docs = apply(bundle, issue, {}, {})
+            restored = docs[1]["sentences"][1]
+            self.assertEqual(restored["units"], parts)
+            self.assertFalse(restored.get("dictionary"))
+            self.assertEqual(docs[1]["sentences"][2]["dictionary"], [badge])
+
     def test_one_approved_occurrence_trains_the_exact_future_join(self):
         text = "人見知りと人見知りです。"
         tokenizer = annotation_dictionary().create()

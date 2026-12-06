@@ -550,7 +550,9 @@ def dictionary_candidate_splits(dictionary, lookup):
                        for entry in annotation.get("dictionary", ()) if entry["kind"] in {"candidate", "proposed"}}
             for unit in annotation.get("units", ()) if targets else ():
                 key = (unit["start"], unit["end"]), unit["surface"], unit["reading"]
-                if key not in targets or not (option := suggestion(unit["surface"], unit["reading"])):
+                if (key not in targets or any(item["kind"] == "document_candidate"
+                                              for item in unit.get("split_suggestions", ()))
+                        or not (option := suggestion(unit["surface"], unit["reading"]))):
                     continue
                 signature = [(part["surface"], part["reading"]) for part in option["units"]]
                 options = unit.setdefault("split_suggestions", [])
@@ -592,6 +594,67 @@ def registration_proposals(report):
                                                  surface=candidate["surface"], lemma=answer["lemma"],
                                                  reading=answer["reading"])
     return proposals
+
+
+def refresh_document_candidate_joins(doc):
+    """Give matching occurrences in a bulk document the same reversible candidate."""
+    if doc["state"] != "bulk" or doc.get("skipped"):
+        return 0
+    rows = [row for row in doc["sentences"] if row["status"] == "draft"]
+    candidates = {}
+    for row in rows:
+        for badge in row.get("dictionary", ()):
+            if badge["kind"] != "candidate" or badge.get("reading_addition"):
+                continue
+            key = badge["surface"], badge["reading"]
+            previous = candidates.setdefault(key, badge)
+            if previous and previous["decision"].get("proposal") != badge["decision"].get("proposal"):
+                candidates[key] = None
+    candidates = sorted((badge for badge in candidates.values()
+                         if badge and badge["decision"].get("proposal") and badge["reading"]),
+                        key=lambda badge: (-len(badge["surface"]), badge["surface"], badge["reading"]))
+    merged = 0
+    for row in rows if candidates else ():
+        units = row.get("units", [])
+        if not units or row.get("detail"):
+            continue
+        badges = list(row.get("dictionary", ()))
+        for badge in candidates:
+            surface, reading = badge["surface"], badge["reading"]
+            if surface not in row["text"]:
+                continue
+            ends = {unit["end"]: i for i, unit in enumerate(units)}
+            for i in range(len(units) - 2, -1, -1):
+                start = units[i]["start"]
+                end = start + len(surface)
+                j = ends.get(end, -1)
+                if j <= i or not row["text"].startswith(surface, start):
+                    continue
+                parts = units[i:j + 1]
+                if (any(part["reading"] is None or part["review"] or part.get("split_suggestions")
+                        or part.get("web_evidence") for part in parts)
+                        or "".join(part["reading"] for part in parts) != reading
+                        or parts[-1]["end"] != end
+                        or any(a < end and start < b for a, b in (
+                            item["span"] for items in (badges, row.get("known_names", ()), row.get("search_evidence", ()))
+                            for item in items))
+                        or any(start < join["cut"] < end for join in row.get("dictionary_joins", ()))):
+                    continue
+                ruby = [[a + part["start"] - start, b + part["start"] - start, kana]
+                        for part in parts for a, b, kana in part["ruby"]]
+                target = any(part["target"] for part in parts)
+                changes = list(dict.fromkeys(change for part in parts for change in part["changes"]))
+                if "Boundary correction" not in changes:
+                    changes.append("Boundary correction")
+                units[i:j + 1] = [dict(start=start, end=end, surface=surface, reading=reading,
+                                       target=target, ruby=ruby, changes=changes, review=[],
+                                       choices=[dict(reading=reading, ruby=ruby)] if target else [],
+                                       split_suggestions=[dict(kind="document_candidate", units=parts)])]
+                badges.append(dict(badge, span=[start, end]))
+                merged += 1
+        if badges:
+            row["dictionary"] = sorted(badges, key=lambda item: (tuple(item["span"]), item["kind"]))
+    return merged
 
 
 def dictionary_boundary_matches(report):
