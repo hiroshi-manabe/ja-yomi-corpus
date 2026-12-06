@@ -10,12 +10,12 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
-from bccwj_ruby import STRETCH, width_key
+from bccwj_ruby import STRETCH, katakana, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 33
+ANNOTATION_POSTPROCESS_VERSION = 34
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -197,6 +197,18 @@ MIDDLE_DOT_WORDS = frozenset(
 )
 MIDDLE_DOT_WORD_LIMIT = 2 * max(map(len, MIDDLE_DOT_WORDS))
 WEEKEND_DAY_LIST = re.compile(r"土[・･]日曜(?:日)?")
+PLAYSTATION_NEIGHBORS = DESIGNATION_NEIGHBORS.replace("/", "").replace("／", "")
+PLAYSTATION = re.compile(rf"(?<![{PLAYSTATION_NEIGHBORS}])[PＰ][SＳ][2-5２-５](?![{PLAYSTATION_NEIGHBORS}])")
+PLAYSTATION_READINGS = {
+    "PS2": "ピーエスツー", "PS3": "ピーエススリー", "PS4": "ピーエスフォー", "PS5": "ピーエスファイブ",
+}
+WEEKDAY_READINGS = dict(zip("月火水木金土日", ("ゲツ", "カ", "スイ", "モク", "キン", "ド", "ニチ")))
+DATE_WEEKDAY = re.compile(
+    r"(?<![0-9０-９])(?:[0-9０-９]{1,2}日|(?:[0-9０-９]{2,4}[/／])?[0-9０-９]{1,2}[/／][0-9０-９]{1,2})"
+    r"[ \t　]*[（(][ \t　]*([月火水木金土日])[ \t　]*[)）]"
+)
+FIXED_BOUNDARIES = re.compile(r"(?<=に)おける|ならでは|一昨日|一昨年|太平洋|日本海")
+LIKING_INFLECTION = re.compile(r"入([っらりる][ぁ-ゖ]*)")
 KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
 TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六七八九壱弐参壹貳參")
 TSU_NATIVE_READINGS = {"ヒト", "フタ", "ミッ", "ヨッ", "イツ", "ムッ", "ナナ", "ヤッ", "ココノ"}
@@ -422,6 +434,26 @@ def range_day_readings(text, units):
             and NUMBER_LIST_OR_RANGE.search(text, 0, before)}
 
 
+def contextual_reading_defaults(text, units):
+    """Supply comparison readings for source-exact units with clear local context."""
+    defaults = {match.span(1): WEEKDAY_READINGS[match[1]] for match in DATE_WEEKDAY.finditer(text)}
+    defaults.update((match.span(), PLAYSTATION_READINGS[width_key(match[0])]) for match in PLAYSTATION.finditer(text))
+    for i, (start, end, surface) in enumerate(units):
+        if surface == "日" and i:
+            _, previous_end, numeral = units[i - 1]
+            if (previous_end == start and ARABIC_NUMERAL.fullmatch(numeral)
+                    and numeric_form_key(numeral + surface) not in EXCEPTIONS):
+                defaults.setdefault((start, end), "ニチ")
+        elif surface == "間" and text.endswith("いつの", 0, start) and text.startswith("に", end):
+            defaults[start, end] = "マ"
+        elif surface == "何" and text.startswith(("を", "より"), end):
+            defaults[start, end] = "ナニ"
+        elif i >= 2 and text.endswith("気に", 0, start) and units[i - 2][2] == "気" and units[i - 1][2] == "に":
+            if inflection := LIKING_INFLECTION.fullmatch(surface):
+                defaults[start, end] = "イ" + katakana(inflection[1])
+    return defaults
+
+
 def is_formula_one(text, start, end):
     if unicodedata.normalize("NFKC", text[start:end]) != "F1":
         return False
@@ -524,6 +556,11 @@ def numeric_postprocess(text, units, morphemes=()):
         ):
             cuts.add(start + 1)
             protected.add((start + 1, start + 1))
+    for match in PLAYSTATION.finditer(text):
+        start, end = match.span()
+        if start in cuts and end in cuts:
+            cuts.difference_update(range(start + 1, end))
+            protected.add((start + 1, end - 1))
     for match, reading in hyphenated_designations(text):
         start, end = match.span()
         cuts.update((start, end))
@@ -680,7 +717,8 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, r
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):
         cuts.difference_update(range(max(1, run.start()), run.end()))
-    for match in chain(FIXED_EXPRESSIONS.finditer(text), ELONGATED_GREETINGS.finditer(text)):
+    for match in chain(FIXED_EXPRESSIONS.finditer(text), FIXED_BOUNDARIES.finditer(text),
+                       ELONGATED_GREETINGS.finditer(text)):
         start, end = match.span()
         if start in cuts and end in cuts:
             cuts.difference_update(range(start + 1, end))

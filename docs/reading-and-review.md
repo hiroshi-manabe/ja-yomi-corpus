@@ -540,6 +540,8 @@ For tests of reading and boundary post-processing, use the [fixed Sudachi fixtur
 
 Before boundary review, the [fixed-expression table](../scripts/yomi_segmentation.py) keeps selected terms such as `おじいちゃん`, `お母ちゃん`, `お土産` and `ご褒美` together. A join must start and end at existing unit boundaries. Suffixes such as `たち` stay separate, and a match inside a token such as `ちゃんねる` leaves that token intact.
 
+The same boundary checks keep `おける` together after `に`, as well as `ならでは`, `一昨日`, `一昨年`, `太平洋`, `日本海`, and the console names `PS2` through `PS5`. A date before a parenthesized weekday supplies its calendar reading. Regular numeric `日`, `気に入る`, `いつの間に`, `何を`, and `何より` get contextual defaults for comparison. The reading API still receives these targets. The annotation core lowers the cost of the existing recommendation nouns `おすすめ`, `お勧め`, `お薦め`, and `お奨め` by 2,500.
+
 
 ### Candidate ranking
 

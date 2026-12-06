@@ -24,7 +24,7 @@ from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
-from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, hyphenated_designations,
+from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, contextual_reading_defaults, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
 
 
@@ -116,6 +116,7 @@ def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
     defaults = prepared_alphabet_readings(prepared["text"])
+    defaults.update(contextual_reading_defaults(prepared["text"], units))
     laughter = set(laughter_spans(prepared["text"]))
     w_units = {(a, b) for a, b, surface in alphabet_spans(prepared["text"]) if W_RUN.fullmatch(surface)}
     weekday_readings = weekend_day_readings(prepared["text"])

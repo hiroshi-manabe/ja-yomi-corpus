@@ -26,7 +26,7 @@ from yomi_reading_pilot import (READING_KANA, indexed, kilogram_reading, prepare
                                 resolved_reading_format_failure)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, initial_alternatives
-from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units,
+from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
                                has_english_ordinal_suffix, kaomoji_extensions, range_day_readings, weekend_day_parts,
                                weekend_day_readings)
 
@@ -363,6 +363,7 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     units = source_row["units"]
     text = "".join(surface for _, _, surface in units)
     prepared_defaults = prepared_alphabet_readings(text)
+    prepared_defaults.update(contextual_reading_defaults(text, units))
     prepared_defaults.update(weekend_day_readings(text))
     prepared_defaults.update(range_day_readings(text, units))
     result = {}
@@ -370,6 +371,9 @@ def prepared_readings(source_row, lookup=lambda _: ()):
         span = start, end
         if reading := kilogram_reading(surface) or FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span)):
             result[span] = reading
+            continue
+        if surface in {"一昨日", "一昨年"} and (start not in raw or raw[start][0] != end):
+            # The individual fragments do not establish a reading of the merged word.
             continue
         # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
         if (start not in raw or raw[start][0] != end) and (numeral := ARABIC_NUMERAL.match(surface)):

@@ -14,6 +14,50 @@ from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_fixed_boundaries_keep_dates_names_and_particles_separate(self):
+        for text, expected in (
+            ("教育における課題。", ["教育", "に", "おける", "課題", "。"]),
+            ("専門店ならでは。", ["専門店", "ならでは", "。"]),
+            ("一昨日と一昨年。", ["一昨日", "と", "一昨年", "。"]),
+            ("太平洋と日本海側。", ["太平洋", "と", "日本海", "側", "。"]),
+            ("日本海軍の船。", ["日本", "海軍", "の", "船", "。"]),
+            ("ＰＳ３版とPS5。", ["ＰＳ３", "版", "と", "PS5", "。"]),
+            ("PS4/PS5。", ["PS4", "/", "PS5", "。"]),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([u[2] for u in prepare_fixed_annotation(text)["units"]], expected)
+
+    def test_contextual_defaults_still_request_api_readings(self):
+        text = "３月１５日（水）、4/7（月）、いつの間にか気に入って何をしたか、何より。"
+        prepared = prepare_fixed_annotation(text)
+        _, units = reading_view(prepared, prepared["units"])
+        expected = [("日", "ニチ"), ("水", "スイ"), ("月", "ゲツ"), ("間", "マ"),
+                    ("入って", "イッテ"), ("何", "ナニ"), ("何", "ナニ")]
+        self.assertEqual([(u["surface"], u["prepared_reading"]) for u in units if "prepared_reading" in u], expected)
+        for unit in units:
+            if "prepared_reading" in unit:
+                self.assertIn("number", unit)
+                self.assertNotIn("fixed_reading", unit)
+                self.assertEqual(prepared_readings(prepared)[unit["span"]], unit["prepared_reading"])
+        text = "（水）を加えて佳境に入って行く。"
+        prepared = prepare_fixed_annotation(text)
+        self.assertFalse(any("prepared_reading" in u for u in reading_view(prepared, prepared["units"])[1]))
+
+    def test_date_weekday_defaults_cover_each_weekday(self):
+        for day, reading in zip("月火水木金土日", ("ゲツ", "カ", "スイ", "モク", "キン", "ド", "ニチ"), strict=True):
+            with self.subTest(day=day):
+                prepared = prepare_fixed_annotation(f"4/7（{day}）に開催します。")
+                unit, = [u for u in reading_view(prepared, prepared["units"])[1] if u["surface"] == day]
+                self.assertEqual(unit["prepared_reading"], reading)
+                self.assertIn("number", unit)
+
+    def test_sudachi_recommendation_cost_keeps_distinct_honorific_separate(self):
+        tokenize = sudachi_b(reviewed=True)
+        for word in ("おすすめ", "お勧め", "お薦め", "お奨め"):
+            with self.subTest(word=word):
+                self.assertEqual(tokenize(word + "します。")[0].surface(), word)
+        self.assertEqual([m.surface() for m in tokenize("お進めください。")][:2], ["お", "進め"])
+
     def test_model_reading_corrections_match_the_exact_unit_and_reading(self):
         for surface, raw, expected, flags in (
             ("一部", "イブ", "イチブ", []),

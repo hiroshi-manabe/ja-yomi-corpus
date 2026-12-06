@@ -1,4 +1,4 @@
-"""Build a local Sudachi core with selected exact lookup keys removed."""
+"""Build the annotation Sudachi core with local lookup and cost adjustments."""
 
 from functools import lru_cache
 from hashlib import file_digest, sha256
@@ -6,12 +6,14 @@ from importlib.resources import files
 from mmap import mmap
 from pathlib import Path
 from shutil import copyfile
-from struct import unpack_from
+from struct import pack_into, unpack_from
 from tempfile import TemporaryDirectory
 
 EXCLUSIONS = Path(__file__).resolve().parents[1] / "lexicon" / "sudachi-excluded-headwords.txt"
 SYSTEM_DICTIONARY_V2 = 0xCE9F011A92394434
 HEADER_SIZE = 272
+RECOMMENDATION_FORMS = ("おすすめ", "お勧め", "お薦め", "お奨め")
+RECOMMENDATION_COST_REDUCTION = 2500
 
 
 @lru_cache(maxsize=1)
@@ -84,6 +86,14 @@ def annotation_system_dictionary(directory):
         copyfile(original, staged)
         with staged.open("r+b") as stream, mmap(stream.fileno(), 0) as data:
             offsets = lexicon_offsets(data)
+            _, _, ids_start, ids_size = offsets
+            params_start = ids_start + ids_size + 4
+            for surface in RECOMMENDATION_FORMS:
+                for entry in dictionary.lookup(surface):
+                    if entry.part_of_speech()[0] == "名詞" and entry.reading_form() == "オススメ":
+                        cost_offset = params_start + 6 * entry.word_id() + 4
+                        cost, = unpack_from("<h", data, cost_offset)
+                        pack_into("<h", data, cost_offset, cost - RECOMMENDATION_COST_REDUCTION)
             for surface in sorted(excluded_headwords()):
                 expected = {entry.word_id() for entry in dictionary.lookup(surface)}
                 position = lookup_table_offset(data, offsets, surface)
