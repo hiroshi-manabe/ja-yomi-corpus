@@ -13,7 +13,8 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 from apply_yomi_review_issue import revision, update_public_dictionary_history
-from build_yomi_pages import (build, dictionary_boundary_matches, known_name_notes, mark_first_dictionary_uses,
+from bccwj_ruby import dictionary_readings
+from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
                               refresh_ruby_alignments, refresh_reading_requirements, refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_known_name_notes, restore_confirmed_reading_searches, reviewed_dictionary_forms)
@@ -168,6 +169,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         lexicon = load(publication_lexicon)
         dictionary = annotation_dictionary(source=publication_lexicon)
         refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
+        refresh_candidate_splits = dictionary_candidate_splits(dictionary, lambda surface: dictionary_readings(surface, dictionary))
         forms = reviewed_dictionary_forms(lexicon)
         unconfirmed = {}
         for number in sorted(docs, key=expected.__getitem__):
@@ -181,10 +183,11 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
+            candidate_splits = refresh_candidate_splits(doc)
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
-            if repaired or marked or dictionary_marked or boundary_marked or names_marked or search_notes:
+            if repaired or marked or dictionary_marked or boundary_marked or candidate_splits or names_marked or search_notes:
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)
@@ -221,6 +224,17 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
     print("Verified the new document revisions on GitHub Pages", flush=True)
 
 
+def publish_ready(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None):
+    PAGES_LOCK.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with PAGES_LOCK.open("a") as lock:
+        flock(lock, LOCK_EX)
+        if (REVIEW_IMPORT / "worker/pending").is_dir():
+            print("Waiting for pending review issue publication", flush=True)
+            return
+        publish(root, repo, numbering, additions, publication_lexicon=publication_lexicon, sync_pages=sync_pages,
+                generation=generation)
+
+
 def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None, local_only=False):
     marker = root / ("prefetched.json" if local_only else "published.json")
     if marker.exists():
@@ -242,14 +256,8 @@ def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False,
         if local_only:
             save(marker, yomi_api_cache.json_bytes({"documents": len(numbering), "bundle": additions.name}))
             return
-        PAGES_LOCK.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with PAGES_LOCK.open("a") as lock:
-            flock(lock, LOCK_EX)
-            if (REVIEW_IMPORT / "worker/pending").is_dir():
-                print("Waiting for pending review issue publication", flush=True)
-                return
-            publish(root, repo, numbering, additions, publication_lexicon=publication_lexicon, sync_pages=sync_pages,
-                    generation=generation)
+        publish_ready(root, repo, numbering, additions, publication_lexicon=publication_lexicon,
+                      sync_pages=sync_pages, generation=generation)
     elif transport.pending:
         transport.submit_pending()
     else:

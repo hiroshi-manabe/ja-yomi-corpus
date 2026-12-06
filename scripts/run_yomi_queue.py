@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
-from run_yomi_batch import LIVE, PAGES_LOCK, REVIEW_IMPORT, git, load, publish, tick as advance_group
+from run_yomi_batch import LIVE, PAGES_LOCK, REVIEW_IMPORT, git, load, publish, publish_ready, tick as advance_group
 from yomi_api_cache import json_bytes
 from yomi_batch_requests import save
 from yomi_lexicon import REVIEWED
@@ -136,14 +136,15 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
         try:
             pin = group / "pipeline-directory.txt"
             if pin.exists():
+                if not local_only and (group / "published.json").exists():
+                    continue
                 pipeline = Path(pin.read_text(encoding="utf-8"))
-                command = [sys.executable, str(pipeline / "scripts/run_yomi_batch.py"), str(group.resolve())]
-                if local_only:
-                    command.append("--local-only")
-                else:
-                    command.extend([str(repo.resolve()), "--sync-pages", "--generation", generation,
-                                    "--publication-lexicon", str(publication_lexicon.resolve())])
-                subprocess.run([*command, "--workers", str(GROUP_SIZE)], cwd=pipeline, check=True)
+                command = [sys.executable, str(pipeline / "scripts/run_yomi_batch.py"), str(group.resolve()),
+                           "--local-only", "--workers", str(GROUP_SIZE)]
+                subprocess.run(command, cwd=pipeline, check=True)
+                if not local_only and (group / "prefetched.json").exists():
+                    publish_ready(group, repo, load(group / "numbering.json"), group / "new-documents",
+                                  publication_lexicon=publication_lexicon, sync_pages=True, generation=generation)
             elif local_only:
                 advance_group(group, None, GROUP_SIZE, local_only=True)
             else:

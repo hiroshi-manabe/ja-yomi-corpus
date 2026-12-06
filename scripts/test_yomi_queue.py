@@ -143,8 +143,24 @@ class QueueTests(unittest.TestCase):
             self.assertEqual([call.args[0] for call in advance.call_args_list], [old, old])
             self.assertEqual([call.kwargs["cwd"] for call in subprocess_run.call_args_list], [pipeline, pipeline])
             for call in subprocess_run.call_args_list:
-                self.assertEqual(call.args[0][2:4], [str(new.resolve()), str((root / "checkout").resolve())])
-                self.assertIn("current", call.args[0])
+                self.assertEqual(call.args[0][2:], [str(new.resolve()), "--local-only", "--workers", "10"])
+
+    def test_finished_pinned_batch_uses_current_publication(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            started = group(root, 1, started=True)
+            pipeline, repo, lexicon = (root / name for name in ("pinned", "checkout", "lexicon.json"))
+            (started / "pipeline-directory.txt").write_text(str(pipeline))
+            (started / "prefetched.json").write_bytes(json_bytes({"documents": 10, "bundle": "new-documents"}))
+            index = dict(annotation_queue="current", documents=visible(200))
+            with (patch("run_yomi_queue.live_index", return_value=index),
+                  patch("run_yomi_queue.subprocess.run") as subprocess_run,
+                  patch("run_yomi_queue.publish_ready") as publish):
+                tick(root, repo, "current", lexicon)
+            self.assertIn("--local-only", subprocess_run.call_args.args[0])
+            publish.assert_called_once_with(started, repo, load(started / "numbering.json"),
+                                            started / "new-documents", publication_lexicon=lexicon,
+                                            sync_pages=True, generation="current")
 
     def test_waiting_groups_reserve_slots_and_top_up_in_tens(self):
         with TemporaryDirectory() as temp:
