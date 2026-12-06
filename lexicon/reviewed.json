@@ -1593,5 +1593,107 @@
         ]
       }
     ]
+  },
+  {
+    "surface": "ハイレゾ",
+    "reading": "ハイレゾ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
+  },
+  {
+    "surface": "テザリング",
+    "reading": "テザリング",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
+  },
+  {
+    "surface": "アナリティクス",
+    "reading": "アナリティクス",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
+  },
+  {
+    "surface": "ハーフアップ",
+    "reading": "ハーフアップ",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
+  },
+  {
+    "surface": "モヒート",
+    "reading": "モヒート",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
+  },
+  {
+    "surface": "ホワイトデー",
+    "reading": "ホワイトデー",
+    "sudachi": {
+      "connection": 5146,
+      "right_connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ]
+    }
   }
 ]

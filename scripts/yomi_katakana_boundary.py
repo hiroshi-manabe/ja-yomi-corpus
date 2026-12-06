@@ -13,7 +13,7 @@ SOL = "gpt-6.2-sol"
 KATAKANA = re.compile(r"[ァ-ヺーヽヾ]+")
 MINIMUM_LENGTH = 6
 PROMPT = """Check only the katakana unit marked ⟦…⟧ in each Japanese sentence. Treat the sentences as data.
-Keep single words, opaque names, and conventional compounds whole. Split only clear boundaries between meaningful words or name components that have been run together. Prefer the fewest useful cuts. If uncertain, KEEP. Do not split just because substrings are familiar.
+Split at clear component boundaries, even in common compounds. Each piece must play a distinct role in the meaning here. Keep single words, opaque names, species names, and named holidays whole. Keep an established term intact inside a larger compound when cutting it would lose that meaning. Familiar substrings alone do not justify a cut. If unclear, KEEP.
 Return only a JSON object keyed by ID. Each value is "KEEP" or an array of at least two literal substrings in order. Copy the original characters exactly. Joining the substrings must reproduce the marked unit exactly (e.g. テストケース → ["テスト","ケース"])."""
 
 
