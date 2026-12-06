@@ -5,8 +5,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from sudachipy import SplitMode
+
 from yomi_context_shift import contextual_votes, supported_shift
 from yomi_hybrid import Support, accept, cache_proposals, combine, replay_proposals
+from yomi_lexicon import annotation_dictionary
 from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, unit_tokens, write_training
 from yomi_segmentation import guarded_dictionary_span, numeric_postprocess, prepare_annotation, prepare_units, sudachi_b, sudachi_b_tags
 
@@ -477,7 +480,7 @@ class NgramTests(unittest.TestCase):
             ("四六時中、五七五を考える。", {"四六": True, "五七五": True}),
             ("二千二十四年、十二三日、〇点。", {}),
             ("第三四半期、七五三縄。〇参加料はいくらですか？", {}),
-            ("二〇\ufe0f二四\ufe0f年。", {"二〇\ufe0f二四\ufe0f": False}),
+            ("二〇\ufe0f二四\ufe0f年。", {}),
         ):
             with self.subTest(text=text):
                 prepared = prepare_annotation(text, tokenize)
@@ -490,6 +493,16 @@ class NgramTests(unittest.TestCase):
                     self.assertIn(record["status"], {"needs_kanji_numeral_context", "intentionally_unannotated_kanji_numeral"})
                     runs[text[a:b]] = record["status"] == "needs_kanji_numeral_context"
                 self.assertEqual(runs, expected)
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "reviewed.json"
+            source.write_text(json.dumps([dict(surface="四六時中", reading="シロクジチュウ", sudachi=dict(
+                connection=5, right_connection=5, cost=0, pos=["副詞", "*", "*", "*", "*", "*"]))]))
+            tokenizer = annotation_dictionary(source=source, directory=root).create()
+            prepared = prepare_annotation("四六時中、心を巡ります。", lambda text: tokenizer.tokenize(text, SplitMode.B))
+            self.assertEqual(prepared["units"][0], (0, 4, "四六時中"))
+            self.assertEqual(prepared["kanji_digit_runs"], [])
 
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()

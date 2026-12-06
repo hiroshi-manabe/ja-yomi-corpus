@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from importlib.metadata import version
-from itertools import chain, pairwise
+from itertools import chain, groupby, pairwise
 from pathlib import Path
 import re
 from threading import local
@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 34
+ANNOTATION_POSTPROCESS_VERSION = 35
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -645,15 +645,19 @@ def kanji_digit_runs(text):
             yield match.start(), match.end(), digits
 
 
-def numeral_annotations(text, runs, tokens, kaomoji):
-    # A raw digit match can straddle lexical units, as in 第三｜四半期 or 〇｜参加料.
+def numeral_annotations(text, units, tokens, kaomoji):
+    # A digit run may combine adjacent numeral units, but must never split a word.
     lexical = {(token.begin(), token.end()) for token in tokens
                if not token.is_oov() and token.part_of_speech()[:2] in LEXICAL_NOUNS}
-    for a, b, digits in runs:
-        if any(a < end and start < b for start, end in kaomoji):
+    for numeric, group in groupby(units, key=lambda unit: bool(KANJI_NUMERAL_SEQUENCE.fullmatch(unit[2]))):
+        if not numeric:
             continue
-        if any(start < a < end or start < b < end for start, end in lexical):
+        parts = list(group)
+        a, b = parts[0][0], parts[-1][1]
+        run = next(kanji_digit_runs(text[a:b]), None)
+        if run is None or any(a < end and start < b for start, end in kaomoji):
             continue
+        _, _, digits = run
         needs_context = (digits in KANJI_DIGIT_CONTEXT_FORMS or (a, b) in lexical
                          or digits == "四六" and text.startswith("時中", b))
         yield dict(span=(a, b), reading=None,
@@ -687,7 +691,7 @@ def initial_dewa_spans(text, tokens):
         yield offset, offset + 2
 
 
-def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, raw=()):
+def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
     for pos, char in enumerate(text):
@@ -712,7 +716,7 @@ def annotation_postprocess(text, units, kaomoji_spans=(), numeral_spans=(), *, r
             parts = weekend_day_parts(match)
             cuts.difference_update(range(match.start() + 1, match.end()))
             cuts.update(end for _, end, _ in parts)
-    for start, end in (*laughter_spans(text), *numeral_spans, *kaomoji_spans):
+    for start, end in (*laughter_spans(text), *kaomoji_spans):
         cuts.difference_update(range(start + 1, end))
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):
@@ -836,9 +840,15 @@ def prepare_annotation(text, tokenize):
             kaomoji[-1] = kaomoji[-1][0], max(kaomoji[-1][1], end)
         else:
             kaomoji.append((start, end))
-    digit_runs = list(kanji_digit_runs(text))
-    numeral_runs = list(numeral_annotations(text, digit_runs, tokens, kaomoji)) if digit_runs else []
     prepared = join_connectives(text, prepare_units(text, lambda _: tokens), tokens)
-    units = annotation_postprocess(text, prepared, kaomoji, (row["span"] for row in numeral_runs), raw=tokens)
+    units = annotation_postprocess(text, prepared, kaomoji, raw=tokens)
+    numeral_runs = (list(numeral_annotations(text, units, tokens, kaomoji))
+                    if KANJI_NUMERAL_SEQUENCE.search(text) else [])
+    if numeral_runs:
+        cuts = {0, *(end for _, end, _ in units)}
+        for run in numeral_runs:
+            start, end = run["span"]
+            cuts.difference_update(range(start + 1, end))
+        units = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
     return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
                 annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)
