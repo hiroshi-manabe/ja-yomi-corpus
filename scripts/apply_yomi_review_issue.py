@@ -17,7 +17,8 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project
 from build_yomi_pages import (APP, build, complete_first_dictionary_uses, ranked,
-                              refresh_reading_requirements, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
+                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
+                              split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -910,7 +911,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 suggestion["required"] = False
                 continue
             parts = suggestion["units"]
-            if ("".join(part["surface"] for part in parts) != unit["surface"]
+            recovering = suggestion.get("kind") == "missing_kana_number"
+            if recovering:
+                if suggestion != missing_kana_number_split(unit):
+                    raise ValueError("Split no longer recovers an unread kana–number unit")
+            elif ("".join(part["surface"] for part in parts) != unit["surface"]
                     or "".join(part["reading"] for part in parts) != unit["reading"]):
                 raise ValueError("Split no longer matches the unit's surface and reading")
             if doc["state"] == "completed":
@@ -923,7 +928,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 replacement = updated_unit(part["surface"], part["reading"], start, lookup, evidence)
                 if "choices" in part:
                     replacement["choices"] = part["choices"]
-                replacement["review"] = list(unit["review"])
+                if not recovering:
+                    replacement["review"] = list(unit["review"])
                 replacements.append(replacement)
                 start = replacement["end"]
             row["units"][i:i + 1] = replacements
@@ -1097,6 +1103,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 spans = (row.get("tentative_boundary") or {}).get("units") or [(0, len(surface), surface)]
                 row["units"] = [updated_unit(part, None, start, lookup, {}) for start, _, part in spans]
         refresh_reading_requirements(doc)
+        refresh_missing_kana_number_splits(doc)
         for row in doc["sentences"]:
             if row["status"] == "excluded" or row["status"].startswith("skip_"):
                 continue

@@ -198,6 +198,39 @@ def refresh_kaomoji(doc):
     return changed
 
 
+def missing_kana_number_split(unit):
+    """Recover an unread kana–number unit without assigning a numeral reading."""
+    if unit.get("reading") is not None or not unit.get("target"):
+        return None
+    if any(choice["reading"] is None for choice in unit.get("choices", ())) and not unit.get("review"):
+        return None
+    surface = unit["surface"]
+    numeral = ARABIC_NUMERAL.search(surface)
+    if not numeral or numeral.end() != len(surface) or not numeral.start():
+        return None
+    left = surface[:numeral.start()]
+    kana = kana_view(left)
+    if not READING_KANA.fullmatch(kana) or not kana.strip("ー") or reading_target(left):
+        return None
+    return dict(kind="missing_kana_number", units=[
+        dict(surface=left, reading=kana, ruby=[], choices=[]),
+        dict(surface=numeral[0], reading=None, ruby=[], choices=[]),
+    ])
+
+
+def refresh_missing_kana_number_splits(doc):
+    changed = False
+    for row in doc["sentences"]:
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                if option := missing_kana_number_split(unit):
+                    options = unit.setdefault("split_suggestions", [])
+                    if option not in options:
+                        options.append(option)
+                        changed = True
+    return changed
+
+
 def refresh_reading_requirements(doc):
     """Recover reading targets in old bundles and flag required readings that are missing."""
     changed = False
@@ -780,6 +813,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             public["pre_screened"] = True
         refresh_dictionary_readings(public)
         refresh_candidate_splits(public)
+        refresh_missing_kana_number_splits(public)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))

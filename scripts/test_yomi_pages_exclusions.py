@@ -11,6 +11,7 @@ from sudachipy import SplitMode
 from apply_yomi_review_issue import StaleReviewIssue, apply, public_receipt, request_reviews, updated_unit, write_bundle
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
+                              missing_kana_number_split, refresh_missing_kana_number_splits,
                               mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches)
 from yomi_kana_boundary import run as resolve_kana_boundaries
@@ -23,6 +24,30 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_unread_kana_number_split_resolves_warning_without_a_model_call(self):
+        unit = updated_unit("ポリ２", None, 0, lambda _: (), {})
+        self.assertIsNone(missing_kana_number_split(dict(unit, surface="ポリA２")))
+        self.assertIsNone(missing_kana_number_split(dict(unit, reading="ポリツー")))
+        row = dict(number=5, status="draft", text="ポリ２", units=[unit])
+        doc = dict(number=1, state="bulk", revision="old", sentences=[row], split_readings={})
+        self.assertTrue(refresh_missing_kana_number_splits(doc))
+        self.assertFalse(refresh_missing_kana_number_splits(doc))
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "old"},
+                         operations=[dict(op="split_reading", doc=1, sentence=5, span=[0, 3], choice=0),
+                                     dict(op="approve_bulk", doc=1)])
+            with patch("apply_yomi_review_issue.request_reviews", side_effect=AssertionError("unexpected model call")):
+                _, docs = apply(bundle, issue, {}, {})
+            self.assertEqual(docs[1]["state"], "completed")
+            updated, = docs[1]["sentences"]
+            self.assertEqual(updated["text"], "ポリ２")
+            self.assertEqual([(u["surface"], u["reading"], u["ruby"], u["review"]) for u in updated["units"]],
+                             [("ポリ", "ポリ", (), []), ("２", None, (), [])])
+
     def test_candidate_split_preserves_reading_and_withdraws_registration(self):
         dictionary = annotation_dictionary()
         def lookup(surface):

@@ -60,6 +60,17 @@ test("detailed review submits explicit registrations without repeating bulk vote
   assert.equal(Object.hasOwn(payload, "dictionary_review"), false);
 });
 
+test("splitting unread kana and a numeral clears only that span's submission warning", () => {
+  const mixed = {...unit("ポリ2", null), review: ["missing_required_ruby"], split_suggestions: [{
+    kind: "missing_kana_number", units: [{surface: "ポリ", reading: "ポリ"}, {surface: "2", reading: null}],
+  }]};
+  const other = {...unit("甲", null), review: ["missing_required_ruby"], start: 3, end: 4};
+  const split = {op: "split_reading", doc: 1, sentence: 10, span: [0, 3], choice: 0};
+  assert.equal(firstMissingRuby(doc("r", sentence(10, mixed)), [])?.surface, "ポリ2");
+  assert.equal(firstMissingRuby(doc("r", sentence(10, mixed)), [split]), undefined);
+  assert.equal(firstMissingRuby(doc("r", sentence(10, mixed, other)), [split])?.surface, "甲");
+});
+
 test("a valid sibling survives while a changed reading and changed full line fail", () => {
   const old = doc("old", sentence(10, unit("甲", "コウ", "キノエ")), sentence(20, unit("乙", "オツ", "キノト")));
   const current = doc("new", old.sentences[0], sentence(20, unit("乙", "キノト", "オツ")));
