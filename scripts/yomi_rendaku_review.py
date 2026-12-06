@@ -13,7 +13,7 @@ import sqlite3
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
-from bccwj_ruby import dictionary_readings, width_key
+from bccwj_ruby import KANJI, dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
@@ -24,6 +24,7 @@ from yomi_segmentation import ARABIC_NUMERAL, sudachi_b
 SOL = "gpt-6.2-sol"
 ASTRA = "gpt-6.2-astra"
 COMPOUND_CACHE_PATH = CACHE_DIR / "rendaku-compounds.sqlite3"
+KANJI_RUN = re.compile(rf"{KANJI.pattern}+")
 COUNTER_POS = {("接尾辞", "名詞的", "助数詞"), ("名詞", "普通名詞", "助数詞可能")}
 MIXED_COUNTER_NUMBER = re.compile(
     rf"(?<![0-9０-９A-Za-zＡ-Ｚａ-ｚ,.，．]){ARABIC_NUMERAL.pattern}"
@@ -220,6 +221,11 @@ def cache_key(pair, instruction):
             previous = counter_number_key(previous)
             if numeric_form_key(previous + surface) in LEXICAL_COUNTER_FORMS:
                 previous = f"ending:{previous}"
+    elif instruction == READING_PROMPT and KANJI_RUN.fullmatch(surface):
+        # The marked sentence inserts ⟦, ｜ and ⟧ before the following text.
+        following = pair["marked"][pair["span"][1] + 3:]
+        if run := KANJI_RUN.match(following):
+            context = width_key(run[0])
     return sha256(json_bytes([ASTRA, instruction, previous,
                              surface, voicing_candidates(pair), *([context] if context else [])])).digest()
 

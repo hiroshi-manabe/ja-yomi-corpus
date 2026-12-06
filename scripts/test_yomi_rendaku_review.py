@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, cache_key, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
+from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, READING_PROMPT, cache_key, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
 from yomi_reading_review import apply_rendaku
 
 
@@ -111,6 +111,26 @@ class RendakuReviewTest(unittest.TestCase):
                 draft(3, "１４", "日", "ビ"), draft(4, "17", "日", "ビ")]
         pairs = candidate_pairs(rows, lambda surface: ["ハイ", "パイ"] if surface == "杯" else ["ヒ", "ビ"])
         self.assertEqual([p["number"] for p in pairs if is_counter_pair(p, lambda _: True)], [1, 4])
+
+    @patch("yomi_rendaku_review.ask")
+    def test_compound_cache_separates_the_following_kanji_run(self, ask):
+        rows = [draft(n, "インターネット", "会社", "カイシャ") for n in range(1, 5)]
+        for row, following in zip(rows, ("で", "説明会も", "説明会を", " 説明会"), strict=True):
+            row["text"] += following
+        plain, extended, repeat, spaced = candidate_pairs(rows, lambda _: ["カイシャ", "ガイシャ"])
+        self.assertEqual(cache_key(extended, READING_PROMPT), cache_key(repeat, READING_PROMPT))
+        self.assertEqual(cache_key(plain, READING_PROMPT), cache_key(spaced, READING_PROMPT))
+        self.assertNotEqual(cache_key(plain, READING_PROMPT), cache_key(extended, READING_PROMPT))
+        ask.side_effect = [({"1.1": "ガイシャ"}, []), ({"2.1": "カイシャ"}, [])]
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compound.sqlite3"
+            confirm_compounds([plain], object(), path)
+            confirm_compounds([extended, repeat, spaced], object(), path)
+        self.assertEqual(ask.call_count, 2)
+        self.assertEqual([p["astra_source"] for p in (extended, repeat, spaced)],
+                         ["fresh", "compound_cache", "compound_cache"])
+        self.assertEqual([p["voicing"]["accepted_reading"] for p in (extended, repeat, spaced)],
+                         ["カイシャ", "カイシャ", "ガイシャ"])
 
     def test_counter_cache_keys_use_the_last_digit_or_spoken_place(self):
         groups = [
