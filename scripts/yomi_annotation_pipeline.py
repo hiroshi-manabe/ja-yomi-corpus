@@ -11,6 +11,7 @@ import yomi_boundary_pilot as boundary
 import yomi_content_intake as content
 import yomi_dictionary_candidates as dictionary_candidates
 import yomi_kana_boundary as kana_boundary
+import yomi_katakana_boundary as katakana_boundary
 import yomi_privacy_intake as privacy
 import yomi_reading_pilot as reading
 import yomi_reading_review as review
@@ -208,6 +209,7 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True):
     record("04-reading", drafts)
     voiced = record("05-rendaku", rendaku.run(drafts))
     reviewed = review.run(drafts, voiced, documents)
+    record("06-katakana-boundary", katakana_boundary.run(reviewed))
     candidates = dictionary_candidates.run(drafts, reviewed, repairs, documents)
     apply_dictionary_join_decisions(reviewed, candidates)
     restore = annotate_skips(reviewed, documents, saved_screening=screening, saved_repairs=repairs)

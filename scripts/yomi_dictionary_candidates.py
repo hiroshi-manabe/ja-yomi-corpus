@@ -84,7 +84,8 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
                 continue
             span = tuple(unit["span"])
             prior = prior_units.get((span, surface))
-            boundary_change = bool(original_units) and original_units.get(span) != surface
+            boundary_change = unit.get("late_katakana_candidate", False) or (
+                bool(original_units) and original_units.get(span) != surface)
             reading_change = (prior is not None and prior["reading"] != reading
                               and not resolved_reading_format_failure(prior, unit))
             start, end = span
