@@ -16,7 +16,7 @@ from uuid import UUID
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import (add_standard_letter_choice, collect_dictionary_evidence, dictionary_readings, katakana,
+from bccwj_ruby import (add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
                         project, width_key)
 from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
@@ -269,7 +269,7 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
             choices.append(dict(reading=None, ruby=[]))
     unit = dict(start=start, end=end, surface=surface, reading=reading, target=target,
                 ruby=bases, choices=choices, changes=["Human review"], review=review)
-    add_standard_letter_choice(unit)
+    add_review_reading_choices(unit)
     return unit
 
 

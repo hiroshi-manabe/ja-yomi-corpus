@@ -497,6 +497,33 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(updated_docs[10]["state"], "detail")
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
+    def test_both_tootte_and_kayotte_are_selectable_with_ruby_on_the_kanji(self):
+        text = "通って。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        _, units = reading_view(prepared, prepared["units"])
+        attach_reading(units[0], "トオッテ")
+        draft = dict(number=1, text=text, status="draft", units=units)
+        project_drafts([draft])
+        source = dict(rows=[dict(prepared, number=1, status="ready_for_reading")])
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp) / "pages"
+            build(dict(rows=[draft]), dict(rows=[draft]), source, [dict(number=10, sentences=[1])], bundle)
+            doc = json.loads((bundle / "documents/10.json").read_bytes())
+            unit = doc["sentences"][0]["units"][0]
+            self.assertEqual(unit["reading"], "トオッテ")
+            self.assertEqual(unit["choices"], [
+                dict(reading="トオッテ", ruby=[[0, 1, "トオ"]]),
+                dict(reading="カヨッテ", ruby=[[0, 1, "カヨ"]]),
+            ])
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                         revisions={"10": doc["revision"]}, operations=[
+                             dict(op="reading", doc=10, sentence=1, span=[0, 3], prior="トオッテ", reading="カヨッテ"),
+                             dict(op="approve_bulk", doc=10),
+                         ])
+            _, docs = apply(bundle, issue, {}, {})
+            changed = docs[10]["sentences"][0]["units"][0]
+            self.assertEqual((changed["reading"], changed["ruby"]), ("カヨッテ", [[0, 1, "カヨ"]]))
+
     def test_standard_letter_name_is_selectable_when_contextual_reading_is_assigned(self):
         with TemporaryDirectory() as temp:
             for letter, numeral in [("R", "2"), ("Ｒ", "２"), ("r", "2")]:

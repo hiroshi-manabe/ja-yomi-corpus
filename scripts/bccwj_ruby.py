@@ -58,19 +58,24 @@ LATIN_LETTER_READINGS = dict(zip(
 ))
 
 
-def add_standard_letter_choice(unit):
-    """Offer the standard name of a single Latin letter alongside its assigned reading."""
+def add_review_reading_choices(unit):
+    """Offer established readings that a lookup of the exact surface can miss."""
     surface = unit["surface"]
-    if len(surface) != 1 or not unit.get("target", True):
+    if not unit.get("target", True):
         return False
-    letter = width_key(surface)
-    if not letter.isascii() or not (reading := LATIN_LETTER_READINGS.get(letter.upper())):
+    if surface == "通って":
+        alternatives = (("トオッテ", "トオ"), ("カヨッテ", "カヨ"))
+    elif (len(surface) == 1 and (letter := width_key(surface)).isascii()
+          and (reading := LATIN_LETTER_READINGS.get(letter.upper()))):
+        alternatives = ((reading, reading),)
+    else:
         return False
     choices = unit.setdefault("choices", [])
-    if any(choice["reading"] == reading for choice in choices):
-        return False
-    choices.append(dict(reading=reading, ruby=[[0, 1, reading]]))
-    return True
+    known = {choice["reading"] for choice in choices}
+    added = [dict(reading=reading, ruby=[[0, 1, ruby]])
+             for reading, ruby in alternatives if reading not in known]
+    choices.extend(added)
+    return bool(added)
 
 
 def reviewed_alignment(surface, reading):

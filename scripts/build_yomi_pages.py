@@ -11,7 +11,7 @@ from shutil import copyfile
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import (ALIGNMENT_FLAGS, KANA, add_standard_letter_choice, alignments, collect_dictionary_evidence, dictionary_readings,
+from bccwj_ruby import (ALIGNMENT_FLAGS, KANA, add_review_reading_choices, alignments, collect_dictionary_evidence, dictionary_readings,
                         katakana, load_ruby_dictionary, project, width_key)
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
@@ -231,15 +231,15 @@ def refresh_missing_kana_number_splits(doc):
     return changed
 
 
-def refresh_standard_letter_choices(doc):
+def refresh_review_reading_choices(doc):
     changed = False
     for row in doc["sentences"]:
         for annotation in (row, row.get("restorable", {})):
             for unit in annotation.get("units", ()):
-                changed |= add_standard_letter_choice(unit)
+                changed |= add_review_reading_choices(unit)
                 for option in unit.get("split_suggestions", ()):
                     for part in option["units"]:
-                        changed |= add_standard_letter_choice(part)
+                        changed |= add_review_reading_choices(part)
     return changed
 
 
@@ -893,7 +893,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         refresh_dictionary_readings(public)
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
-        refresh_standard_letter_choices(public)
+        refresh_review_reading_choices(public)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
