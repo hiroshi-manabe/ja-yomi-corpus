@@ -170,9 +170,13 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual(parsed["findings_ja"], "スー・チーの表記を確認。")
         message["annotations"].append({"type": "url_citation", "url": "https://example.test/source"})
         self.assertEqual(parse_search(response)["reading"], "スーチー")
-        message["text"] = json.dumps(dict(reading="・", search_count=2, findings_ja="原作を調べた。"))
-        with self.assertRaisesRegex(ValueError, "Invalid reading search response"):
-            parse_search(response)
+        message["text"] = json.dumps(dict(reading="スー･チー?", search_count=2, findings_ja="原作を調べた。"))
+        self.assertEqual(parse_search(response)["reading"], "スーチー?")
+        for invalid in ("・", "スー (Su) チー", "スー?・", "スー・チー??"):
+            with self.subTest(reading=invalid):
+                message["text"] = json.dumps(dict(reading=invalid, search_count=2, findings_ja="原作を調べた。"))
+                with self.assertRaisesRegex(ValueError, "Invalid reading search response"):
+                    parse_search(response)
 
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.search")
