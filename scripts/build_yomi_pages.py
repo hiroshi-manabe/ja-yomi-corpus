@@ -11,7 +11,7 @@ from shutil import copyfile
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import (ALIGNMENT_FLAGS, KANA, add_review_reading_choices, alignments, collect_dictionary_evidence, dictionary_readings,
+from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, add_review_reading_choices, alignments, collect_dictionary_evidence, dictionary_readings,
                         katakana, load_ruby_dictionary, project, width_key)
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
@@ -270,6 +270,26 @@ def refresh_reading_requirements(doc):
     return changed
 
 
+def refresh_compatibility_symbol_readings(doc):
+    """Fill omitted symbol ruby in published data and already prepared batches."""
+    added = Counter()
+    for row in doc["sentences"]:
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                surface = unit["surface"]
+                if not (default := COMPATIBILITY_SYMBOL_READINGS.get(surface)) or unit.get("ruby"):
+                    continue
+                reading = unit.get("reading") or default
+                ruby = [[0, len(surface), reading]]
+                choices = [choice for choice in unit.get("choices", ()) if choice["reading"] not in {None, reading}]
+                unit.update(reading=reading, target=True, ruby=ruby,
+                            choices=[dict(reading=reading, ruby=ruby), *choices],
+                            review=[flag for flag in unit.get("review", ())
+                                    if flag not in ALIGNMENT_FLAGS and flag != "missing_required_ruby"])
+                added[surface] += 1
+    return added
+
+
 def refresh_ruby_alignments(documents):
     """Apply the current placement rules while preserving the saved readings and other flags."""
     pending = []
@@ -417,7 +437,8 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     result = {}
     for start, end, surface in units:
         span = start, end
-        if reading := kilogram_reading(surface) or FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span)):
+        if reading := (COMPATIBILITY_SYMBOL_READINGS.get(surface) or kilogram_reading(surface)
+                       or FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span))):
             result[span] = reading
             continue
         if surface in {"一昨日", "一昨年"} and (start not in raw or raw[start][0] != end):

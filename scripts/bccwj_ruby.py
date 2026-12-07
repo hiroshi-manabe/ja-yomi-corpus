@@ -50,6 +50,13 @@ RUBY_DICTIONARY = GENERATED / "ruby.jsonl"
 STRETCH = re.compile(r"[ーｰ〜～]+")
 KANA_REPEAT_TWICE = re.compile(r"([ぁ-ゖァ-ヺｦ-ﾟー]+)×[2２]")
 KILOGRAM_SIGN = "㎏"
+COMPATIBILITY_SYMBOL_READINGS = {
+    "㎜": "ミリ",
+    "㎡": "ヘイホウメートル",
+    "℃": "ド",
+    "℉": "カシド",
+    "№": "ナンバー",
+}
 LATIN_LETTER_READINGS = dict(zip(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー "
@@ -116,7 +123,7 @@ def pieces(surface):
     for i, c in enumerate(surface):
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
-        elif c == KILOGRAM_SIGN or latin(c) or greek(c):
+        elif c in COMPATIBILITY_SYMBOL_READINGS or c == KILOGRAM_SIGN or latin(c) or greek(c):
             kinds.append("latin_base")
         elif KANJI.fullmatch(c) or i in numeral_positions:
             kinds.append("base")
@@ -157,7 +164,9 @@ def alignments(surface, kana):
     if (repeat := KANA_REPEAT_TWICE.fullmatch(surface)) and kana == katakana(repeat[1]) * 2:
         return (((repeat.end(1), len(surface), katakana(repeat[1])),),)
     if not KANA.search(katakana(surface)) and not ARABIC_NUMERAL.fullmatch(surface) and (
-            KANJI.search(surface) or any(latin(c) or greek(c) or c == KILOGRAM_SIGN for c in surface)):
+            KANJI.search(surface) or any(
+                latin(c) or greek(c) or c == KILOGRAM_SIGN or c in COMPATIBILITY_SYMBOL_READINGS
+                for c in surface)):
         return (((0, len(surface), kana),),)
     groups = pieces(surface)
     if not groups:

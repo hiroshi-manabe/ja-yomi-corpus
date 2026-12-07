@@ -10,12 +10,12 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
-from bccwj_ruby import STRETCH, katakana, width_key
+from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, STRETCH, katakana, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 35
+ANNOTATION_POSTPROCESS_VERSION = 36
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -589,6 +589,10 @@ def numeric_postprocess(text, units, morphemes=()):
         start, end = match.span()
         if start and end - 1 in cuts and end in cuts and NUMBER_CHARACTER.fullmatch(text[start - 1]):
             protected.add((start, end))
+    for pos, char in enumerate(text):
+        if char in COMPATIBILITY_SYMBOL_READINGS:
+            cuts.update((pos, pos + 1))
+            protected.update(((pos, pos), (pos + 1, pos + 1)))
     return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))], protected
 
 

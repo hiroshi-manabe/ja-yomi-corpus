@@ -16,7 +16,8 @@ from apply_yomi_review_issue import registered_merge_refresh, revision, update_p
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
                               mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
-                              refresh_ruby_alignments, refresh_reading_requirements, refresh_dictionary_boundary_matches, refresh_kaomoji,
+                              refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
+                              refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_document_candidate_joins, refresh_known_name_notes,
                               refresh_missing_kana_number_splits, refresh_review_reading_choices, restore_confirmed_reading_searches,
                               reviewed_dictionary_forms)
@@ -181,6 +182,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
             source_skips = mark_kangxi_radical_skips(doc)
+            symbol_readings = refresh_compatibility_symbol_readings(doc)
             repaired = refresh_reading_requirements(doc) or number in ruby_refreshed
             if not preserve_annotations:
                 repaired |= refresh_kaomoji(doc)
@@ -197,7 +199,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             missing_splits = refresh_missing_kana_number_splits(doc)
             reading_choices = refresh_review_reading_choices(doc)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
-            if (source_skips or repaired or marked or registered_merges or dictionary_marked or boundary_marked
+            if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]

@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from sudachipy import Dictionary, SplitMode
 
-from build_yomi_pages import prepared_readings
+from build_yomi_pages import prepared_readings, refresh_compatibility_symbol_readings
 from yomi_alphabet_intake import alphabet_targets
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
@@ -550,6 +550,33 @@ class ReadingPilotTest(unittest.TestCase):
         project_drafts([row])
         self.assertEqual(row["ruby"], [dict(span=celebration["span"], reading="シチゴサン"),
                                        dict(span=name["span"], reading="ヒフミ")])
+
+    def test_compatibility_symbol_readings_are_local_and_source_exact(self):
+        text = "5㎜、13.5㎡、60℃(140℉)、№１。"
+        expected = {"㎜": "ミリ", "㎡": "ヘイホウメートル", "℃": "ド",
+                    "℉": "カシド", "№": "ナンバー"}
+        prepared = prepare_fixed_annotation(text)
+        _, units = reading_view(prepared, prepared["units"])
+        symbols = [unit for unit in units if unit["surface"] in expected]
+        self.assertEqual({unit["surface"]: unit["reading"] for unit in symbols}, expected)
+        baseline = prepared_readings(prepared)
+        for unit in symbols:
+            self.assertNotIn("number", unit)
+            self.assertEqual(baseline[unit["span"]], unit["reading"])
+        self.assertEqual("".join(unit["surface"] for unit in units), text)
+        row = dict(status="draft", units=units)
+        project_drafts([row])
+        self.assertEqual(row["ruby"], [dict(span=unit["span"], reading=unit["reading"]) for unit in symbols])
+
+        missing = dict(surface="㎜", reading=None, ruby=[], review=["missing_required_ruby"])
+        edited = dict(surface="㎜", reading="ミリメートル", ruby=[[0, 1, "ミリメートル"]])
+        doc = dict(sentences=[dict(units=[missing, edited])])
+        self.assertEqual(refresh_compatibility_symbol_readings(doc), {"㎜": 1})
+        self.assertEqual(missing["ruby"], [[0, 1, "ミリ"]])
+        self.assertTrue(missing["target"])
+        self.assertEqual(missing["review"], [])
+        self.assertEqual(edited["reading"], "ミリメートル")
+        self.assertFalse(refresh_compatibility_symbol_readings(doc))
 
     def test_kilogram_fallback_uses_the_exact_source_unit(self):
         for text, surface in (

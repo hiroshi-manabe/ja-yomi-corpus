@@ -13,7 +13,7 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import (ALIGNMENT_FLAGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
+from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
                         kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
@@ -31,7 +31,7 @@ from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, M
 
 MODEL = "gpt-6.2-sol"
 READING_KANA = re.compile(r"[ァ-ヺー]+")
-PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration"}
+PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration", "compatibility_symbol"}
 MODEL_READING_CORRECTIONS = {
     ("一部", "イブ"): "イチブ",
 }
@@ -110,7 +110,8 @@ def kilogram_reading(surface):
 
 def reading_target(surface):
     return surface != "〇" and (surface == KILOGRAM_SIGN or bool(
-        KANJI.search(surface) or any(map(alphabet_letter, surface)) or mixed_arabic_numeral(surface)
+        KANJI.search(surface) or any(c in COMPATIBILITY_SYMBOL_READINGS or alphabet_letter(c) for c in surface)
+        or mixed_arabic_numeral(surface)
         or numeric_form_key(surface) in EXCEPTIONS))
 
 
@@ -137,6 +138,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(reading=weekday_readings[span], method="weekday_list")
         elif span in duration_readings:
             record.update(reading=duration_readings[span], method="fixed_duration", review=[])
+        elif reading := COMPATIBILITY_SYMBOL_READINGS.get(surface):
+            record.update(reading=reading, method="compatibility_symbol", review=[])
         elif span in numeral_status or reading_target(surface):
             record["method"] = numeral_status.get(span, "api")
             if span in numeral_status:

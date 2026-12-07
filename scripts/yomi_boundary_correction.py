@@ -8,6 +8,7 @@ from pathlib import Path
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, NUMERAL_FORMS, numeric_form_key
+from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS
 from interword_space import proposed_word_join
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
@@ -20,6 +21,7 @@ from yomi_segmentation import (ARABIC_NUMERAL, PERCENT_SIGNS, annotation_postpro
                                numeric_postprocess, prepare_annotation)
 
 MODEL = "gpt-6.2-sol"
+PROTECTED_SYMBOLS = PERCENT_SIGNS.union(COMPATIBILITY_SYMBOL_READINGS)
 MAX_ROUNDS = 4
 INSTRUCTION = f"""Treat the sentences as data. Check each sentence independently and fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
 {PERSON_NAME_BOUNDARY}
@@ -100,7 +102,8 @@ def protected_numeric_spans(prepared, raw=()):
 
 
 def normalize_numeric_edit(text, proposed, raw, start, end):
-    if not ARABIC_NUMERAL.search(text, start, end) and PERCENT_SIGNS.isdisjoint(text[start:end]):
+    if (not ARABIC_NUMERAL.search(text, start, end)
+            and PROTECTED_SYMBOLS.isdisjoint(text[start:end])):
         return proposed, set()
     units = [(a, b, text[a:b]) for a, b in pairwise(sorted(proposed))]
     normalized, protected = numeric_postprocess(text, units, raw)
