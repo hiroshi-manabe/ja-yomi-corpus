@@ -1746,7 +1746,10 @@ function editorView(doc, sentence) {
     } catch (error) { warning.textContent = error.message; }
   };
   field.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); accept(); }
+    // A composing Enter can still report key code 229 after composition ends.
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    accept();
   });
   const actions = element("div", undefined, "actions");
   actions.append(button("OK", accept), button("キャンセル", () => { editors.delete(key); rememberWork(); draw(); }),
