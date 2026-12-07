@@ -26,6 +26,7 @@ from yomi_batch_requests import BatchPending, BatchRequests, save
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues, reading_omission_cues
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
+from yomi_source_skips import mark_kangxi_radical_skips
 
 LIVE = "https://hiroshi-manabe.github.io/ja-yomi-corpus-data/"
 REVIEW_IMPORT = ROOT / "local-data/review-import"
@@ -179,6 +180,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
+            source_skips = mark_kangxi_radical_skips(doc)
             repaired = refresh_reading_requirements(doc) or number in ruby_refreshed
             if not preserve_annotations:
                 repaired |= refresh_kaomoji(doc)
@@ -195,7 +197,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             missing_splits = refresh_missing_kana_number_splits(doc)
             letter_choices = refresh_standard_letter_choices(doc)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
-            if (repaired or marked or registered_merges or dictionary_marked or boundary_marked
+            if (source_skips or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or letter_choices or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]

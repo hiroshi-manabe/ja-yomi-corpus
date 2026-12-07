@@ -21,6 +21,7 @@ from html_entities import FILTERED_HTML_ENTITY, has_html_entity
 from yomi_api_cache import APIQueryCache
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import checked_units, prepare_annotation, sudachi_b
+from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_KIND, KANGXI_SKIP_NOTE
 
 
 def write_receipt(directory, name, value):
@@ -31,7 +32,9 @@ def write_receipt(directory, name, value):
 
 def annotate_skips(reviewed, documents, *, saved_screening=None, saved_repairs=None):
     """Prepare restorable annotations without changing the existing skip decisions."""
-    skipped = [row for row in reviewed["rows"] if row["status"] in {"skip_alphabet", "skip_source", "skip_masking"}]
+    skipped = [row for row in reviewed["rows"]
+               if row["status"] in {"skip_alphabet", "skip_source", "skip_masking"}
+               and (row.get("reason") or {}).get("kind") != KANGXI_SKIP_KIND]
     if not skipped:
         return dict(drafts={"rows": []}, reviewed={"rows": []})
     numbers = {row["number"] for row in skipped}
@@ -171,6 +174,11 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True):
         for row in source_rows.values()
     ]}
     source, documents, content_receipt = content.run(source, documents)
+    source = {**source, "rows": [
+        {**row, "status": "skip_source", "reason": dict(kind=KANGXI_SKIP_KIND, reason=KANGXI_SKIP_NOTE)}
+        if row["status"] == "ready_for_reading" and KANGXI_RADICAL.search(row["text"]) else row
+        for row in source["rows"]
+    ]}
     source_rows = reading.indexed(source)
     eligible = [row for row in source_rows.values() if row["status"] == "ready_for_reading"]
     directory.mkdir(mode=0o700, parents=True, exist_ok=False)

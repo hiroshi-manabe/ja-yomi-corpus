@@ -23,6 +23,7 @@ from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view, sudachi_baseline_metadata
 from yomi_reading_review import run
 from yomi_segmentation import prepare_annotation, sudachi_b
+from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_NOTE, mark_kangxi_radical_skips
 
 
 class PagesExclusionTests(unittest.TestCase):
@@ -341,6 +342,35 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual((public["sentences"], public["state"]), ([], "excluded"))
             entry, = json.loads((output / "index.json").read_bytes())["documents"]
             self.assertEqual((entry["number"], entry["count"]), (1, 0))
+
+    @patch("yomi_api_cache._api_query", side_effect=AssertionError("Unexpected annotation API call"))
+    def test_kangxi_radicals_skip_annotation_and_preserve_original_text(self, _):
+        text = "お客様の⽇本円は、信託銀⾏にて分別管理されます。"
+        source = {"rows": [dict(number=1, text=text, status="ready_for_reading")]}
+        documents = {"documents": [dict(text=text, sentences=[dict(number=1, start=0, end=len(text))])]}
+        with TemporaryDirectory() as temporary, patch("yomi_annotation_pipeline.content.run",
+                                                      return_value=(source, documents, {})):
+            root = Path(temporary)
+            receipts = root / "receipts"
+            self.assertEqual(annotate(source, documents, receipts, verbose=False)["rows"], {"skip_source": 1})
+            drafts = json.loads((receipts / "04-reading.json").read_bytes())
+            reviewed = json.loads((receipts / "06-reading-review.json").read_bytes())
+            output = root / "pages"
+            build(reviewed, drafts, source, [dict(number=1, sentences=[1])], output)
+            row, = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+            self.assertEqual(row, dict(number=1, text=text, status="skip_source", source_skip_note=KANGXI_SKIP_NOTE))
+
+    def test_kangxi_skip_keeps_completed_annotations_and_existing_skip(self):
+        row = dict(number=1, text="⼀⿕", status="draft", units=[dict(reading="イチ")])
+        doc = dict(state="completed", sentences=[row, dict(number=2, text="日一", status="draft"),
+                                                 dict(number=3, text="⼀", status="skip_human")])
+        self.assertIsNone(KANGXI_RADICAL.search("日一"))
+        self.assertEqual(mark_kangxi_radical_skips(doc), [1])
+        self.assertEqual(row, dict(number=1, text="⼀⿕", status="skip_source", units=[dict(reading="イチ")],
+                                   status_before_skip="draft", source_skip_note=KANGXI_SKIP_NOTE))
+        self.assertEqual(doc["state"], "completed")
+        self.assertEqual(doc["sentences"][2]["status"], "skip_human")
+        self.assertFalse(mark_kangxi_radical_skips(doc))
 
     def test_pages_preserves_other_ruby_when_one_reading_is_missing(self):
         text = "漢字とxyz。"
