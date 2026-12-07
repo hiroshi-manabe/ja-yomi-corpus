@@ -15,7 +15,8 @@ from uuid import UUID
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import collect_dictionary_evidence, dictionary_readings, katakana, project, width_key
+from bccwj_ruby import (add_standard_letter_choice, collect_dictionary_evidence, dictionary_readings, katakana,
+                        project, width_key)
 from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
@@ -264,8 +265,10 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
                 choices.append(dict(reading=kana, ruby=candidate_bases))
         if optional is not None:
             choices.append(dict(reading=None, ruby=[]))
-    return dict(start=start, end=end, surface=surface, reading=reading, target=target,
+    unit = dict(start=start, end=end, surface=surface, reading=reading, target=target,
                 ruby=bases, choices=choices, changes=["Human review"], review=review)
+    add_standard_letter_choice(unit)
+    return unit
 
 
 def range_indices(row, span):

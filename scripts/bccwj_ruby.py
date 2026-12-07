@@ -58,6 +58,21 @@ LATIN_LETTER_READINGS = dict(zip(
 ))
 
 
+def add_standard_letter_choice(unit):
+    """Offer the standard name of a single Latin letter alongside its assigned reading."""
+    surface = unit["surface"]
+    if len(surface) != 1 or not unit.get("target", True):
+        return False
+    letter = width_key(surface)
+    if not letter.isascii() or not (reading := LATIN_LETTER_READINGS.get(letter.upper())):
+        return False
+    choices = unit.setdefault("choices", [])
+    if any(choice["reading"] == reading for choice in choices):
+        return False
+    choices.append(dict(reading=reading, ruby=[[0, 1, reading]]))
+    return True
+
+
 def reviewed_alignment(surface, reading):
     key = width_key(surface)
     return REVIEWED_BY_WIDTH.get((key, reading)) if len(key) == len(surface) else None

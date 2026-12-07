@@ -446,6 +446,32 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(updated_docs[10]["state"], "detail")
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
+    def test_standard_letter_name_is_selectable_when_contextual_reading_is_assigned(self):
+        with TemporaryDirectory() as temp:
+            for letter, numeral in [("R", "2"), ("Ｒ", "２"), ("r", "2")]:
+                with self.subTest(letter=letter):
+                    text = letter + numeral
+                    prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+                    _, units = reading_view(prepared, prepared["units"])
+                    attach_reading(units[0], "レイワ")
+                    draft = dict(number=1, text=text, status="draft", units=units)
+                    project_drafts([draft])
+                    source = dict(rows=[dict(number=1, text=text, units=prepared["units"], status="ready_for_reading")])
+                    bundle = Path(temp) / str(ord(letter))
+                    build(dict(rows=[draft]), dict(rows=[draft]), source, [dict(number=10, sentences=[1])], bundle)
+                    doc = json.loads((bundle / "documents/10.json").read_bytes())
+                    first, second = doc["sentences"][0]["units"]
+                    self.assertEqual((first["surface"], first["reading"]), (letter, "レイワ"))
+                    self.assertEqual(first["choices"].count(dict(reading="アール", ruby=[[0, 1, "アール"]])), 1)
+                    self.assertEqual((second["surface"], second["ruby"], second["choices"]), (numeral, [], []))
+                    issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                                 revisions={"10": doc["revision"]}, operations=[
+                                     dict(op="reading", doc=10, sentence=1, span=[0, 1], prior="レイワ", reading="アール"),
+                                     dict(op="approve_bulk", doc=10),
+                                 ])
+                    _, docs = apply(bundle, issue, {}, {})
+                    self.assertEqual(docs[10]["sentences"][0]["units"][0]["reading"], "アール")
+
     def test_explicit_no_reading_does_not_escalate_but_clearing_an_omission_does(self):
         text = "七五三w。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))
