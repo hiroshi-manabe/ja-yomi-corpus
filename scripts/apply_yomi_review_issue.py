@@ -27,7 +27,7 @@ from yomi_boundary_pilot import request_body
 from yomi_dictionary_candidates import (PROMPT as DICTIONARY_PROMPT, classify as classify_dictionary_candidates,
                                         sudachi_pos)
 from yomi_dictionary_preflight import check_registrations
-from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues
+from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues, reading_omission_cues
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
@@ -1439,7 +1439,9 @@ def write_bundle(bundle, destination, index, docs, *, lexicon=REVIEWED):
                 copyfile(bundle / "documents" / name, path)
         if docs or "reading_frequencies" not in index:
             index["reading_frequencies"] = published_reading_frequencies(bundle, index, docs)
-        index["first_reading_cues"] = first_reading_cues(staged, index, annotation_dictionary(source=lexicon))
+        dictionary = annotation_dictionary(source=lexicon)
+        index["first_reading_cues"] = first_reading_cues(staged, index, dictionary)
+        index["reading_omission_cues"] = reading_omission_cues(staged, index, dictionary)
         (staged / "index.json").write_bytes(json_bytes(index))
         staged.rename(destination)
 

@@ -16,7 +16,7 @@ from bccwj_ruby import (ALIGNMENT_FLAGS, KANA, add_standard_letter_choice, align
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import json_bytes
-from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading_omission_cues
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
@@ -906,6 +906,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
+    manifest["reading_omission_cues"] = reading_omission_cues(destination, manifest, dictionary)
     if unconfirmed_searches:
         manifest["unconfirmed_reading_searches"] = unconfirmed_searches
     manifest["dictionary_history"] = dictionary_history(

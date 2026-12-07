@@ -49,6 +49,44 @@ def is_assigned_reading_addition(badge):
     return addition.get("origin") == "assigned" or addition.get("confirmation_required", False)
 
 
+def reading_omission_cues(bundle, index, dictionary, *, counts=None):
+    """Find assigned readings one kana shorter than a reading of the same surface."""
+    @cache
+    def known(surface):
+        return dictionary_readings(surface, dictionary)
+
+    @cache
+    def omission_candidates(surface, reading):
+        return [kana for kana in known(surface) if len(kana) == len(reading) + 1
+                and any(kana[:i] + kana[i + 1:] == reading for i in range(len(kana)))]
+
+    cues = {}
+    for entry in index["documents"]:
+        if entry["state"] not in {"bulk", "detail"}:
+            continue
+        number = entry["number"]
+        doc = json.loads((bundle / "documents" / f"{number}.json").read_bytes())
+        if doc.get("skipped"):
+            continue
+        for row in doc["sentences"]:
+            if row["status"] == "excluded":
+                continue
+            for unit in (row.get("restorable") or row).get("units", ()):
+                reading, surface = unit.get("reading"), unit["surface"]
+                if not unit.get("target") or not reading or not KANA.fullmatch(reading):
+                    continue
+                alternatives = known(surface)
+                if reading in alternatives:
+                    continue
+                if counts is not None:
+                    counts["unseen"] += 1
+                    counts["unseen_known_surface"] += bool(alternatives)
+                if candidates := omission_candidates(surface, reading):
+                    key = f'{number}:{row["number"]}:{unit["start"]}:{unit["end"]}'
+                    cues[key] = dict(reading=reading, candidates=candidates)
+    return cues
+
+
 def composes_reading(surface, reading, lookup):
     """Match kana literally and cover the rest with ordinary dictionary parts."""
     @cache

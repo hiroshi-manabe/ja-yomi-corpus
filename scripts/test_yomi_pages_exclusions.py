@@ -18,6 +18,7 @@ from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build,
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
+from yomi_dictionary_reading_cues import reading_omission_cues
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, reading_view, sudachi_baseline_metadata
 from yomi_reading_review import run
@@ -25,6 +26,26 @@ from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_reading_omission_cues_exempt_exact_dictionary_matches(self):
+        pairs = [("同類", "ドルイ"), ("一部", "イブ"), ("一部", "イチブ"),
+                 ("変更", "ヘコウ"), ("未知", "ミチ"), ("試験", "シケオン")]
+        readings = {"同類": ("ドウルイ", "ドルーイ"), "一部": ("イチブ",),
+                    "変更": ("ヘコウ", "ヘンコウ"), "試験": ("シケン",)}
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            sentences = [dict(number=i, status="draft", units=[
+                dict(start=0, end=len(surface), surface=surface, reading=reading, target=True)])
+                for i, (surface, reading) in enumerate(pairs, 1)]
+            (bundle / "documents/10.json").write_text(json.dumps(dict(sentences=sentences)))
+            index = dict(documents=[dict(number=10, state="bulk")])
+            with patch("yomi_dictionary_reading_cues.dictionary_readings", side_effect=lambda surface, _: readings.get(surface, ())):
+                cues = reading_omission_cues(bundle, index, None)
+            self.assertEqual(cues, {
+                "10:1:0:2": dict(reading="ドルイ", candidates=["ドウルイ", "ドルーイ"]),
+                "10:2:0:2": dict(reading="イブ", candidates=["イチブ"]),
+            })
+
     def test_registration_refreshes_only_matching_unreviewed_boundaries(self):
         surface, reading = "なんだかんだ", "ナンダカンダ"
         form = dict(surface=surface, reading=reading,
