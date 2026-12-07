@@ -158,7 +158,7 @@ class ReadingReviewTest(unittest.TestCase):
 
     def test_search_count_comes_from_trace_and_uncited_answer_stays_provisional(self):
         message = {"type": "output_text", "text": json.dumps(
-            dict(reading="マサル", search_count=2, findings_ja="原作を調べた。")), "annotations": []}
+            dict(reading="スー・チー", search_count=2, findings_ja="スー・チーの表記を確認。")), "annotations": []}
         response = {"status": "completed", "model": "gpt-6.2-sol", "usage": {}, "output": [
             {"type": "web_search_call", "status": "completed", "action": {"type": "search"}},
             {"type": "web_search_call", "status": "completed", "action": {"type": "open_page"}},
@@ -166,9 +166,13 @@ class ReadingReviewTest(unittest.TestCase):
         ]}
         parsed = parse_search(response)
         self.assertEqual((parsed["search_count"], parsed["reported_search_count"]), (1, 2))
-        self.assertEqual(parsed["reading"], "マサル?")
+        self.assertEqual(parsed["reading"], "スーチー?")
+        self.assertEqual(parsed["findings_ja"], "スー・チーの表記を確認。")
         message["annotations"].append({"type": "url_citation", "url": "https://example.test/source"})
-        self.assertEqual(parse_search(response)["reading"], "マサル")
+        self.assertEqual(parse_search(response)["reading"], "スーチー")
+        message["text"] = json.dumps(dict(reading="・", search_count=2, findings_ja="原作を調べた。"))
+        with self.assertRaisesRegex(ValueError, "Invalid reading search response"):
+            parse_search(response)
 
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.search")

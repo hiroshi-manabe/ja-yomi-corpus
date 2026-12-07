@@ -176,13 +176,17 @@ def parse_search(response):
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     result = json.loads(text)
     if (not isinstance(result, dict) or result.keys() != {"reading", "search_count", "findings_ja"}
-            or not isinstance(result["reading"], str) or not READING_KANA.fullmatch(result["reading"].removesuffix("?"))
+            or not isinstance(result["reading"], str)
             or type(result["search_count"]) is not int or result["search_count"] < 0
             or not isinstance(result["findings_ja"], str) or not result["findings_ja"].strip()):
         raise ValueError("Invalid reading search response")
+    reading = result["reading"].replace("・", "").replace("･", "")
+    if not READING_KANA.fullmatch(reading.removesuffix("?")):
+        raise ValueError("Invalid reading search response")
     citations = [a for part in content for a in part.get("annotations", [])
                  if a["type"] == "url_citation" and a.get("url")]
-    reading = result["reading"] if citations else result["reading"].removesuffix("?") + "?"
+    if not citations:
+        reading = reading.removesuffix("?") + "?"
     return dict(reading=reading, findings_ja=result["findings_ja"], search_count=actions["search"],
                 reported_search_count=result["search_count"], action_counts=dict(actions), calls=calls,
                 citations=citations, model=response["model"], usage=response["usage"])
