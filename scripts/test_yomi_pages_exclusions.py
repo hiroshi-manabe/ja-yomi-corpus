@@ -564,7 +564,7 @@ class PagesExclusionTests(unittest.TestCase):
             build(dict(rows=[draft]), dict(rows=[draft]), source, [dict(number=10, sentences=[1])], bundle)
             doc = json.loads((bundle / "documents/10.json").read_bytes())
             pub = doc["sentences"][0]["units"]
-            self.assertEqual([choice["reading"] for choice in pub[1]["choices"]], ["ダブリュー", None])
+            self.assertEqual([choice["reading"] for choice in pub[1]["choices"]], ["ダブリュー", "ワット", None])
             base = dict(format="ja-yomi-review-issue-v1", revisions={"10": doc["revision"]})
             approval = dict(op="approve_bulk", doc=10)
 
@@ -594,6 +594,16 @@ class PagesExclusionTests(unittest.TestCase):
             row = docs[10]["sentences"][0]
             self.assertEqual(row["detail"][0]["span"], list(laughter["span"]))
             self.assertIsNone(row["units"][1]["reading"])
+
+    def test_watt_is_an_alternative_for_a_single_lowercase_w(self):
+        for surface in ("w", "ｗ"):
+            with self.subTest(surface=surface):
+                unit = updated_unit(surface, None, 0, lambda _: (), {})
+                self.assertIsNone(unit["reading"])
+                self.assertEqual([c["reading"] for c in unit["choices"]], ["ダブリュー", "ワット", None])
+                self.assertEqual(unit["choices"][1]["ruby"], [[0, 1, "ワット"]])
+        laughter = updated_unit("ｗw", None, 0, lambda _: (), {})
+        self.assertEqual([c["reading"] for c in laughter["choices"]], ["ダブリューダブリュー", None])
 
     def test_kana_marks_open_one_range_and_register_the_final_join(self):
         self.check_marked_range_registration(

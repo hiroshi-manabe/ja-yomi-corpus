@@ -68,13 +68,16 @@ def add_review_reading_choices(unit):
     elif (len(surface) == 1 and (letter := width_key(surface)).isascii()
           and (reading := LATIN_LETTER_READINGS.get(letter.upper()))):
         alternatives = ((reading, reading),)
+        if letter == "w":
+            alternatives += (("ワット", "ワット"),)
     else:
         return False
     choices = unit.setdefault("choices", [])
     known = {choice["reading"] for choice in choices}
     added = [dict(reading=reading, ruby=[[0, 1, ruby]])
              for reading, ruby in alternatives if reading not in known]
-    choices.extend(added)
+    omission = next((i for i, choice in enumerate(choices) if choice["reading"] is None), len(choices))
+    choices[omission:omission] = added
     return bool(added)
 
 
