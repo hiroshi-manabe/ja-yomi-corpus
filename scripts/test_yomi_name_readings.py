@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from build_yomi_pages import build, known_name_notes, refresh_known_name_notes
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_spans
-from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, reading_view
+from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, project_drafts, reading_view
 from yomi_reading_review import run as review_readings
 
 
@@ -21,6 +21,26 @@ def draft(number, surfaces):
 
 
 class NameReadingTest(unittest.TestCase):
+    def test_split_requires_complete_name_and_preserves_approved_joins(self):
+        joined = draft(1, ["舒淇", "さん", "。"])
+        joined["tentative_boundary"] = {"units": [(0, 2, "舒淇"), (2, 4, "さん"), (4, 5, "。")]}
+        protected = draft(2, ["舒淇", "さん"])
+        protected["approved_name_join_spans"] = [(0, 2)]
+        partial = draft(3, ["舒淇", "さん"])
+        wider = draft(4, ["舒淇さん"])
+        full = {(0, 1): ("スー", (0, 2), None), (1, 2): ("チー", (0, 2), None)}
+        rows = [joined, protected, partial, wider]
+        prefill_name_readings(rows, {"1": full, "2": full, "3": {(1, 2): full[1, 2]}, "4": full})
+        self.assertEqual(joined["api_view"], "舒 淇 さん 。")
+        self.assertEqual(joined["tentative_boundary"]["units"][:2], [(0, 1, "舒"), (1, 2, "淇")])
+        self.assertTrue(all(u["name_boundary_split"] for u in joined["units"][:2]))
+        for row in rows[1:]:
+            self.assertIn("number", row["units"][0])
+        project_drafts([joined])
+        self.assertEqual(joined["ruby"], [
+            dict(span=(0, 1), reading="スー"), dict(span=(1, 2), reading="チー"),
+        ])
+
     def test_known_name_notes_keep_full_repeated_spans_and_require_matching_readings(self):
         row = draft(1, ["夏目", "漱石", "と", "夏目", "漱石", "。"])
         names = {"夏目漱石": dict(parts=["夏目", "漱石"], readings=["ナツメ", "ソウセキ"],

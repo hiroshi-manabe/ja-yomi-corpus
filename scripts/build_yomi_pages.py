@@ -846,7 +846,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []
-                if span not in prepared:
+                if span not in prepared or unit.get("name_boundary_split"):
                     changes.append("Boundary correction")
                 baseline_reading = baseline_readings.get(span, reading)
                 draft_reading = draft.get(span, reading)

@@ -1,7 +1,7 @@
 """Assign draft katakana readings to numbered units from a boundary pilot."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
 import json
@@ -17,7 +17,7 @@ from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM
                         kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
-from yomi_boundary_joins import RULES, join_matches, token_signature
+from yomi_boundary_joins import RULES, apply_dictionary_joins, join_matches, token_signature
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_masking_intake import apply_skips, screen as screen_masking
@@ -305,6 +305,9 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
             baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
             current.update(status="draft", api_view=view, units=units,
                            boundary_corrected=repair is not None, sudachi_baseline=baseline)
+            raw_units = [tuple(unit) for unit in prepared["sudachi_b"]]
+            if joins := set(apply_dictionary_joins(text, raw_units, raw)) - set(raw_units):
+                current["approved_name_join_spans"] = sorted((a, b) for a, b, _ in joins)
 
     return rows
 
@@ -466,16 +469,66 @@ def run(screening, correction, intake, *, documents=None):
     return assign_prepared_rows(rows) if documents is None else assign_prepared_rows(rows, documents=documents)
 
 
+def split_name_unit(text, span, parts):
+    """Apply a complete name reading when its parts exactly partition one unit."""
+    if len(parts) < 2:
+        return None
+    start, stop = span
+    units = []
+    for (a, b), kana, _ in sorted(parts):
+        if not start == a < b <= stop:
+            return None
+        surface = text[a:b]
+        unit = dict(span=(a, b), surface=surface, name_boundary_split=True)
+        if reading_target(surface):
+            attach_reading(unit, kana)
+            if unit["review"]:
+                return None
+            unit.pop("api_reading")
+            unit["method"] = "verified_name"
+        elif kana_view(surface) == kana and READING_KANA.fullmatch(kana):
+            unit.update(reading=kana, method="visible_kana")
+        else:
+            return None
+        units.append(unit)
+        start = b
+    if start != stop:
+        return None
+    if evidence := parts[0][2]:
+        first_target = next(unit for unit in units if unit["method"] == "verified_name")
+        first_target["name_evidence"] = {key: evidence[key] for key in ("search_count", "findings_ja", "citations")}
+    return units
+
+
 def prefill_name_readings(rows, prefills):
     for row in rows:
         if not (matches := prefills.get(str(row["number"]))):
             continue
+        by_name = defaultdict(list)
+        for span, (kana, name_span, evidence) in matches.items():
+            by_name[name_span].append((span, kana, evidence))
+        protected = set(map(tuple, row.get("approved_name_join_spans", ())))
+        protected.update((a, b) for (a, b, _), meta in zip(
+            row.get("sudachi_baseline", {}).get("sudachi_b", ()),
+            row.get("sudachi_baseline", {}).get("sudachi_meta", ()),
+        ) if meta.get("user_dictionary"))
         noted = set()
+        units = []
+        splits = {}
         changed = False
         for unit in row["units"]:
             span = tuple(unit["span"])
+            units.append(unit)
             if ("number" not in unit or unit["method"] != "api"
-                    or unit.get("fixed_reading") or span not in matches):
+                    or unit.get("fixed_reading")):
+                continue
+            if (span not in protected and span not in matches and
+                    (parts := split_name_unit(row["text"], span, by_name.get(span, ())))):
+                units[-1:] = parts
+                splits[span] = [(*part["span"], part["surface"]) for part in parts]
+                changed = True
+                continue
+            if span not in matches:
                 continue
             kana, name_span, evidence = matches[span]
             candidate = unit.copy()
@@ -489,7 +542,11 @@ def prefill_name_readings(rows, prefills):
                 unit["name_evidence"] = {key: evidence[key] for key in ("search_count", "findings_ja", "citations")}
                 noted.add(name_span)
         if changed:
-            row["api_view"] = api_reading_view(row["units"])
+            row["units"] = units
+            row["api_view"] = api_reading_view(units)
+            if splits and (tentative := row.get("tentative_boundary")):
+                tentative["units"] = [part for a, b, surface in tentative["units"]
+                                      for part in splits.get((a, b), [(a, b, surface)])]
 
 
 def assign_prepared_rows(rows, *, retain_masked=False, documents=None):
