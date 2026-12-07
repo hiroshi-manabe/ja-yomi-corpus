@@ -22,12 +22,12 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
 from yomi_optional_readings import optional_reading_choices
-from yomi_reading_pilot import (READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
+from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, following_compound_kanji, initial_alternatives
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
-                               has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
+                               few_days_readings, has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
                                weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
@@ -413,6 +413,7 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     prepared_defaults.update(contextual_reading_defaults(text, units))
     prepared_defaults.update(weekend_day_readings(text))
     prepared_defaults.update(range_day_readings(text, units))
+    prepared_defaults.update(few_days_readings(units))
     result = {}
     for start, end, surface in units:
         span = start, end
@@ -725,7 +726,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     restore_units = [u for row in rows.values() for u in row.get("restorable", {}).get("row", {}).get("units", ())]
     evidence = collect_dictionary_evidence(
         {u["surface"] for u in chain(all_units, restore_units)
-         if "number" in u or u.get("method") == "verified_name"}, dictionary)
+         if "number" in u or u.get("method") in PROJECTED_LOCAL_READINGS}, dictionary)
     ruby_dictionary = load_ruby_dictionary()
     history = Counter((u["surface"], u["reading"]) for u in all_units
                       if u["reading"] and u.get("review_correction"))
@@ -819,7 +820,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 span = start, end
                 surface, reading = unit["surface"], unit["reading"]
                 optional = unit.get("allow_no_reading", False)
-                target = optional or "number" in unit or unit.get("method") in {"weekday_list", "verified_name"}
+                target = (optional or "number" in unit or unit.get("method") == "weekday_list"
+                          or unit.get("method") in PROJECTED_LOCAL_READINGS)
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []

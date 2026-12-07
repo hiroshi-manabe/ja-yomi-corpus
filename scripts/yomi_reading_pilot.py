@@ -24,12 +24,14 @@ from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
-from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units, contextual_reading_defaults, hyphenated_designations,
+from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units,
+                               contextual_reading_defaults, few_days_readings, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
 
 
 MODEL = "gpt-6.2-sol"
 READING_KANA = re.compile(r"[ァ-ヺー]+")
+PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration"}
 MODEL_READING_CORRECTIONS = {
     ("一部", "イブ"): "イチブ",
 }
@@ -121,6 +123,7 @@ def reading_view(prepared, units, *, target_spans=None):
     w_units = {(a, b) for a, b, surface in alphabet_spans(prepared["text"]) if W_RUN.fullmatch(surface)}
     weekday_readings = weekend_day_readings(prepared["text"])
     range_readings = range_day_readings(prepared["text"], units)
+    duration_readings = few_days_readings(units)
     numbered, records = 0, []
     for start, end, surface in units:
         span = (start, end)
@@ -132,6 +135,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
+        elif span in duration_readings:
+            record.update(reading=duration_readings[span], method="fixed_duration", review=[])
         elif span in numeral_status or reading_target(surface):
             record["method"] = numeral_status.get(span, "api")
             if span in numeral_status:
@@ -427,7 +432,7 @@ def assign_isolated(batch, cache):
 def project_drafts(rows, *, evidence_rows=None):
     source = rows if evidence_rows is None else evidence_rows
     surfaces = {u["surface"] for r in source for u in r.get("units", ())
-                if ("number" in u or u.get("method") == "verified_name") and u["reading"]}
+                if ("number" in u or u.get("method") in PROJECTED_LOCAL_READINGS) and u["reading"]}
     evidence = collect_dictionary_evidence(surfaces, annotation_dictionary())
     ruby_dictionary = load_ruby_dictionary()
     for row in rows:
@@ -438,7 +443,7 @@ def project_drafts(rows, *, evidence_rows=None):
             if unit.get("method") == "weekday_list":
                 ruby.append(dict(span=unit["span"], reading=unit["reading"]))
                 continue
-            if (("number" not in unit and unit.get("method") != "verified_name" and not unit.get("allow_no_reading"))
+            if (("number" not in unit and unit.get("method") not in PROJECTED_LOCAL_READINGS and not unit.get("allow_no_reading"))
                     or not unit["reading"] or "visible_kana_mismatch" in unit.get("review", ())):
                 continue
             if is_one_day_duration(unit):

@@ -600,6 +600,23 @@ class ReadingPilotTest(unittest.TestCase):
         project_drafts([projectable])
         self.assertEqual([item["reading"] for item in projectable["ruby"]], ["ニチ"] * 3 + ["ジュウヨッカ"])
 
+    def test_few_days_readings_are_prefilled_without_numbering_the_units(self):
+        text = "数日前、数日間、5日、日数、日が昇る。"
+        prepared = prepare_fixed_annotation(text)
+        view, units = reading_view(prepared, prepared["units"])
+        readings = [("数", "スウ"), ("日", "ジツ"), ("数日間", "スウジツカン")]
+        local = [unit for unit in units if unit["method"] == "fixed_duration"]
+        self.assertEqual([(unit["surface"], unit["reading"]) for unit in local], readings)
+        self.assertTrue(all("number" not in unit for unit in local))
+        self.assertIn("数 日", view)
+        self.assertRegex(view, r"\[\d+:日\]")
+        self.assertTrue(all("number" in unit for unit in units if unit["surface"] in {"5日", "日数"}))
+        baseline = prepared_readings(prepared)
+        self.assertEqual([baseline[unit["span"]] for unit in local], [kana for _, kana in readings])
+        row = dict(status="draft", units=units)
+        project_drafts([row])
+        self.assertEqual([item["reading"] for item in row["ruby"]], [kana for _, kana in readings])
+
     def test_repeated_stretch_normalizes_api_reading_and_preserves_ruby_offsets(self):
         for surface in ("抜けたーーーーー", "抜けた〜〜〜", "抜けたｰ～ー"):
             with self.subTest(surface=surface):

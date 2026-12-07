@@ -434,6 +434,18 @@ def range_day_readings(text, units):
             and NUMBER_LIST_OR_RANGE.search(text, 0, before)}
 
 
+def few_days_readings(units):
+    """Read 数日 locally, preserving the selected boundaries."""
+    whole = {"数日": "スウジツ", "数日間": "スウジツカン"}
+    suffixes = {"日": "ジツ", "日間": "ジツカン"}
+    readings = {(start, end): whole[surface] for start, end, surface in units if surface in whole}
+    for (start, cut, prefix), (next_start, end, suffix) in pairwise(units):
+        if prefix == "数" and cut == next_start and suffix in suffixes:
+            readings[start, cut] = "スウ"
+            readings[cut, end] = suffixes[suffix]
+    return readings
+
+
 def contextual_reading_defaults(text, units):
     """Supply comparison readings for source-exact units with clear local context."""
     defaults = {match.span(1): WEEKDAY_READINGS[match[1]] for match in DATE_WEEKDAY.finditer(text)}
