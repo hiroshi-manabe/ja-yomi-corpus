@@ -189,13 +189,14 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
+            reading_badges = refresh_dictionary_readings(doc)
             candidate_joins = refresh_document_candidate_joins(doc)
             candidate_splits = refresh_candidate_splits(doc)
             missing_splits = refresh_missing_kana_number_splits(doc)
             letter_choices = refresh_standard_letter_choices(doc)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (repaired or marked or registered_merges or dictionary_marked or boundary_marked
-                    or candidate_joins or candidate_splits or missing_splits or letter_choices or names_marked or search_notes):
+                    or reading_badges or candidate_joins or candidate_splits or missing_splits or letter_choices or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

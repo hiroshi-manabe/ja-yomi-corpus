@@ -4,6 +4,7 @@ from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timezone
 from fcntl import LOCK_EX, flock
+from functools import cache
 from hashlib import sha256
 import json
 import os
@@ -27,7 +28,8 @@ from yomi_boundary_pilot import request_body
 from yomi_dictionary_candidates import (PROMPT as DICTIONARY_PROMPT, classify as classify_dictionary_candidates,
                                         sudachi_pos)
 from yomi_dictionary_preflight import check_registrations
-from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues, reading_omission_cues
+from yomi_dictionary_reading_cues import (dictionary_reading_annotations, first_reading_cues,
+                                         is_assigned_reading_addition, reading_omission_cues)
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
@@ -39,7 +41,7 @@ from yomi_reading_review import SEARCH_PROMPT, confirmed_search_evidence, marked
 import yomi_reading_review
 from yomi_rendaku_review import SOL
 import yomi_rendaku_review
-from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation
+from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation, regular_verb_matcher
 
 REVIEW_MARKS = {"mark_kana", "mark_number"}
 ACTIONS = REVIEW_MARKS | {"reading", "clear", "skip", "exclude", "unskip", "replace_units", "split_reading", "revert",
@@ -380,6 +382,8 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
     deferred = set()
     templates = load(TEMPLATES)
     supported = set(validated)
+    tokenizer = cache(dictionary.create) if dictionary is not None else None
+    regular_verb = regular_verb_matcher(lambda text: tokenizer().tokenize(text, SplitMode.B))
     if enabled:
         for number, row, entry in eligible_votes(docs, approvals):
             key = candidate_vote_key(entry)
@@ -410,6 +414,9 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                 original = snapshots.get((number, row["number"], span, key))
                 declined = not carried and (key not in enabled if voted else key in disabled)
                 if declined or original != entry["reading"] or original != current.get(span):
+                    continue
+                if (tokenizer is not None and voted and is_assigned_reading_addition(entry)
+                        and regular_verb(row["text"], span[:2], entry["surface"], entry["reading"])):
                     continue
                 if doc["state"] in {"completed", "detail"} and row["status"] == "draft" and not doc.get("skipped"):
                     if voted and not carried and key not in supported:

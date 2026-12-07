@@ -4,8 +4,11 @@ from collections import Counter, defaultdict
 from functools import cache
 import json
 
+from sudachipy import SplitMode
+
 from bccwj_ruby import KANA, KANJI, dictionary_readings, katakana, width_key
 from yomi_dictionary_registration import TEMPLATES, proposal_key
+from yomi_segmentation import regular_verb_matcher
 
 
 def first_reading_cues(bundle, index, dictionary):
@@ -109,6 +112,8 @@ def composes_reading(surface, reading, lookup):
 
 def dictionary_reading_annotations(dictionary, *, blocked=()):
     """Build an annotator shared by bundle creation, issue import and publication."""
+    tokenizer = dictionary.create()
+    regular_verb = regular_verb_matcher(lambda text: tokenizer.tokenize(text, SplitMode.B))
 
     @cache
     def entries(surface):
@@ -163,7 +168,7 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                                  and not unit.get("web_evidence") and key not in evidence
                                  and not any(a <= span[0] and span[1] <= b for a, b in known_names) else None)
                     cue = None
-                    if inspected:
+                    if inspected and not regular_verb(row.get("text", surface), span, surface, reading):
                         alternatives, compositional, pos = inspected
                         if not compositional:
                             cue = list(alternatives)

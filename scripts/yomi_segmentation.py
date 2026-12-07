@@ -1,6 +1,6 @@
 """Prepare Sudachi B units for reading annotation."""
 
-from functools import lru_cache
+from functools import cache, lru_cache
 from importlib.metadata import version
 from itertools import chain, groupby, pairwise
 from pathlib import Path
@@ -647,6 +647,33 @@ def prepare_units(text, tokenize, original=None):
         output.append((start, end, text[start:end]))
         i += 1
     return numeric_postprocess(text, output, morphemes)[0] if original is None else output
+
+
+def regular_verb_readings(text, tokenize):
+    """Read multi-token verb forms that the standard inflection rules join."""
+    tokens = tuple(m for m in tokenize(text) if m.begin() < m.end())
+    starts = {m.begin(): i for i, m in enumerate(tokens)}
+    stops = {m.end(): i + 1 for i, m in enumerate(tokens)}
+    raw = [(m.begin(), m.end(), m.surface()) for m in tokens]
+    readings = {}
+    for start, end, _ in prepare_units(text, lambda _: tokens, original=raw):
+        if start not in starts or end not in stops:
+            continue
+        parts = tokens[starts[start]:stops[end]]
+        if (len(parts) > 1 and parts[0].part_of_speech()[0] == "動詞"
+                and not any(m.is_oov() for m in parts)):
+            readings[start, end] = "".join(m.reading_form() for m in parts)
+    return readings
+
+
+def regular_verb_matcher(tokenize):
+    readings = cache(lambda text: regular_verb_readings(text, tokenize))
+
+    def matches(text, span, surface, reading, *, standalone=True):
+        return (readings(text).get(span) == reading
+                or (standalone and readings(surface).get((0, len(surface))) == reading))
+
+    return matches
 
 
 def kanji_digit_runs(text):

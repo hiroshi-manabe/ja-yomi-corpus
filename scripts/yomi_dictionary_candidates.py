@@ -17,7 +17,7 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed, resolved_reading_format_failure
 from yomi_reading_review import document_index, marked
 from yomi_rendaku_review import SOL
-from yomi_segmentation import is_formula_one, prepare_units, sudachi_b
+from yomi_segmentation import is_formula_one, regular_verb_matcher, sudachi_b
 
 FIXED_POS = {
     "普通名詞": ("名詞", "普通名詞", "一般"),
@@ -243,21 +243,6 @@ def candidate_examples(occurrences, rows, limit=3):
     return examples
 
 
-def regular_verb_readings(text, tokenize):
-    """Read multi-token verb forms that the standard inflection rules join."""
-    tokens = tuple(m for m in tokenize(text) if m.begin() < m.end())
-    starts = {m.begin(): i for i, m in enumerate(tokens)}
-    stops = {m.end(): i + 1 for i, m in enumerate(tokens)}
-    raw = [(m.begin(), m.end(), m.surface()) for m in tokens]
-    readings = {}
-    for start, end, _ in prepare_units(text, lambda _: tokens, original=raw):
-        parts = tokens[starts[start]:stops[end]]
-        if (len(parts) > 1 and parts[0].part_of_speech()[0] == "動詞"
-                and not any(m.is_oov() for m in parts)):
-            readings[start, end] = "".join(m.reading_form() for m in parts)
-    return readings
-
-
 def source_reading_pos(surface, entries, gloss, templates):
     if gloss["place"]:
         return sudachi_pos({"pos": "固有名詞", "reading": None})
@@ -272,8 +257,7 @@ def source_reading_pos(surface, entries, gloss, templates):
 
 def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_only=False):
     tokenize = tokenize or sudachi_b(reviewed=True)
-    inflections = cache(lambda number: regular_verb_readings(rows[number]["text"], tokenize))
-    standalone_inflection = cache(lambda surface: regular_verb_readings(surface, tokenize).get((0, len(surface))))
+    regular_verb = regular_verb_matcher(tokenize)
     templates = cache(lambda: json.loads(TEMPLATES.read_bytes())["templates"])
     candidates, payload = {}, {}
     for surface, reading, occurrences in classification_items(groups):
@@ -306,8 +290,8 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_on
             if [width_key(part) for _, _, part in parts] == [digits, letter]:
                 candidate.update(status="restore_split")
                 continue
-        if (all(inflections(item["number"]).get(tuple(item["span"])) == reading for item in occurrences)
-                or (not parts and standalone_inflection(surface) == reading)):
+        if all(regular_verb(rows[item["number"]]["text"], tuple(item["span"]), surface, reading, standalone=not parts)
+               for item in occurrences):
             candidate.update(status="existing_inflection")
             continue
         candidate.update(status="pending")

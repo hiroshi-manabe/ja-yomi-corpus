@@ -4,12 +4,46 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from apply_yomi_review_issue import candidate_vote_key, proposal_occurrences, register_proposals
 from yomi_annotation_pipeline import apply_dictionary_join_decisions
-from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, regular_verb_readings, run, sudachi_pos
-from yomi_segmentation import sudachi_b
+from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, run, sudachi_pos
+from yomi_dictionary_reading_cues import dictionary_reading_annotations
+from yomi_lexicon import annotation_dictionary
+from yomi_segmentation import regular_verb_readings, sudachi_b
 
 
 class DictionaryCandidateTests(unittest.TestCase):
+    def test_automatic_reading_additions_exclude_inflections_even_with_a_homograph(self):
+        text, surface, reading = "難しい熟語を何個も並べて、言葉遊びのように歌詞を聴く。", "並べて", "ナラベテ"
+        start = text.index(surface)
+        span = [start, start + len(surface)]
+        proposal = dict(lemma=surface, reading=reading, pos=["副詞", "*", "*", "*", "*", "*"])
+        badge = dict(kind="candidate", span=span, surface=surface, reading=reading,
+                     reading_addition=dict(confirmation_required=True), decision=dict(proposal=proposal))
+        unit = dict(start=span[0], end=span[1], surface=surface, reading=reading, target=True)
+        row = dict(number=16192, text=text, status="draft", units=[unit], dictionary=[badge])
+        doc = dict(state="bulk", sentences=[row])
+        dictionary = annotation_dictionary()
+        refresh = dictionary_reading_annotations(dictionary)
+        self.assertTrue(refresh(doc))
+        self.assertNotIn("dictionary", row)
+        self.assertEqual(unit["reading"], reading)
+        self.assertFalse(refresh(doc))
+
+        self.assertIn("ナベテ", [entry.reading_form() for entry in dictionary.lookup(surface)])
+        unit["reading"] = "ナナベテ"
+        self.assertTrue(refresh(doc))
+        self.assertEqual(row["dictionary"][0]["reading"], "ナナベテ")
+
+        unit["reading"] = reading
+        row["dictionary"] = [badge]
+        doc["state"] = "completed"
+        docs = {1: doc}
+        enabled = {candidate_vote_key(badge): proposal}
+        self.assertEqual(register_proposals(docs, {1}, proposal_occurrences(docs), set(), {},
+                                            dictionary, enabled), ([], []))
+        self.assertNotIn("dictionary", row)
+
     def test_post_review_pass_uses_current_readings_from_completed_documents(self):
         def sentence(number, surface, reading, alternate, status="draft"):
             return dict(number=number, text=surface, status=status, units=[
