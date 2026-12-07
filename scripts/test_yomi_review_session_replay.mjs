@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {dictionaryVotes, editReplayBase, firstMissingRuby, prepareSubmission, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, prepareSubmission, readingAdditionMatches,
+  replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -34,6 +35,33 @@ test("an automatic reading-addition proposal defaults on and can be turned off",
   assert.deepEqual(prepareSubmission(active, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {[key]: proposal});
   const optedOut = {...active, dictionaryOverrides: {[key]: false}};
   assert.deepEqual(prepareSubmission(optedOut, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled, {});
+});
+
+test("changing a reading withdraws its reading-addition vote only for that occurrence", () => {
+  const proposal = {lemma: "施術", reading: "セジュツ", pos: ["名詞", "普通名詞", "サ変可能", "*", "*", "*"]};
+  const entry = {kind: "candidate", surface: proposal.lemma, reading: proposal.reading, span: [0, 2],
+    decision: {proposal}, reading_addition: {origin: "assigned"}};
+  const documents = [10, 20].map((number, i) => ({...doc("r1", {
+    ...sentence(number, unit("施術", "セジュツ", "シジュツ")), dictionary: [entry],
+  }), number: i + 1, state: "bulk"}));
+  const key = JSON.stringify(["施術", "セジュツ"]);
+  const initialVotes = dictionaryVotes(documents);
+  const session = {mode: "in-progress", queue: "bulk", docs: documents,
+    dictionaryDecisions: freezeDictionaryVotes(initialVotes, documents)};
+  const select = new Set([1, 2]);
+  const alt = {op: "reading", reading: "シジュツ"};
+  const clear = {op: "clear"};
+  const vote = (first, second) => dictionaryVotes(documents, (doc, _, entry) =>
+    readingAdditionMatches(entry, doc.number === 1 ? first : second));
+  assert.equal(vote(alt).get(key).documents.size, 1);
+  assert.equal(vote(alt, clear).size, 0);
+  assert.equal(prepareSubmission(session, select, [], new Set(), vote(alt, alt)).payload.dictionary_review, undefined);
+  const restored = vote(undefined, alt);
+  assert.deepEqual(prepareSubmission(session, select, [], new Set(), restored).payload.dictionary_review.enabled,
+    {[key]: proposal});
+  assert.deepEqual(prepareSubmission({...session, dictionaryOverrides: {[key]: false}}, select, [], new Set(),
+    restored).payload.dictionary_review.enabled, {});
+  assert.equal(readingAdditionMatches(entry, {op: "replace_units", units: [{surface: "施術", reading: "シジュツ"}]}), false);
 });
 
 test("required ruby blocks approval and allows supplying a reading, clearing it for review, or skipping", () => {
