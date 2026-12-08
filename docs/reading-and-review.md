@@ -512,7 +512,7 @@ When an issue approves a new entry, the importer compares Sudachi B with and wit
 
 ### Building SudachiPy from the local source
 
-The project uses the Apache-2.0 Rust Sudachi engine and its Python bindings. The editable checkout lives at `local-data/vendor/sudachi.rs` on the `ja-yomi` branch, based on upstream `v0.6.11` (commit `90fd6068`). Make engine or binding patches in that checkout and commit them in its Git repository. Keep project-specific word costs and readings in `lexicon/reviewed.json`. SudachiDict-core remains a separately installed dictionary.
+The project uses the Apache-2.0 Rust Sudachi engine and its Python bindings. The editable checkout lives at `local-data/vendor/sudachi.rs` on the `ja-yomi` branch, based on upstream `v0.6.11` (commit `90fd6068`). Make engine or binding patches in that checkout and commit them in its Git repository. Keep project-specific dictionary entries in `lexicon/reviewed.json`. Apply exact ruby spelling corrections to existing core entries from [the reading correction table](../lexicon/sudachi-reading-corrections.tsv). These corrections preserve the entries’ costs, conjugations, and split data. SudachiDict-core remains a separately installed dictionary.
 
 To recreate the initial checkout on another machine, run these commands from the corpus repository root.
 

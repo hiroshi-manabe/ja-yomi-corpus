@@ -9,8 +9,8 @@ from yomi_alphabet_intake import alphabet_targets
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import MIDDLE_DOT_WORDS, prepare_annotation, sudachi_b
-from yomi_sudachi_core import excluded_headwords
-from yomi_test_fixtures import prepare_fixed_annotation
+from yomi_sudachi_core import excluded_headwords, system_reading_corrections
+from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotation
 
 
 class ReadingPilotTest(unittest.TestCase):
@@ -430,6 +430,25 @@ class ReadingPilotTest(unittest.TestCase):
         old = dict(units=[(0, 2, "身近")], sudachi_b=[(0, 2, "身近")],
                    sudachi_meta=[dict(reading="ミジカ")])
         self.assertEqual(prepared_readings(old), {(0, 2): "ミヂカ"})
+
+    def test_core_ruby_spellings_keep_inflections_and_distinct_readings(self):
+        patched = fixed_sudachi_dictionary()
+        upstream = Dictionary(dict="core")
+        for (surface, old), new in system_reading_corrections().items():
+            with self.subTest(surface=surface):
+                before = upstream.lookup(surface)
+                after = patched.lookup(surface)
+                self.assertTrue(any(word.reading_form() == old for word in before))
+                self.assertEqual(
+                    [(word.word_id(), word.part_of_speech(), word.dictionary_form(), word.reading_form()) for word in after],
+                    [(word.word_id(), word.part_of_speech(), word.dictionary_form(),
+                      new if word.reading_form() == old else word.reading_form()) for word in before],
+                )
+        for surface, reading in (("間近く", "マヂカク"), ("手近かった", "テヂカカッタ"),
+                                 ("近々", "チカヂカ"), ("鼻血", "ハナヂ"),
+                                 ("散りぢり", "チリヂリ"), ("短い", "ミジカイ"), ("添え字", "ソエジ")):
+            with self.subTest(text=surface):
+                self.assertEqual("".join(token.reading_form() for token in sudachi_b(reviewed=True)(surface)), reading)
 
     def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
         tokenize = sudachi_b(reviewed=True)

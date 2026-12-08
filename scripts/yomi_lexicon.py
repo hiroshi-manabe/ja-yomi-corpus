@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from yomi_sudachi_core import annotation_system_dictionary, excluded_headwords
+from yomi_sudachi_core import annotation_system_dictionary, excluded_headwords, system_reading_corrections
 import yomi_sudachi_potentials as potentials
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,8 +24,9 @@ def reviewed_entries():
 
 @lru_cache(maxsize=1)
 def reading_corrections():
-    return {(row["surface"], old): row["reading"]
-            for row in reviewed_entries() for old in row.get("replaces", ())}
+    return {**system_reading_corrections(), **{
+        (row["surface"], old): row["reading"] for row in reviewed_entries() for old in row.get("replaces", ())
+    }}
 
 
 def corrected_reading(surface, reading):

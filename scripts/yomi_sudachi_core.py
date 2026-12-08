@@ -10,6 +10,7 @@ from struct import pack_into, unpack_from
 from tempfile import TemporaryDirectory
 
 EXCLUSIONS = Path(__file__).resolve().parents[1] / "lexicon" / "sudachi-excluded-headwords.txt"
+READING_CORRECTIONS = EXCLUSIONS.with_name("sudachi-reading-corrections.tsv")
 SYSTEM_DICTIONARY_V2 = 0xCE9F011A92394434
 HEADER_SIZE = 272
 RECOMMENDATION_FORMS = ("おすすめ", "お勧め", "お薦め", "お奨め")
@@ -22,6 +23,52 @@ def excluded_headwords():
                      if (w := line.strip()) and not w.startswith("#"))
 
 
+@lru_cache(maxsize=1)
+def system_reading_corrections():
+    corrections = {}
+    for line in READING_CORRECTIONS.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        surface, original, replacement = line.split("\t")
+        corrections[surface, original] = replacement
+    return corrections
+
+
+def length_prefix(data, offset):
+    length = data[offset]
+    if length < 128:
+        return length, offset + 1
+    return ((length & 0x7F) << 8) | data[offset + 1], offset + 2
+
+
+def utf16_span(data, offset):
+    length, start = length_prefix(data, offset)
+    return start, start + length * 2
+
+
+def patch_readings(data, dictionary, params_start):
+    count, = unpack_from("<I", data, params_start - 4)
+    info_table = params_start + 6 * count
+    for (surface, original), replacement in system_reading_corrections().items():
+        before = original.encode("utf-16-le")
+        after = replacement.encode("utf-16-le")
+        if len(before) != len(after):
+            raise ValueError(f"Sudachi reading correction changes encoded length for {surface}")
+        for entry in dictionary.lookup(surface):
+            if entry.reading_form() != original:
+                continue
+            # A WordInfo starts with the surface, headword length, POS ID,
+            # normalized form and dictionary-form word ID before the reading.
+            offset, = unpack_from("<I", data, info_table + 4 * entry.word_id())
+            _, end = utf16_span(data, offset)
+            _, cursor = length_prefix(data, end)
+            _, end = utf16_span(data, cursor + 2)
+            start, stop = utf16_span(data, end + 4)
+            if data[start:stop] != before:
+                raise ValueError(f"Sudachi reading field disagrees for {surface}")
+            data[start:stop] = after
+
+
 def lexicon_offsets(data):
     """Locate the double-array trie and the word-ID table after the grammar."""
     if unpack_from("<Q", data)[0] != SYSTEM_DICTIONARY_V2:
@@ -29,12 +76,7 @@ def lexicon_offsets(data):
     pos_count, = unpack_from("<H", data, HEADER_SIZE)
     cursor = HEADER_SIZE + 2
     for _ in range(6 * pos_count):
-        length = data[cursor]
-        cursor += 1
-        if length & 0x80:
-            length = ((length & 0x7F) << 8) | data[cursor]
-            cursor += 1
-        cursor += length * 2
+        _, cursor = utf16_span(data, cursor)
     left, right = unpack_from("<HH", data, cursor)
     trie_start = cursor + 4 + 2 * left * right + 4
     trie_size, = unpack_from("<I", data, trie_start - 4)
@@ -75,7 +117,8 @@ def annotation_system_dictionary(directory):
     original = Path(str(files("sudachidict_core").joinpath("resources", "system.dic")))
     with original.open("rb") as stream:
         version_key = file_digest(stream, "sha256").digest()
-    revision = sha256(version_key + EXCLUSIONS.read_bytes() + Path(__file__).read_bytes()).hexdigest()[:20]
+    revision = sha256(version_key + EXCLUSIONS.read_bytes() + READING_CORRECTIONS.read_bytes()
+                      + Path(__file__).read_bytes()).hexdigest()[:20]
     destination = directory / f"sudachi-core-{revision}.dic"
     if destination.is_file():
         return destination
@@ -88,6 +131,7 @@ def annotation_system_dictionary(directory):
             offsets = lexicon_offsets(data)
             _, _, ids_start, ids_size = offsets
             params_start = ids_start + ids_size + 4
+            patch_readings(data, dictionary, params_start)
             for surface in RECOMMENDATION_FORMS:
                 for entry in dictionary.lookup(surface):
                     if entry.part_of_speech()[0] == "名詞" and entry.reading_form() == "オススメ":
