@@ -11,7 +11,8 @@ from shutil import copyfile
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, add_review_reading_choices, alignments, collect_dictionary_evidence, dictionary_readings,
+from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, add_distinct_reading_choices, add_review_reading_choices,
+                        alignments, collect_dictionary_evidence, dictionary_readings, inflected_review_readings,
                         katakana, load_ruby_dictionary, project, width_key)
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
@@ -247,15 +248,36 @@ def refresh_missing_kana_number_splits(doc):
     return changed
 
 
-def refresh_review_reading_choices(doc):
+def joined_inflection_choices(unit, parts, lookup):
+    if ("".join(part["surface"] for part in parts) != unit["surface"]
+            or any(not part.get("reading") for part in parts)
+            or "".join(part["reading"] for part in parts) != unit["reading"]):
+        return
+    for i, part in enumerate(parts):
+        candidates = inflected_review_readings(part["surface"], lookup)
+        for choice in part.get("choices", ()):
+            if choice["reading"] not in candidates or choice["reading"] == part["reading"]:
+                continue
+            selected = [*parts[:i], choice, *parts[i + 1:]]
+            ruby, cursor = [], 0
+            for original, item in zip(parts, selected, strict=True):
+                ruby.extend([cursor + a, cursor + b, kana] for a, b, kana in item.get("ruby", ()))
+                cursor += len(original["surface"])
+            yield dict(reading="".join(item["reading"] for item in selected), ruby=ruby)
+
+
+def refresh_review_reading_choices(doc, lookup):
     changed = False
     for row in doc["sentences"]:
         for annotation in (row, row.get("restorable", {})):
             for unit in annotation.get("units", ()):
-                changed |= add_review_reading_choices(unit)
+                changed |= add_review_reading_choices(unit, lookup)
                 for option in unit.get("split_suggestions", ()):
-                    for part in option["units"]:
-                        changed |= add_review_reading_choices(part)
+                    parts = option["units"]
+                    for part in parts:
+                        changed |= add_review_reading_choices(part, lookup)
+                    if option.get("kind") in {"dictionary_candidate", "document_candidate"}:
+                        changed |= add_distinct_reading_choices(unit, joined_inflection_choices(unit, parts, lookup))
     return changed
 
 
@@ -567,7 +589,8 @@ def dictionary_candidate_splits(dictionary, lookup):
                 readings.append({kana: dict(surface=part, reading=kana, ruby=[], choices=[])}
                                 if READING_KANA.fullmatch(kana) and kana.strip("ー〜") else {})
                 continue
-            known = ranked(lookup(part), baseline.get((start, end)), Counter())
+            known = ranked((*lookup(part), *inflected_review_readings(part, lookup)),
+                           baseline.get((start, end)), Counter())
             choices = {kana: bases for kana in known if (bases := project(part, kana, evidence)[1])}
             alternatives = [dict(reading=kana, ruby=bases) for kana, bases in choices.items()]
             for kana in known if start else ():
@@ -932,7 +955,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         refresh_dictionary_readings(public)
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
-        refresh_review_reading_choices(public)
+        refresh_review_reading_choices(public, lookup)
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)

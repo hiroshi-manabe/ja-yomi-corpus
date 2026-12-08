@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from fcntl import LOCK_EX, LOCK_NB, flock
+from functools import cache
 from hashlib import sha256
 import json
 import os
@@ -178,7 +179,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         lexicon = load(publication_lexicon)
         dictionary = annotation_dictionary(source=publication_lexicon)
         refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
-        refresh_candidate_splits = dictionary_candidate_splits(dictionary, lambda surface: dictionary_readings(surface, dictionary))
+        lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+        refresh_candidate_splits = dictionary_candidate_splits(dictionary, lookup)
         forms = reviewed_dictionary_forms(lexicon)
         refresh_registered_merges = registered_merge_refresh(dictionary, forms)
         unconfirmed, unverified = {}, {}
@@ -204,7 +206,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             candidate_joins = refresh_document_candidate_joins(doc)
             candidate_splits = refresh_candidate_splits(doc)
             missing_splits = refresh_missing_kana_number_splits(doc)
-            reading_choices = refresh_review_reading_choices(doc)
+            reading_choices = refresh_review_reading_choices(doc, lookup)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices or names_marked or search_notes):

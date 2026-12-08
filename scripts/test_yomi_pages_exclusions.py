@@ -14,7 +14,7 @@ from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits,
                               mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
-                              record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches)
+                              record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_review_reading_choices)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_pilot import boundary_view
@@ -179,6 +179,25 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertNotIn("dictionary", line)
             self.assertEqual([(p["surface"], p["reading"]) for p in line["units"]], expected)
             self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
+
+    def test_inflected_dictionary_reading_is_available_before_and_after_splitting(self):
+        dictionary = annotation_dictionary()
+        lookup = lambda surface: dictionary_readings(surface, dictionary)
+        surface, reading = "ネジ入って", "ネジハイッテ"
+        unit = updated_unit(surface, reading, 0, lookup, {})
+        row = dict(number=1, text=surface, status="draft", units=[unit], dictionary=[
+            dict(kind="candidate", span=[0, len(surface)], surface=surface, reading=reading)])
+        doc = dict(number=1, state="bulk", sentences=[row])
+        refresh_splits = dictionary_candidate_splits(dictionary, lookup)
+        self.assertEqual(refresh_splits(doc), 1)
+        self.assertTrue(refresh_review_reading_choices(doc, lookup))
+        self.assertFalse(refresh_review_reading_choices(doc, lookup))
+        self.assertEqual(unit["reading"], reading)
+        self.assertIn(dict(reading="ネジイッテ", ruby=[[2, 3, "イ"]]), unit["choices"])
+        part = unit["split_suggestions"][0]["units"][1]
+        self.assertEqual((part["surface"], part["reading"]), ("入って", "ハイッテ"))
+        alternate = next(choice for choice in part["choices"] if choice["reading"] == "イッテ")
+        self.assertEqual(tuple(map(tuple, alternate["ruby"])), ((0, 1, "イ"),))
 
     def test_search_footnote_survives_boundary_edits_and_archives_replaced_reading(self):
         evidence = dict(reading="ヘンカンメイジン", note_ja="製品ページに読みが明記されています。",

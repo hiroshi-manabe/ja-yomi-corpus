@@ -270,7 +270,7 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
             choices.append(dict(reading=None, ruby=[]))
     unit = dict(start=start, end=end, surface=surface, reading=reading, target=target,
                 ruby=bases, choices=choices, changes=["Human review"], review=review)
-    add_review_reading_choices(unit)
+    add_review_reading_choices(unit, lookup)
     return unit
 
 

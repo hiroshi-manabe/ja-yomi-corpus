@@ -65,13 +65,21 @@ LATIN_LETTER_READINGS = dict(zip(
 ))
 
 
-def add_review_reading_choices(unit):
+def inflected_review_readings(surface, lookup):
+    if surface == "入って":
+        return tuple(stem + "テ" for stem in lookup("入っ") if len(stem) > 1 and stem.endswith("ッ"))
+    return ()
+
+
+def add_review_reading_choices(unit, lookup):
     """Offer established readings that a lookup of the exact surface can miss."""
     surface = unit["surface"]
     if not unit.get("target", True):
         return False
     if surface == "通って":
         alternatives = (("トオッテ", "トオ"), ("カヨッテ", "カヨ"))
+    elif inflected := inflected_review_readings(surface, lookup):
+        alternatives = tuple((reading, reading[:-2]) for reading in inflected)
     elif (len(surface) == 1 and (letter := width_key(surface)).isascii()
           and (reading := LATIN_LETTER_READINGS.get(letter.upper()))):
         alternatives = ((reading, reading),)
@@ -79,10 +87,18 @@ def add_review_reading_choices(unit):
             alternatives += (("ワット", "ワット"),)
     else:
         return False
+    return add_distinct_reading_choices(unit, (dict(reading=reading, ruby=[[0, 1, ruby]])
+                                               for reading, ruby in alternatives))
+
+
+def add_distinct_reading_choices(unit, alternatives):
     choices = unit.setdefault("choices", [])
     known = {choice["reading"] for choice in choices}
-    added = [dict(reading=reading, ruby=[[0, 1, ruby]])
-             for reading, ruby in alternatives if reading not in known]
+    added = []
+    for choice in alternatives:
+        if choice["reading"] not in known:
+            added.append(choice)
+            known.add(choice["reading"])
     omission = next((i for i, choice in enumerate(choices) if choice["reading"] is None), len(choices))
     choices[omission:omission] = added
     return bool(added)
