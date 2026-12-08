@@ -16,6 +16,7 @@ from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, ad
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import json_bytes
+from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading_omission_cues
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
@@ -856,7 +857,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     baseline_reading = draft_reading = reading
                 if (target and reading and baseline_reading != reading
                         and not accepted_voicing_change(unit, baseline_reading, reading)):
-                    changes.append("Reading differs from prepared Sudachi")
+                    changes.append(SUDACHI_READING_CHANGE)
                 if (draft_reading != reading and not resolved_reading_format_failure(draft_units.get(span, {}), unit)
                         and not accepted_voicing_change(unit, draft_reading, reading)):
                     changes.append("Reading review")

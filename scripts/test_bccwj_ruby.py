@@ -10,6 +10,7 @@ from update_ruby_dictionary import update
 from yomi_lexicon import annotation_dictionary
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, first_reading_cues
 from yomi_segmentation import prepare_annotation, sudachi_b
+from yomi_test_fixtures import fixed_sudachi_dictionary
 
 
 class RubyAlignmentTest(unittest.TestCase):
@@ -35,7 +36,7 @@ class RubyAlignmentTest(unittest.TestCase):
             write(11, "completed", [unit("一部", "イブ"), unit("分", "ブン")], skipped=True)
             write(12, "bulk", [unit("一部", "イブ"), unit("下", "モト", 2), unit("話", "ハ", 3),
                                unit("分", "ブブ", 4), unit("一部", "イチブ", 5)])
-            self.assertEqual(first_reading_cues(bundle, index, annotation_dictionary()), {"12:12:0": (20, 10)})
+            self.assertEqual(first_reading_cues(bundle, index, fixed_sudachi_dictionary()), {"12:12:0": (20, 10)})
 
     def test_dictionary_cue_exempts_compositional_variants_and_offers_reading_additions(self):
         examples = (("一部", "イブ"), ("施術", "セジュツ"), ("その後", "ソノゴ"),
@@ -44,7 +45,7 @@ class RubyAlignmentTest(unittest.TestCase):
             dict(start=0, end=len(surface), surface=surface, reading=reading, target=True, review=[])])
                 for i, (surface, reading) in enumerate(examples)]
         doc = dict(state="bulk", sentences=rows)
-        refresh = dictionary_reading_annotations(annotation_dictionary())
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
         self.assertTrue(refresh(doc))
         self.assertEqual(rows[0]["units"][0]["dictionary_mismatch"], ["イチブ"])
         self.assertTrue(all("dictionary_mismatch" not in row["units"][0] for row in rows[1:]))

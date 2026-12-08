@@ -29,6 +29,8 @@ Remember display settings, the next-document count, preview selections, mode, qu
 | スキップ文を隠す | Hide skipped sentences when checked. |
 | 除外された文・文書を隠す | Hide excluded sentence placeholders and excluded documents when checked. |
 
+In bulk review, an ordinary reading difference from Sudachi loses its highlight when the assigned reading agrees with completed examples. The surface and its left or right neighbor must have the same reading in every eligible occurrence across at least five distinct documents. Sentence edges count as neighbors. Conflicting supported neighbors leave the highlight in place. If neither neighbor qualifies, the same unanimity rule applies to the surface alone. Skipped documents and sentences, unresolved units, and unreviewed documents contribute no training examples. Publication refreshes this comparison when new documents arrive or a review is imported. The saved readings, document revisions, and independent review points are preserved.
+
 Display original horizontal spaces as `␣`. Spaces between Japanese characters have a pale red background and keep their sentence visible under the unchanged-lines filter. The text, clipboard and submitted edits retain the original whitespace characters.
 
 For completed documents, paginate or virtualize the number list and load selected text lazily. Allow jumping to a document number. Use search results to populate the same selector, with the matching sentences visibly marked in their documents.

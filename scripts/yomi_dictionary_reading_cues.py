@@ -7,8 +7,16 @@ import json
 from sudachipy import SplitMode
 
 from bccwj_ruby import KANA, KANJI, dictionary_readings, katakana, width_key
+from yomi_contextual_reading_defaults import contextual_reading_defaults
 from yomi_dictionary_registration import TEMPLATES, proposal_key
 from yomi_segmentation import regular_verb_matcher
+
+
+def refresh_published_reading_cues(bundle, index, dictionary):
+    """Rebuild display cues after publishing new documents or importing a review."""
+    index["first_reading_cues"] = first_reading_cues(bundle, index, dictionary)
+    index["reading_omission_cues"] = reading_omission_cues(bundle, index, dictionary)
+    index["contextual_reading_defaults"] = contextual_reading_defaults(bundle, index)
 
 
 def first_reading_cues(bundle, index, dictionary):
