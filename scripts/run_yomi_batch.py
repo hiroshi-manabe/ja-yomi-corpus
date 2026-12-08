@@ -48,7 +48,7 @@ def transport_for_tick(transport):
         yomi_api_cache.batch_transport = previous
 
 
-def run_documents(root, transport, numbering, workers):
+def run_documents(root, transport, numbering, workers, *, link_repeated=False):
     rows = {r["number"]: r for r in load(root / "sentences.json")["rows"]}
     documents = {d["number"]: d for d in load(root / "documents.json")["documents"]}
     completed = root / "receipts"
@@ -66,7 +66,8 @@ def run_documents(root, transport, numbering, workers):
         with TemporaryDirectory(dir=completed) as scratch:
             output = Path(scratch) / "receipts"
             try:
-                run(source, {"documents": [documents[number]]}, output, screen_privacy=True, verbose=False)
+                run(source, {"documents": [documents[number]]}, output, screen_privacy=True, verbose=False,
+                    link_repeated=link_repeated)
             except BatchPending:
                 return False
             output.rename(destination)
@@ -264,7 +265,7 @@ def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False,
     transport = BatchRequests(root / "jobs")
     if transport.collect():
         return
-    done = run_documents(root, transport, numbering, workers)
+    done = run_documents(root, transport, numbering, workers, link_repeated=(root / "link-repeated").exists())
     print(f"{done}/{len(numbering)} documents complete. {len(transport.pending)} new requests ready.", flush=True)
     if done == len(numbering):
         additions = build_new_documents(root, numbering)

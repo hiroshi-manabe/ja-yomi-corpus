@@ -89,7 +89,7 @@ def publish_prefetched(spool, repo, generation, publication_lexicon, visible):
 
 
 def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, local_only=False,
-         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None, ready_target=READY_TARGET):
+         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None, ready_target=READY_TARGET, link_repeated=False):
     visible = {}
     if not local_only:
         index = live_index()
@@ -124,6 +124,8 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
         pin = group / "pipeline-directory.txt"
         if next_pipeline is not None and not pin.exists():
             save(pin, str(next_pipeline).encode())
+        if link_repeated:
+            (group / "link-repeated").touch()
         (group / "started").touch()
         active.append(group)
     if local_only:
@@ -170,6 +172,9 @@ def main():
     ready_target = config.get("ready_target", READY_TARGET)
     if type(ready_target) is not int or ready_target < 1:
         parser.error("ready_target must be a positive integer")
+    link_repeated = config.get("link_repeated", False)
+    if type(link_repeated) is not bool:
+        parser.error("link_repeated must be a boolean")
     prefetch_spool = config.get("prefetch_spool")
     if prefetch_spool is not None:
         prefetch_spool = (root / prefetch_spool).resolve(strict=True)
@@ -185,7 +190,7 @@ def main():
             return
         tick(root, root / "checkout", config.get("generation") if args.local_only else config["generation"],
              args.publication_lexicon, next_pipeline, local_only=args.local_only, max_in_flight=args.max_in_flight,
-             prefetch_spool=prefetch_spool, ready_target=ready_target)
+             prefetch_spool=prefetch_spool, ready_target=ready_target, link_repeated=link_repeated)
 
 
 if __name__ == "__main__":

@@ -109,6 +109,9 @@ def reconcile_revisions(repo, upstream, index, payload):
         if new["revision"] != entry["revision"]:
             raise RuntimeError(f"Document {number} revision differs from the Pages index")
         metadata = {"revision", "sentences"}
+        if not any(op["doc"] == number and op.get("group") for op in operations):
+            # Older submissions did not opt in to repeated-expression edits.
+            metadata.add("repeated_expressions")
         if any(old.get(key) != new.get(key) for key in (old.keys() | new.keys()) - metadata):
             raise RevisionConflict(f"document {number}: document metadata changed")
         previous = {row["number"]: row for row in old["sentences"]}
