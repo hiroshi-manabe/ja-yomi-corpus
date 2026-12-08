@@ -284,6 +284,23 @@ def range_indices(row, span):
     return indices[0], indices[-1] + 1
 
 
+def partial_reading_split(parts, cuts):
+    """Group adjacent pieces at the unselected offsets of a saved split."""
+    offsets, offset = [], 0
+    for part in parts[:-1]:
+        offset += len(part["surface"])
+        offsets.append(offset)
+    if (not isinstance(cuts, list) or not cuts or any(type(cut) is not int for cut in cuts)
+            or cuts != [offset for offset in offsets if offset in cuts]):
+        raise ValueError("Split offsets are absent from the candidate snapshot")
+    groups = [[parts[0]]]
+    for offset, part in zip(offsets, parts[1:], strict=True):
+        if offset in cuts:
+            groups.append([])
+        groups[-1].append(part)
+    return groups
+
+
 def kana_review_unit(unit):
     surface = unit["surface"]
     return (not unit["target"] and bool(unit["reading"])
@@ -996,6 +1013,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 continue
             parts = suggestion["units"]
             recovering = suggestion.get("kind") == "missing_kana_number"
+            if "cuts" in op and (doc["state"] != "bulk" or recovering or suggestion.get("required")):
+                raise ValueError("Selected split offsets require an optional bulk-review split")
             if recovering:
                 if suggestion != missing_kana_number_split(unit):
                     raise ValueError("Split no longer recovers an unread kana–number unit")
@@ -1005,20 +1024,25 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if doc["state"] == "completed":
                 originals.setdefault(key, deepcopy(row))
                 row["direct_edits"] = row.get("direct_edits", 0) + 1
-            if suggestion.get("kind") == "document_candidate":
-                replacements = deepcopy(parts)
-            else:
-                evidence = collect_dictionary_evidence({part["surface"] for part in parts}, dictionary)
-                start = unit["start"]
-                replacements = []
-                for part in parts:
-                    replacement = updated_unit(part["surface"], part["reading"], start, lookup, evidence)
-                    if "choices" in part:
+            groups = partial_reading_split(parts, op["cuts"]) if "cuts" in op else [[part] for part in parts]
+            surfaces = ["".join(part["surface"] for part in group) for group in groups]
+            document_candidate = suggestion.get("kind") == "document_candidate"
+            evidence = collect_dictionary_evidence(set(surfaces), dictionary) if not document_candidate or "cuts" in op else {}
+            start = unit["start"]
+            replacements = []
+            for surface, group in zip(surfaces, groups, strict=True):
+                if len(group) == 1 and document_candidate:
+                    replacement = deepcopy(group[0])
+                else:
+                    part = group[0]
+                    reading = part["reading"] if len(group) == 1 else "".join(item["reading"] for item in group)
+                    replacement = updated_unit(surface, reading, start, lookup, evidence)
+                    if len(group) == 1 and "choices" in part:
                         replacement["choices"] = part["choices"]
                     if not recovering:
                         replacement["review"] = list(unit["review"])
-                    replacements.append(replacement)
-                    start = replacement["end"]
+                replacements.append(replacement)
+                start = replacement["end"]
             row["units"][i:i + 1] = replacements
             if badges := row.get("dictionary"):
                 row["dictionary"] = [badge for badge in badges if badge["span"] != op["span"]]

@@ -110,6 +110,38 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual([(u["surface"], u["reading"], u["ruby"], u["review"]) for u in updated["units"]],
                              [("ポリ", "ポリ", (), []), ("２", None, (), [])])
 
+    def test_bulk_candidate_split_applies_only_selected_offsets(self):
+        surface, reading = "南めぐりん", "ミナミメグリン"
+        unit = updated_unit(surface, reading, 0, lambda _: (), {})
+        parts = [dict(surface="南", reading="ミナミ", ruby=[[0, 1, "ミナミ"]]),
+                 dict(surface="めぐ", reading="メグ"), dict(surface="りん", reading="リン")]
+        unit["split_suggestions"] = [dict(kind="dictionary_candidate", units=parts)]
+        row = dict(number=1, text=surface, status="draft", units=[unit])
+        doc = dict(number=1, state="bulk", revision="old", sentences=[row], split_readings={})
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            split = dict(op="split_reading", doc=1, sentence=1, span=[0, len(surface)], choice=0)
+            for cuts, expected in (
+                ([1], [("南", "ミナミ"), ("めぐりん", "メグリン")]),
+                ([3], [("南めぐ", "ミナミメグ"), ("りん", "リン")]),
+                (None, [("南", "ミナミ"), ("めぐ", "メグ"), ("りん", "リン")]),
+            ):
+                with self.subTest(cuts=cuts):
+                    edit = split if cuts is None else dict(split, cuts=cuts)
+                    issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "old"},
+                                 operations=[edit, dict(op="approve_bulk", doc=1)])
+                    _, docs = apply(bundle, issue, {}, {})
+                    published, = docs[1]["sentences"]
+                    self.assertEqual(published["text"], surface)
+                    self.assertEqual([(u["surface"], u["reading"]) for u in published["units"]], expected)
+                    self.assertEqual(tuple(published["units"][0]["ruby"]), ((0, 1, "ミナミ"),))
+            for cuts in ([], [2], [1, 1], [3, 1]):
+                with self.subTest(invalid=cuts), self.assertRaisesRegex(ValueError, "Split offsets"):
+                    apply(bundle, dict(issue, operations=[dict(split, cuts=cuts), dict(op="approve_bulk", doc=1)]), {}, {})
+
     def test_candidate_split_preserves_reading_and_withdraws_registration(self):
         from sudachipy import Dictionary
         dictionary = Dictionary(dict="core")

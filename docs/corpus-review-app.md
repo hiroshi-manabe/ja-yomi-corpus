@@ -41,6 +41,8 @@ Document selection starts in a read-only preview. **作業開始** fixes the sel
 
 For joined kana forms such as `はいりません`, Sol checks whether a spelling such as `入りません` preserves the intended word and meaning. YES keeps the unit together. NO splits after `は`. UNSURE shows `は?いりません` in bulk review, and the reviewer must explicitly choose `=` to keep it together or `/` to split it before submitting. The choice applies to that occurrence and preserves its kana reading. Skipped and excluded material does not require a choice unless restored for review. [Kana boundary runbook](kana-boundary-runbook.md)
 
+When a bulk-review split suggestion has multiple boundaries, each `=` or `/` can be toggled independently. For example, `南=めぐ=りん` can become `南/めぐ=りん`, preserving the readings of `南` and `めぐりん`. The submitted issue records the chosen cuts.
+
 An active session survives a reload. Pausing saves the scope, changes, inline drafts and reading position, even when there are no changes. Multiple paused sessions can coexist. **保存した作業** lists each session with **再開** and **破棄**. A document in a paused session remains available in preview and is reserved against starting another session.
 
 Preparing an issue sends the whole active review session. In bulk and detailed review it includes approvals for untouched documents. A session on completed documents sends any corrections made in that session. **イシュー準備済み** keeps the exact payload, submission ID and editor state while the issue is being filed. Choose **未提出** to return to the same review scope, edits and reading position. Use **イシューを準備** to try again. Choose **提出済み** after filing the GitHub issue.
