@@ -24,14 +24,14 @@ from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
-from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, MIDDLE_DOT_WORDS, checked_units,
+from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
                                contextual_reading_defaults, few_days_readings, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
 
 
 MODEL = "gpt-6.2-sol"
 READING_KANA = re.compile(r"[ァ-ヺー]+")
-PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration", "compatibility_symbol"}
+PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration", "fixed_lexical_reading", "compatibility_symbol"}
 MODEL_READING_CORRECTIONS = {
     ("一部", "イブ"): "イチブ",
 }
@@ -136,6 +136,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
+        elif HUNDRED_YEN_SHOP.fullmatch(surface):
+            record.update(reading="ヒャッキン", method="fixed_lexical_reading", review=[])
         elif span in duration_readings:
             record.update(reading=duration_readings[span], method="fixed_duration", review=[])
         elif reading := COMPATIBILITY_SYMBOL_READINGS.get(surface):

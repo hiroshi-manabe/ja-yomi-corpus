@@ -72,6 +72,18 @@ class ReadingPilotTest(unittest.TestCase):
                 attach_reading(unit, raw)
                 self.assertEqual(unit, dict(surface=surface, reading=expected, api_reading=raw, review=flags))
 
+    def test_hundred_yen_shop_has_a_local_whole_word_reading(self):
+        for surface in ("100均", "１００均", "1０0均"):
+            with self.subTest(surface=surface):
+                view, (unit,) = reading_view(dict(text=surface, kaomoji_spans=[], kanji_digit_runs=[]),
+                                             [(0, len(surface), surface)])
+                self.assertEqual(view, surface)
+                self.assertEqual(unit["reading"], "ヒャッキン")
+                row = dict(status="draft", units=[unit])
+                project_drafts([row])
+                self.assertEqual(unit["review"], [])
+                self.assertEqual(row["ruby"][0]["span"], (0, 4))
+
     def test_mixed_arabic_numerals_get_a_reading_without_a_digit_sound_check(self):
         for surface in ("123", "１２３", "6.1", "１，２３４"):
             with self.subTest(surface=surface):
@@ -87,7 +99,6 @@ class ReadingPilotTest(unittest.TestCase):
             ("AKB48", "エーケービーフォーティーエイト", "エーケービーフォー",
              [(0, 5, "エーケービーフォーティーエイト")]),
             ("２つ", "フタツ", "ツ", [(0, 1, "フタ")]),
-            ("100均", "ヒャッキン", "キン", [(0, 4, "ヒャッキン")]),
         ):
             with self.subTest(surface=surface):
                 view, (unit,) = reading_view(dict(text=surface, kaomoji_spans=[], kanji_digit_runs=[]),

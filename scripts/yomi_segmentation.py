@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 36
+ANNOTATION_POSTPROCESS_VERSION = 37
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -197,6 +197,7 @@ MIDDLE_DOT_WORDS = frozenset(
 )
 MIDDLE_DOT_WORD_LIMIT = 2 * max(map(len, MIDDLE_DOT_WORDS))
 WEEKEND_DAY_LIST = re.compile(r"土[・･]日曜(?:日)?")
+HUNDRED_YEN_SHOP = re.compile(r"(?<!\d)(?<!\d[.．,，])[1１][0０]{2}均(?![一等])")
 PLAYSTATION_NEIGHBORS = DESIGNATION_NEIGHBORS.replace("/", "").replace("／", "")
 PLAYSTATION = re.compile(rf"(?<![{PLAYSTATION_NEIGHBORS}])[PＰ][SＳ][2-5２-５](?![{PLAYSTATION_NEIGHBORS}])")
 PLAYSTATION_READINGS = {
@@ -527,6 +528,12 @@ def numeric_postprocess(text, units, morphemes=()):
         if start in cuts and end in cuts:
             protected.add((start, end))
             cuts.difference_update(range(start + 1, end))
+            fused_starts.add(start)
+    for match in HUNDRED_YEN_SHOP.finditer(text):
+        start, end = match.span()
+        if start in cuts and end in cuts:
+            cuts.difference_update(range(start + 1, end))
+            protected.add((start + 1, end - 1))
             fused_starts.add(start)
     for match in ARABIC_NUMERAL.finditer(text):
         start, end = match.span()
