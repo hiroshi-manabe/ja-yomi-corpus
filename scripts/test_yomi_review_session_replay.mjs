@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, prepareSubmission, readingAdditionMatches,
-  repeatedChanges, repeatedDefaults, repeatedGroup, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+  rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -253,4 +253,46 @@ test("linked readings retain a saved split suggestion even if every occurrence i
   assert.deepEqual(review.defaultUnits, [joined]);
   assert.deepEqual(review.suggestedLayouts[0], {parts, existingCuts: []});
   assert.deepEqual(repeatedChanges(current, review, review.members[0], parts).map(([, op]) => op.sentence), [10, 11]);
+});
+
+
+test("rejoining inherits the linked edit and leaves the other occurrences unchanged", () => {
+  const group = {surface: "白夜", occurrences: [[10, 0, 2], [11, 0, 2], [12, 0, 2]]};
+  const original = unit("白夜", "ビャクヤ", "ハクヤ");
+  const current = {...doc("now", sentence(10, original), sentence(11, original), sentence(12, original)),
+    state: "bulk"};
+  const edits = new Map();
+  let review = repeatedGroup(current, group, edits);
+  const [key, detached] = repeatedChanges(current, review, review.members[1], [original], true)[0];
+  edits.set(key, detached);
+  review = repeatedGroup(current, group, edits);
+  const same = rejoinRepeated(current, review, review.members[1]);
+  assert.equal(same.changed, false);
+  assert.equal(same.edit, null);
+  const otherEdits = repeatedChanges(current, review, review.members[0], [unit("白夜", "ハクヤ")]);
+  for (const [editKey, op] of otherEdits) edits.set(editKey, op);
+  review = repeatedGroup(current, group, edits);
+  const rejoined = rejoinRepeated(current, review, review.members[1]);
+  assert.equal(rejoined.changed, true);
+  assert.equal(rejoined.edit.individual, false);
+  assert.equal(rejoined.edit.sentence, 11);
+  assert.equal(rejoined.edit.units[0].reading, "ハクヤ");
+  edits.set(key, rejoined.edit);
+  review = repeatedGroup(current, group, edits);
+  assert.equal(prepareSubmission({docs: [current]}, new Set([current.number]), [...edits.values()])
+    .payload.operations.filter(op => op.individual).length, 0);
+  assert.deepEqual(otherEdits.map(([editKey]) => edits.get(editKey)), otherEdits.map(([, op]) => op));
+});
+
+test("rejoining a group with no common reading preserves the other readings", () => {
+  const a = unit("白夜", "ビャクヤ");
+  const b = unit("白夜", "ハクヤ");
+  const group = {surface: "白夜", occurrences: [[10, 0, 2], [11, 0, 2], [12, 0, 2]]};
+  const current = {...doc("now", sentence(10, a), sentence(11, b), sentence(12, a)), state: "bulk"};
+  const review = repeatedGroup(current, group, new Map());
+  const [key, edit] = repeatedChanges(current, review, review.members[2], [b], true)[0];
+  const edits = new Map([[key, edit]]);
+  assert.deepEqual(rejoinRepeated(current, repeatedGroup(current, group, edits), {...review.members[2], edit}),
+    {units: [a], changed: true, edit: null});
+  assert.equal(edits.size, 1);
 });
