@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, prepareSubmission, readingAdditionMatches,
-  rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+  rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -295,4 +295,16 @@ test("rejoining a group with no common reading preserves the other readings", ()
   assert.deepEqual(rejoinRepeated(current, repeatedGroup(current, group, edits), {...review.members[2], edit}),
     {units: [a], changed: true, edit: null});
   assert.equal(edits.size, 1);
+});
+
+
+test("linked reading candidates use the selected part offsets across the group", () => {
+  const first = [unit("安国", "アンコク"), unit("殿", "デン", "トノ", 2)];
+  const second = [unit("安国", "アンコク"), unit("殿", "デン", "ドノ", 2)];
+  const joined = [unit("安国殿", "アンコクデン", "アンコクトノ")];
+  const part = repeatedReadingCandidates([first, second, joined], 2, 3, "デン");
+  assert.equal(part.preferred, "デン");
+  assert.deepEqual(part.choices.map(choice => choice.reading), ["デン", "トノ", "ドノ"]);
+  assert.deepEqual(repeatedReadingCandidates([first, second, joined], 0, 3).choices.map(choice => choice.reading),
+    ["アンコクデン", "アンコクトノ"]);
 });
