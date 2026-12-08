@@ -4,8 +4,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from build_yomi_pages import build, known_name_notes, refresh_known_name_notes
-from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_spans
+from build_yomi_pages import build, known_name_notes, record_unverified_name_searches, refresh_known_name_notes
+from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences, unverified_name_spans
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, project_drafts, reading_view
 from yomi_reading_review import run as review_readings
 
@@ -89,6 +89,19 @@ class NameReadingTest(unittest.TestCase):
             build(reviewed, drafts, source, [dict(number=1, sentences=[1])], output)
             manifest = json.loads((output / "index.json").read_bytes())
             self.assertEqual(manifest["unconfirmed_reading_searches"], {"1": [[0, 3]]})
+            self.assertEqual(manifest["unverified_name_searches"], {"1": [[0, 3]]})
+
+    def test_unverified_part_tracks_repeated_full_names(self):
+        drafts = dict(rows=[dict(number=1, text="田中星、田中星。")], name_readings=[dict(
+            numbers=["1"], names={"田中星": dict(parts=["田中", "星"], lines=["1"],
+                                                readings=["タナカ", ""], lookup=dict(identity="UNVERIFIED"))})])
+        occurrences = unverified_name_occurrences(drafts)
+        self.assertEqual(occurrences, {1: [((2, 3), (0, 3)), ((6, 7), (4, 7))]})
+        doc = dict(sentences=[dict(number=1, units=[dict(start=2, end=3, review=[NAME_SEARCH_UNVERIFIED]),
+                                                    dict(start=6, end=7, review=[NAME_SEARCH_UNVERIFIED])])])
+        notes = {}
+        record_unverified_name_searches(doc, occurrences, notes)
+        self.assertEqual(notes, {"1": [(0, 3), (4, 7)]})
 
     @patch("yomi_reading_pilot.assign_isolated")
     @patch("yomi_name_readings.responses_query")

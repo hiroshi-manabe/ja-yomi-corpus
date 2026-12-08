@@ -15,7 +15,7 @@ from urllib.request import urlopen
 from apply_yomi_review_issue import registered_merge_refresh, revision, update_public_dictionary_history
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
-                              mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
+                              mark_first_rendaku_reviews, record_unconfirmed_reading_searches, record_unverified_name_searches,
                               refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
                               refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_document_candidate_joins, refresh_known_name_notes,
@@ -24,6 +24,7 @@ from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_can
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
+from yomi_name_readings import unverified_name_occurrences
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh_published_reading_cues
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
@@ -150,6 +151,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             index.update(documents=[], annotation_queue=generation)
             index.pop("dictionary_proposals", None)
             index.pop("unconfirmed_reading_searches", None)
+            index.pop("unverified_name_searches", None)
             index.pop("reading_frequencies", None)
             index["dictionary_first_uses"] = {key: True for key, status in
                                               index.get("dictionary_first_uses", {}).items() if status is True}
@@ -179,7 +181,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         refresh_candidate_splits = dictionary_candidate_splits(dictionary, lambda surface: dictionary_readings(surface, dictionary))
         forms = reviewed_dictionary_forms(lexicon)
         refresh_registered_merges = registered_merge_refresh(dictionary, forms)
-        unconfirmed = {}
+        unconfirmed, unverified = {}, {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
@@ -195,7 +197,9 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
-            names_marked = refresh_known_name_notes(doc, known_name_notes(load(receipts / "04-reading.json")))
+            drafts = load(receipts / "04-reading.json")
+            names_marked = refresh_known_name_notes(doc, known_name_notes(drafts))
+            record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
             reading_badges = refresh_dictionary_readings(doc)
             candidate_joins = refresh_document_candidate_joins(doc)
             candidate_splits = refresh_candidate_splits(doc)
@@ -209,6 +213,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         index["rendaku_review_seen"] = sorted(seen)
         if unconfirmed:
             index.setdefault("unconfirmed_reading_searches", {}).update(unconfirmed)
+        if unverified:
+            index.setdefault("unverified_name_searches", {}).update(unverified)
         index["documents"].extend({**new_documents[n], "display_number": display} for n, display in expected.items())
         index["documents"].sort(key=lambda entry: entry["display_number"])
         if catalog := new_index.get("dictionary_proposals"):

@@ -22,7 +22,7 @@ from yomi_dictionary_registration import disabled_pairs, dictionary_history, pro
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
-from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
+from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
@@ -75,6 +75,20 @@ def record_unconfirmed_reading_searches(doc, reviewed, notes):
                 spans.append([unit["start"], unit["end"]])
         if spans:
             notes[str(row["number"])] = spans
+
+
+def record_unverified_name_searches(doc, occurrences, notes):
+    """Publish full-name offsets for the still-unverified reading units."""
+    for row in doc["sentences"]:
+        spans = occurrences.get(row["number"], ())
+        if not spans:
+            continue
+        units = (row.get("restorable") or row).get("units", ())
+        names = {name for (start, end), name in spans if any(
+            unit["start"] < end and start < unit["end"] and NAME_SEARCH_UNVERIFIED in unit["review"]
+            for unit in units)}
+        if names:
+            notes[str(row["number"])] = sorted(names)
 
 
 def known_name_notes(drafts):
@@ -758,6 +772,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     search_evidence = web_evidence_index(reviewed)
     unconfirmed_searches = {}
     known_names = known_name_notes(drafts)
+    unverified_names = unverified_name_occurrences(drafts)
+    unverified_searches = {}
 
     @cache
     def projection(surface, reading):
@@ -920,6 +936,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
+        record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
         entry = dict(number=public["number"], display_number=len(index) + 1, state=public["state"],
@@ -934,6 +951,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     manifest["reading_omission_cues"] = reading_omission_cues(destination, manifest, dictionary)
     if unconfirmed_searches:
         manifest["unconfirmed_reading_searches"] = unconfirmed_searches
+    if unverified_searches:
+        manifest["unverified_name_searches"] = unverified_searches
     manifest["dictionary_history"] = dictionary_history(
         lexicon, lambda doc, sentence: (doc, sentence) in visible_sources)
     if dictionary_candidates is not None and published_proposals:

@@ -147,18 +147,24 @@ def name_parts(text, names, line, *, include_unread=False):
 NAME_SEARCH_UNVERIFIED = "name_search_unverified"
 
 
-def unverified_name_spans(drafts):
-    """Find source spans that a name lookup could not verify."""
+def unverified_name_occurrences(drafts):
+    """Map each unresolved name part to its full surface span."""
     texts = {str(row["number"]): row["text"] for row in drafts["rows"] if "text" in row}
     unresolved = {}
     for receipt in drafts.get("name_readings", ()):
         for line in receipt["numbers"]:
             if text := texts.get(line):
-                spans = [span for span, kana, _, lookup in name_parts(text, receipt["names"], line, include_unread=True)
+                spans = [(part, name) for part, kana, name, lookup in
+                         name_parts(text, receipt["names"], line, include_unread=True)
                          if not kana and lookup is not None]
                 if spans:
                     unresolved.setdefault(int(line), []).extend(spans)
     return unresolved
+
+
+def unverified_name_spans(drafts):
+    return {number: [part for part, _ in occurrences]
+            for number, occurrences in unverified_name_occurrences(drafts).items()}
 
 
 def run(rows, documents, cache):
