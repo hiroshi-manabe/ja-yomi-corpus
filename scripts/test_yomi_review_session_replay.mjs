@@ -240,3 +240,17 @@ test("crossing repeated boundaries and conflicting readings have no automatic de
   const reading = {surface: "白夜", occurrences: [[10, 0, 2], [11, 0, 2]]};
   assert.equal(repeatedGroup(sameLayout, reading, new Map()).defaultUnits, null);
 });
+
+
+test("linked readings retain a saved split suggestion even if every occurrence is joined", () => {
+  const surface = "天然樹ホーム";
+  const parts = [unit("天然", "テンネン"), unit("樹", "ジュ", null, 2), unit("ホーム", "ホーム", null, 3)];
+  const joined = {...unit(surface, "テンネンジュホーム"),
+    split_suggestions: [{kind: "dictionary_candidate", units: parts}]};
+  const group = {surface, occurrences: [[10, 0, 6], [11, 0, 6]]};
+  const current = {...doc("now", sentence(10, joined), sentence(11, joined)), state: "bulk"};
+  const review = repeatedGroup(current, group, new Map());
+  assert.deepEqual(review.defaultUnits, [joined]);
+  assert.deepEqual(review.suggestedLayouts[0], {parts, existingCuts: []});
+  assert.deepEqual(repeatedChanges(current, review, review.members[0], parts).map(([, op]) => op.sentence), [10, 11]);
+});
