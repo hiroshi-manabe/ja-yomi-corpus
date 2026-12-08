@@ -83,7 +83,7 @@ def build_new_documents(root, numbering):
         return destination
     kind = {"reviewed": "06-reading-review", "drafts": "04-reading", "candidates": "07-dictionary-candidates"}
     rows = defaultdict(list)
-    candidates, decisions = {}, {}
+    candidates, decisions, repeated = {}, {}, {}
     for doc in numbering:
         directory = root / "receipts" / str(doc["number"])
         for field, name in kind.items():
@@ -96,12 +96,14 @@ def build_new_documents(root, numbering):
                     rows["name_readings"].extend(data.get("name_readings", ()))
                 else:
                     decisions.update(data.get("reading_review", {}).get("decisions", {}))
+                    repeated.update(data.get("repeated_expressions", {}))
     source = {"rows": [{"number": row["number"], "status": "excluded"} if row["status"] == "excluded"
                        else {"number": row["number"], "text": row["text"], "status": "ready_for_reading"}
                        for row in rows["reviewed"]]}
     with TemporaryDirectory(dir=root) as scratch:
         staged = Path(scratch) / "new-documents"
-        build({"rows": rows["reviewed"], "reading_review": {"decisions": decisions}},
+        build({"rows": rows["reviewed"], "reading_review": {"decisions": decisions},
+               "repeated_expressions": repeated},
               {"rows": rows["drafts"], "name_readings": rows["name_readings"]},
               source, numbering, staged,
               dictionary_candidates={"candidates": candidates, "voting": "document"})

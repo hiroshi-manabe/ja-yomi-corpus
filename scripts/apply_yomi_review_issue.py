@@ -21,6 +21,7 @@ from bccwj_ruby import (add_review_reading_choices, collect_dictionary_evidence,
 from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
+from yomi_repeated_expressions import editable_span, prune_groups
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -913,6 +914,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
 
     pending, resolutions, saved_resolutions, boundary_choices = {}, {}, {}, {}
     comments, dictionary_boundary_joins, requested_registrations = {}, [], {}
+    detached = {}
     for op in operations:
         action, number, sid = op["op"], op["doc"], op.get("sentence")
         if action == "exclude" or (number, None) in excluded or (number, sid) in excluded:
@@ -1049,7 +1051,18 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if not row["dictionary"]:
                     row.pop("dictionary")
         elif action == "replace_range":
-            if doc["state"] != "detail" or row is None or not any(
+            if surface := op.get("group"):
+                span = op.get("span")
+                if (doc["state"] != "bulk" or row is None or type(op.get("individual")) is not bool
+                        or "register" in op or not isinstance(span, list) or len(span) != 2
+                        or any(type(point) is not int for point in span)
+                        or not any(g["surface"] == surface and [sid, *span] in g["occurrences"]
+                                   for g in doc.get("repeated_expressions", ()))
+                        or row["text"][slice(*span)] != surface or not editable_span(row, *span)):
+                    raise ValueError("Replacement is outside a repeated expression")
+                if op["individual"]:
+                    detached.setdefault(number, set()).add((sid, *span))
+            elif doc["state"] != "detail" or row is None or not any(
                     note["span"] == op.get("span") for note in row.get("detail", ())):
                 raise ValueError("Replacement is outside detailed review")
             replacements = replace_review_range(row, op["span"], op["units"], dictionary, lookup)
@@ -1281,6 +1294,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         if doc["state"] in {"completed", "excluded"} and "dictionary_first_uses" in index:
             complete_first_dictionary_uses(doc, index["dictionary_first_uses"])
         refresh_dictionary_readings(doc)
+        prune_groups(doc, detached.get(number, ()))
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())

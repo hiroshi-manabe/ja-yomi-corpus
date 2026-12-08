@@ -15,6 +15,7 @@ import yomi_katakana_boundary as katakana_boundary
 import yomi_privacy_intake as privacy
 import yomi_reading_pilot as reading
 import yomi_reading_review as review
+import yomi_repeated_expressions as repeated
 import yomi_rendaku_review as rendaku
 from bccwj_ruby import width_key
 from html_entities import FILTERED_HTML_ENTITY, has_html_entity
@@ -151,7 +152,7 @@ def apply_dictionary_join_decisions(reviewed, report):
         row["ruby"] = sorted([*retained_ruby, *edit["ruby"]], key=lambda item: tuple(item["span"]))
 
 
-def run(source, documents, directory, *, screen_privacy=False, verbose=True):
+def run(source, documents, directory, *, screen_privacy=False, verbose=True, link_repeated=False):
     if directory.exists():
         raise FileExistsError(directory)
     privacy_receipt = None
@@ -223,6 +224,9 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True):
     restore = annotate_skips(reviewed, documents, saved_screening=screening, saved_repairs=repairs)
     attach_skip_annotations(reviewed, restore)
     kana_report = kana_boundary.run(reviewed)
+    if link_repeated:
+        reviewed["repeated_expressions"] = repeated.inventories(
+            documents, {r["number"] for r in reviewed["rows"] if r["status"] == "draft"})
     record("06-reading-review", reviewed)
     record("07-dictionary-candidates", candidates)
     record("08-skip-restore", restore)
@@ -241,13 +245,14 @@ def main():
                         help="Additional input batch in the same annotation task")
     parser.add_argument("--screen-privacy", action="store_true",
                         help="Screen new selected sentences with their full source documents")
+    parser.add_argument("--link-repeated", action="store_true", help="Find repeated expressions for grouped review")
     args = parser.parse_args()
     source = json.loads(args.sentences.read_bytes())
     documents = json.loads(args.documents.read_bytes())
     for sentences_path, documents_path in args.batch:
         source["rows"].extend(json.loads(sentences_path.read_bytes())["rows"])
         documents["documents"].extend(json.loads(documents_path.read_bytes())["documents"])
-    print(run(source, documents, args.directory, screen_privacy=args.screen_privacy))
+    print(run(source, documents, args.directory, screen_privacy=args.screen_privacy, link_repeated=args.link_repeated))
 
 
 if __name__ == "__main__":

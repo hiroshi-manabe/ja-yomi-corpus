@@ -21,6 +21,7 @@ from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
+from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts
 from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
@@ -916,6 +917,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
         refresh_review_reading_choices(public)
+        if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
+            public["repeated_expressions"] = groups
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))

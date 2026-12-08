@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, prepareSubmission, readingAdditionMatches,
-  replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+  repeatedChanges, repeatedDefaults, repeatedGroup, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -209,4 +209,34 @@ test("a selected boundary and its dependent reading fail as a group", () => {
   const replayed = replaySession(saved, {documents: [current]}, [current]);
   assert.deepEqual(replayed.edits, []);
   assert.equal(replayed.replayWarning.failed, 2);
+});
+
+
+test("repeated edits use an observed layout and keep a detached occurrence independent", () => {
+  const group = {surface: "露天風呂", occurrences: [[10, 0, 4], [11, 0, 4], [12, 0, 4]]};
+  const joined = [unit("露天風呂", "ロテンブロ")];
+  const split = [unit("露天", "ロテン"), unit("風呂", "ブロ", "フロ", 2)];
+  const current = {...doc("now", sentence(10, ...joined), sentence(11, ...split), sentence(12, ...split)),
+    state: "bulk", repeated_expressions: [group]};
+  const edits = new Map();
+  let review = repeatedGroup(current, group, edits);
+  assert.deepEqual(repeatedDefaults(current, review).map(op => op.sentence), [11, 12]);
+  assert.equal(repeatedUnits(review, review.members[2]).length, 1);
+  for (const [key, op] of repeatedChanges(current, review, review.members[2], split, true)) edits.set(key, op);
+  review = repeatedGroup(current, group, edits);
+  const changed = repeatedChanges(current, review, review.members[0], [unit("露天風呂", "ロテンフロ")]);
+  assert.deepEqual(changed.map(([, op]) => op.sentence), [10, 11]);
+  assert.equal(changed[1][1].units[0].reading, "ロテンフロ");
+  assert.equal(repeatedUnits(review, review.members[2])[1].reading, "ブロ");
+  assert.equal(repeatedDefaults(current, review).some(op => op.sentence === 12), false);
+});
+
+test("crossing repeated boundaries and conflicting readings have no automatic default", () => {
+  const group = {surface: "いろは", occurrences: [[10, 0, 3], [11, 0, 3]]};
+  const current = {...doc("now", sentence(10, unit("いろ", "イロ"), unit("は", "ハ", null, 2)),
+    sentence(11, unit("い", "イ"), unit("ろは", "ロハ", null, 1))), state: "bulk"};
+  assert.equal(repeatedGroup(current, group, new Map()).defaultUnits, null);
+  const sameLayout = {...current, sentences: [sentence(10, unit("白夜", "ビャクヤ")), sentence(11, unit("白夜", "ハクヤ"))]};
+  const reading = {surface: "白夜", occurrences: [[10, 0, 2], [11, 0, 2]]};
+  assert.equal(repeatedGroup(sameLayout, reading, new Map()).defaultUnits, null);
 });
