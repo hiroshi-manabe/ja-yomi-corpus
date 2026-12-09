@@ -283,7 +283,7 @@ def boundary_results(batch, numbered, response, labels_only, grammar):
     return dict(model=response["model"], usage=response["usage"], rows=rows)
 
 
-def verify_source_evidence(text, answer):
+def verify_source_evidence(text, answer, *, kaomoji_spans=()):
     if answer == "OK":
         return False
     if (not isinstance(answer, dict) or answer.keys() != {"before", "after", "reason"}
@@ -292,6 +292,10 @@ def verify_source_evidence(text, answer):
     before, after = answer["before"], answer["after"]
     if not before or before not in text or before == after:
         raise ValueError("Source confirmation does not quote a changed span")
+    if kaomoji_spans and not any(
+            all(match.start() + len(before) <= start or end <= match.start() for start, end in kaomoji_spans)
+            for match in re.finditer(f"(?={re.escape(before)})", text)):
+        return False
     # Keep spelling preferences for kana borrowings and numeral changes outside
     # the narrow grammar/conversion task.
     if all(re.fullmatch(r"[ァ-ヺー]+", part) for part in (before, after)):
@@ -299,11 +303,10 @@ def verify_source_evidence(text, answer):
     return re.findall(r"\d+", before) == re.findall(r"\d+", after)
 
 
-def source_view(row):
-    text = row["text"]
-    for a, b in reversed(row.get("kaomoji_spans", ())):
-        text = text[:a] + text[b:]
-    return text
+def source_instruction(instruction, rows):
+    if any(row.get("kaomoji_spans") for row in rows):
+        return instruction + "\nTreat kaomoji as expressive punctuation. Do not flag or correct the kaomoji."
+    return instruction
 
 
 def confirm_source(cache, model, rows):
@@ -311,7 +314,7 @@ def confirm_source(cache, model, rows):
     reports = []
     for start in range(0, len(candidates), 10):
         batch = candidates[start:start + 10]
-        numbered = {str(row["number"]): source_view(row) for row in batch}
+        numbered = {str(row["number"]): row["text"] for row in batch}
 
         def parse(response):
             choice, = response["choices"]
@@ -320,16 +323,17 @@ def confirm_source(cache, model, rows):
             if not isinstance(answers, dict) or answers.keys() != numbered.keys():
                 raise ValueError("Incomplete source confirmation response")
             confirmed = []
-            for number, text in numbered.items():
-                evidence = answers[number]
+            for row in batch:
+                evidence = answers[str(row["number"])]
                 try:
-                    confirmed.append((evidence, verify_source_evidence(text, evidence)))
+                    confirmed.append((evidence, verify_source_evidence(
+                        row["text"], evidence, kaomoji_spans=row.get("kaomoji_spans", ()))))
                 except ValueError:
                     confirmed.append((None, None))
             return confirmed, response["usage"]
 
         (confirmed, usage), cached = chat_query(
-            cache, request_body(numbered, model, SOURCE_CONFIRMATION_INSTRUCTION), parse,
+            cache, request_body(numbered, model, source_instruction(SOURCE_CONFIRMATION_INSTRUCTION, batch)), parse,
             cacheable=lambda result: all(keep is not None for _, keep in result[0]),
         )
         for row, (evidence, keep) in zip(batch, confirmed, strict=True):
@@ -420,8 +424,9 @@ def grammar_then_boundary(items, model, batch_size, pool, cache, *, continue_aft
             raise ValueError("invalid_grammar_label")
 
     def grammar_batch(keys):
-        return screen_labels(cache, model, {key: source_view(rows[key]) for key in keys},
-                             SOURCE_SCREEN_INSTRUCTION, validate_grammar)
+        return screen_labels(cache, model, {key: rows[key]["text"] for key in keys},
+                             source_instruction(SOURCE_SCREEN_INSTRUCTION, (rows[key] for key in keys)),
+                             validate_grammar)
 
     grammar_reports = []
     for answers, invalid, report in pool.map(grammar_batch, batches(list(rows))):

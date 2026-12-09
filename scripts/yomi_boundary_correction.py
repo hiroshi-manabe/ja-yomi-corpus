@@ -14,7 +14,7 @@ from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, BOUNDARY_VALIDATION_RETRIES, MASKING_BOUNDARY_INSTRUCTION,
     PERSON_NAME_BOUNDARY, REVIEW_LABELS, boundary_requests, boundary_retry_prompt, boundary_target, boundary_view,
-    dictionary_split_support, request_body, screen_boundary_with_retries, source_view, verify_source_evidence,
+    dictionary_split_support, request_body, screen_boundary_with_retries, source_instruction, verify_source_evidence,
 )
 from yomi_lexicon import annotation_dictionary
 from yomi_segmentation import (ARABIC_NUMERAL, PERCENT_SIGNS, annotation_postprocess, checked_units,
@@ -368,10 +368,11 @@ def recheck_sources(rows, cache, model=MODEL):
                                 if not any(a < hi and lo < b for lo, hi in faces))
         key = str(row["number"])
         eligible[key] = row
-        payload[key] = dict(sentence=source_view(row), flagged_spans=list(flagged))
+        payload[key] = dict(sentence=row["text"], flagged_spans=list(flagged))
 
     def validate(key, answer):
-        if answer != "OK" and (not verify_source_evidence(payload[key]["sentence"], answer)
+        if answer != "OK" and (not verify_source_evidence(
+                payload[key]["sentence"], answer, kaomoji_spans=eligible[key].get("kaomoji_spans", ()))
                                or not answer["reason"].strip()):
             raise ValueError("Source correction did not meet the evidence rules")
 
@@ -379,7 +380,8 @@ def recheck_sources(rows, cache, model=MODEL):
     keys = list(payload)
     for start in range(0, len(keys), 10):
         batch = {key: payload[key] for key in keys[start:start + 10]}
-        answers, failed, calls = screen_boundary_with_retries(cache, model, batch, SOURCE_RECHECK_INSTRUCTION, validate)
+        instruction = source_instruction(SOURCE_RECHECK_INSTRUCTION, (eligible[key] for key in batch))
+        answers, failed, calls = screen_boundary_with_retries(cache, model, batch, instruction, validate)
         reports.extend(calls)
         for key in batch:
             if key in failed:

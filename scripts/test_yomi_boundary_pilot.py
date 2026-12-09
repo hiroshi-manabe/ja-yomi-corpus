@@ -158,13 +158,14 @@ class BoundaryPilotTest(unittest.TestCase):
         defective = "資料をを机に置いた。"
         awkward = "今日は少し早く帰れたら。"
         requests = []
+        source_screen = SOURCE_SCREEN_INSTRUCTION + "\nTreat kaomoji as expressive punctuation. Do not flag or correct the kaomoji."
 
         def respond(cache, body, parse, **kwargs):
             prompt, payload = (m["content"] for m in body["messages"])
             requests.append(prompt)
             sent = json.loads(payload)
-            if prompt == SOURCE_SCREEN_INSTRUCTION:
-                self.assertEqual(sent, {"1": "昨日は三日月。", "2": defective, "3": awkward})
+            if prompt == source_screen:
+                self.assertEqual(sent, {"1": clean, "2": defective, "3": awkward})
                 answers = {"1": "OK", "2": "REVIEW", "3": "REVIEW"}
             elif prompt == SOURCE_CONFIRMATION_INSTRUCTION:
                 self.assertEqual(sent, {"2": defective, "3": awkward})
@@ -183,7 +184,7 @@ class BoundaryPilotTest(unittest.TestCase):
 
         query.side_effect = respond
         report = run([clean, defective, awkward], "gpt-6.2-sol", "en", 10, 1, labels_only=True, grammar=True)
-        self.assertEqual(requests, [SOURCE_SCREEN_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
+        self.assertEqual(requests, [source_screen, SOURCE_CONFIRMATION_INSTRUCTION,
                                     BOUNDARY_QUOTE_INSTRUCTION,
                                     boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, 1),
                                     boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, 2)])
@@ -192,6 +193,34 @@ class BoundaryPilotTest(unittest.TestCase):
         self.assertEqual(rows[1]["answer"], {"grammar": "REVIEW", "boundary": None})
         self.assertEqual(rows[2]["answer"]["grammar"], "OK")
         self.assertTrue(rows[2]["format_error"])
+
+    @patch("yomi_boundary_pilot.chat_query")
+    def test_source_skip_checks_keep_kaomoji_but_boundary_request_omits_it(self, query):
+        texts = ["うれしい(^_^)ありがとう。", "ありがとう(^_^)資料をを置いた。"]
+        items = []
+        for number, text in enumerate(texts, 1):
+            prepared = prepare_fixed_annotation(text)
+            view, tokens = boundary_view(prepared)
+            items.append((number, prepared, view, tokens))
+        replies = iter([
+            {"1": "REVIEW", "2": "REVIEW"},
+            {"1": dict(before="(^_^)", after="", reason="顔文字"),
+             "2": dict(before="をを", after="を", reason="助詞の重複")},
+            {"1": "OK"},
+        ])
+
+        def respond(cache, body, parse, **kwargs):
+            return parse({"choices": [{"finish_reason": "stop",
+                                       "message": {"content": json.dumps(next(replies))}}], "usage": {}}), False
+
+        query.side_effect = respond
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = grammar_then_boundary(items, "gpt-6.2-sol", 10, pool, None)
+        requests = [call.args[1]["messages"] for call in query.call_args_list]
+        self.assertEqual([json.loads(request[1]["content"]) for request in requests],
+                         [dict(zip(("1", "2"), texts))] * 2 + [{"1": items[0][2]}])
+        self.assertNotIn("(^_^)", items[0][2])
+        self.assertEqual([row["answer"]["grammar"] for row in result["rows"]], ["OK", "REVIEW"])
 
     @patch("yomi_boundary_pilot.chat_query")
     def test_invalid_source_confirmation_leaves_only_that_sentence_for_review(self, query):

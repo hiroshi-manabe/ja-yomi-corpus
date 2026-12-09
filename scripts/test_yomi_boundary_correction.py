@@ -426,19 +426,21 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.screen_boundary_with_retries")
     def test_source_recheck_skips_defects_and_preserves_unresolved_boundaries(self, query):
-        examples = [("絶対に行きたいない。", "no_proposal_after_flag"),
+        examples = [("絶対に行きたいない(^_^)。", "no_proposal_after_flag"),
                     ("蝦怒川情雨ちゃん巻です。", "multiple_edits"),
                     ("盛りだくさんでした。", "all_matches_blocked")]
         rows = []
         for number, (text, reason) in enumerate(examples, 1):
             prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
             rows.append(dict(number=number, text=text, status="review", reason=reason,
-                             units=prepared["units"], rounds=[dict(target=dict(spans=[[0, 5]]))]))
+                             units=prepared["units"], kaomoji_spans=prepared["kaomoji_spans"],
+                             rounds=[dict(target=dict(spans=[[0, 5]]))]))
         rows[2]["rounds"][0]["blocked"] = [dict(span=[0, 6], reason="dictionary_supported_b_split")]
         query.return_value = ({"1": dict(before="行きたいない", after="行きたくない", reason="Malformed negation"),
                               "2": "OK"}, [], [{}])
         self.assertEqual(recheck_sources(rows, None), [{}])
         self.assertEqual(set(query.call_args.args[2]), {"1", "2"})
+        self.assertIn("(^_^)", query.call_args.args[2]["1"]["sentence"])
         self.assertEqual(query.call_args.args[2]["2"]["sentence"], rows[1]["text"])
         self.assertNotIn("source_recheck", rows[2])
         source = [dict(number=r["number"], text=r["text"]) for r in rows]

@@ -215,6 +215,8 @@ The ruby mapping for the joined form follows the site's published reading, `カ�
 
 Run the annotation screening pipeline with the following command. The source screen flags grammar errors that prevent reliable boundaries or readings and obvious homophonic kanji conversion errors. It accepts closely related kanji choices, such as `聴いて` where `聞いて` is more conventional for asking someone. The confirmation pass applies the same criteria and records the exact source span and proposed replacement as evidence. Only sentences that pass this gate enter boundary screening. The receipt records the grammar, confirmation, and boundary batches separately.
 
+Source screening, confirmation, and the source recheck after a boundary problem receive the original sentence with its kaomoji. They treat kaomoji as expressive punctuation. A quoted defect must have a source match outside those spans. The boundary and reading requests still omit kaomoji.
+
 ```sh
 python scripts/yomi_boundary_pilot.py sentences.txt screening.json --language en --labels-only --grammar
 ```
