@@ -5,7 +5,8 @@ import unittest
 from unittest.mock import patch
 
 from build_yomi_pages import build, known_name_notes, record_unverified_name_searches, refresh_known_name_notes
-from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences, unverified_name_spans
+from yomi_name_readings import (NAME_SEARCH_UNVERIFIED, document_names, name_parts, unverified_name_occurrences,
+                               unverified_name_spans)
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, project_drafts, reading_view
 from yomi_reading_review import run as review_readings
 
@@ -64,6 +65,36 @@ class NameReadingTest(unittest.TestCase):
         self.assertEqual(public["known_names"], notes[1][1:])
         names["夏目漱石"]["decision"] = "SEARCH"
         self.assertEqual(known_name_notes(report), {})
+
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.chat_query")
+    def test_standard_surname_requires_the_single_dictionary_reading_and_no_search_clue(self, classify, search):
+        row = draft(1, ["黒田", "です", "。"])
+        items = [
+            ("黒田", ["黒田"], 1, "STANDARD_SURNAME", ["クロダ"], ""),
+            ("北沢", ["北沢"], 2, "SEARCH", [], "固有の釣行レポートの署名。"),
+            ("河野", ["河野"], 3, "STANDARD_SURNAME", ["コウノ"], ""),
+            ("長村", ["長村"], 4, "STANDARD_SURNAME", ["ナガムラ"], ""),
+            ("三浦", ["三浦"], 5, "STANDARD_SURNAME", ["ミウラ"], ""),
+            ("三浦太郎", ["三浦", "太郎"], 5, "SEARCH", [], "太郎という名。"),
+            ("村上", ["村上"], 6, "STANDARD_SURNAME", ["ムラカミ"], "出版社の編集長。"),
+        ]
+        entries = [dict(surface=surface, parts=parts, lines=[line], decision=decision, readings=readings, clue=clue)
+                   for surface, parts, line, decision, readings, clue in items]
+        classify.return_value = ((entries, {}), False)
+        search.return_value = dict(identity="UNVERIFIED")
+        sentences = {"1": row["text"], "2": "北沢の釣行レポート。", "3": "河野です。", "4": "長村です。",
+                     "5": "三浦太郎です。三浦と呼んでください。", "6": "編集長の村上です。"}
+        receipt = document_names(sentences, object())
+        self.assertEqual({call.args[0] for call in search.call_args_list},
+                         {"北沢", "河野", "長村", "三浦", "三浦太郎", "村上"})
+        self.assertEqual(receipt["names"]["黒田"]["readings"], ["クロダ"])
+        prefills = {span: data for span, *data in name_parts(row["text"], receipt["names"], "1")}
+        prefill_name_readings([row], {"1": prefills})
+        self.assertNotIn("number", row["units"][0])
+        self.assertEqual(known_name_notes(dict(rows=[row], name_readings=[dict(receipt, numbers=["1"])])), {
+            1: [dict(span=[0, 2], parts=[[0, 2, "クロダ"]], kind="standard_surname")],
+        })
 
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.triage_batch")

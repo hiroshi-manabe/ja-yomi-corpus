@@ -96,7 +96,7 @@ def record_unverified_name_searches(doc, occurrences, notes):
 
 
 def known_name_notes(drafts):
-    """Recover model-known name provenance from the saved reading requests."""
+    """Recover provenance for names read without a search."""
     rows = indexed(drafts)
     notes = {}
     for receipt in drafts.get("name_readings", ()):
@@ -106,14 +106,18 @@ def known_name_notes(drafts):
             units = {tuple(unit["span"]): unit for unit in row.get("units", ())}
             by_name = defaultdict(list)
             for (start, end), kana, name_span, evidence in name_parts(row["text"], names, line):
-                if evidence is None and names[row["text"][slice(*name_span)]]["decision"] == "KNOWN":
+                decision = names[row["text"][slice(*name_span)]]["decision"]
+                if evidence is None and decision in {"KNOWN", "STANDARD_SURNAME"}:
                     by_name[name_span].append((start, end, kana))
             for span, parts in sorted(by_name.items()):
                 matching = [units.get((start, end), {}) for start, end, _ in parts]
                 if (any(unit.get("method") == "verified_name" for unit in matching)
                         and all(unit.get("reading") == part[2] and unit.get("method") in {"verified_name", "visible_kana"}
                                 for part, unit in zip(parts, matching, strict=True))):
-                    notes.setdefault(row["number"], []).append(dict(span=list(span), parts=list(map(list, parts))))
+                    note = dict(span=list(span), parts=list(map(list, parts)))
+                    if names[row["text"][slice(*span)]]["decision"] == "STANDARD_SURNAME":
+                        note["kind"] = "standard_surname"
+                    notes.setdefault(row["number"], []).append(note)
     return notes
 
 

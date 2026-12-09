@@ -1201,7 +1201,7 @@ function unverifiedNameFootnotes(sentence, text) {
 function knownNameFootnotes(sentence, text) {
   if (!sentence.known_names?.length) return [];
   const units = new Map([...text.querySelectorAll(".unit")].map(box => [box.reviewUnit?.start, box]));
-  return sentence.known_names.flatMap(({span, parts}) => {
+  return sentence.known_names.flatMap(({span, parts, kind}) => {
     const boxes = parts.map(([start, end, reading]) => {
       const box = units.get(start);
       if (box?.reviewUnit?.end === end &&
@@ -1209,7 +1209,7 @@ function knownNameFootnotes(sentence, text) {
     });
     return boxes.every(Boolean) ? [{
       span, anchor: boxes.at(-1), repeatReading: parts.map(part => part[2]).join(""),
-      note_ja: "著名人判定（検索なし）",
+      note_ja: kind === "standard_surname" ? "姓の一般的な読み" : "著名人判定（検索なし）",
     }] : [];
   });
 }
