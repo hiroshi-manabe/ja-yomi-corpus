@@ -83,6 +83,16 @@ Each detailed item has a reviewer comment field for a follow-up request. On expl
 
 The completed list supports multiselect, the shared display settings and search. It keeps the accepted boundaries, readings, candidate snapshot and change history. If a reviewer starts another bulk pass and submits changes, reopen those documents for processing. Apply the same cycle, clear and escalation rules used in the bulk queue. Skip can be undone from the list. Excluded rows contain no text and have no restore action.
 
+### Direct reading audit checkpoint
+
+**Checked through display document 1400.** The next general reading audit starts at **1401**. Check the current index for completed documents and record any gaps so they can be picked up later.
+
+| Date (JST) | Scope | Corpus-data snapshot | Follow-up |
+| --- | --- | --- | --- |
+| 2026-12-09 | Completed documents 1201–1400 after review issues #51–56. The audit covered 2,572 annotated sentences, including edited and untouched rows. | `c3c1f1b` | Joined the two split `100均` occurrences in this range (sentences 24232 and 24249, live in `4c607ea`). Corrected 安曇野 (22064), 国清寺 (23841), and 御年 (24421), verified live in `a83ced4`. |
+
+After each general audit, append the completed display ranges checked, the corpus-data commit audited, and any findings still awaiting a decision or publication. Advance the checkpoint only through a contiguous range that has been checked. Record focused checks separately so they do not advance the general checkpoint.
+
 ### Direct sentence editing
 
 A subtle wrench beside each completed sentence opens an inline editor underneath the original line. Show a compact editing string such as `処理/ショリ 済み/ズミ`. Confirm with **OK** or **Enter**. Keep the original rendered line visible and display the confirmed editing string beneath it. Subsequent edits start from the latest confirmed edit. **Cancel** discards the current unsubmitted change. The provisional **Revert** behavior restores the pre-edit annotation for that line and records the revert in history. A subdued badge can show how many direct edits have been saved. A direct edit leaves the document completed.
