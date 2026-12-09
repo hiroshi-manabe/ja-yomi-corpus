@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 37
+ANNOTATION_POSTPROCESS_VERSION = 38
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -49,6 +49,13 @@ KAOMOJI_STANDALONE = re.compile(
     r"[＾^][ \t　]*[_＿.．–-][ \t　]*[＾^](?:ﾉｼ)?|[>＞][_＿][<＜]|≧[∀▽ｍmω]≦|[oOｏＯ][rRｒＲ][zZｚＺ])"
     rf"(?!{ORDINAL_NEIGHBOR.pattern})"
 )
+KAOMOJI_COMPACT_BODY = re.compile(
+    r"(?:ρ_[-‐–・.、;；]|[-‐–・.、;；]_ρ"
+    r"|([#*]?)[・·。°゚][_ωдД∀▽△◇ロo][・·。°゚]\1)"
+)
+KAOMOJI_MOTION = re.compile(r"(?:ε[=＝≡]+){1,12}$")
+KAOMOJI_BOX_ARMS = {"┏": "┛", "┌": "┘"}
+KAOMOJI_RUNNING_BODY = re.compile(r"[-・·。°゚´`><^;:,、_ωдД∀▽△◇ロ□*+≧≦!'\"~]{3,24}")
 KAOMOJI_LEFT_GESTURE = re.compile(r"[ヽヾΣσ┌٩]$")
 KAOMOJI_RIGHT_GESTURE = re.compile(
     rf"(?:[/／]{{1,2}}[~～]{{0,3}}|[vVｖＶbｂ][☆★]?)(?!{ORDINAL_NEIGHBOR.pattern})"
@@ -121,6 +128,8 @@ pﾟ∀ﾟq
 ＠_＠;
 'ω'
 *- -""".splitlines())
+
+
 DIGIT_LATIN_WORD = re.compile(r"[0-9０-９]+[A-Za-zＡ-Ｚａ-ｚ][0-9０-９A-Za-zＡ-Ｚａ-ｚ]*")
 DESIGNATION_NEIGHBORS = "A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿@＠/／&＆'’"
 DESIGNATION_HYPHENS = "－‐‑–-"
@@ -818,6 +827,12 @@ def join_connectives(text, units, tokens):
     return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))]
 
 
+@cache
+def kaomoji_dictionary_bodies():
+    path = Path(__file__).resolve().parents[1] / "lexicon" / "kaomoji-myon-bodies.txt"
+    return frozenset(path.read_text(encoding="utf-8").splitlines())
+
+
 def kaomoji_extensions(text, spans):
     """Recover verified faces and attach gesture marks to recognized cores."""
     candidates = [match.span() for pattern in (KAOMOJI_TEARS, KAOMOJI_SYMBOL_FORMS, KAOMOJI_STANDALONE)
@@ -826,13 +841,21 @@ def kaomoji_extensions(text, spans):
         start, end = match.span()
         body = "".join(width_key(match[1]).split())
         known = any(a <= start and end <= b for a, b in spans)
-        if not known and body not in KAOMOJI_LITERAL_BODIES:
-            continue
         left = text[max(0, start - 2):start]
+        left_arm, right_arm = left[-1:], text[end:end + 1]
+        box_arms = KAOMOJI_BOX_ARMS.get(left_arm) == right_arm
+        motion = KAOMOJI_MOTION.search(text, 0, start - 1) if box_arms else None
+        if not (known or body in KAOMOJI_LITERAL_BODIES
+                or (not ORDINAL_NEIGHBOR.fullmatch(left_arm) and
+                    (KAOMOJI_COMPACT_BODY.fullmatch(body) or body in kaomoji_dictionary_bodies()))
+                or (motion and KAOMOJI_RUNNING_BODY.fullmatch(body))):
+            continue
         right_mark = KAOMOJI_RIGHT_GESTURE.match(text, end)
         outer_start, outer_end = start, end
         if hand := KAOMOJI_POINTING_HAND.search(text, max(0, start - 2), start):
             outer_start = hand.start()
+        elif box_arms:
+            outer_start, outer_end = (motion.start() if motion else start - 1), end + 1
         elif KAOMOJI_LEFT_GESTURE.search(left):
             outer_start = start - 1
         elif left and width_key(left[-1]) == "o" and (

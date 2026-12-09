@@ -99,6 +99,27 @@ class BoundaryPilotTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(prepare_fixed_annotation(text)["kaomoji_spans"], [])
 
+    def test_compact_faces_and_running_figures_keep_their_exact_source_spans(self):
+        for prefix, face, suffix in (
+            ("坊っちゃんは すでに", "(ρ_-)", "ネムネム顔。"),
+            ("", "（－＿ρ）", "ねむい。"),
+            ("", "ε=┏( ・_・)┛", "早く帰ってこなきゃね。"),
+            ("急げ", "ε＝ε≡┌（°Д°）┘", "ﾀﾞｯ!!"),
+            ("", "(#ﾟﾛﾟ#)", "びっくり。"),
+            ("嬉しい", "(ﾟ∀。)", "よね。"),
+            ("", "(´･ω･`)", "悩んでいます。"),
+        ):
+            with self.subTest(face=face):
+                start, end = len(prefix), len(prefix + face)
+                prepared = prepare_fixed_annotation(prefix + face + suffix)
+                self.assertEqual(prepared["kaomoji_spans"], [(start, end)])
+                self.assertIn((start, end, face), prepared["units"])
+                view, _ = boundary_view(prepared)
+                self.assertNotIn(face, view)
+        for text in ("変数（ρ）を使う。", "func(ρ_-)の宣言", "ε=┌(x+y)┘", "(新開地区)の記事。"):
+            with self.subTest(text=text):
+                self.assertEqual(prepare_fixed_annotation(text)["kaomoji_spans"], [])
+
     def test_kaomoji_is_omitted_and_a_neighboring_quote_keeps_its_offsets(self):
         text = "昨日は三日月(>_<)。"
         prepared = prepare_fixed_annotation(text)
