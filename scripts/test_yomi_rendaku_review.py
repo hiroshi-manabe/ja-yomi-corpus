@@ -5,6 +5,8 @@ from unittest.mock import patch
 
 from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, READING_PROMPT, cache_key, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
 from yomi_reading_review import apply_rendaku
+from yomi_rendaku_overrides import record_overrides
+from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, confirmed_whole_key, whole_override_values
 
 
 def draft(number, left, target, reading):
@@ -15,6 +17,49 @@ def draft(number, left, target, reading):
 
 
 class RendakuReviewTest(unittest.TestCase):
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_human_pair_overrides_existing_astra_cache_after_sol_and_preserves_conflicts(self, ask, _):
+        row = draft(1, "人形", "遣い", "ヅカイ")
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compounds.sqlite3"
+            ask.side_effect = [({"1.1": "COMPOUND"}, []), ({"1.1": "ヅカイ"}, [])]
+            original = run({"rows": [row]}, compound_cache_path=path, overrides={})
+            key = original["pairs"][0]["override_key"]
+            self.assertEqual(original["pairs"][0]["voicing"]["accepted_reading"], "ヅカイ")
+            ask.reset_mock()
+            ask.side_effect = [({"1.1": "COMPOUND"}, []), ({"1.1": "COMPOUND"}, []),
+                               ({"1.1": "SEPARATE"}, []), ({"1.1": "COMPOUND"}, [])]
+            values = {"1:2:2:4": "ツカイ"}
+            edited = run({"rows": [row]}, compound_cache_path=path, overrides={key: values})
+            self.assertEqual(edited["pairs"][0]["voicing"]["accepted_reading"], "ツカイ")
+            self.assertEqual(edited["pairs"][0]["astra_source"], "human_override")
+            conflict = run({"rows": [row]}, compound_cache_path=path,
+                           overrides={key: {**values, "2:3:2:4": "ヅカイ"}})
+            self.assertEqual(conflict["pairs"][0]["voicing"], {"status": HUMAN_RENDAKU_CONFLICT})
+            separate = run({"rows": [row]}, compound_cache_path=path, overrides={key: values})
+            self.assertNotIn("voicing", separate["pairs"][0])
+            cached = run({"rows": [row]}, compound_cache_path=path, overrides={})
+            self.assertEqual(cached["pairs"][0]["voicing"]["accepted_reading"], "ヅカイ")
+            self.assertEqual(cached["pairs"][0]["astra_source"], "compound_cache")
+            self.assertEqual(ask.call_count, 4)
+
+    def test_whole_word_override_requires_an_attested_internal_voicing_change(self):
+        known = {"人形遣い": ("ニンギョウヅカイ",), "人形": ("ニンギョウ",), "遣い": ("ヅカイ", "ツカイ")}
+        lookup = lambda surface: known.get(surface, ())
+        whole, voiced, unvoiced = "人形遣い", "ニンギョウヅカイ", "ニンギョウツカイ"
+        before = dict(number=1, status="draft", text=whole, units=[
+            dict(start=0, end=len(whole), surface=whole, reading=voiced)])
+        after = dict(before, units=[dict(before["units"][0], reading=unvoiced)])
+        state = {}
+        edits = [dict(op="replace_units", doc=7, sentence=1)]
+        self.assertTrue(record_overrides(state, {(7, 1): before}, {7: {"sentences": [after]}}, edits, lookup))
+        self.assertEqual(whole_override_values(whole, voiced, state["rendaku_overrides"]), {unvoiced})
+        self.assertFalse(whole_override_values("人形使い", voiced, state["rendaku_overrides"]))
+        self.assertIsNone(confirmed_whole_key(whole, voiced, "ニンギョウカイ", lookup))
+        self.assertTrue(record_overrides(state, {}, {}, [dict(op="exclude", doc=7, sentence=1)], lookup))
+        self.assertNotIn("rendaku_overrides", state)
+
     def test_only_initial_voicing_changes_are_candidates(self):
         self.assertEqual(initial_alternatives("ハコ", ["バコ", "パコ", "ハコ", "バコウ", "ザコ"]), ["バコ", "パコ"])
         self.assertEqual(initial_alternatives("ブソク", ["フソク"]), ["フソク"])

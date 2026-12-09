@@ -66,10 +66,12 @@ def annotate_skips(reviewed, documents, *, saved_screening=None, saved_repairs=N
     rows = reading.prepare_rows(routing, repairs, intake, annotation_dictionary().create(),
                                 retain_source_skips=True, read_tentative=True)
     drafts = reading.assign_prepared_rows(rows, retain_masked=True)
-    voiced = rendaku.run(drafts)
+    overrides = rendaku.load_overrides()
+    voiced = rendaku.run(drafts, overrides=overrides)
     context_only = [dict(number=row["number"], text=row["text"], status="context") for row in reviewed["rows"]
                     if row["number"] not in numbers and row["status"] not in review.PRIVATE_STATUSES and "text" in row]
-    final = review.run({**drafts, "rows": [*drafts["rows"], *context_only]}, voiced, documents, allow_web_search=False)
+    final = review.run({**drafts, "rows": [*drafts["rows"], *context_only]}, voiced, documents,
+                       allow_web_search=False, overrides=overrides)
     final["rows"] = [row for row in final["rows"] if row["number"] in numbers]
     joins = dictionary_candidates.run(drafts, final, repairs, documents, joins_only=True)
     apply_dictionary_join_decisions(final, joins)
@@ -216,8 +218,9 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
             row = {**row, "status": "skip_alphabet"}
         drafts["rows"].append(drafts_by_number.get(number, row))
     record("04-reading", drafts)
-    voiced = record("05-rendaku", rendaku.run(drafts))
-    reviewed = review.run(drafts, voiced, documents)
+    overrides = rendaku.load_overrides()
+    voiced = record("05-rendaku", rendaku.run(drafts, overrides=overrides))
+    reviewed = review.run(drafts, voiced, documents, overrides=overrides)
     record("06-katakana-boundary", katakana_boundary.run(reviewed))
     candidates = dictionary_candidates.run(drafts, reviewed, repairs, documents)
     apply_dictionary_join_decisions(reviewed, candidates)

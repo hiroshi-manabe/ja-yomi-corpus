@@ -383,7 +383,8 @@ def mark_first_rendaku_reviews(doc, reviewed, seen):
         original_units = original.get("units", ())
         pairs = {tuple(right["span"]): (left, right)
                  for left, right in zip(original_units, original_units[1:])
-                 if right.get("rendaku", {}).get("reading") and not right["rendaku"].get("counter")}
+                 if right.get("rendaku", {}).get("reading") and not right["rendaku"].get("counter")
+                 and right["rendaku"].get("source") != "human_override"}
         units = row.get("units", ())
         for left, right in zip(units, units[1:]):
             pair = pairs.get((right["start"], right["end"]))
@@ -925,6 +926,10 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                                           changes=changes, review=unit.get("review", [])))
                 if unit.get("rendaku_separate"):
                     line["units"][-1]["rendaku_separate"] = True
+                decision = unit.get("rendaku", {})
+                if ((key := decision.get("override_key"))
+                        and (decision.get("reading") == reading or decision.get("source") == "human_conflict")):
+                    line["units"][-1]["rendaku_override_key"] = key
                 if use_context_baseline:
                     line["units"][-1]["context_reading"] = context_reading
                 if not target and (suggestions := kana_boundary_suggestions(

@@ -29,6 +29,8 @@ from yomi_name_readings import unverified_name_occurrences
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh_published_reading_cues
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
+from yomi_rendaku_overrides import refresh_overrides
+from yomi_rendaku_review import load_overrides
 from yomi_source_skips import mark_kangxi_radical_skips
 
 LIVE = "https://hiroshi-manabe.github.io/ja-yomi-corpus-data/"
@@ -183,6 +185,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         refresh_candidate_splits = dictionary_candidate_splits(dictionary, lookup)
         forms = reviewed_dictionary_forms(lexicon)
         refresh_registered_merges = registered_merge_refresh(dictionary, forms)
+        overrides = load_overrides()
         unconfirmed, unverified = {}, {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)
@@ -201,6 +204,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             drafts = load(receipts / "04-reading.json")
             names_marked = refresh_known_name_notes(doc, known_name_notes(drafts))
+            human_rendaku = bool(overrides) and refresh_overrides(doc, overrides, dictionary, lookup)
             record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
             reading_badges = refresh_dictionary_readings(doc)
             candidate_joins = refresh_document_candidate_joins(doc)
@@ -209,6 +213,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             reading_choices = refresh_review_reading_choices(doc, lookup)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
+                    or human_rendaku
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]

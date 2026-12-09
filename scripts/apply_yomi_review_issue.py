@@ -42,6 +42,7 @@ from yomi_reading_review import SEARCH_PROMPT, confirmed_search_evidence, marked
 import yomi_reading_review
 from yomi_rendaku_review import SOL
 import yomi_rendaku_review
+from yomi_rendaku_overrides import EDIT_ACTIONS, record_overrides, refresh_overrides
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation, regular_verb_matcher
 
 REVIEW_MARKS = {"mark_kana", "mark_number"}
@@ -777,6 +778,18 @@ def refresh_queued_registrations(bundle, index, docs, lexicon, registrations):
     return merged
 
 
+def refresh_queued_rendaku(bundle, index, docs, overrides, dictionary, lookup):
+    for entry in index["documents"]:
+        if entry["state"] != "bulk":
+            continue
+        number = entry["number"]
+        doc = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+        if refresh_overrides(doc, overrides, dictionary, lookup):
+            revision(doc)
+            docs[number] = doc
+            entry["revision"] = doc["revision"]
+
+
 def resolve_saved_boundary(row, rule, join):
     if join:
         units = row["units"]
@@ -858,6 +871,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         raise StaleReviewIssue("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
+    voicing_rows = {(op["doc"], op.get("sentence")) for op in operations if op["op"] in EDIT_ACTIONS | {"revert"}}
+    voicing_before = {(number, row["number"]): deepcopy(row)
+                      for number, doc in docs.items() for row in doc["sentences"]
+                      if (number, row["number"]) in voicing_rows}
     evidence_before = {(number, row["number"]): deepcopy(row)
                        for number, doc in docs.items() for row in doc["sentences"] if search_evidence(row)}
     evidence_history = state.get("search_evidence_history", {})
@@ -926,6 +943,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
 
     dictionary = annotation_dictionary(source=lexicon)
 
+    @cache
     def lookup(surface):
         return dictionary_readings(surface, dictionary)
 
@@ -1284,6 +1302,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     edited_readings = {(op["doc"], op.get("sentence")) for op in operations
                        if op["op"] in REVIEW_MARKS | {"reading", "clear", "replace_units", "replace_range", "review_comment",
                                         "split_reading", "revert", "resolve_boundary", "join_dictionary_boundaries"}}
+    voicing_updated = record_overrides(state, voicing_before, docs, operations, lookup)
     for number, doc in docs.items():
         if number in approvals:
             for row in doc["sentences"]:
@@ -1326,6 +1345,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
     index["documents"] = list(entries.values())
+    if voicing_updated:
+        refresh_queued_rendaku(bundle, index, docs, state.get("rendaku_overrides", {}), dictionary, lookup)
     if evidence_history:
         state["search_evidence_history"] = evidence_history
     if vote_proofs:
