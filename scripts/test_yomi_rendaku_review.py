@@ -3,7 +3,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import ASTRA, COUNTER_PROMPT, READING_PROMPT, cache_key, candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair, run, voicing_decision
+from yomi_rendaku_review import (ASTRA, COUNTER_PROMPT, KANJI_COUNTER_PROMPT, READING_PROMPT, cache_key,
+                                 candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair,
+                                 run, voicing_decision)
 from yomi_reading_review import apply_rendaku
 from yomi_rendaku_overrides import record_overrides
 from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, confirmed_whole_key, whole_override_values
@@ -17,6 +19,48 @@ def draft(number, left, target, reading):
 
 
 class RendakuReviewTest(unittest.TestCase):
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_kanji_counter_pairs_cache_both_readings_by_exact_surface(self, ask, _):
+        examples = [
+            ("十", "個", "ジュウ", "コ", ["ジュッ", "コ"]),
+            ("十", "本", "ジュウ", "ポン", ["ジュッ", "ポン"]),
+            ("十", "匹", "ジュウ", "ヒキ", ["ジュッ", "ピキ"]),
+            ("四", "時", "ヨン", "ジ", ["ヨ", "ジ"]),
+            ("七", "時", "ナナ", "ジ", ["シチ", "ジ"]),
+            ("九", "時", "キュウ", "ジ", ["ク", "ジ"]),
+        ]
+        rows = {}
+        for i, (numeral, counter, left, right, _) in enumerate(examples, 1):
+            row = draft(i, numeral, counter, right)
+            row["units"][0].update(number="2", reading=left)
+            rows[i] = row
+
+        def respond(pairs, model, instruction, payload, valid, api_cache, **kwargs):
+            if not pairs:
+                return {}, []
+            self.assertEqual((model, instruction), (ASTRA, KANJI_COUNTER_PROMPT))
+            self.assertEqual([payload(pair) for pair in pairs], [
+                f"⟦{numeral}｜{counter}⟧" for numeral, counter, *_ in examples])
+            values = {pair["id"]: examples[pair["number"] - 1][-1] for pair in pairs}
+            self.assertTrue(all(valid(readings) for readings in values.values()))
+            return values, [dict(ids=list(values), cached=False)]
+
+        ask.side_effect = respond
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compounds.sqlite3"
+            first = run({"rows": list(rows.values())}, compound_cache_path=path, overrides={})
+            self.assertEqual(first["counter_sources"], {"fresh": 6})
+            # The same pair should hit even in a different sentence.
+            for row in rows.values():
+                row["text"] += "です。"
+            second = run({"rows": list(rows.values())}, compound_cache_path=path, overrides={})
+        self.assertEqual(second["calls"], [])
+        self.assertEqual(second["counter_sources"], {"compound_cache": 6})
+        self.assertEqual(apply_rendaku(rows, second), set(rows))
+        self.assertEqual([[unit["reading"] for unit in row["units"]] for row in rows.values()],
+                         [expected for *_, expected in examples])
+
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")
     def test_human_pair_overrides_existing_astra_cache_after_sol_and_preserves_conflicts(self, ask, _):
