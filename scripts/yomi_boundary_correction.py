@@ -106,7 +106,7 @@ def protected_numeric_spans(prepared, raw=()):
                    if token.part_of_speech()[:2] == ("名詞", "数詞")}
     for match in KANJI_NUMERAL_SEQUENCE.finditer(text):
         numeral = VARIATION_SELECTORS.sub("", match[0])
-        if len(numeral) < 4 or not any(char in KANJI_NUMERAL_UNITS for char in numeral):
+        if len(numeral) < 2 or not any(char in KANJI_NUMERAL_UNITS for char in numeral):
             continue
         start, end = match.span()
         parts = [(a, b) for a, b, _ in units if start <= a < b <= end]
