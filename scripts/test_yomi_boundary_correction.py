@@ -2,7 +2,7 @@ import unittest
 from itertools import accumulate, pairwise
 from unittest.mock import patch
 
-from sudachipy import SplitMode
+from sudachipy import Config, Dictionary, SplitMode
 
 from interword_space import proposed_word_join
 from yomi_boundary_correction import (
@@ -319,6 +319,26 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertEqual(units, prepared["units"])
                 self.assertFalse(applied)
                 self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
+
+    def test_long_kanji_numeral_preserves_sudachi_boundaries(self):
+        numeral = "二十三万三千五百六十七"
+        text = numeral + "円。"
+        unjoined = Dictionary(config=Config(pathRewritePlugin=[]), dict="core").create()
+        for tokenizer, before, after in (
+            (self.tokenizer, [numeral], ["二十三万", "三千五百六十七"]),
+            (self.tokenizer, [numeral, "円"], [numeral + "円"]),
+            (unjoined, list(numeral), [numeral]),
+        ):
+            with self.subTest(before=before, after=after):
+                raw = tokenizer.tokenize(text, SplitMode.B)
+                prepared = prepare_annotation(text, lambda _: raw)
+                api_units = list(prepared["units"])
+                units, applied, blocked = apply_proposal(
+                    prepared, dict(before=before, after=after), self.dictionary, raw, api_units=api_units)
+                self.assertEqual(units, prepared["sudachi_b"])
+                self.assertFalse(applied)
+                self.assertEqual(blocked, [dict(span=[0, len("".join(before))], reason="protected_numeric_boundary")])
+                self.assertEqual([surface for _, _, surface in api_units[:len(after)]], after)
 
     def test_overlapping_matches_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "overlapping_matches"):
