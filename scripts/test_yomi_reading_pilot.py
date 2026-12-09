@@ -457,7 +457,8 @@ class ReadingPilotTest(unittest.TestCase):
                 )
         for surface, reading in (("間近く", "マヂカク"), ("手近かった", "テヂカカッタ"),
                                  ("近々", "チカヂカ"), ("鼻血", "ハナヂ"),
-                                 ("散りぢり", "チリヂリ"), ("短い", "ミジカイ"), ("添え字", "ソエジ")):
+                                 ("散りぢり", "チリヂリ"), ("短い", "ミジカイ"), ("添え字", "ソエジ"),
+                                 ("十日", "トオカ"), ("十個", "ジュウコ")):
             with self.subTest(text=surface):
                 self.assertEqual("".join(token.reading_form() for token in sudachi_b(reviewed=True)(surface)), reading)
 
