@@ -177,6 +177,10 @@ Pages polls the index for returns, including when the local draft is gone. The r
 
 The worker saves the staged bundle and private state before publishing. Later ticks resume the pending release without re-running the importer. The worker retries a failed Pages deployment up to two times. It closes the issue as completed once the live Pages index shows an applied receipt for the exact submission. If Pages advances independently during an import, inspect the pending bundle before continuing.
 
+New dictionary registrations are queued in the same private ledger commit as the corpus edits. Issue closure follows the corpus receipt, and **辞書登録履歴** shows **登録待ち** while validation runs. The separate `com.ja-yomi-corpus.dictionary-worker` LaunchAgent runs `scripts/run_yomi_dictionary_worker.py` against the same private worker directory. It takes submissions in order, checks for an existing surface and reading, and runs POS classification when needed and the Sudachi comparison outside the shared publication lock. It checks the dictionary and source documents again before publishing. A failed call leaves the request queued for retry.
+
+The dictionary worker publishes accepted entries and refreshes reading-preserving joins in waiting documents. An explicit rejection or a held Sudachi comparison adds an unread badge to **辞書登録履歴**. Opening the history shows the reason and any comparison. **OK** clears the browser's notification. A held entry with valid dictionary forms can still be re-enabled by submitting a history issue.
+
 Local worker output is in `local-data/review-import/worker/worker.log` and `worker-error.log`. Import diagnostics are in `issue-N-error.log` in the same directory. Use `launchctl print gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to inspect the agent and `launchctl bootout gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to stop it. The main private review ledger and lexicon files stay in their existing locations.
 
 ### Background annotation batches

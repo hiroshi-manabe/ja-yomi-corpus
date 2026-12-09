@@ -317,11 +317,18 @@ def initialize_checkout(directory):
     return repo
 
 
+def published_job(index, job):
+    if job.get("kind") == "dictionary":
+        return (has_receipt(index, job["number"], job["submission"])
+                and all(item["submission"] != job["submission"] for item in index.get("dictionary_pending", ())))
+    return has_receipt(index, job["number"], job["submission"])
+
+
 def commit_bundle(repo, pending, job):
     head = git(repo, "rev-parse", "HEAD")
     if head != job["base"]:
         existing = json.loads(git(repo, "show", "HEAD:docs/index.json"))
-        if has_receipt(existing, job["number"], job["submission"]):
+        if published_job(existing, job):
             return
         raise ValueError("The worker checkout has an unexpected commit")
     # This checkout belongs to the worker. Reset an interrupted copy before retrying.
@@ -331,7 +338,8 @@ def commit_bundle(repo, pending, job):
         copyfile(file, docs / file.relative_to(pending / "pages"))
     git(repo, "add", "--", "docs")
     git(repo, "diff", "--cached", "--check")
-    git(repo, "commit", "-m", f"Apply corpus review issue #{job['number']}")
+    title = "Publish dictionary results for" if job.get("kind") == "dictionary" else "Apply corpus review"
+    git(repo, "commit", "-m", f"{title} issue #{job['number']}")
 
 
 def promote_private(pending, job):
@@ -349,9 +357,9 @@ def promote_private(pending, job):
 def publish_pending(directory, repo, upstream):
     pending = directory / "pending"
     job = load(pending / "job.json")
-    number, submission = job["number"], job["submission"]
+    number = job["number"]
     remote_index = json.loads(git(repo, "show", f"{upstream}:docs/index.json"))
-    if not has_receipt(remote_index, number, submission):
+    if not published_job(remote_index, job):
         if upstream != job["base"]:
             raise ValueError(f"Pages changed during issue #{number}. Review the staged release before publishing.")
         commit_bundle(repo, pending, job)
@@ -359,11 +367,11 @@ def publish_pending(directory, repo, upstream):
         git(repo, "push", "origin", "HEAD:main")
         print(f"Issue #{number}: pushed the staged bundle", flush=True)
         upstream = git(repo, "rev-parse", "HEAD")
-    if not has_receipt(live_index(upstream), number, submission):
+    if not published_job(live_index(upstream), job):
         retry_failed_deployment(upstream)
         print(f"Issue #{number}: waiting for the live Pages receipt", flush=True)
         return
-    for target, digest in job.get("close", [[number, job["body"]]]):
+    for target, digest in job["close"] if "close" in job else [[number, job["body"]]]:
         close_published(target, digest)
     finished = directory / f".finished-{uuid4()}"
     pending.rename(finished)
@@ -407,7 +415,7 @@ def stage_issue(directory, repo, upstream, issue, payload, plan):
                 [sys.executable, str(ROOT / "scripts/apply_yomi_review_issue.py"), str(repo / "docs"), str(issue_path),
                  str(staged / "pages"), str(ledger_path), "--lexicon", str(staged / "reviewed.json"),
                  "--boundary-joins", str(staged / "boundary-joins.json"), "--dictionary-boundary-joins",
-                 str(staged / "dictionary-boundary-joins.json")],
+                 str(staged / "dictionary-boundary-joins.json"), "--defer-dictionary"],
                 capture_output=True, text=True, timeout=1800,
             )
             if result.returncode:

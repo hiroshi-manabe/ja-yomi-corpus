@@ -711,6 +711,13 @@ class PagesExclusionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "must match a unit"):
                 apply(next_bundle, bad, {}, deepcopy(state), lexicon=lexicon)
             submitted = issue(detail["revision"], [dict(replacement, register=[[0, len(text)]]), approve])
+            deferred = deepcopy(state)
+            with patch("apply_yomi_review_issue.classify_dictionary_candidates") as classify:
+                _, completed = apply(next_bundle, submitted, {}, deferred, lexicon=lexicon, defer_dictionary=True)
+            classify.assert_not_called()
+            self.assertEqual(completed[10]["state"], "completed")
+            receipt = deferred["submissions"][submitted["submission"]]
+            self.assertEqual(receipt["dictionary_requests"], [[10, 1, 0, len(text), text, reading]])
             decision = dict(pos=pos, lemma=text, reading=reading, reason="文中で一語として使用。")
             with patch("apply_yomi_review_issue.classify_dictionary_candidates", return_value=({"1": decision}, {})) as classify:
                 _, completed = apply(next_bundle, submitted, {}, state, lexicon=lexicon)

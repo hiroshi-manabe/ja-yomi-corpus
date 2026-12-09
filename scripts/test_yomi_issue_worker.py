@@ -9,6 +9,16 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def test_issue_receipt_can_close_before_dictionary_result_is_published(self):
+        issue = dict(number=42, submission="submission")
+        dictionary = dict(issue, kind="dictionary")
+        index = dict(submission_receipts={"submission": dict(status="applied", issue=42)},
+                     dictionary_pending=[dict(submission="submission", issue=42)])
+        self.assertTrue(worker.published_job(index, issue))
+        self.assertFalse(worker.published_job(index, dictionary))
+        index["dictionary_pending"].clear()
+        self.assertTrue(worker.published_job(index, dictionary))
+
     def test_partial_review_keeps_other_documents_and_reports_replayable_operations(self):
         approval = dict(op="approve_bulk", doc=7)
         reading = dict(op="reading", doc=7, sentence=9)

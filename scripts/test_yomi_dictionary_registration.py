@@ -11,12 +11,67 @@ from sudachipy import Dictionary
 
 from apply_yomi_review_issue import (apply, candidate_vote_key, preflight_registrations, proposal_occurrences, register_proposals,
                                     store_registrations, update_public_dictionary_history, write_bundle)
+from run_yomi_dictionary_worker import check_job, finalize_badges
+from yomi_api_cache import json_bytes
 from yomi_dictionary_preflight import check_registrations, compare_group
 from yomi_dictionary_registration import HISTORY_ISSUE, dictionary_history, proposal_key
 from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_background_rejection_preserves_approval_and_reports_both_failures(self):
+        surface, reading = "または", "マタハ"
+        pos = ["接続詞", "*", "*", "*", "*", "*"]
+        proposal = dict(lemma=surface, reading=reading, pos=pos)
+        key = proposal_key(proposal)
+        badge = dict(kind="candidate", surface=surface, reading=reading, span=[0, 3],
+                     decision=dict(label="接続詞", reason="選択を示す。", proposal=proposal))
+        unit = dict(surface=surface, reading=reading, start=0, end=3, target=False)
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "documents").mkdir()
+            lexicon = root / "reviewed.json"
+            lexicon.write_text("[]", encoding="utf-8")
+            (root / "index.json").write_bytes(json_bytes(dict(documents=[dict(number=1, revision="r", state="bulk")])))
+            (root / "documents/1.json").write_bytes(json_bytes(dict(number=1, state="bulk", revision="r",
+                sentences=[dict(number=3, status="draft", text=surface, units=[unit], dictionary=[badge]),
+                           dict(number=4, status="draft", text="マタシテモ", units=[
+                               dict(surface="マタシテモ", reading="マタシテモ", start=0, end=5, target=False)])])))
+            submission = str(uuid4())
+            issue = dict(format="ja-yomi-review-issue-v1", submission=submission, revisions={"1": "r"},
+                         operations=[dict(op="approve_bulk", doc=1)],
+                         dictionary_review={"disabled": [], "enabled": {key: proposal}})
+            state = {}
+            index, docs = apply(root, issue, {}, state, lexicon=lexicon, defer_dictionary=True)
+            self.assertEqual(index["documents"][0]["state"], "completed")
+            self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["pending_registration"], submission)
+            self.assertEqual(lexicon.read_text(), "[]")
+            (root / "documents/1.json").write_bytes(json_bytes(docs[1]))
+            receipt = state["submissions"][submission]
+            job = dict(event=dict(submission=submission, date="2026-12-09T00:00:00+00:00", issue=42),
+                       rows=receipt["dictionary_entries"], origins=receipt["dictionary_origins"],
+                       requests=[[1, 4, 0, 5, "マタシテモ", "マタシテモ"]])
+            decision = dict(pos=None, lemma=None, reading=None, reason="品詞を特定できません。")
+
+            def check(source, rows, origins, corpus):
+                return check_registrations(source, rows, origins, corpus, review=lambda cases: {
+                    key: dict(verdict="REJECT", reason="比較による却下。") for key in cases})
+
+            with (patch("apply_yomi_review_issue.classify_dictionary_candidates", return_value=({"1": decision}, {})),
+                  patch("run_yomi_dictionary_worker.preflight_registrations",
+                        side_effect=lambda *args: preflight_registrations(*args, check=check))):
+                accepted, rejected, declines, badges = check_job(root, index, lexicon, job)
+            self.assertFalse(accepted)
+            self.assertEqual(len(rejected), 1)
+            self.assertEqual([entry["reason"] for entry in declines], [decision["reason"]])
+            final = finalize_badges(root, index, job, badges, lexicon)
+            self.assertEqual(final[1]["state"], "completed")
+            self.assertEqual(final[1]["sentences"][0]["units"], [unit])
+            self.assertNotIn("dictionary", final[1]["sentences"][0])
+            update_public_dictionary_history(root, index, final, lexicon)
+            self.assertEqual(index["dictionary_history"][0]["events"][0]["action"], "rejected")
+            self.assertTrue(index["dictionary_history"][0]["disabled"])
+
     def test_bulk_registration_defers_only_candidates_that_overlap_detailed_review(self):
         pos = ["副詞", "*", "*", "*", "*", "*"]
         def candidate(surface, reading, start):

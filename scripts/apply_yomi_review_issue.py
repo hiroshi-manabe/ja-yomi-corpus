@@ -481,7 +481,30 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
     return [row for rows in plans.values() for row in rows], sorted(deferred)
 
 
-def register_requested(docs, requests, dictionary, blocked, registration):
+class DictionaryProposalRejected(ValueError):
+    """A valid model response cannot produce the requested dictionary entry."""
+
+
+def requested_forms(selected, answer, dictionary, blocked, templates):
+    if not answer["pos"]:
+        raise DictionaryProposalRejected(answer["reason"][:300])
+    proposal = {name: answer[name] for name in ("lemma", "reading")}
+    target = proposal_key(proposal)
+    if target in blocked:
+        return proposal, None
+    added = registration_rows(proposal, sudachi_pos(answer), dictionary, templates)
+    if added is None:
+        raise DictionaryProposalRejected("対応するSudachiの品詞・活用形がありません。")
+    if added and selected not in {(row["surface"], row["reading"]) for row in added}:
+        raise DictionaryProposalRejected("提案された原形から指定の表記と読みを生成できません。")
+    if not added and (answer["lemma"], answer["reading"]) != selected and not any(
+            m.dictionary_form() == answer["lemma"] and m.reading_form() == selected[1]
+            for m in dictionary.lookup(selected[0])):
+        raise DictionaryProposalRejected("既存の辞書形が指定の表記と読みに対応していません。")
+    return proposal, added
+
+
+def register_requested(docs, requests, dictionary, blocked, registration, *, declines=None):
     """Turn the reviewer-selected spans into ordinary dictionary registration forms."""
     groups = {}
     for (number, sid, start, end), expected in requests.items():
@@ -519,24 +542,18 @@ def register_requested(docs, requests, dictionary, blocked, registration):
             item = batch[key]
             selected = item["surface"], item["proposed_reading"]
             occurrences = groups[selected]
-            if not answer["pos"]:
-                raise ValueError("No dictionary part of speech was returned for the reviewer-selected unit")
-            proposal = {name: answer[name] for name in ("lemma", "reading")}
+            try:
+                proposal, added = requested_forms(selected, answer, dictionary, blocked, templates)
+            except DictionaryProposalRejected as error:
+                if declines is None:
+                    raise
+                declines.append(dict(surface=selected[0], reading=selected[1], reason=str(error),
+                                     sources=[dict(document=n, sentence=row["number"]) for n, row, _ in occurrences]))
+                continue
             target = proposal_key(proposal)
-            if target in blocked:
+            if added is None:
                 deferred.add(target)
                 continue
-            pos = sudachi_pos(answer)
-            added = registration_rows(proposal, pos, dictionary, templates)
-            if added is None:
-                raise ValueError("No supported Sudachi entry for the reviewer-selected unit")
-            if added and selected not in {(r["surface"], r["reading"]) for r in added}:
-                raise ValueError("Dictionary form does not yield the reviewer-selected spelling and reading")
-            if not added and (answer["lemma"], answer["reading"]) != selected:
-                # A dictionary form can already exist while its requested inflection is missing.
-                if not any(m.dictionary_form() == answer["lemma"] and m.reading_form() == selected[1]
-                           for m in dictionary.lookup(selected[0])):
-                    raise ValueError("Existing dictionary form does not match the reviewer-selected unit")
             if (answer["lemma"], answer["reading"]) not in known:
                 forms.extend(added)
                 known.update((r["surface"], r["reading"]) for r in added)
@@ -800,7 +817,7 @@ def accept_dictionary_boundaries(row, cuts, dictionary):
 
 
 def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REVIEWED,
-          resolve_readings=annotate_boundaries):
+          resolve_readings=annotate_boundaries, defer_dictionary=False):
     try:
         assertion = UUID(issue["submission"])
     except (AttributeError, ValueError, TypeError, KeyError):
@@ -1250,7 +1267,18 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                                              blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated,
                                              dictionary_review=dictionary_review is not None)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
-    if requested_registrations:
+    if defer_dictionary:
+        if requested_registrations:
+            registration["dictionary_requests"] = [[*location, *expected]
+                                                   for location, expected in requested_registrations.items()]
+        pending_forms = registration.get("dictionary_origins", {})
+        for doc in docs.values():
+            for row in doc["sentences"]:
+                for badge in row.get("dictionary", ()):
+                    if (badge["kind"] == "registered" and "lemma" in badge and not badge.get("pending_registration")
+                            and proposal_key(badge) in pending_forms):
+                        badge["pending_registration"] = identifier
+    elif requested_registrations:
         register_requested(docs, requested_registrations, dictionary, disabled_pairs(load(lexicon)), registration)
     refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(load(lexicon)))
     edited_readings = {(op["doc"], op.get("sentence")) for op in operations
@@ -1503,6 +1531,11 @@ def update_public_dictionary_history(bundle, index, docs, lexicon):
         return sentence in visible[number]
 
     index["dictionary_history"] = dictionary_history(load(lexicon), visible_source)
+    if "dictionary_declines" in index:
+        index["dictionary_declines"] = [item for item in index["dictionary_declines"]
+                                       if any(visible_source(s["document"], s["sentence"]) for s in item["sources"])]
+        for item in index["dictionary_declines"]:
+            item["sources"] = [s for s in item["sources"] if visible_source(s["document"], s["sentence"])]
 
 
 def main():
@@ -1517,6 +1550,7 @@ def main():
     parser.add_argument("--lexicon", type=Path, default=REVIEWED, help="Reviewed Sudachi lexicon source")
     parser.add_argument("--boundary-joins", type=Path, default=JOIN_FILE, help="Approved boundary join rules")
     parser.add_argument("--dictionary-boundary-joins", type=Path, default=DICTIONARY_JOIN_FILE)
+    parser.add_argument("--defer-dictionary", action="store_true", help="Queue new registrations for the dictionary worker")
     args = parser.parse_args()
     if args.state.resolve().is_relative_to(args.bundle.resolve()) or args.state.resolve().is_relative_to(args.destination.resolve()):
         parser.error("Keep the private ledger outside both bundles")
@@ -1539,7 +1573,7 @@ def main():
         if rejection is None:
             try:
                 updated = apply(args.bundle, issue, load(args.private_notes) if args.private_notes else {}, state,
-                                lexicon=args.lexicon)
+                                lexicon=args.lexicon, defer_dictionary=args.defer_dictionary)
             except StaleReviewIssue:
                 rejection = "対象文書が更新されたため、このイシューを取り込めませんでした。"
         if rejection is not None:
@@ -1563,12 +1597,21 @@ def main():
         receipt = state["submissions"][issue["submission"]]
         receipt.update(issue_metadata)
         public_receipt(index, issue["submission"], "applied", issue=issue_metadata.get("issue"))
-        registrations = receipt.get("dictionary_entries", [])
-        rejected = preflight_registrations(args.bundle, index, docs, args.lexicon, receipt)
         changes = receipt.get("dictionary_changes", [])
         event = dict(submission=issue["submission"], date=datetime.now(timezone.utc).isoformat(timespec="seconds"))
         if type(issue_metadata.get("issue")) is int and issue_metadata["issue"] > 0:
             event["issue"] = issue_metadata["issue"]
+        registrations = receipt.get("dictionary_entries", [])
+        if args.defer_dictionary:
+            requests = receipt.pop("dictionary_requests", [])
+            if registrations or requests:
+                job = dict(event=event, rows=receipt.pop("dictionary_entries", []),
+                           origins=receipt.pop("dictionary_origins", {}), requests=requests)
+                state.setdefault("dictionary_queue", {})[issue["submission"]] = job
+                index.setdefault("dictionary_pending", []).append(event)
+            registrations, rejected = [], {}
+        else:
+            rejected = preflight_registrations(args.bundle, index, docs, args.lexicon, receipt)
         store_registrations(args.lexicon, registrations, changes=changes, event=event,
                             origins=receipt.get("dictionary_origins"), rejected=rejected)
         store_boundary_joins(args.boundary_joins, receipt.get("boundary_joins", []))
