@@ -278,10 +278,11 @@ class RendakuReviewTest(unittest.TestCase):
                          ["ボン", "ボン", "ポン", "ポン", "パイ", "パイ"])
 
     @patch("yomi_rendaku_review.ask")
-    def test_shina_is_always_queried_without_caching(self, ask):
-        rows = [draft(n, "1", "品", "ヒン") for n in (1, 2)]
-        pairs = candidate_pairs(rows, lambda _: ["ヒン", "ピン"])
-        ask.return_value = ({"1.1": "ピン", "2.1": "ピン"}, [])
+    def test_ambiguous_arabic_counters_are_queried_without_caching(self, ask):
+        rows = [draft(1, "1", "品", "ヒン"), draft(2, "1", "間", "ケン")]
+        readings = {"品": ["ヒン", "ピン"], "間": ["ケン", "ゲン", "マ"]}
+        pairs = candidate_pairs(rows, readings.__getitem__)
+        ask.return_value = ({"1.1": "ピン", "2.1": "ケン"}, [])
         with TemporaryDirectory() as temp:
             path = Path(temp) / "compound.sqlite3"
             for _ in range(2):
@@ -289,3 +290,28 @@ class RendakuReviewTest(unittest.TestCase):
                 self.assertEqual([p["astra_source"] for p in pairs], ["fresh", "fresh"])
             self.assertEqual(ask.call_count, 2)
             self.assertTrue(all(not call.kwargs["cache_response"] for call in ask.call_args_list))
+
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_kanji_counter_bypasses_an_existing_reading_from_another_context(self, ask, _):
+        length = draft(1, "四", "間", "ケン")
+        room = draft(2, "四", "間", "ケン")
+        for row, suffix in [(length, "の幅"), (room, "のうち和室は一間だけ")]:
+            row["units"][0].update(number="2", reading="ヨン")
+            row["text"] += suffix
+        readings = {"1.1": ["ヨン", "ケン"], "2.1": ["ヨ", "マ"]}
+        ask.side_effect = lambda pairs, *_args, **_kwargs: (
+            {pair["id"]: readings[pair["id"]] for pair in pairs}, [])
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compounds.sqlite3"
+            with patch("yomi_rendaku_review.UNCACHED_COUNTERS", {"品"}):
+                run({"rows": [length]}, compound_cache_path=path, overrides={})
+            report = run({"rows": [room, length]}, compound_cache_path=path, overrides={})
+            repeat = run({"rows": [room]}, compound_cache_path=path, overrides={})
+        self.assertEqual(report["counter_sources"], {"fresh": 2})
+        self.assertEqual(repeat["counter_sources"], {"fresh": 1})
+        self.assertEqual([pair["kanji_counter_readings"] for pair in report["pairs"]],
+                         [["ヨ", "マ"], ["ヨン", "ケン"]])
+        calls = [call for call in ask.call_args_list if call.args[0]]
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all(not call.kwargs["cache_response"] for call in calls[1:]))

@@ -32,7 +32,7 @@ MIXED_COUNTER_NUMBER = re.compile(
     rf"(?:[十百千万億兆京](?:{ARABIC_NUMERAL.pattern})?)+\Z"
 )
 CONTEXTUAL_COUNTERS = {"分", "日"}
-UNCACHED_COUNTERS = {"品"}
+UNCACHED_COUNTERS = {"品", "間", "巻", "袋", "文", "棟", "足"}
 LEXICAL_COUNTER_FORMS = EXCEPTIONS.keys() | {"20歳", "20才"}
 LARGE_NUMBER_UNITS = "万億兆京"
 NUMBER_GROUP = re.compile(r"(?:(?P<thousands>[1-9]?)千)?(?:(?P<hundreds>[1-9]?)百)?"
