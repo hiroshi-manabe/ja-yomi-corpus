@@ -94,13 +94,13 @@ The completed list supports multiselect, the shared display settings and search.
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
 | 2026-12-09 | Completed documents 1201–1400 after review issues #51–56. The audit covered 2,572 annotated sentences, including edited and untouched rows. | `c3c1f1b` | Joined the two split `100均` occurrences in this range (sentences 24232 and 24249, live in `4c607ea`). Corrected 安曇野 (22064), 国清寺 (23841), and 御年 (24421), verified live in `a83ced4`. |
-| 2026-12-10 | Completed documents 1401–1600 after issues #57–62. Screened 2,702 annotated sentences, including 45 whose saved status or annotation changed since the pre-review snapshot. | `87a43d0` | Three reading corrections and the source-text findings below await a decision. |
+| 2026-12-10 | Completed documents 1401–1600 after issues #57–62. Screened 2,702 annotated sentences, including 45 whose saved status or annotation changed since the pre-review snapshot. | `87a43d0` | Added the missing ノ in three readings and skipped four source-error rows in `a3391e4`. |
 
-The 1401–1600 audit left the following findings for a correction decision.
+The 1401–1600 audit recorded the following findings.
 
-- Restore the missing ノ in 大国主命 (1473, 25773 and 25774) and 浅間大神 (1593, 27340). The neighboring shrine name 浅間大社 in 27338 uses センゲン. [Tottori Prefecture on 大国主命](https://www.pref.tottori.lg.jp/item/767377.htm) · [Fujinomiya festival guide on 浅間大神](https://akimiya.com/taisya)
-- Consider skipping three sentences with apparent source typos. オフ会上 (1439, 25289) appears to mean オフ会場. 尾頭 and 尾尻 in the eyebrow instructions (1574, 27109 and 27110) appear to mean 眉頭 and 眉尻.
-- Source context confirmed incomplete sentence boundaries at 24967, 25362, 25524, 25614, 25765, 26335, 26484, and 27238. For example, the archived text has a line break between 22 and 日間 at 26484.
+- Restored the missing ノ in 大国主命 (1473, 25773 and 25774) and 浅間大神 (1593, 27340). The neighboring shrine name 浅間大社 in 27338 uses センゲン. [Tottori Prefecture on 大国主命](https://www.pref.tottori.lg.jp/item/767377.htm) · [Fujinomiya festival guide on 浅間大神](https://akimiya.com/taisya)
+- Skipped three sentences with apparent source typos. オフ会上 (1439, 25289) appears to mean オフ会場. 尾頭 and 尾尻 in the eyebrow instructions (1574, 27109 and 27110) appear to mean 眉頭 and 眉尻.
+- Source context confirmed incomplete sentence boundaries at 24967, 25362, 25524, 25614, 25765, 26335, 26484, and 27238. Skipped 26484, where the archived text has a line break between 22 and 日間. The other fragments remain in the corpus.
 - Redmi has one レッドミー and three レッドミ readings in document 1483. Both forms are reported in use. Any change here is for consistency within the document. [Pronunciation comparison](https://telektlist.com/redmi-xiaomi-lineup-series/)
 
 After each general audit, append the completed display ranges checked, the corpus-data commit audited, and any findings still awaiting a decision or publication. Advance the checkpoint only through a contiguous range that has been checked. Record focused checks separately so they do not advance the general checkpoint.
