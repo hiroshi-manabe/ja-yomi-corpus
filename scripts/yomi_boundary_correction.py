@@ -446,7 +446,7 @@ def run(screening, intake=None):
                            target=recovered[0] if recovered else boundary_target(answer, tokens) if quoted else None,
                            remaining_targets=list(recovered[1:]),
                            initial_units=units, api_units=list(units), seen={(tuple(units), tuple(units), ())},
-                           source_confirmation_pending=isinstance(row.get("source_confirmation"), dict),
+                           source_confirmation_pending=row.get("source_confirmation"),
                            source_space_joins=[]))
 
     for _ in range(MAX_ROUNDS):
@@ -504,8 +504,9 @@ def run(screening, intake=None):
                                                        state["rounds"][-1])
                     if reason is not None:
                         state.update(status="review", reason=reason)
-                    elif target is None and state["source_confirmation_pending"]:
-                        state.update(status="review", reason="source_confirmation_pending")
+                    elif target is None and isinstance(state["source_confirmation_pending"], dict):
+                        state.update(status="review", reason="source_confirmation_pending",
+                                     source_confirmation=state["source_confirmation_pending"])
                     elif target is None:
                         state["status"] = "cleared"
                     else:
@@ -527,6 +528,7 @@ def run(screening, intake=None):
                 and row.get("source_recheck", {}).get("status") == "ok"):
             row["status"] = "cleared"
             del row["reason"]
+            del row["source_confirmation"]
     return dict(model=MODEL, instruction=INSTRUCTION, max_rounds=MAX_ROUNDS,
                 target_instruction=TARGET_INSTRUCTION, rescreen_instruction=BOUNDARY_QUOTE_INSTRUCTION,
                 rescreen_masking_instruction=MASKING_BOUNDARY_INSTRUCTION,

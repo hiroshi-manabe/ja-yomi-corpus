@@ -346,6 +346,30 @@ class BoundaryCorrectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlapping_matches"):
             self.apply(["あ", "あ", "あ"], ["あ", "あ"], ["ああ"])
 
+    @patch("yomi_boundary_correction.recheck_sources")
+    @patch("yomi_boundary_correction.ask")
+    def test_boundary_ok_retains_independent_source_confirmation(self, ask, recheck):
+        text = "千葉学園のインターシップ。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        source_issue = dict(before="インターシップ", after="インターンシップ", reason="脱字の疑い")
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                    answer=dict(boundary="REVIEW: 千葉 学園", grammar="OK"),
+                                    source_confirmation=source_issue)])
+        ask.side_effect = [
+            ({"1": dict(before=["千葉", "学園"], after=["千葉学園"])}, {}),
+            ({"1": "OK"}, {}),
+        ]
+
+        def unconfirmed(rows, _cache):
+            rows[0]["source_recheck"] = dict(status="unconfirmed")
+            return []
+
+        recheck.side_effect = unconfirmed
+        row, = run(screening)["rows"]
+        self.assertEqual(row["reason"], "source_confirmation_pending")
+        self.assertEqual(row["source_confirmation"], source_issue)
+        self.assertEqual(row["rounds"][-1]["rescreen"], "OK")
+
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")
     def test_review_continues_until_both_boundary_edits_clear(self, ask, _):

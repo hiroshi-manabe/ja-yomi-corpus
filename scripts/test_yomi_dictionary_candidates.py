@@ -111,6 +111,31 @@ class DictionaryCandidateTests(unittest.TestCase):
         documents = dict(documents=[dict(text=surface, sentences=[dict(number=1, start=0, end=len(surface))])])
         self.assertEqual(candidate_groups(drafts, dict(rows=[row]), dict(rows=[]), documents), {})
 
+    def test_cleared_join_can_be_a_candidate_outside_pending_source_confirmation(self):
+        text = "千葉学園のインターシップ。"
+        initial = [[0, 2, "千葉"], [2, 4, "学園"], [4, 5, "の"],
+                   [5, 9, "インター"], [9, 12, "シップ"], [12, 13, "。"]]
+        joined = [[0, 4, "千葉学園"], [4, 5, "の"], [5, 12, "インターシップ"], [12, 13, "。"]]
+        rows = dict(rows=[dict(number=1, status="draft", text=text, units=[
+            dict(span=[0, 4], surface="千葉学園", reading="チバガクエン", method="api", review=[]),
+            dict(span=[5, 12], surface="インターシップ", reading="インターシップ", method="visible_kana", review=[]),
+        ])])
+        repair = dict(number=1, status="review", reason="source_confirmation_pending", text=text,
+                      initial_units=initial, units=joined, rounds=[dict(rescreen="OK")],
+                      source_confirmation=dict(before="インターシップ"), source_recheck=dict(status="unconfirmed"))
+        docs = dict(documents=[dict(text=text, sentences=[dict(number=1, start=0, end=len(text))])])
+        groups = candidate_groups(rows, rows, dict(rows=[repair]), docs)
+        self.assertEqual(list(groups), [("千葉学園", "チバガクエン")])
+        self.assertTrue(groups["千葉学園", "チバガクエン"][0]["boundary_change"])
+        for update in (
+            dict(rounds=[dict(rescreen="REVIEW: 千葉学園")]),
+            dict(rounds=[dict(rescreen="OK", policy_overrides=[dict(span=[0, 4])])]),
+            dict(source_confirmation={}),
+            dict(source_recheck=dict(status="skip")),
+        ):
+            with self.subTest(update=update):
+                self.assertEqual(candidate_groups(rows, rows, dict(rows=[dict(repair, **update)]), docs), {})
+
     def test_contextual_formula_one_can_be_proposed_without_a_boundary_edit(self):
         texts = ["Ｆ１日本グランプリを見た。", "F1キーを押した。"]
         rows = [dict(number=i, status="draft", text=text, units=[

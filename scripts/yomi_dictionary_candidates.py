@@ -58,6 +58,26 @@ def explicit_source_gloss(text, matches, surface, reading):
     return readings.get(reading) if len(readings) == 1 else None
 
 
+def independently_cleared_joins(repair):
+    """Find joins covered by an OK boundary recheck outside the pending source issue."""
+    rounds = repair.get("rounds", ())
+    if (repair.get("reason") != "source_confirmation_pending" or not rounds
+            or rounds[-1].get("rescreen") != "OK"
+            or repair.get("source_recheck", {}).get("status") != "unconfirmed"):
+        return set()
+    if not (quote := repair.get("source_confirmation", {}).get("before")):
+        return set()
+    source_spans = [(m.start(), m.start() + len(quote)) for m in
+                    re.finditer(f"(?={re.escape(quote)})", repair["text"])]
+    if not source_spans:
+        return set()
+    protected = source_spans + [item["span"] for step in rounds for item in step.get("policy_overrides", ())]
+    initial_cuts = {0, *(end for _, end, _ in repair["initial_units"])}
+    return {(a, b, surface) for a, b, surface in repair["units"]
+            if a in initial_cuts and b in initial_cuts and any(a < cut < b for cut in initial_cuts)
+            and not any(a < hi and lo < b for lo, hi in protected)}
+
+
 def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=False):
     rows = indexed(reviewed)
     original = indexed(drafts)
@@ -70,10 +90,11 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
         if row["status"] != "draft":
             continue
         repair = repairs.get(number)
+        if repair and repair["text"] != row["text"]:
+            raise ValueError(f"Correction source differs for sentence {number}")
+        independent_joins = independently_cleared_joins(repair) if repair and not joins_only else set()
         original_units = {}
         if repair and (repair["status"] == "cleared" or joins_only and row.get("tentative_boundary")):
-            if repair["text"] != row["text"]:
-                raise ValueError(f"Correction source differs for sentence {number}")
             original_units = {(start, end): surface for start, end, surface in repair["initial_units"]}
         prior_units = {(tuple(u["span"]), u["surface"]): u
                           for u in original[number].get("units", ())}
@@ -84,7 +105,7 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
                 continue
             span = tuple(unit["span"])
             prior = prior_units.get((span, surface))
-            boundary_change = unit.get("late_katakana_candidate", False) or (
+            boundary_change = unit.get("late_katakana_candidate", False) or (*span, surface) in independent_joins or (
                 bool(original_units) and original_units.get(span) != surface)
             reading_change = (prior is not None and prior["reading"] != reading
                               and not resolved_reading_format_failure(prior, unit))
