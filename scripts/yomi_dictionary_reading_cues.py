@@ -49,7 +49,7 @@ def first_reading_cues(bundle, index, dictionary):
     for number, row, unit in readings({"bulk", "detail"}):
         surface = width_key(unit["surface"])
         reading = unit["reading"]
-        if (surface in frequent and reading not in counts[surface]
+        if (not unit.get("kanji_counter_review_key") and surface in frequent and reading not in counts[surface]
                 and reading not in lookup(unit["surface"])):
             cues[f'{number}:{row["number"]}:{unit["start"]}'] = frequent[surface]
     return cues
@@ -84,7 +84,8 @@ def reading_omission_cues(bundle, index, dictionary, *, counts=None):
                 continue
             for unit in (row.get("restorable") or row).get("units", ()):
                 reading, surface = unit.get("reading"), unit["surface"]
-                if not unit.get("target") or not reading or not KANA.fullmatch(reading):
+                if (not unit.get("target") or not reading or not KANA.fullmatch(reading)
+                        or unit.get("kanji_counter_review_key")):
                     continue
                 alternatives = known(surface)
                 if reading in alternatives:
@@ -174,6 +175,7 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                     key = (span, surface, reading)
                     inspected = (inspect(surface, reading) if reading and unit.get("target")
                                  and not unit.get("web_evidence") and key not in evidence
+                                 and not unit.get("kanji_counter_review_key")
                                  and not any(a <= span[0] and span[1] <= b for a, b in known_names) else None)
                     cue = None
                     if inspected and not regular_verb(row.get("text", surface), span, surface, reading):

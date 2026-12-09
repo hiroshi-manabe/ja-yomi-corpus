@@ -579,6 +579,8 @@ Split Arabic number–counter pairs with dictionary-attested initial-voicing alt
 
 An adjacent kanji number ending in 一・四・六・七・八・九・十・百 and a dictionary counter also go directly to Astra when both units require readings. Astra supplies both readings, including changes on the numeral side such as `十｜個 → ジュッ｜コ` and `四｜時 → ヨ｜ジ`. Reuse the validated pair for the same written numeral and counter. `分` keeps its context-specific key and `品` bypasses caching. Date forms with `日` or `月` and the lexical `一人` and `二人` stay on their existing routes.
 
+The Pages index tracks the first reviewable occurrence of each written kanji numeral, counter, and pair of accepted readings. Both units receive a review point on first publication, even if Astra's answer came from a cache. Later occurrences of the same pair omit counter-related and dictionary-comparison highlights. Independent flags such as boundary corrections remain visible. `品` continues to get a fresh Astra check and a review point at every occurrence.
+
 Regular integer counter readings share a cache key by counter and numeric ending. A nonzero ones digit stays as is, so `3万21本` shares `1本` and `3万21杯` shares `1杯`. For trailing zeros, use the last spoken unit. For example, `3万20本` shares `10本`, and `７，０５０万本` and `30万本` share `万本`. The request on a miss keeps the original quantity and its sentence. Zero has its own key. Decimals, leading-zero strings and unrecognized number forms retain the exact number. Context-sensitive counters such as `日` and `分` retain the full marked sentence, and lexical forms such as `1人` and `20歳` have distinct entries.
 
 ### Reading conventions in the reviewer

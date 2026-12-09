@@ -28,7 +28,8 @@ from yomi_optional_readings import optional_reading_choices
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
-from yomi_rendaku_review import INITIAL_VOICING, VOICING_ALTERNATIVES, following_compound_kanji, initial_alternatives
+from yomi_rendaku_review import (INITIAL_VOICING, KANJI_COUNTER_NUMBER, UNCACHED_COUNTERS, VOICING_ALTERNATIVES,
+                                 following_compound_kanji, initial_alternatives)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
                                few_days_readings, has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
                                weekend_day_readings)
@@ -37,6 +38,8 @@ APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
+FIRST_KANJI_COUNTER_REVIEW = "漢数字と助数詞の初回確認"
+ASTRA_COUNTER_REVIEW = "Counter checked by Astra"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 
 
@@ -404,6 +407,55 @@ def mark_first_rendaku_reviews(doc, reviewed, seen):
             seen.add(key)
             if changes != right["changes"]:
                 right["changes"] = changes
+                changed = True
+    return changed
+
+
+def mark_first_kanji_counter_reviews(doc, seen, reviewed=None):
+    """Mark the first visible pair of readings independently of Astra's cache."""
+    if doc.get("skipped") or doc.get("state") not in {"bulk", "detail"}:
+        return False
+    originals = indexed(reviewed) if reviewed is not None else {}
+    changed = False
+    for row in doc["sentences"]:
+        if row["status"] not in {"draft", "boundary_review"}:
+            continue
+        original = originals.get(row["number"], {})
+        confirmed = {(u["span"][0], u["span"][1], u["surface"], u["reading"])
+                     for u in original.get("units", ())
+                     if u.get("rendaku", {}).get("counter") and u["rendaku"].get("reading") == u["reading"]
+                     and original.get("text") == row["text"]}
+        units = row.get("units", ())
+        matched = {}
+        for i, (left, right) in enumerate(zip(units, units[1:])):
+            numeral, counter = width_key(left["surface"]), width_key(right["surface"])
+            if (left["end"] != right["start"] or not KANJI_COUNTER_NUMBER.fullmatch(numeral)
+                    or not (left["reading"] and right["reading"])):
+                continue
+            key = sha256(json_bytes([numeral, counter, left["reading"], right["reading"]])).hexdigest()
+            if not (all(u.get("kanji_counter_review_key") == key for u in (left, right))
+                    or all((u["start"], u["end"], u["surface"], u["reading"]) in confirmed for u in (left, right))):
+                continue
+            if counter in UNCACHED_COUNTERS:
+                label = ASTRA_COUNTER_REVIEW
+            else:
+                occurrence = [doc["number"], row["number"], right["start"]]
+                label = FIRST_KANJI_COUNTER_REVIEW if seen.setdefault(key, occurrence) == occurrence else None
+            for position in (i, i + 1):
+                matched[position] = key, label
+        for i, unit in enumerate(units):
+            if i not in matched:
+                if unit.pop("kanji_counter_review_key", None):
+                    unit["changes"] = [reason for reason in unit["changes"] if reason != FIRST_KANJI_COUNTER_REVIEW]
+                    changed = True
+                continue
+            key, label = matched[i]
+            changes = [reason for reason in unit["changes"] if reason not in {
+                ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, SUDACHI_READING_CHANGE, "Reading review"}]
+            if label:
+                changes.append(label)
+            if changes != unit["changes"] or unit.get("kanji_counter_review_key") != key:
+                unit.update(changes=changes, kanji_counter_review_key=key)
                 changed = True
     return changed
 
@@ -804,6 +856,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         return project(surface, reading, evidence, ruby_dictionary=ruby_dictionary)[1]
 
     index, published_proposals, visible_sources = [], set(), set()
+    kanji_seen = {}
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (destination / "documents").mkdir()
     for doc in numbering:
@@ -957,6 +1010,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                       sentences=lines if count else [], split_readings=split_readings)
         if not count:
             public["pre_screened"] = True
+        mark_first_kanji_counter_reviews(public, kanji_seen, dict(rows=[rows[line["number"]] for line in lines]))
         refresh_dictionary_readings(public)
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
@@ -976,6 +1030,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         copyfile(APP / name, destination / name)
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
+    if kanji_seen:
+        manifest["kanji_counter_review_seen"] = kanji_seen
     manifest["reading_omission_cues"] = reading_omission_cues(destination, manifest, dictionary)
     if unconfirmed_searches:
         manifest["unconfirmed_reading_searches"] = unconfirmed_searches

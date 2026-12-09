@@ -13,7 +13,8 @@ from apply_yomi_review_issue import (StaleReviewIssue, apply, public_receipt, re
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits,
-                              mark_first_dictionary_uses, mark_first_rendaku_reviews, reading_split_suggestions,
+                              FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
+                              mark_first_rendaku_reviews, reading_split_suggestions,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_review_reading_choices)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
@@ -983,6 +984,46 @@ class PagesExclusionTests(unittest.TestCase):
         ])
         self.assertEqual(len(seen), 3)
         self.assertFalse(mark_first_rendaku_reviews(doc, report, seen))
+
+    def test_first_kanji_counter_review_uses_both_readings_and_leaves_shina_exempt(self):
+        def example(number, counter, left, right, origin, status="draft"):
+            text = "十" + counter
+            units = [dict(start=i, end=i + 1, surface=surface, reading=kana,
+                          changes=["Counter checked by Astra", "Reading differs from prepared Sudachi"],
+                          review=["separate_review"] if i == 0 else [])
+                     for i, (surface, kana) in enumerate(zip(text, (left, right), strict=True))]
+            receipt = dict(number=number, text=text, units=[
+                dict(span=[u["start"], u["end"]], surface=u["surface"], reading=u["reading"],
+                     rendaku=dict(source=origin, reading=u["reading"], counter=True)) for u in units])
+            return dict(number=number, text=text, status=status, units=units), receipt
+
+        rows, receipts = zip(
+            example(1, "個", "ジュッ", "コ", "compound_cache", "skip_source"),
+            example(2, "個", "ジュッ", "コ", "compound_cache"),
+            example(3, "個", "ジュッ", "コ", "fresh"),
+            example(4, "個", "ジッ", "コ", "request_cache"),
+            example(5, "品", "ジュッ", "ピン", "fresh"),
+            example(6, "品", "ジュッ", "ピン", "fresh"),
+            strict=True,
+        )
+        rows[2]["units"][1]["changes"].append("Boundary correction")
+        seen = {}
+        doc = dict(number=7, state="bulk", sentences=rows)
+        self.assertTrue(mark_first_kanji_counter_reviews(doc, seen, dict(rows=receipts)))
+        self.assertEqual([[u["changes"] for u in row["units"]] for row in rows[1:]], [
+            [[FIRST_KANJI_COUNTER_REVIEW], [FIRST_KANJI_COUNTER_REVIEW]],
+            [[], ["Boundary correction"]],
+            [[FIRST_KANJI_COUNTER_REVIEW], [FIRST_KANJI_COUNTER_REVIEW]],
+            [["Counter checked by Astra"], ["Counter checked by Astra"]],
+            [["Counter checked by Astra"], ["Counter checked by Astra"]],
+        ])
+        self.assertEqual(rows[2]["units"][0]["review"], ["separate_review"])
+        self.assertEqual(len(seen), 2)
+        self.assertFalse(mark_first_kanji_counter_reviews(doc, seen))
+        # A bundle may have marked its local first occurrence before publication.
+        duplicate = dict(doc, number=8, sentences=[deepcopy(rows[1])])
+        self.assertTrue(mark_first_kanji_counter_reviews(duplicate, seen))
+        self.assertEqual([u["changes"] for u in duplicate["sentences"][0]["units"]], [[], []])
 
     def test_pages_keep_reading_choices_when_sol_marks_a_pair_as_separate(self):
         text = "青い箱。"

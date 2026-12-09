@@ -16,7 +16,8 @@ from urllib.request import urlopen
 from apply_yomi_review_issue import registered_merge_refresh, revision, update_public_dictionary_history
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
-                              mark_first_rendaku_reviews, record_unconfirmed_reading_searches, record_unverified_name_searches,
+                              mark_first_kanji_counter_reviews, mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
+                              record_unverified_name_searches,
                               refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
                               refresh_dictionary_boundary_matches, refresh_kaomoji,
                               refresh_document_candidate_joins, refresh_known_name_notes,
@@ -177,6 +178,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         docs = {number: load(additions / "documents" / f"{number}.json") for number in new_documents}
         ruby_refreshed = refresh_ruby_alignments(docs.values())
         seen = set(index.get("rendaku_review_seen", ()))
+        kanji_seen = index.setdefault("kanji_counter_review_seen", {})
         first_uses = index.setdefault("dictionary_first_uses", {})
         lexicon = load(publication_lexicon)
         dictionary = annotation_dictionary(source=publication_lexicon)
@@ -205,6 +207,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             drafts = load(receipts / "04-reading.json")
             names_marked = refresh_known_name_notes(doc, known_name_notes(drafts))
             human_rendaku = bool(overrides) and refresh_overrides(doc, overrides, dictionary, lookup)
+            kanji_counter_marked = mark_first_kanji_counter_reviews(doc, kanji_seen, reviewed)
             record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
             reading_badges = refresh_dictionary_readings(doc)
             candidate_joins = refresh_document_candidate_joins(doc)
@@ -213,7 +216,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             reading_choices = refresh_review_reading_choices(doc, lookup)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
-                    or human_rendaku
+                    or human_rendaku or kanji_counter_marked
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices or names_marked or search_notes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]

@@ -18,7 +18,8 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import (add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
                         project, width_key)
-from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses, ranked,
+from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses,
+                              mark_first_kanji_counter_reviews, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_repeated_expressions import editable_span, prune_groups
@@ -1340,6 +1341,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                         row.pop("dictionary")
         if doc["state"] in {"completed", "excluded"} and "dictionary_first_uses" in index:
             complete_first_dictionary_uses(doc, index["dictionary_first_uses"])
+        mark_first_kanji_counter_reviews(doc, index.setdefault("kanji_counter_review_seen", {}))
         refresh_dictionary_readings(doc)
         prune_groups(doc, detached.get(number, ()))
         revision(doc)
