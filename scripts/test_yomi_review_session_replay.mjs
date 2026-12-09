@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, prepareSubmission, readingAdditionMatches,
+import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
   rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 
 function unit(surface, reading, alternate, start = 0) {
@@ -11,6 +11,18 @@ function unit(surface, reading, alternate, start = 0) {
 function sentence(number, ...units) {
   return {number, text: units.map(unit => unit.surface).join(""), status: "draft", units};
 }
+
+test("a remembered split keeps the original joined layout available for submission", () => {
+  const row = sentence(7, unit("私", "ワタシ"), unit("的", "テキ", null, 1));
+  row.learned_boundaries = [{span: [0, 2], alternatives: [[unit("私的", "ワタシテキ")]]}];
+  const doc = {number: 6, state: "bulk", sentences: [row]};
+  const {group, member} = learnedBoundaryGroup(doc, row, row.learned_boundaries[0], new Map());
+  assert.deepEqual(repeatedUnits(group, member).map(part => part.surface), ["私", "的"]);
+  const [[key, op]] = repeatedChanges(doc, group, member, group.layouts[1]);
+  assert.equal(key, "6:7:0:repeated");
+  assert.deepEqual(op, {op: "replace_range", doc: 6, sentence: 7, span: [0, 2], learned_boundary: true,
+    units: [{surface: "私的", reading: "ワタシテキ"}]});
+});
 
 function doc(revision, ...sentences) {
   return {number: 1, revision, state: "completed", sentences};

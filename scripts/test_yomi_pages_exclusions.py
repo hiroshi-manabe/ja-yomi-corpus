@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import (StaleReviewIssue, apply, public_receipt, refresh_queued_registrations,
+from apply_yomi_review_issue import (StaleReviewIssue, apply, apply_learned_boundary_defaults, public_receipt, refresh_queued_registrations,
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
@@ -18,6 +18,7 @@ from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_review_reading_choices)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
+from yomi_boundary_memory import remembered_layouts
 from yomi_boundary_pilot import boundary_view
 from yomi_dictionary_reading_cues import reading_omission_cues
 from yomi_lexicon import annotation_dictionary
@@ -28,6 +29,44 @@ from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_NOTE, mark_kangxi_radi
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_human_boundary_default_matches_whole_reading_and_can_be_undone(self):
+        dictionary = annotation_dictionary()
+        lookup = lambda word: dictionary_readings(word, dictionary)
+        joined = [("私的", "ワタシテキ")]
+        split = [("私", "ワタシ"), ("的", "テキ")]
+        state = {"boundary_history": {"2:3:0:2": dict(before=joined, after=split)}}
+        remembered = remembered_layouts(state["boundary_history"])
+        units = [dict(start=0, end=2, surface="私的", reading=kana, target=True,
+                      ruby=[[0, 2, kana]], choices=[], changes=[], review=[])
+                 for kana in ("ワタシテキ", "シテキ")]
+        doc = dict(number=1, revision="trial", state="bulk", split_readings={}, sentences=[
+            dict(number=i, text="私的", status="draft", units=[unit]) for i, unit in enumerate(units, 1)])
+        self.assertEqual(len(apply_learned_boundary_defaults(doc, remembered, dictionary, lookup)), 1)
+        first, second = doc["sentences"]
+        self.assertEqual([u["surface"] for u in first["units"]], ["私", "的"])
+        self.assertEqual(second["units"], [units[1]])
+        self.assertEqual(first["learned_boundaries"][0]["alternatives"], [[units[0]]])
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[
+                dict(number=1, revision="trial", display_number=1, state="bulk", count=2)])))
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "trial"},
+                         operations=[dict(op="replace_range", doc=1, sentence=1, span=[0, 2],
+                                          learned_boundary=True,
+                                          units=[dict(surface="私的", reading="ワタシテキ")]),
+                                     dict(op="approve_bulk", doc=1)])
+            _, updated = apply(bundle, issue, {}, state)
+        self.assertEqual([u["surface"] for u in updated[1]["sentences"][0]["units"]], ["私的"])
+        self.assertNotIn("learned_boundaries", updated[1]["sentences"][0])
+        conflicts = remembered_layouts(state["boundary_history"])
+        self.assertEqual(len(conflicts["私的", "ワタシテキ"]), 2)
+        conflicted = dict(doc, sentences=[dict(first, units=[units[0]], learned_boundaries=[])])
+        report, = apply_learned_boundary_defaults(conflicted, conflicts, dictionary, lookup)
+        self.assertTrue(report["conflict"])
+        self.assertEqual(conflicted["sentences"][0]["units"], [units[0]])
+
     def test_reading_omission_cues_exempt_exact_dictionary_matches(self):
         pairs = [("同類", "ドルイ"), ("一部", "イブ"), ("一部", "イチブ"),
                  ("変更", "ヘコウ"), ("未知", "ミチ"), ("試験", "シケオン")]

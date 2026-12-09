@@ -44,6 +44,8 @@ import yomi_reading_review
 from yomi_rendaku_review import SOL
 import yomi_rendaku_review
 from yomi_rendaku_overrides import EDIT_ACTIONS, record_overrides, refresh_overrides
+from yomi_boundary_memory import (EDIT_ACTIONS as BOUNDARY_EDIT_ACTIONS, boundary_choice, record_boundary_edits,
+                                  refresh_boundary_defaults)
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation, regular_verb_matcher
 
 REVIEW_MARKS = {"mark_kana", "mark_number"}
@@ -366,6 +368,24 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
         if not row["dictionary"]:
             row.pop("dictionary")
     return replacements
+
+
+def apply_learned_boundary_defaults(doc, remembered, dictionary, lookup):
+    if not remembered or doc["state"] != "bulk":
+        return []
+    before = {row["number"]: dict(row, units=list(row.get("units", ()))) for row in doc["sentences"]}
+    reports = refresh_boundary_defaults(doc, remembered, dictionary, lookup, updated_unit)
+    changed = {item["sentence"] for item in reports}
+    for row in doc["sentences"]:
+        if row["number"] not in changed:
+            continue
+        preserve_search_evidence(row, before[row["number"]])
+        if badges := row.get("dictionary"):
+            units = {(u["start"], u["end"], u["surface"], u["reading"]) for u in row["units"]}
+            row["dictionary"] = [badge for badge in badges if (*badge["span"], badge["surface"], badge["reading"]) in units]
+            if not row["dictionary"]:
+                row.pop("dictionary")
+    return reports
 
 
 def proposal_occurrences(docs):
@@ -872,7 +892,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         raise StaleReviewIssue("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
-    voicing_rows = {(op["doc"], op.get("sentence")) for op in operations if op["op"] in EDIT_ACTIONS | {"revert"}}
+    voicing_rows = {(op["doc"], op.get("sentence")) for op in operations
+                    if op["op"] in EDIT_ACTIONS | BOUNDARY_EDIT_ACTIONS | {"revert"}}
     voicing_before = {(number, row["number"]): deepcopy(row)
                       for number, doc in docs.items() for row in doc["sentences"]
                       if (number, row["number"]) in voicing_rows}
@@ -1098,6 +1119,17 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     raise ValueError("Replacement is outside a repeated expression")
                 if op["individual"]:
                     detached.setdefault(number, set()).add((sid, *span))
+            elif op.get("learned_boundary") is True:
+                if doc["state"] != "bulk" or row is None or "register" in op or not (
+                        choice := boundary_choice(row, op.get("span"))):
+                    raise ValueError("Replacement is outside a remembered boundary")
+                spans = [part["surface"] for part in op["units"]]
+                if not any(spans == [part["surface"] for part in alternative]
+                           for alternative in choice["alternatives"]):
+                    first, last = range_indices(row, op["span"])
+                    if spans != [part["surface"] for part in row["units"][first:last]]:
+                        raise ValueError("Replacement has an unavailable boundary layout")
+                row["learned_boundaries"].remove(choice)
             elif doc["state"] != "detail" or row is None or not any(
                     note["span"] == op.get("span") for note in row.get("detail", ())):
                 raise ValueError("Replacement is outside detailed review")
@@ -1304,6 +1336,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                        if op["op"] in REVIEW_MARKS | {"reading", "clear", "replace_units", "replace_range", "review_comment",
                                         "split_reading", "revert", "resolve_boundary", "join_dictionary_boundaries"}}
     voicing_updated = record_overrides(state, voicing_before, docs, operations, lookup)
+    record_boundary_edits(state, voicing_before, docs, operations)
     for number, doc in docs.items():
         if number in approvals:
             for row in doc["sentences"]:
@@ -1341,6 +1374,9 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                         row.pop("dictionary")
         if doc["state"] in {"completed", "excluded"} and "dictionary_first_uses" in index:
             complete_first_dictionary_uses(doc, index["dictionary_first_uses"])
+        if doc["state"] != "bulk":
+            for row in doc["sentences"]:
+                row.pop("learned_boundaries", None)
         mark_first_kanji_counter_reviews(doc, index.setdefault("kanji_counter_review_seen", {}))
         refresh_dictionary_readings(doc)
         prune_groups(doc, detached.get(number, ()))

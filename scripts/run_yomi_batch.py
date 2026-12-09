@@ -13,7 +13,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-from apply_yomi_review_issue import registered_merge_refresh, revision, update_public_dictionary_history
+from apply_yomi_review_issue import (apply_learned_boundary_defaults, registered_merge_refresh, revision,
+                                     update_public_dictionary_history)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
                               mark_first_kanji_counter_reviews, mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
@@ -26,6 +27,7 @@ from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_can
 import yomi_api_cache
 from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
+from yomi_boundary_memory import SEED as BOUNDARY_HISTORY_SEED, read_history as read_boundary_history, remembered_layouts
 from yomi_name_readings import unverified_name_occurrences
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh_published_reading_cues
 from yomi_dictionary_registration import disabled_pairs
@@ -188,6 +190,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         forms = reviewed_dictionary_forms(lexicon)
         refresh_registered_merges = registered_merge_refresh(dictionary, forms)
         overrides = load_overrides()
+        learned = remembered_layouts(read_boundary_history()) if BOUNDARY_HISTORY_SEED.is_file() else {}
         unconfirmed, unverified = {}, {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)
@@ -214,10 +217,12 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             candidate_splits = refresh_candidate_splits(doc)
             missing_splits = refresh_missing_kana_number_splits(doc)
             reading_choices = refresh_review_reading_choices(doc, lookup)
+            boundary_defaults = apply_learned_boundary_defaults(doc, learned, dictionary, lookup)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or human_rendaku or kanji_counter_marked
-                    or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices or names_marked or search_notes):
+                    or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices
+                    or names_marked or search_notes or boundary_defaults):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)
