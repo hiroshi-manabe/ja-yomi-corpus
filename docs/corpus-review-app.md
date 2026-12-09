@@ -37,6 +37,8 @@ For completed documents, paginate or virtualize the number list and load selecte
 
 ## Review sessions
 
+Use **次の N 件** to add the next available documents to the preview. To resume farther along, enter a display number in **N から** and select the shared count of documents. This replaces the preview selection, starts at the specified number when available, and skips excluded or reserved documents. The start field initially shows the first available document in the current queue. The preview lists its selected document numbers before work starts.
+
 Document selection starts in a read-only preview. **作業開始** fixes the selected documents and their revisions for the session. The **作業中** header shows that scope, and the reading and correction controls become available. Changing the scope or switching queues prompts the reviewer to continue, pause with **作業を中断**, or discard the session.
 
 For joined kana forms such as `はいりません`, Sol checks whether a spelling such as `入りません` preserves the intended word and meaning. YES keeps the unit together. NO splits after `は`. UNSURE shows `は?いりません` in bulk review, and the reviewer must explicitly choose `=` to keep it together or `/` to split it before submitting. The choice applies to that occurrence and preserves its kana reading. Skipped and excluded material does not require a choice unless restored for review. [Kana boundary runbook](kana-boundary-runbook.md)
