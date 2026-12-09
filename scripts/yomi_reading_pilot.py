@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from html import escape
 import json
 from pathlib import Path
@@ -14,6 +15,7 @@ from sudachipy import SplitMode
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
+                        dictionary_readings,
                         kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
@@ -24,6 +26,7 @@ from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
+from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
                                contextual_reading_defaults, few_days_readings, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
@@ -466,9 +469,11 @@ def project_drafts(rows, *, evidence_rows=None):
         row["ruby"] = ruby
 
 
-def run(screening, correction, intake, *, documents=None):
+def run(screening, correction, intake, *, documents=None, repeated_inventory=None):
     rows = prepare_rows(screening, correction, intake, annotation_dictionary().create(), read_tentative=True)
-    return assign_prepared_rows(rows) if documents is None else assign_prepared_rows(rows, documents=documents)
+    if documents is None:
+        return assign_prepared_rows(rows)
+    return assign_prepared_rows(rows, documents=documents, repeated_inventory=repeated_inventory)
 
 
 def split_name_unit(text, span, parts):
@@ -551,7 +556,126 @@ def prefill_name_readings(rows, prefills):
                                       for part in splits.get((a, b), [(a, b, surface)])]
 
 
-def assign_prepared_rows(rows, *, retain_masked=False, documents=None):
+def occurrence_units(rows, occurrence):
+    number, start, end = occurrence
+    units = [unit for unit in rows[number]["units"] if unit["span"][0] < end and start < unit["span"][1]]
+    return units if units and units[0]["span"][0] == start and units[-1]["span"][1] == end else []
+
+
+def plan_repeated_readings(rows, documents, inventories):
+    by_number = {row["number"]: row for row in rows}
+    plans = []
+    for group in reading_groups(rows, documents, inventories):
+        occurrences = [(span, occurrence_units(by_number, span)) for span in group["occurrences"]]
+        if any(not units or any(u.get("fixed_reading") or u.get("allow_no_reading") or
+                                u["method"] not in {"api", "verified_name", "visible_kana", "no_reading_target"}
+                                for u in units) for _, units in occurrences):
+            continue
+        owner, _ = max(occurrences, key=lambda item: (
+            not any(u["method"] == "no_reading_target" and u["surface"].isdecimal() for u in item[1]),
+            any(unit["method"] == "verified_name" for unit in item[1]), len(item[1])))
+        peers = []
+        for span, units in occurrences:
+            if span == owner or not any("number" in unit for unit in units):
+                continue
+            peers.append(span)
+            for unit in units:
+                if "number" in unit:
+                    unit["repeated_reading_peer"] = True
+        if peers:
+            plans.append(dict(owner=owner, peers=peers))
+    return plans
+
+
+def repeated_reading_layout(units, start, kana, offsets, lookup):
+    """Return compatible kana allocations, stopping once the result is ambiguous."""
+    @cache
+    def allocate(i, offset):
+        if i == len(units):
+            return [()] if offset == len(kana) else []
+        unit = units[i]
+        left, right = (point - start for point in unit["span"])
+        if left in offsets and offset != offsets[left]:
+            return []
+        if left in offsets and right in offsets:
+            choices = [kana[offset:offsets[right]]]
+        elif "number" in unit:
+            choices = tuple(dict.fromkeys((unit.get("reading"), *lookup(unit["surface"]))))
+        else:
+            choices = [unit.get("reading") or ""]
+        if "number" not in unit:
+            choices = [choice for choice in choices if choice == (unit.get("reading") or "")]
+        results = []
+        for choice in choices:
+            if choice is None or not kana.startswith(choice, offset) or (not choice and "number" in unit):
+                continue
+            stop = offset + len(choice)
+            if right not in offsets or offsets[right] == stop:
+                results.extend((choice, *tail) for tail in allocate(i + 1, stop))
+            if len(results) > 1:
+                break
+        return results
+
+    return allocate(0, 0)
+
+
+def apply_repeated_readings(rows, plans, *, lookup=None):
+    """Copy an owner's reading onto its peers without changing their boundaries."""
+    if not plans:
+        return set()
+    if lookup is None:
+        dictionary = annotation_dictionary()
+        lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+    changed = set()
+    for plan in plans:
+        owner = plan["owner"]
+        if kana := plan.get("unallocated_reading"):
+            for occurrence in [owner, *plan["peers"]]:
+                for unit in occurrence_units(rows, occurrence):
+                    if "number" in unit:
+                        unit["repeated_reading"] = kana
+                        unit["review"] = list(dict.fromkeys([*unit.get("review", ()), "repeated_boundary_alignment"]))
+                changed.add(occurrence[0])
+            continue
+        original = occurrence_units(rows, owner)
+        if not original:
+            continue
+        kana = "".join(unit.get("reading") or "" for unit in original)
+        complete = all(unit.get("reading") or unit["method"] == "no_reading_target" for unit in original)
+        flags = {flag for unit in original for flag in unit.get("review", ()) if flag not in ALIGNMENT_FLAGS}
+        offsets, cursor = {0: 0}, 0
+        for unit in original:
+            cursor += len(unit.get("reading") or "")
+            offsets[unit["span"][1] - owner[1]] = cursor
+        for peer in plan["peers"]:
+            units = occurrence_units(rows, peer)
+            if not units:
+                continue
+
+            layouts = repeated_reading_layout(units, peer[1], kana, offsets, lookup) if complete else []
+            valid = []
+            if len(layouts) == 1:
+                for unit, part in zip(units, layouts[0], strict=True):
+                    if unit.get("repeated_reading_peer"):
+                        candidate = unit.copy()
+                        attach_reading(candidate, part)
+                        if READING_VALIDATION_FLAGS.intersection(candidate["review"]):
+                            break
+                        valid.append((unit, candidate))
+                else:
+                    for unit, candidate in valid:
+                        unit.update(candidate, review=sorted(flags))
+                        unit.pop("repeated_reading", None)
+                    changed.add(peer[0])
+                    continue
+            for unit in units:
+                if unit.get("repeated_reading_peer"):
+                    unit.update(reading=None, repeated_reading=kana or None, review=["repeated_boundary_alignment"])
+            changed.add(peer[0])
+    return changed
+
+
+def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_inventory=None):
     masking = screen_masking(rows)
     if not retain_masked:
         apply_skips(rows, masking)
@@ -560,13 +684,24 @@ def assign_prepared_rows(rows, *, retain_masked=False, documents=None):
     if documents is not None:
         prefills, name_receipts = name_reading_prefills(rows, documents, cache)
         prefill_name_readings(rows, prefills)
-    targets = [row for row in rows if any("number" in u for u in row.get("units", ()))]
+    plans = plan_repeated_readings(rows, documents, repeated_inventory) if documents and repeated_inventory else []
+    targets = []
+    for row in rows:
+        units = row.get("units", ())
+        if not any("number" in u and not u.get("repeated_reading_peer") for u in units):
+            continue
+        if any(u.get("repeated_reading_peer") for u in units):
+            units = [{k: v for k, v in u.items() if k != "number"} if u.get("repeated_reading_peer") else u
+                     for u in units]
+            row = dict(row, units=units, api_view=api_reading_view(units))
+        targets.append(row)
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]
+    apply_repeated_readings({row["number"]: row for row in rows}, plans)
     project_drafts(rows)
     return dict(model=MODEL, instruction=INSTRUCTION, masking=masking, calls=calls,
-                name_readings=name_receipts, rows=rows)
+                name_readings=name_receipts, repeated_reading_plans=plans, rows=rows)
 
 
 def preview(rows):

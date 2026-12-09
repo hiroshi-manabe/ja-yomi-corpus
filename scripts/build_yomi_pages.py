@@ -46,7 +46,12 @@ FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 def restore_confirmed_reading_searches(doc, reviewed):
     """Attach saved citations to unchanged public readings, including restorable rows."""
     evidence = web_evidence_index(reviewed)
-    if not evidence:
+    grouped = defaultdict(list)
+    for group in reviewed.get("repeated_search_evidence", ()):
+        if note := confirmed_search_evidence(group["web"], group["reading"]):
+            for number, start, end in group["occurrences"]:
+                grouped[number].append(dict(note, span=[start, end]))
+    if not evidence and not grouped:
         return 0
     texts = {row["number"]: row.get("text") for row in reviewed["rows"]}
     restored = 0
@@ -54,6 +59,15 @@ def restore_confirmed_reading_searches(doc, reviewed):
         if not row.get("text") or row["text"] != texts.get(row["number"]):
             continue
         for annotation in (row, row.get("restorable", {})):
+            for note in grouped[row["number"]]:
+                start, end = note["span"]
+                parts = [u for u in annotation.get("units", ()) if u["start"] < end and start < u["end"]]
+                if (parts and parts[0]["start"] == start and parts[-1]["end"] == end
+                        and not any(u.get("review") for u in parts)
+                        and "".join(u.get("reading") or "" for u in parts) == note["reading"]
+                        and note not in annotation.get("search_evidence", ())):
+                    annotation.setdefault("search_evidence", []).append(note)
+                    restored += 1
             for unit in annotation.get("units", ()):
                 if not unit.get("target") or unit.get("review") or unit.get("web_evidence"):
                     continue
@@ -981,6 +995,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 line["units"].append(dict(start=start, end=end, surface=surface, reading=reading,
                                           target=target, ruby=ruby, choices=reading_choices,
                                           changes=changes, review=unit.get("review", [])))
+                if unit.get("repeated_reading") and "repeated_boundary_alignment" in unit.get("review", ()):
+                    line["units"][-1]["repeated_reading"] = unit["repeated_reading"]
                 if unit.get("rendaku_separate"):
                     line["units"][-1]["rendaku_separate"] = True
                 decision = unit.get("rendaku", {})
@@ -1019,6 +1035,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
         refresh_review_reading_choices(public, lookup)
+        if reviewed.get("repeated_search_evidence"):
+            restore_confirmed_reading_searches(public, reviewed)
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)

@@ -597,6 +597,8 @@ A verified part prefills an annotation only when it exactly matches a final unit
 
 Names accepted from the model's knowledge display the informational footnote `著名人判定（検索なし）` while the displayed readings match the accepted name. Repeated mentions share the footnote number within a sentence.
 
+For linked expressions, the document inventory runs before reading assignment. The pipeline reads one representative occurrence, applies its reading to the other occurrences' boundaries, and searches the full expression once if reading review calls for a search. It attaches the same evidence to occurrences that retain the verified reading. If an occurrence cannot use that reading with its current boundaries, it remains a review point and retains the group's reading for reference. Dictionary review makes one decision for the linked spelling and reading in the document. Each occurrence keeps its own split and review controls.
+
 A search that leaves a displayed reading provisional adds the footnote `検索で読みを確認できなかったため、暫定です。` The reading still requires review.
 
 ### Targeted reading review and web lookup

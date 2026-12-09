@@ -83,6 +83,17 @@ def groups(doc, surfaces):
     return result
 
 
+def reading_groups(rows, documents, inventories):
+    """Locate non-overlapping groups on the prepared boundaries, before ruby exists."""
+    by_number = {row["number"]: {**row, "units": [
+        dict(start=u["span"][0], end=u["span"][1], surface=u["surface"], target=False)
+        for u in row.get("units", ())]} for row in rows}
+    return [group for doc in documents["documents"]
+            for group in groups(dict(sentences=[by_number[item["number"]] for item in doc["sentences"]
+                                                if item["number"] in by_number]),
+                                inventories.get(str(doc["number"]), ()))]
+
+
 def prune_groups(doc, detached=()):
     rows = {row["number"]: row for row in doc["sentences"]}
     kept = []

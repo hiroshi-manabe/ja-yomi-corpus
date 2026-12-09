@@ -17,6 +17,7 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed, resolved_reading_format_failure
 from yomi_reading_review import document_index, marked
 from yomi_rendaku_review import SOL
+from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import is_formula_one, regular_verb_matcher, sudachi_b
 
 FIXED_POS = {
@@ -85,6 +86,8 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
     context = document_index(documents, rows)
     gloss_matches = cache(lambda text: tuple(SOURCE_GLOSS.finditer(text)))
     source_gloss = cache(lambda text, surface, reading: explicit_source_gloss(text, gloss_matches(text), surface, reading))
+    linked = {tuple(span) for group in reading_groups(rows.values(), documents, reviewed["repeated_expressions"])
+              for span in group["occurrences"]} if reviewed.get("repeated_expressions") else set()
     groups = {}
     for number, row in rows.items():
         if row["status"] != "draft":
@@ -126,6 +129,8 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
                 parts = [(a, b, part) for (a, b), part in original_units.items() if start <= a < b <= end]
                 if len(parts) > 1 and parts[0][0] == start and parts[-1][1] == end:
                     evidence["original_parts"] = parts
+            if (number, *span) in linked:
+                evidence["linked"] = True
             if not joins_only or "original_parts" in evidence:
                 groups.setdefault((surface, reading), []).append(evidence)
     return groups
@@ -242,11 +247,11 @@ def classification_items(groups):
     for (surface, reading), occurrences in groups.items():
         by_document = {}
         for occurrence in occurrences:
-            if "original_parts" in occurrence:
+            if "original_parts" in occurrence and not occurrence.get("linked"):
                 # A split decision applies to the occurrence shown to the model.
                 yield surface, reading, [occurrence]
             else:
-                by_document.setdefault(occurrence["document"], []).append(occurrence)
+                by_document.setdefault((occurrence["document"], bool(occurrence.get("linked"))), []).append(occurrence)
         for regular in by_document.values():
             yield surface, reading, regular
 
@@ -305,7 +310,7 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_on
                              reading_addition=dict(source=gloss["quote"],
                                                    existing=[dict(reading=kana, pos=parts) for kana, parts in existing]))
             continue
-        parts = occurrences[0].get("original_parts")
+        parts = next((item["original_parts"] for item in occurrences if item.get("original_parts")), None)
         if joins_only and not entries and parts and NUMERIC_MODEL_CODE.fullmatch(width_key(surface)):
             digits, letter = width_key(surface)[:-1], width_key(surface)[-1]
             if [width_key(part) for _, _, part in parts] == [digits, letter]:

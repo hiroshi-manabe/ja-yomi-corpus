@@ -2282,6 +2282,11 @@ function renderDocument(doc) {
     if (text.classList.contains("missing-ruby") || text.querySelector(".missing-ruby")) {
       row.append(element("p", "読み未取得 · 読みを入れるか、詳細処理・スキップ・除外を指定してください。", "sentence-note missing-ruby-note"));
     }
+    const sharedReadings = [...new Set((sentence.units ?? []).map(unit => unit.repeated_reading).filter(Boolean))];
+    if (sharedReadings.length) {
+      row.append(element("p", "連動グループの読みを割り振れませんでした（" + sharedReadings.join("、") + "）。",
+        "sentence-note"));
+    }
     for (const {word, start, end, anchor} of sentence.readingPoints) {
       footnotes.push({span: [start, end], anchor, note_ja: `${word}：${readingConventions.get(word)}`});
     }

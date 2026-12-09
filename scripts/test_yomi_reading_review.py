@@ -13,6 +13,38 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    @patch("yomi_reading_review.search")
+    @patch("yomi_reading_review.triage_batch")
+    def test_repeated_expression_searches_once_for_all_parts_and_preserves_each_layout(self, triage, search):
+        text = "千葉学園"
+        owner, peer = draft(1, text, "チバガクエン"), draft(2, text, "チバガクエン")
+        owner["units"] = [dict(draft(1, part, kana)["units"][0], span=span, number=str(i), method="api")
+                          for i, (part, kana, span) in enumerate(
+                              [("千葉", "チバ", [0, 2]), ("学園", "ガクエン", [2, 4])], 1)]
+        peer["units"][0].update(method="api", repeated_reading_peer=True)
+        documents = dict(documents=[dict(text=text * 2, sentences=[
+            dict(number=1, start=0, end=4), dict(number=2, start=4, end=8)])])
+        plan = dict(owner=[1, 0, 4], peers=[[2, 0, 4]])
+
+        def classify(batch, _cache):
+            self.assertEqual(list(batch), ["1.1", "1.2"])
+            return {key: dict(decision="SEARCH", reading=None, search=key + " source") for key in batch}, {}
+
+        triage.side_effect = classify
+        search.return_value = dict(reading="チバガクエン", search_count=1, findings_ja="公式資料で確認。",
+                                   citations=[dict(url="https://example.com/", title="Source")])
+        result = run(dict(rows=[owner, peer], repeated_reading_plans=[plan]), {"pairs": []}, documents)
+        search.assert_called_once()
+        self.assertEqual(search.call_args.args[0]["document"], "⟦千葉学園⟧千葉学園")
+        self.assertEqual([[u["reading"] for u in row["units"]] for row in result["rows"]],
+                         [["チバ", "ガクエン"], ["チバガクエン"]])
+        public = dict(sentences=[dict(number=row["number"], text=row["text"], units=[
+            dict(start=u["span"][0], end=u["span"][1], reading=u["reading"], surface=u["surface"], target=True,
+                 review=u["review"]) for u in row["units"]]) for row in result["rows"]])
+        self.assertEqual(restore_confirmed_reading_searches(public, result), 2)
+        self.assertEqual([row["search_evidence"][0]["reading"] for row in public["sentences"]],
+                         ["チバガクエン", "チバガクエン"])
+
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.chat_query")
     def test_bad_triage_item_is_retried_without_losing_valid_neighbors(self, query, _):

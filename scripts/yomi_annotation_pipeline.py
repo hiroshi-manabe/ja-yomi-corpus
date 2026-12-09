@@ -96,14 +96,16 @@ def apply_dictionary_join_decisions(reviewed, report):
         status = candidate["status"]
         if status not in {"restore_split", "review_join"}:
             continue
-        evidence, = candidate["evidence"]
-        number = evidence["number"]
-        span = tuple(evidence["span"])
-        unit, = (u for u in rows[number]["units"] if tuple(u["span"]) == span)
-        if status == "review_join":
-            unit.setdefault("review", []).append("alphanumeric_join_review")
-        else:
-            splits.setdefault(number, {})[span] = evidence["original_parts"]
+        for evidence in candidate["evidence"]:
+            if not evidence.get("original_parts"):
+                continue
+            number = evidence["number"]
+            span = tuple(evidence["span"])
+            unit, = (u for u in rows[number]["units"] if tuple(u["span"]) == span)
+            if status == "review_join":
+                unit.setdefault("review", []).append("alphanumeric_join_review")
+            else:
+                splits.setdefault(number, {})[span] = evidence["original_parts"]
 
     pending = []
     for number, replacements in splits.items():
@@ -209,7 +211,11 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
             batch["numbers"] = [passed[number - 1]["number"] for number in batch["numbers"]]
     record("02-screening", screening)
     repairs = record("03-correction", correction.run(screening, intake))
-    drafts = reading.run(screening, repairs, intake, documents=documents)
+    inventory = repeated.inventories(documents, {row["number"] for row in passed}) if link_repeated else {}
+    if inventory:
+        drafts = reading.run(screening, repairs, intake, documents=documents, repeated_inventory=inventory)
+    else:
+        drafts = reading.run(screening, repairs, intake, documents=documents)
     drafts_by_number = reading.indexed(drafts)
     alphabet_skips = {row["number"] for row in intake["rows"] if row["skip"]}
     drafts["rows"] = []
@@ -222,14 +228,13 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     voiced = record("05-rendaku", rendaku.run(drafts, overrides=overrides))
     reviewed = review.run(drafts, voiced, documents, overrides=overrides)
     record("06-katakana-boundary", katakana_boundary.run(reviewed))
+    if inventory:
+        reviewed["repeated_expressions"] = inventory
     candidates = dictionary_candidates.run(drafts, reviewed, repairs, documents)
     apply_dictionary_join_decisions(reviewed, candidates)
     restore = annotate_skips(reviewed, documents, saved_screening=screening, saved_repairs=repairs)
     attach_skip_annotations(reviewed, restore)
     kana_report = kana_boundary.run(reviewed)
-    if link_repeated:
-        reviewed["repeated_expressions"] = repeated.inventories(
-            documents, {r["number"] for r in reviewed["rows"] if r["status"] == "draft"})
     record("06-reading-review", reviewed)
     record("07-dictionary-candidates", candidates)
     record("08-skip-restore", restore)
