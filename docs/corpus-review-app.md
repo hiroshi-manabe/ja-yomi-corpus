@@ -209,7 +209,7 @@ The worker reads a local queue manifest, a dedicated Pages checkout and one inpu
 
 ## Review ranges and comments
 
-In bulk review, click or tap kana-only units or standalone Arabic numerals to mark them directly. Touching marks and cleared ruby are reviewed together. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
+In bulk review, click or tap kana-only units, standalone Arabic numerals, or standalone punctuation and symbols to mark them directly. Punctuation and symbols can also be marked while editing a completed document. Touching marks and cleared ruby are reviewed together. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
 
 A reviewer mark favors search when a source could improve confidence in the reading. This includes plausible guesses for names, quotations, abbreviations, and slang. Search for an abbreviation's spelling before adding a guessed reading, and check case and width variants and longer expressions. Exact-spelling evidence can confirm a shorthand reading. An inconclusive search can update a single unit when its proposed reading aligns to the source, with a review flag retained.
 

@@ -211,6 +211,24 @@ test("a numeric mark replays alongside cleared ruby without giving the number a 
   assert.equal(payload.operations[0].prior, null);
 });
 
+test("an unannotated symbol can be marked alongside an adjacent clear in a completed document", () => {
+  const plus = {...unit("＋", null), target: false};
+  const alpha = unit("α", "アルファ", undefined, 1);
+  const old = {...doc("old", sentence(10, plus, alpha)), state: "completed"};
+  const current = {...old, revision: "new"};
+  const saved = {...session(old, [
+    ["1:10:0:symbol-review", {op: "mark_symbol", doc: 1, sentence: 10, span: [0, 1], prior: null}],
+    ["1:10:1", {op: "clear", doc: 1, sentence: 10, span: [1, 2], prior: "アルファ"}],
+  ]), mode: "completed"};
+  assert.equal(reviewMarkOperation(plus), "mark_symbol");
+  assert.equal(reviewMarkOperation({...plus, surface: "⁉️"}), "mark_symbol");
+  for (const surface of [" ", "〇", "a+", "️"]) assert.equal(reviewMarkOperation({...plus, surface}), null);
+  const replayed = replaySession(saved, {documents: [current]}, [current]);
+  assert.equal(replayed.edits.length, 2);
+  const {payload} = prepareSubmission(replayed, new Set([1]), replayed.edits.map(([, edit]) => edit));
+  assert.deepEqual(payload.operations.map(edit => edit.op), ["mark_symbol", "clear"]);
+});
+
 test("an explicit no-reading choice stays separate from a cancelled reading", () => {
   const celebration = unit("七五三", "シチゴサン");
   celebration.choices.push({reading: null});

@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+from unicodedata import category
 from shutil import copyfile
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID
@@ -49,7 +50,7 @@ from yomi_boundary_memory import (EDIT_ACTIONS as BOUNDARY_EDIT_ACTIONS, boundar
                                   refresh_boundary_defaults)
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation, regular_verb_matcher
 
-REVIEW_MARKS = {"mark_kana", "mark_number"}
+REVIEW_MARKS = {"mark_kana", "mark_number", "mark_symbol"}
 ACTIONS = REVIEW_MARKS | {"reading", "clear", "skip", "exclude", "unskip", "replace_units", "split_reading", "revert",
            "approve_bulk", "approve_details", "resolve_boundary", "replace_range", "review_comment",
            "keep_kana_boundary", "join_dictionary_boundaries"}
@@ -319,6 +320,10 @@ def span_edit_matches(unit, action):
         return kana_review_unit(unit)
     if action == "mark_number":
         return not unit["target"] and not unit["reading"] and ARABIC_NUMERAL.fullmatch(unit["surface"])
+    if action == "mark_symbol":
+        categories = {category(character)[0] for character in unit["surface"]}
+        return (not unit["target"] and not unit["reading"] and categories <= {"P", "S", "M"}
+                and bool(categories & {"P", "S"}))
     return unit["target"]
 
 
@@ -1000,8 +1005,9 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             else:
                 resolutions[number, sid] = join_units(row["text"], units, rule) if join else units
         elif action in REVIEW_MARKS | {"reading", "clear"}:
-            if row is None or (action in REVIEW_MARKS and doc["state"] != "bulk"):
-                raise ValueError("A span edit requires a sentence")
+            mark_states = {"bulk", "completed"} if action == "mark_symbol" else {"bulk"}
+            if row is None or (action in REVIEW_MARKS and doc["state"] not in mark_states):
+                raise ValueError("A span edit requires a sentence in the appropriate review queue")
             units = [u for u in row.get("units", ()) if [u["start"], u["end"]] == op["span"]]
             if (len(units) != 1 or units[0]["reading"] != op["prior"]
                     or not span_edit_matches(units[0], action)):

@@ -706,7 +706,14 @@ class PagesExclusionTests(unittest.TestCase):
             [dict(surface="100", reading=None), dict(surface="均", reading="キン")],
             ["mark_number", "clear"], "ヒャッキン", "普通名詞")
 
-    def check_marked_range_registration(self, parts, actions, reading, pos):
+    def test_symbol_mark_and_cleared_ruby_open_one_range_in_both_queues(self):
+        for initial_state in ("bulk", "completed"):
+            with self.subTest(state=initial_state):
+                self.check_marked_range_registration(
+                    [dict(surface="＋", reading=None), dict(surface="α", reading="アルファ")],
+                    ["mark_symbol", "clear"], "プラスアルファ", "普通名詞", initial_state=initial_state)
+
+    def check_marked_range_registration(self, parts, actions, reading, pos, *, initial_state="bulk"):
         with TemporaryDirectory() as temp:
             bundle = Path(temp) / "pages"
             lexicon = Path(temp) / "reviewed.json"
@@ -717,10 +724,10 @@ class PagesExclusionTests(unittest.TestCase):
             units = [dict(part, start=a, end=b, target=action == "clear",
                           choices=[], ruby=[], review=[], changes=[])
                      for part, action, (a, b) in zip(parts, actions, ((0, cut), (cut, len(text))), strict=True)]
-            doc = dict(number=10, state="bulk", revision="r0",
+            doc = dict(number=10, state=initial_state, revision="r0",
                        sentences=[dict(number=1, status="draft", text=text, units=units)])
             (bundle / "documents/10.json").write_text(json.dumps(doc))
-            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=10, revision="r0", state="bulk")])))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=10, revision="r0", state=initial_state)])))
 
             def issue(revision, operations):
                 return dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
@@ -735,8 +742,9 @@ class PagesExclusionTests(unittest.TestCase):
             state = {}
             marks = [dict(op=action, doc=10, sentence=1, span=[u["start"], u["end"]], prior=u["reading"])
                      for action, u in zip(actions, units, strict=True)]
-            index, updated = apply(bundle, issue("r0", [*marks, dict(op="approve_bulk", doc=10)]),
-                                   {}, state, request=review, lexicon=lexicon)
+            if initial_state == "bulk":
+                marks.append(dict(op="approve_bulk", doc=10))
+            index, updated = apply(bundle, issue("r0", marks), {}, state, request=review, lexicon=lexicon)
             detail = updated[10]
             self.assertEqual(detail["state"], "detail")
             detail_row, = detail["sentences"]
@@ -766,7 +774,7 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(completed[10]["state"], "completed")
             self.assertEqual([u["surface"] for u in final["units"]], [text])
             self.assertEqual(final["dictionary"][0]["kind"], "registered")
-            if actions[0] == "mark_number":
+            if actions[0] in {"mark_number", "mark_symbol"}:
                 self.assertEqual(final["units"][0]["ruby"], ((0, len(text), reading),))
             receipt = state["submissions"][submitted["submission"]]
             form, = receipt["dictionary_entries"]
