@@ -44,6 +44,40 @@ class DictionaryCandidateTests(unittest.TestCase):
                                             dictionary, enabled), ([], []))
         self.assertNotIn("dictionary", row)
 
+    def test_known_name_can_propose_an_attested_surname_with_a_new_reading(self):
+        surname = dict(start=0, end=2, surface="三橋", reading="ミハシ", target=True)
+        given = dict(start=2, end=4, surface="美穂", reading="ミホ", target=True)
+        name = dict(span=[0, 4], parts=[[0, 2, "ミハシ"], [2, 4, "ミホ"]])
+        row = dict(number=1, text="三橋美穂さん。", status="draft", units=[surname, given])
+        doc = dict(state="bulk", sentences=[row])
+        dictionary = annotation_dictionary()
+        refresh = dictionary_reading_annotations(dictionary)
+        self.assertFalse(refresh(doc))
+
+        row["known_names"] = [name]
+        surname["reading"] = "ミツハシ"
+        self.assertFalse(refresh(doc))
+        surname["reading"] = "ミハシ"
+        self.assertTrue(refresh(doc))
+        self.assertFalse(refresh(doc))
+        badge, = row["dictionary"]
+        proposal = badge["decision"]["proposal"]
+        self.assertEqual(proposal, dict(lemma="三橋", reading="ミハシ",
+                                        pos=["名詞", "固有名詞", "人名", "姓", "*", "*"]))
+        self.assertIn("三橋美穂", badge["decision"]["reason"])
+        self.assertEqual({entry["reading"] for entry in badge["reading_addition"]["existing"]}, {"ミツハシ"})
+
+        docs = {1: doc}
+        evidence = proposal_occurrences(docs)
+        enabled = {candidate_vote_key(badge): proposal}
+        self.assertEqual(register_proposals(docs, set(), evidence, set(), {}, dictionary, enabled), ([], []))
+        doc["state"] = "completed"
+        forms, deferred = register_proposals(docs, {1}, evidence, set(), {}, dictionary, enabled)
+        self.assertFalse(deferred)
+        form, = forms
+        self.assertEqual((form["surface"], form["reading"], form["sudachi"]["pos"]),
+                         ("三橋", "ミハシ", proposal["pos"]))
+
     def test_post_review_pass_uses_current_readings_from_completed_documents(self):
         def sentence(number, surface, reading, alternate, status="draft"):
             return dict(number=number, text=surface, status=status, units=[

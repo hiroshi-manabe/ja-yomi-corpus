@@ -12,6 +12,9 @@ from yomi_dictionary_registration import TEMPLATES, proposal_key
 from yomi_segmentation import regular_verb_matcher
 
 
+SURNAME_POS = ("名詞", "固有名詞", "人名", "姓", "*", "*")
+
+
 def refresh_published_reading_cues(bundle, index, dictionary):
     """Rebuild display cues after publishing new documents or importing a review."""
     index["first_reading_cues"] = first_reading_cues(bundle, index, dictionary)
@@ -143,9 +146,14 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
         return json.loads(TEMPLATES.read_bytes())["templates"]
 
     @cache
-    def inspect(surface, reading):
+    def inspect(surface, reading, surname=False):
         known_readings = known(surface) if 0 < len(surface) <= 16 and KANJI.search(surface) else ()
         if not known_readings or reading in known_readings:
+            return None
+        if surname:
+            if any(entry.part_of_speech() == SURNAME_POS
+                   and width_key(entry.dictionary_form()) == width_key(surface) for entry in entries(surface)):
+                return known_readings, True, SURNAME_POS
             return None
         ordinary = [entry for entry in entries(surface)
                     if entry.part_of_speech()[:2] != ("名詞", "固有名詞")]
@@ -168,15 +176,21 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                             for badge in badges if badge["kind"] == "registered"
                             or badge.get("reading_addition", {}).get("source")}
                 occupied = {(tuple(badge["span"]), badge["surface"], badge["reading"]) for badge in badges}
-                known_names = [name["span"] for name in annotation.get("known_names", ())]
+                known_names = annotation.get("known_names", ())
+                surnames = {tuple(name["parts"][0]): row["text"][slice(*name["span"])]
+                            for name in known_names if len(name.get("parts", ())) >= 2
+                            and name["parts"][0][0] == name["span"][0]}
                 for unit in annotation.get("units", ()):
                     reading, surface = unit.get("reading"), unit["surface"]
                     span = (unit["start"], unit["end"])
                     key = (span, surface, reading)
-                    inspected = (inspect(surface, reading) if reading and unit.get("target")
+                    full_name = surnames.get((*span, reading))
+                    in_known_name = any(a <= span[0] and span[1] <= b for a, b in
+                                        (name["span"] for name in known_names))
+                    inspected = (inspect(surface, reading, bool(full_name)) if reading and unit.get("target")
                                  and not unit.get("web_evidence") and key not in evidence
                                  and not unit.get("kanji_counter_review_key")
-                                 and not any(a <= span[0] and span[1] <= b for a, b in known_names) else None)
+                                 and (full_name or not in_known_name) else None)
                     cue = None
                     if inspected and not regular_verb(row.get("text", surface), span, surface, reading):
                         alternatives, compositional, pos = inspected
@@ -186,9 +200,10 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                                 and not doc.get("skipped") and not unit.get("review") and pos and key not in occupied):
                             proposal = dict(lemma=surface, reading=reading, pos=list(pos))
                             if proposal_key(proposal) not in blocked:
+                                reason = (f"人名「{full_name}」の姓に付与された、辞書にない読みです。"
+                                          if full_name else "既存の表記に付与された別の読みです。")
                                 badges.append(dict(kind="candidate", span=list(span), surface=surface, reading=reading,
-                                                   decision=dict(proposal=proposal, label=pos[0],
-                                                                 reason="既存の表記に付与された別の読みです。"),
+                                                   decision=dict(proposal=proposal, label=pos[0], reason=reason),
                                                    reading_addition=dict(origin="assigned", existing=[
                                                        dict(reading=kana, pos=list(parts)) for kana, parts in sorted({
                                                            (entry.reading_form(), entry.part_of_speech())
