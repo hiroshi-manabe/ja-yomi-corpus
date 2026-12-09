@@ -37,6 +37,7 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_h
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
 from yomi_optional_readings import optional_reading_choices
+from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
                                 sudachi_baseline_metadata)
 from yomi_reading_review import SEARCH_PROMPT, confirmed_search_evidence, marked, search
@@ -1573,6 +1574,7 @@ def write_bundle(bundle, destination, index, docs, *, lexicon=REVIEWED):
             index["reading_frequencies"] = published_reading_frequencies(bundle, index, docs)
         dictionary = annotation_dictionary(source=lexicon)
         refresh_published_reading_cues(staged, index, dictionary)
+        build_search_index(staged, index)
         (staged / "index.json").write_bytes(json_bytes(index))
         staged.rename(destination)
 

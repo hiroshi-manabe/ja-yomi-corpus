@@ -29,6 +29,7 @@ from yomi_annotation_pipeline import run
 from yomi_batch_requests import BatchPending, BatchRequests, save
 from yomi_boundary_memory import SEED as BOUNDARY_HISTORY_SEED, read_history as read_boundary_history, remembered_layouts
 from yomi_name_readings import unverified_name_occurrences
+from yomi_pages_search import build_search_index
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh_published_reading_cues
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
@@ -242,6 +243,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             name = f"documents/{number}.json"
             save(current / name, yomi_api_cache.json_bytes(docs[number]))
         refresh_published_reading_cues(current, index, dictionary)
+        build_search_index(current, index)
         save(current / "index.json", yomi_api_cache.json_bytes(index))
         git(repo, "add", "--", "docs")
         git(repo, "diff", "--cached", "--check")

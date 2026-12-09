@@ -115,6 +115,8 @@ Mark missing required readings as `読み未取得`. The browser checks the effe
 
 Use the same literal-space and slash escapes for tokenized queries. Search readings in hiragana or katakana against normalized katakana. Index the latest confirmed annotation when a direct edit is applied. Surface searches preserve the original spelling. An excluded occurrence contributes no searchable text.
 
+The Pages bundle generates two content-addressed search layers from the published completed-document JSON. Literal searches download the surface-text shards. Token and reading queries download the token shards, which hold exact unit surfaces and their stored readings. The reader fetches full annotations for the visible result page. A shard groups documents by internal number so unchanged groups keep their cache keys, and each publication drops shards that its index no longer references. After editing a publication bundle by hand, run `python scripts/yomi_pages_search.py PATH_TO_PAGES` before publishing it.
+
 Search automatically previews the matching sentences on the current results page. Clicking a document number jumps to its result. The control beside each document number switches that document between **全文** and **検索結果のみ**. Matches remain highlighted in both views. Search takes precedence over the three sentence visibility filters, whose controls are dimmed during search. Typography and other display preferences still apply.
 
 Results update after a 200 ms typing pause and after Japanese IME composition finishes. A search preview leaves the review selection intact and has its own pagination. Emptying the field immediately returns to the prior selection, page and visibility filters. The search controls are disabled during an active review session.

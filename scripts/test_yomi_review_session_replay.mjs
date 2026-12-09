@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
   rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+import {indexedSearch, searchMatcher} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -11,6 +12,25 @@ function unit(surface, reading, alternate, start = 0) {
 function sentence(number, ...units) {
   return {number, text: units.map(unit => unit.surface).join(""), status: "draft", units};
 }
+
+test("indexed search preserves literal characters and requires exact adjacent units", () => {
+  const row = sentence(7, unit("ε=┏( ρ_-)┛", "カオモジ"), unit("顔", "ガオ"));
+  const tokens = row.units.map(({surface, reading}) => [surface, reading]);
+  for (const [query, layer, expected] of [
+    ["ρ", "text", true],
+    ["┛顔", "text", true],
+    ["p", "text", false],
+    [String.raw`ε=┏(\ ρ_-)┛ 顔/がお`, "tokens", true],
+    [String.raw`ε=┏(\ ρ_-)┛ 顔/かお`, "tokens", false],
+    ["ρ 顔", "tokens", false],
+  ]) {
+    const search = indexedSearch(query);
+    assert.equal(search.layer, layer);
+    assert.equal(search.matches(layer === "text" ? row.text : tokens), expected);
+    assert.equal(searchMatcher(query)(row), expected);
+    assert.equal(searchMatcher(query)({...row, status: "excluded"}), false);
+  }
+});
 
 test("a remembered split keeps the original joined layout available for submission", () => {
   const row = sentence(7, unit("私", "ワタシ"), unit("的", "テキ", null, 1));

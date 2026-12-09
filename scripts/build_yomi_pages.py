@@ -25,6 +25,7 @@ from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
 from yomi_optional_readings import optional_reading_choices
+from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
@@ -1063,6 +1064,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         lexicon, lambda doc, sentence: (doc, sentence) in visible_sources)
     if dictionary_candidates is not None and published_proposals:
         manifest["dictionary_proposals"] = proposal_catalog([dictionary_candidates], published_proposals)
+    build_search_index(destination, manifest)
     (destination / "index.json").write_bytes(json_bytes(manifest))
     return dict(documents=len(index), sentences=sum(doc["count"] for doc in index))
 

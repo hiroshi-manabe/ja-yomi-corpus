@@ -18,6 +18,7 @@ from apply_yomi_review_issue import (ACTIONS, GENERATED, HISTORY_ISSUE, REVIEWED
 from run_yomi_batch import LIVE, PAGES_LOCK, git
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
+from yomi_pages_search import prune_search_shards
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = "hiroshi-manabe/ja-yomi-corpus-data"
@@ -335,7 +336,11 @@ def commit_bundle(repo, pending, job):
     git(repo, "reset", "--hard", head)
     docs = repo / "docs"
     for file in (pending / "pages").rglob("*.json"):
-        copyfile(file, docs / file.relative_to(pending / "pages"))
+        destination = docs / file.relative_to(pending / "pages")
+        destination.parent.mkdir(exist_ok=True)
+        copyfile(file, destination)
+    if (shards := load(docs / "index.json").get("search_shards")) is not None:
+        prune_search_shards(docs, shards)
     git(repo, "add", "--", "docs")
     git(repo, "diff", "--cached", "--check")
     title = "Publish dictionary results for" if job.get("kind") == "dictionary" else "Apply corpus review"
