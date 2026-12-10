@@ -89,12 +89,21 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 1600.** The next general reading audit starts at **1601**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 1800.** The next general reading audit starts at **1801**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
 | 2026-12-09 | Completed documents 1201–1400 after review issues #51–56. The audit covered 2,572 annotated sentences, including edited and untouched rows. | `c3c1f1b` | Joined the two split `100均` occurrences in this range (sentences 24232 and 24249, live in `4c607ea`). Corrected 安曇野 (22064), 国清寺 (23841), and 御年 (24421), verified live in `a83ced4`. |
 | 2026-12-10 | Completed documents 1401–1600 after issues #57–62. Screened 2,702 annotated sentences, including 45 whose saved status or annotation changed since the pre-review snapshot. | `87a43d0` | Added the missing ノ in three readings and skipped four source-error rows in `a3391e4`. |
+| 2026-12-11 | Completed documents 1601–1800. Screened 2,723 annotated sentences, including 95 whose saved status or annotation changed since the pre-review snapshot, and checked flagged cases in context. | `668279e8` | One likely reading correction and six source or extraction issues awaiting a decision. |
+
+The 1601–1800 audit flagged one likely reading error and six source or extraction issues. Corpus data was left as published.
+
+- In 28300 (1661), `3頭｜犬` has イヌ. The passage refers to Fluffy, the three-headed dog, so ケン is the better-supported reading of 犬 here. [Character guide](https://startingharrypotter.jp/explore/characters/firenze-the-centaur/) · [Source with the reading さんとうけん](https://renote.net/articles/220563/page/11)
+- In 27561 (1609), the source says 埼玉県滑川市 for 国営武蔵丘陵森林公園. The park is in 滑川町 and 熊谷市. [Saitama tourism listing](https://chocotabi-saitama.jp/spot/18873/)
+- Two original typos in document 1778 survived selection. Sentence 29901 has `辺りをを涼しくする`, and 29912 has `復興に励んた人々`.
+- The archived sources confirm that 27941 (1636) and 28014 (1641) lose their endings at a source line break, and 28896 (1703) starts with `の４校で` after the list of schools was omitted.
+- The prefecture's reading for 224porcelain supports the saved ポーセリン in 29675, 29677, and 29680 (1761). [Saga Prefecture profile](https://www.sagajikan.com/yomimono/5088/)
 
 The 1401–1600 audit recorded the following findings.
 
