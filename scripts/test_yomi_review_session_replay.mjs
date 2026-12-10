@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits,
   replaySession, returnedReviewState, reviewMarkOperation} from "../review-app/review-sessions.js";
-import {indexedSearch, searchMatcher} from "../review-app/syntax.js";
+import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -13,6 +13,17 @@ function unit(surface, reading, alternate, start = 0) {
 function sentence(number, ...units) {
   return {number, text: units.map(unit => unit.surface).join(""), status: "draft", units};
 }
+
+test("Latin word readings may be shorter than their spelling", () => {
+  for (const surface of ["MEN'S", "MEN’S", "ＭＥＮ’Ｓ"]) {
+    assert.equal(validReading({surface, reading: "メンズ"}), true);
+  }
+  assert.equal(validReading({surface: "NEO", reading: "ネオ"}), true);
+  assert.equal(validReading({surface: "NEO", reading: null}), false);
+  assert.equal(validReading({surface: "NEOの店", reading: "ネオノミセ"}), true);
+  assert.equal(validReading({surface: "NEOの店", reading: "ネオミセ"}), false);
+  assert.equal(validReading({surface: "東西", reading: "ヒ"}), false);
+});
 
 test("only the confirmed scope of a returned review waits for import", () => {
   const receipt = {returned: [{doc: 1}, {doc: 2}, {doc: 3}, {doc: 4, child: "forwarded"}]};
