@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
-  rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
+  reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits,
+  replaySession, returnedReviewState, reviewMarkOperation} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
@@ -12,6 +13,22 @@ function unit(surface, reading, alternate, start = 0) {
 function sentence(number, ...units) {
   return {number, text: units.map(unit => unit.surface).join(""), status: "draft", units};
 }
+
+test("only the confirmed scope of a returned review waits for import", () => {
+  const receipt = {returned: [{doc: 1}, {doc: 2}, {doc: 3}, {doc: 4, child: "forwarded"}]};
+  const session = {phase: "prepared", docs: [{number: 1}], payload: {
+    return_of: "parent", submission: "resubmission", drop_returned: [2],
+  }};
+  const state = sessions => returnedReviewState("parent", receipt, sessions);
+  assert.deepEqual(state([session]).reviewable.map(item => item.doc), [1, 2, 3]);
+  const submitted = {...session, phase: "submitted"};
+  assert.deepEqual(state([submitted]).waiting, [{session: submitted, documents: [1, 2]}]);
+  assert.deepEqual(state([submitted]).reviewable.map(item => item.doc), [3]);
+  assert.deepEqual(reconcileSubmissions([submitted], {resubmission: {status: "returned"}}), []);
+  const rejected = reconcileSubmissions([submitted], {resubmission: {status: "rejected"}});
+  assert.deepEqual(state(rejected).waiting, []);
+  assert.deepEqual(state(rejected).reviewable.map(item => item.doc), [1, 2, 3]);
+});
 
 test("dictionary candidate cuts use an anchored suffix and leave ambiguous readings for review", () => {
   const candidate = unit("輝匠建業", "キショウケンギョウ");
