@@ -195,6 +195,8 @@ New dictionary registrations are queued in the same private ledger commit as the
 
 The dictionary worker publishes accepted entries and refreshes reading-preserving joins in waiting documents. An explicit rejection or a held Sudachi comparison adds an unread badge to **辞書登録履歴**. Opening the history shows the reason and any comparison. **OK** clears the browser's notification and lets the reviewer prepare an acknowledgment-only issue. A dictionary history issue records the notices present when it was prepared, so importing it clears those notices across browsers. Later notices stay unread. A held entry with valid dictionary forms can still be re-enabled by submitting a history issue.
 
+Dictionary history also tracks which versions of its rows were visible when the latest history issue was prepared. Submitting the issue marks that snapshot as read in the current browser. Importing it shares the read state across browsers. This includes successful registrations and works without a dictionary action. A read-only history issue leaves **OK** warnings in place. History opens at the oldest unread item, and **未読までジャンプ** returns to that item without marking it read. Background updates preserve the position of the row being viewed.
+
 Local worker output is in `local-data/review-import/worker/worker.log` and `worker-error.log`. Import diagnostics are in `issue-N-error.log` in the same directory. Use `launchctl print gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to inspect the agent and `launchctl bootout gui/$(id -u)/com.ja-yomi-corpus.issue-worker` to stop it. The main private review ledger and lexicon files stay in their existing locations.
 
 ### Background annotation batches

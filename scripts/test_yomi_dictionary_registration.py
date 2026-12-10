@@ -19,6 +19,29 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_history_read_snapshot_leaves_new_versions_and_ok_notices_unacknowledged(self):
+        index = dict(documents=[],
+                     dictionary_history=[dict(id="registered", revision="1"),
+                                         dict(id="changed", revision="2")],
+                     dictionary_pending=[dict(submission="waiting")],
+                     dictionary_notices_read=["old-ok"])
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "index.json"
+            path.write_bytes(json_bytes(index))
+            issue = dict(format=HISTORY_ISSUE, submission=str(uuid4()), dictionary_actions=[],
+                         dictionary_history_read=["registered:1", "changed:1", "pending:waiting"])
+            state = {}
+            result, docs = apply(root, issue, {}, state)
+            self.assertEqual(docs, {})
+            self.assertEqual(result["dictionary_history_read"], ["pending:waiting", "registered:1"])
+            self.assertEqual(result["dictionary_notices_read"], ["old-ok"])
+            self.assertEqual(result["submission_receipts"][issue["submission"]]["status"], "applied")
+            path.write_bytes(json_bytes(result))
+            issue.update(submission=str(uuid4()), dictionary_history_read=["changed:2"])
+            result, _ = apply(root, issue, {}, state)
+            self.assertEqual(result["dictionary_history_read"], ["changed:2", "pending:waiting", "registered:1"])
+
     def test_history_issues_acknowledge_only_prepared_notice_versions(self):
         pos = ["名詞", "普通名詞", "一般", "*", "*", "*"]
         held = dict(id="held", revision="rev1", disabled=True, events=[dict(action="rejected")])

@@ -33,7 +33,8 @@ from yomi_dictionary_candidates import (PROMPT as DICTIONARY_PROMPT, classify as
 from yomi_dictionary_preflight import check_registrations
 from yomi_dictionary_reading_cues import (dictionary_reading_annotations, is_assigned_reading_addition,
                                          refresh_published_reading_cues)
-from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_dictionary_notices, dictionary_history, disabled_pairs,
+from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_dictionary_history, acknowledge_dictionary_notices,
+                                          dictionary_history, dictionary_history_keys, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
@@ -872,11 +873,16 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     if index.get("submission_receipts", {}).get(identifier, {}).get("status") == "rejected":
         raise ValueError("This submission has been rejected. Use a new submission ID to retry.")
     if format_name == HISTORY_ISSUE:
-        if set(issue) - {"dictionary_notices_read"} != {"format", "submission", "dictionary_actions"} or private:
+        if set(issue) - {"dictionary_notices_read", "dictionary_history_read"} != {
+                "format", "submission", "dictionary_actions"} or private:
             raise ValueError("Invalid dictionary history issue")
         actions, notices = issue["dictionary_actions"], issue.get("dictionary_notices_read", [])
-        acknowledge_dictionary_notices(index, notices)
-        if actions == [] and notices:
+        history = issue.get("dictionary_history_read", [])
+        if "dictionary_notices_read" in issue:
+            acknowledge_dictionary_notices(index, notices)
+        if "dictionary_history_read" in issue:
+            acknowledge_dictionary_history(index, history)
+        if actions == [] and (notices or history):
             changes = []
         else:
             changes = history_changes(load(lexicon), actions, identifier)
@@ -1664,6 +1670,8 @@ def update_public_dictionary_history(bundle, index, docs, lexicon):
                                        if any(visible_source(s["document"], s["sentence"]) for s in item["sources"])]
         for item in index["dictionary_declines"]:
             item["sources"] = [s for s in item["sources"] if visible_source(s["document"], s["sentence"])]
+    if "dictionary_history_read" in index:
+        index["dictionary_history_read"] = sorted(dictionary_history_keys(index).intersection(index["dictionary_history_read"]))
 
 
 def main():

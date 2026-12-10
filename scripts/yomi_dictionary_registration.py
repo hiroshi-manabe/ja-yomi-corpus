@@ -75,18 +75,31 @@ def history_changes(rows, actions, submission):
 
 
 def acknowledge_dictionary_notices(index, keys):
-    if (not isinstance(keys, list) or len(keys) > 3000
-            or any(not isinstance(key, str) or not key for key in keys)
-            or len(keys) != len(set(keys))):
-        raise ValueError("Invalid dictionary notice acknowledgments")
-    if not keys:
-        return
     current = {f"{entry['id']}:{entry['revision']}" for entry in index.get("dictionary_history", ())
                if entry["disabled"] and entry["events"] and entry["events"][-1]["action"] == "rejected"}
     current.update(json_bytes([item["submission"], item["surface"], item["reading"]]).decode()
                    for item in index.get("dictionary_declines", ()))
+    acknowledge_dictionary_keys(index, "dictionary_notices_read", keys, current)
+
+
+def dictionary_history_keys(index):
+    return ({f"{entry['id']}:{entry['revision']}" for entry in index.get("dictionary_history", ())}
+            | {json_bytes([item["submission"], item["surface"], item["reading"]]).decode()
+               for item in index.get("dictionary_declines", ())}
+            | {f"pending:{item['submission']}" for item in index.get("dictionary_pending", ())})
+
+
+def acknowledge_dictionary_history(index, keys):
+    acknowledge_dictionary_keys(index, "dictionary_history_read", keys, dictionary_history_keys(index))
+
+
+def acknowledge_dictionary_keys(index, field, keys, current):
+    if (not isinstance(keys, list) or len(keys) > 3000
+            or any(not isinstance(key, str) or not key for key in keys)
+            or len(keys) != len(set(keys))):
+        raise ValueError(f"Invalid {field} acknowledgment")
     if read := current.intersection(keys):
-        index["dictionary_notices_read"] = sorted(set(index.get("dictionary_notices_read", ())) | read)
+        index[field] = sorted(set(index.get(field, ())) | read)
 
 
 def proposal_key(entry):
