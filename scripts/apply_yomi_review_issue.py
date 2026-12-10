@@ -33,7 +33,7 @@ from yomi_dictionary_candidates import (PROMPT as DICTIONARY_PROMPT, classify as
 from yomi_dictionary_preflight import check_registrations
 from yomi_dictionary_reading_cues import (dictionary_reading_annotations, is_assigned_reading_addition,
                                          refresh_published_reading_cues)
-from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, dictionary_history, disabled_pairs,
+from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_dictionary_notices, dictionary_history, disabled_pairs,
                                           history_changes, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
@@ -879,9 +879,14 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     if index.get("submission_receipts", {}).get(identifier, {}).get("status") == "rejected":
         raise ValueError("This submission has been rejected. Use a new submission ID to retry.")
     if format_name == HISTORY_ISSUE:
-        if set(issue) != {"format", "submission", "dictionary_actions"} or private:
+        if set(issue) - {"dictionary_notices_read"} != {"format", "submission", "dictionary_actions"} or private:
             raise ValueError("Invalid dictionary history issue")
-        changes = history_changes(load(lexicon), issue["dictionary_actions"], identifier)
+        actions, notices = issue["dictionary_actions"], issue.get("dictionary_notices_read", [])
+        acknowledge_dictionary_notices(index, notices)
+        if actions == [] and notices:
+            changes = []
+        else:
+            changes = history_changes(load(lexicon), actions, identifier)
         submissions[identifier] = dict(digest=digest, dictionary_changes=changes)
         public_receipt(index, identifier, "applied")
         return index, {}

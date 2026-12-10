@@ -74,6 +74,21 @@ def history_changes(rows, actions, submission):
     return changes
 
 
+def acknowledge_dictionary_notices(index, keys):
+    if (not isinstance(keys, list) or len(keys) > 3000
+            or any(not isinstance(key, str) or not key for key in keys)
+            or len(keys) != len(set(keys))):
+        raise ValueError("Invalid dictionary notice acknowledgments")
+    if not keys:
+        return
+    current = {f"{entry['id']}:{entry['revision']}" for entry in index.get("dictionary_history", ())
+               if entry["disabled"] and entry["events"] and entry["events"][-1]["action"] == "rejected"}
+    current.update(json_bytes([item["submission"], item["surface"], item["reading"]]).decode()
+                   for item in index.get("dictionary_declines", ()))
+    if read := current.intersection(keys):
+        index["dictionary_notices_read"] = sorted(set(index.get("dictionary_notices_read", ())) | read)
+
+
 def proposal_key(entry):
     return json.dumps([entry["lemma"], entry["reading"]], ensure_ascii=False, separators=(",", ":"))
 

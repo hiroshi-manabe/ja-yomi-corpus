@@ -19,6 +19,40 @@ from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
 class DictionaryRegistrationTest(unittest.TestCase):
+    def test_history_issues_acknowledge_only_prepared_notice_versions(self):
+        pos = ["名詞", "普通名詞", "一般", "*", "*", "*"]
+        held = dict(id="held", revision="rev1", disabled=True, events=[dict(action="rejected")])
+        decline = dict(submission=str(uuid4()), surface="見送り", reading="ミオクリ")
+        decline_key = json_bytes([decline[k] for k in ("submission", "surface", "reading")]).decode()
+        rows = [dict(surface="試験語", reading="シケンゴ", sudachi=dict(pos=pos))]
+        entry, = dictionary_history(rows)
+        action = dict(id=entry["id"], revision=entry["revision"], disabled=True)
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            lexicon = root / "reviewed.json"
+            lexicon.write_bytes(json_bytes(rows))
+            index_path = root / "index.json"
+            original = dict(documents=[], dictionary_history=[held], dictionary_declines=[decline])
+            index_path.write_bytes(json_bytes(original))
+            state = {}
+            issue = dict(format=HISTORY_ISSUE, submission=str(uuid4()), dictionary_actions=[],
+                         dictionary_notices_read=["held:rev1", decline_key])
+            index, documents = apply(root, issue, {}, state, lexicon=lexicon)
+            self.assertEqual(documents, {})
+            self.assertEqual(set(index["dictionary_notices_read"]), {"held:rev1", decline_key})
+            self.assertEqual(index["dictionary_declines"], [decline])
+            self.assertEqual(index["submission_receipts"][issue["submission"]]["status"], "applied")
+            self.assertIsNone(apply(root, issue, {}, state, lexicon=lexicon))
+            held["revision"] = "rev2"
+            index_path.write_bytes(json_bytes({**original, "dictionary_notices_read": [decline_key]}))
+            issue.update(submission=str(uuid4()), dictionary_actions=[action])
+            index, _ = apply(root, issue, {}, state, lexicon=lexicon)
+            self.assertEqual(index["dictionary_notices_read"], [decline_key])
+            self.assertEqual(state["submissions"][issue["submission"]]["dictionary_changes"], [action])
+            issue.update(submission=str(uuid4()), dictionary_actions=[], dictionary_notices_read=[])
+            with self.assertRaises(ValueError):
+                apply(root, issue, {}, state, lexicon=lexicon)
+
     def test_background_rejection_preserves_approval_and_reports_both_failures(self):
         surface, reading = "または", "マタハ"
         pos = ["接続詞", "*", "*", "*", "*", "*"]
