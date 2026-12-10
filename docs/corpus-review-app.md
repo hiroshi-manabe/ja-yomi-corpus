@@ -95,9 +95,9 @@ The completed list supports multiselect, the shared display settings and search.
 | --- | --- | --- | --- |
 | 2026-12-09 | Completed documents 1201–1400 after review issues #51–56. The audit covered 2,572 annotated sentences, including edited and untouched rows. | `c3c1f1b` | Joined the two split `100均` occurrences in this range (sentences 24232 and 24249, live in `4c607ea`). Corrected 安曇野 (22064), 国清寺 (23841), and 御年 (24421), verified live in `a83ced4`. |
 | 2026-12-10 | Completed documents 1401–1600 after issues #57–62. Screened 2,702 annotated sentences, including 45 whose saved status or annotation changed since the pre-review snapshot. | `87a43d0` | Added the missing ノ in three readings and skipped four source-error rows in `a3391e4`. |
-| 2026-12-11 | Completed documents 1601–1800. Screened 2,723 annotated sentences, including 95 whose saved status or annotation changed since the pre-review snapshot, and checked flagged cases in context. | `668279e8` | One likely reading correction and six source or extraction issues awaiting a decision. |
+| 2026-12-11 | Completed documents 1601–1800. Screened 2,723 annotated sentences, including 95 whose saved status or annotation changed since the pre-review snapshot, and checked flagged cases in context. | `668279e8` | Corrected 28300 and skipped 27561, 29901, and 29912 in `13142fd`. |
 
-The 1601–1800 audit flagged one likely reading error and six source or extraction issues. Corpus data was left as published.
+The 1601–1800 audit flagged one likely reading error and six source or extraction issues. The reading was corrected and the three source-error sentences were skipped at the reviewer’s request.
 
 - In 28300 (1661), `3頭｜犬` has イヌ. The passage refers to Fluffy, the three-headed dog, so ケン is the better-supported reading of 犬 here. [Character guide](https://startingharrypotter.jp/explore/characters/firenze-the-centaur/) · [Source with the reading さんとうけん](https://renote.net/articles/220563/page/11)
 - In 27561 (1609), the source says 埼玉県滑川市 for 国営武蔵丘陵森林公園. The park is in 滑川町 and 熊谷市. [Saitama tourism listing](https://chocotabi-saitama.jp/spot/18873/)
