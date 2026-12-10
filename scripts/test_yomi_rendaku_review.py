@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from yomi_rendaku_review import (ASTRA, COUNTER_PROMPT, KANJI_COUNTER_PROMPT, READING_PROMPT, cache_key,
+from yomi_rendaku_review import (ASTRA, COMPOUND_PROMPT, COUNTER_PROMPT, KANJI_COUNTER_PROMPT, READING_PROMPT, cache_key,
                                  candidate_pairs, confirm_compounds, initial_alternatives, is_counter_pair,
                                  run, voicing_decision)
 from yomi_reading_review import apply_rendaku
@@ -290,6 +290,40 @@ class RendakuReviewTest(unittest.TestCase):
                 self.assertEqual([p["astra_source"] for p in pairs], ["fresh", "fresh"])
             self.assertEqual(ask.call_count, 2)
             self.assertTrue(all(not call.kwargs["cache_response"] for call in ask.call_args_list))
+
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_shina_is_cached_in_compounds_but_not_after_numerals(self, ask, _):
+        compound = draft(1, "農産", "品", "ヒン")
+        kanji = draft(2, "三", "品", "ヒン")
+        kanji["units"][0].update(number="2", reading="サン")
+        arabic = draft(3, "3", "品", "ヒン")
+        rows = [compound, kanji, arabic]
+        for row in rows:
+            row["text"] += "を並べる。"
+        calls = []
+
+        def respond(pairs, model, instruction, payload, *_args, **kwargs):
+            if not pairs:
+                return {}, []
+            calls.append((instruction, kwargs.get("cache_response", True)))
+            answers = {COMPOUND_PROMPT: "COMPOUND", READING_PROMPT: "ヒン",
+                       KANJI_COUNTER_PROMPT: ["サン", "シナ"], COUNTER_PROMPT: "シナ"}
+            return {pair["id"]: answers[instruction] for pair in pairs}, []
+
+        ask.side_effect = respond
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compounds.sqlite3"
+            first = run({"rows": rows}, compound_cache_path=path, overrides={})
+            self.assertEqual([p["astra_source"] for p in first["pairs"]], ["fresh"] * 3)
+            compound["text"] = "農産品を出荷する。"
+            second = run({"rows": rows}, compound_cache_path=path, overrides={})
+        self.assertEqual([p["astra_source"] for p in second["pairs"]], ["compound_cache", "fresh", "fresh"])
+        self.assertEqual(second["pairs"][0]["voicing"]["accepted_reading"], "ヒン")
+        self.assertEqual(second["pairs"][1]["kanji_counter_readings"], ["サン", "シナ"])
+        self.assertEqual(calls.count((READING_PROMPT, True)), 1)
+        self.assertEqual(calls.count((KANJI_COUNTER_PROMPT, False)), 2)
+        self.assertEqual(calls.count((COUNTER_PROMPT, False)), 2)
 
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")

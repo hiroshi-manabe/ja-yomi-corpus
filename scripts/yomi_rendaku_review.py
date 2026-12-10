@@ -135,7 +135,7 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                 alternatives = initial_alternatives(unit["reading"], options)
                 numeral = previous["surface"]
                 kanji_counter = (adjacent and "number" in previous and not previous.get("fixed_reading")
-                                 and numeral[-1:] in VARIABLE_KANJI_ENDINGS
+                                 and (numeral[-1:] in VARIABLE_KANJI_ENDINGS or surface == "品")
                                  and KANJI_COUNTER_NUMBER.fullmatch(numeral)
                                  and surface not in {"日", "月"} and numeral + surface not in {"一人", "二人"}
                                  and is_counter is not None and is_counter(surface))
