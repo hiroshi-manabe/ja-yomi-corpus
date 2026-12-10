@@ -1072,6 +1072,32 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertTrue(mark_first_kanji_counter_reviews(duplicate, seen))
         self.assertEqual([u["changes"] for u in duplicate["sentences"][0]["units"]], [[], []])
 
+    def test_pages_offer_prepared_join_reading_alongside_api_reading(self):
+        text = "自分の心を観ずして、他人に求めてはならない。"
+        tokenizer = annotation_dictionary().create()
+        raw = tokenizer.tokenize(text, SplitMode.B)
+        baseline = prepare_annotation(text, lambda _: raw)
+        baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
+        _, units = reading_view(baseline, baseline["units"])
+        reading = {"自分": "ジブン", "心": "ココロ", "観ず": "カンズ", "他人": "タニン", "求めて": "モトメテ"}
+        for unit in units:
+            if "number" in unit:
+                attach_reading(unit, reading.get(unit["surface"]))
+        row = dict(number=1, text=text, status="draft", units=units, sudachi_baseline=baseline)
+        project_drafts([row])
+        report = dict(rows=[row])
+        with TemporaryDirectory() as temporary:
+            output = Path(temporary) / "pages"
+            build(report, report, dict(rows=[dict(number=1, text=text, status="ready_for_reading")]),
+                  [dict(number=1, sentences=[1])], output)
+            visible, = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+        unit = next(u for u in visible["units"] if u["surface"] == "観ず")
+        self.assertEqual(unit["reading"], "カンズ")
+        self.assertEqual(unit["choices"], [
+            dict(reading="カンズ", ruby=[[0, 1, "カン"]]),
+            dict(reading="ミズ", ruby=[[0, 1, "ミ"]]),
+        ])
+
     def test_pages_keep_reading_choices_when_sol_marks_a_pair_as_separate(self):
         text = "青い箱。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

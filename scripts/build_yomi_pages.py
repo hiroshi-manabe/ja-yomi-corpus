@@ -584,6 +584,16 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     return result
 
 
+def prepared_join_readings(baseline, readings):
+    """Return readings for prepared units spanning more than one whole Sudachi token."""
+    raw = baseline.get("sudachi_b", ())
+    first_ends = {start: end for start, end, _ in raw}
+    raw_ends = {end for _, end, _ in raw}
+    return {(start, end): readings[start, end] for start, end, _ in baseline["units"]
+            if start in first_ends and first_ends[start] < end and end in raw_ends
+            and (start, end) in readings}
+
+
 def accepted_voicing_change(unit, before, after):
     decision = unit.get("rendaku", {})
     return ((not decision.get("counter") or decision.get("source") in {"compound_cache", "request_cache"})
@@ -921,6 +931,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             baseline = original_draft.get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
+            joined_readings = prepared_join_readings(baseline, baseline_readings)
             split_baseline = split_candidate_units(baseline, baseline_readings)
             draft_units = {tuple(u["span"]): u for u in original_draft["units"]}
             draft = {span: u["reading"] for span, u in draft_units.items()}
@@ -981,6 +992,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if target:
                     candidates = {alt["reading"] for alt in unit.get("reading_alternatives", ())}
                     candidates.update((optional and optional_reading_choices(surface)) or lookup(surface))
+                    if joined_reading := joined_readings.get(span):
+                        candidates.add(joined_reading)
                     frequencies = {kana: history[surface, kana] for kana in candidates}
                     for kana in ranked(candidates, reading, Counter(frequencies)):
                         bases = ruby if kana == reading and ruby else projection(surface, kana)
