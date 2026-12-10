@@ -220,6 +220,51 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual([(p["surface"], p["reading"]) for p in line["units"]], expected)
             self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
 
+    def test_free_candidate_split_saves_allocated_readings_or_escalates(self):
+        surface, kana = "輝匠建業", "キショウケンギョウ"
+        parts = [dict(surface="輝匠", reading="キショウ"), dict(surface="建業", reading="ケンギョウ")]
+        unit = updated_unit(surface, kana, 0, lambda _: (), {})
+        badge = dict(kind="candidate", span=[0, 4], surface=surface, reading=kana,
+                     decision=dict(proposal=dict(lemma=surface, reading=kana,
+                                                 pos=["名詞", "固有名詞", "一般", "*", "*", "*"])))
+        row = dict(number=1, text=surface, status="draft", units=[unit], dictionary=[badge])
+        doc = dict(number=1, state="bulk", sentences=[row], split_readings={})
+        with TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            for preserve in (True, False):
+                submission = str(uuid4())
+                action = dict(op="split_dictionary_candidate", doc=1, sentence=1, span=[0, 4],
+                              prior=kana, reading=kana, cuts=[2])
+                if preserve:
+                    action["units"] = parts
+                issue = dict(format="ja-yomi-review-issue-v1", submission=submission, revisions={"1": "old"},
+                             operations=[action, dict(op="approve_bulk", doc=1)],
+                             dictionary_review=dict(disabled=[], enabled={}))
+                def request(cases):
+                    self.assertFalse(preserve)
+                    case, = cases.values()
+                    self.assertEqual(case["preferred_surfaces"], ["輝匠", "建業"])
+                    self.assertEqual(case["prior_units"], [dict(surface=surface, reading=kana)])
+                    return {key: dict(units=parts, note_ja="社名を読み分けました。") for key in cases}
+                state = {}
+                _, docs = apply(bundle, issue, {}, state, request=request, defer_dictionary=True)
+                saved, = docs[1]["sentences"]
+                self.assertEqual(docs[1]["state"], "completed" if preserve else "detail")
+                self.assertNotIn("dictionary", saved)
+                self.assertEqual([{k: u[k] for k in ("surface", "reading")} for u in saved["units"]], parts)
+                self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
+                if not preserve:
+                    self.assertEqual(saved["detail"][0]["original_reading"], kana)
+                    _, rejected = apply(bundle, {**issue, "submission": str(uuid4())}, {}, {},
+                                        request=lambda cases: {key: dict(units=[dict(surface=surface, reading=kana)],
+                                                                         note_ja="保留") for key in cases})
+                    line, = rejected[1]["sentences"]
+                    self.assertEqual(line["units"][0]["reading"], kana)
+                    self.assertEqual(line["detail"][0]["preferred_surfaces"], ["輝匠", "建業"])
+
     def test_inflected_dictionary_reading_is_available_before_and_after_splitting(self):
         dictionary = annotation_dictionary()
         lookup = lambda surface: dictionary_readings(surface, dictionary)

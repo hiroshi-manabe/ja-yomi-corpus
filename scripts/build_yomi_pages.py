@@ -648,6 +648,18 @@ def split_candidate_units(baseline, readings):
             if (a, b) in readings}
 
 
+def add_range_readings(doc, surface, lookup, *, limit=12):
+    words = doc.setdefault("split_readings", {})
+    changed = False
+    for start in range(len(surface)):
+        for end in range(start + 1, min(len(surface), start + limit) + 1):
+            part = surface[start:end]
+            if part not in words and part.strip() and (readings := lookup(part)):
+                words[part] = list(readings)
+                changed = True
+    return changed
+
+
 def dictionary_candidate_splits(dictionary, lookup):
     """Offer the prepared Sudachi B split when its parts support the full reading."""
     tokenizer = dictionary.create()
@@ -707,16 +719,21 @@ def dictionary_candidate_splits(dictionary, lookup):
                        for entry in annotation.get("dictionary", ()) if entry["kind"] in {"candidate", "proposed"}}
             for unit in annotation.get("units", ()) if targets else ():
                 key = (unit["start"], unit["end"]), unit["surface"], unit["reading"]
-                if (key not in targets or any(item.get("kind") == "document_candidate"
+                if key not in targets:
+                    continue
+                changed = add_range_readings(doc, unit["surface"], lookup, limit=16)
+                if (any(item.get("kind") == "document_candidate"
                                               for item in unit.get("split_suggestions", ()))
                         or not (option := suggestion(unit["surface"], unit["reading"]))):
+                    added += changed
                     continue
                 signature = [(part["surface"], part["reading"]) for part in option["units"]]
                 options = unit.setdefault("split_suggestions", [])
                 if not any([(part["surface"], part["reading"]) for part in item["units"]] == signature
                            for item in options):
                     options.append(option)
-                    added += 1
+                    changed = True
+                added += changed
         return added
 
     return refresh

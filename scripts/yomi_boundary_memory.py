@@ -9,7 +9,8 @@ from bccwj_ruby import collect_dictionary_evidence, katakana
 
 ROOT = Path(__file__).resolve().parents[1] / "local-data/review-import"
 SEED = ROOT / "boundary-defaults.json"
-EDIT_ACTIONS = {"split_reading", "join_dictionary_boundaries", "resolve_boundary", "replace_range", "replace_units"}
+EDIT_ACTIONS = {"split_reading", "split_dictionary_candidate", "join_dictionary_boundaries", "resolve_boundary",
+                "replace_range", "replace_units"}
 
 
 def read_history(state=None, *, directory=ROOT):

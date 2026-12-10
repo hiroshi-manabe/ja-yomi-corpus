@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
+import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
   rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, replaySession, reviewMarkOperation} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher} from "../review-app/syntax.js";
 
@@ -12,6 +12,16 @@ function unit(surface, reading, alternate, start = 0) {
 function sentence(number, ...units) {
   return {number, text: units.map(unit => unit.surface).join(""), status: "draft", units};
 }
+
+test("dictionary candidate cuts use an anchored suffix and leave ambiguous readings for review", () => {
+  const candidate = unit("輝匠建業", "キショウケンギョウ");
+  assert.deepEqual(allocateCandidateSplit(candidate, [2], candidate.reading, {建業: ["ケンギョウ"]}),
+    [{surface: "輝匠", reading: "キショウ"}, {surface: "建業", reading: "ケンギョウ"}]);
+  assert.equal(allocateCandidateSplit(candidate, [2], candidate.reading, {}), null);
+  assert.equal(allocateCandidateSplit(candidate, [1, 3], candidate.reading, {}), null);
+  assert.deepEqual(allocateCandidateSplit(candidate, [1, 2], candidate.reading,
+    {輝: ["キ"], 匠: ["ショウ"], 建業: ["ケンギョウ"]}).map(part => part.reading), ["キ", "ショウ", "ケンギョウ"]);
+});
 
 test("indexed search preserves literal characters and requires exact adjacent units", () => {
   const row = sentence(7, unit("ε=┏( ρ_-)┛", "カオモジ"), unit("顔", "ガオ"));

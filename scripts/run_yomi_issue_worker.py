@@ -85,6 +85,11 @@ def document_at_revision(repo, upstream, number, revision):
     raise RevisionConflict(f"document {number}: submitted revision unavailable")
 
 
+def compatible_split_readings(old, new):
+    latest = new.get("split_readings", {})
+    return all(latest.get(surface) == readings for surface, readings in old.get("split_readings", {}).items())
+
+
 def reconcile_revisions(repo, upstream, index, payload):
     if payload["format"] == HISTORY_ISSUE:
         return payload
@@ -110,6 +115,8 @@ def reconcile_revisions(repo, upstream, index, payload):
         if new["revision"] != entry["revision"]:
             raise RuntimeError(f"Document {number} revision differs from the Pages index")
         metadata = {"revision", "sentences"}
+        if compatible_split_readings(old, new):
+            metadata.add("split_readings")
         if not any(op["doc"] == number and op.get("group") for op in operations):
             # Older submissions did not opt in to repeated-expression edits.
             metadata.add("repeated_expressions")
@@ -162,8 +169,9 @@ def return_preview(repo, upstream, entry, old_revision, operations):
         original = document_at_revision(repo, upstream, number, old_revision)
     except RevisionConflict:
         return []
-    if any(original.get(key) != current.get(key) for key in
-           (original.keys() | current.keys()) - {"revision", "sentences"}):
+    if (not compatible_split_readings(original, current) or any(
+            original.get(key) != current.get(key) for key in
+            (original.keys() | current.keys()) - {"revision", "sentences", "split_readings"})):
         return []
     before = {row["number"]: row for row in original["sentences"]}
     after = {row["number"]: row for row in current["sentences"]}

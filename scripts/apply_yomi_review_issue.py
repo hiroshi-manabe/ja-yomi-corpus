@@ -19,7 +19,7 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import (add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
                         project, width_key)
-from build_yomi_pages import (APP, build, complete_first_dictionary_uses, mark_first_dictionary_uses,
+from build_yomi_pages import (APP, add_range_readings, build, complete_first_dictionary_uses, mark_first_dictionary_uses,
                               mark_first_kanji_counter_reviews, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
@@ -52,7 +52,7 @@ from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation,
 
 REVIEW_MARKS = {"mark_kana", "mark_number", "mark_symbol"}
 ACTIONS = REVIEW_MARKS | {"reading", "clear", "skip", "exclude", "unskip", "replace_units", "split_reading", "revert",
-           "approve_bulk", "approve_details", "resolve_boundary", "replace_range", "review_comment",
+           "approve_bulk", "approve_details", "resolve_boundary", "replace_range", "review_comment", "split_dictionary_candidate",
            "keep_kana_boundary", "join_dictionary_boundaries"}
 KANA_SURFACE = re.compile(r"[ぁ-ゖァ-ヺｦ-ﾟーｰ〜～・･]+")
 KANA_WITH_LENGTH_MARKS = re.compile(r"[ァ-ヺゝゞヽヾー〜]+")
@@ -101,6 +101,8 @@ def check_range_units(units, surface):
 
 def request_reviews(cases):
     instruction = PROMPT
+    if any("preferred_surfaces" in case for case in cases.values()):
+        instruction += " When preferred_surfaces is present, use those exact units in order and supply their readings."
     kana_only = {key for key, case in cases.items()
                  if KANA_WITH_LENGTH_MARKS.fullmatch(katakana(case["surface"].replace("～", "〜")))}
     if kana_only:
@@ -335,15 +337,6 @@ def merge_review_ranges(ranges):
         else:
             result.append([start, end])
     return result
-
-
-def add_range_readings(doc, surface, lookup):
-    words = doc.setdefault("split_readings", {})
-    for start in range(len(surface)):
-        for end in range(start + 1, min(len(surface), start + 12) + 1):
-            part = surface[start:end]
-            if part not in words and part.strip() and (readings := lookup(part)):
-                words[part] = list(readings)
 
 
 def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
@@ -954,7 +947,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             raise ValueError("Sentence does not belong to the specified document")
     comment_rows = {(op["doc"], op["sentence"]) for op in operations if op["op"] == "review_comment"}
     if any((op["doc"], op.get("sentence")) in comment_rows and op["op"] in REVIEW_MARKS | {
-            "replace_range", "replace_units", "reading", "clear", "split_reading", "keep_kana_boundary",
+            "replace_range", "replace_units", "reading", "clear", "split_reading", "keep_kana_boundary", "split_dictionary_candidate",
             "resolve_boundary", "join_dictionary_boundaries", "revert"}
            for op in operations):
         raise ValueError("A detailed-review row cannot contain both a comment and annotation edits")
@@ -981,6 +974,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         return dictionary_readings(surface, dictionary)
 
     pending, resolutions, saved_resolutions, boundary_choices = {}, {}, {}, {}
+    requested_splits = {}
     comments, dictionary_boundary_joins, requested_registrations = {}, [], {}
     detached = {}
     for op in operations:
@@ -1064,6 +1058,55 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 dict(doc=number, sentence=sid, **item)
                 for item in accept_dictionary_boundaries(row, op.get("cuts"), dictionary)
             )
+        elif action == "split_dictionary_candidate":
+            if (doc["state"] != "bulk" or number not in approvals or row is None
+                    or row["status"].startswith("skip_") or doc.get("skipped")):
+                raise ValueError("A dictionary candidate split requires an active bulk-review sentence")
+            span = op.get("span")
+            unit = next((u for u in row.get("units", ()) if [u["start"], u["end"]] == span), None)
+            if (not unit or unit["reading"] != op.get("prior") or not any(
+                    badge["kind"] in {"candidate", "proposed"} and badge["span"] == span
+                    and badge["surface"] == unit["surface"] and badge["reading"] == unit["reading"]
+                    for badge in row.get("dictionary", ()))):
+                raise ValueError("The dictionary candidate changed before the split")
+            surface, reading = unit["surface"], op.get("reading")
+            choice = next((item for item in unit["choices"] if item["reading"] == reading),
+                          {"reading": reading, "ruby": unit["ruby"]} if reading == unit["reading"] else None)
+            cuts = op.get("cuts")
+            if (not reading or not choice or not isinstance(cuts, list) or not cuts
+                    or any(type(cut) is not int or not 0 < cut < len(surface) for cut in cuts)
+                    or cuts != sorted(set(cuts))):
+                raise ValueError("Invalid dictionary candidate reading or split offsets")
+            edges = [0, *cuts, len(surface)]
+            parts = [surface[a:b] for a, b in zip(edges, edges[1:])]
+            split = None
+            if "units" in op:
+                check_range_units(op["units"], surface)
+                if ([part["surface"] for part in op["units"]] != parts
+                        or "".join(part["reading"] or "" for part in op["units"]) != reading):
+                    raise ValueError("Dictionary candidate split changes the selected reading or offsets")
+                preview = {**row, "units": list(row["units"])}
+                try:
+                    replacements = replace_review_range(preview, span, op["units"], dictionary, lookup)
+                except ValueError:
+                    pass
+                else:
+                    if all(not part["target"] or part["ruby"] or (
+                            part["reading"] is None and optional_reading_choices(part["surface"]) is not None)
+                           for part in replacements):
+                        split = preview["units"]
+            if split is None:
+                if reading != unit["reading"]:
+                    unit.update(**choice, changes=["Human review"], review=[])
+                    unit.pop("web_evidence", None)
+                pending.setdefault((number, sid), []).append(span)
+                requested_splits[number, sid, *span] = parts
+            else:
+                row["units"] = split
+            detached.setdefault(number, set()).add((sid, *span))
+            row["dictionary"] = [badge for badge in row["dictionary"] if badge["span"] != span]
+            if not row["dictionary"]:
+                row.pop("dictionary")
         elif action in {"split_reading", "keep_kana_boundary"}:
             if row is None or row["status"].startswith("skip_"):
                 raise ValueError("A reading split requires an active sentence")
@@ -1256,10 +1299,17 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                               before=[r["text"] for r in doc["sentences"][max(0, i-2):i] if "text" in r],
                               after=[r["text"] for r in doc["sentences"][i+1:i+3] if "text" in r],
                               comment=comment)
+            requested = [requested_splits.get((doc["number"], row["number"], u["start"], u["end"])) for u in units]
+            if any(requested):
+                cases[key]["preferred_surfaces"] = [part for u, parts in zip(units, requested, strict=True)
+                                                     for part in (parts or (u["surface"],))]
         for key, answer in request(cases).items():
             doc, row, span, _ = review_ranges[key]
             explanation = answer["note_ja"]
             try:
+                if ((preferred := cases[key].get("preferred_surfaces"))
+                        and [unit["surface"] for unit in answer["units"]] != preferred):
+                    raise ValueError("Response changes the requested dictionary candidate boundaries")
                 units = replace_review_range(row, span, answer["units"], dictionary, lookup, model=True)
             except ValueError:
                 note = dict(span=span, note_ja="区切りと読みの対応を確認してください。 " + explanation)
@@ -1275,6 +1325,9 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     else:
                         note["sources"] = evidence["sources"]
                         row.setdefault("search_evidence", []).append(dict(evidence, span=span))
+            if preferred := cases[key].get("preferred_surfaces"):
+                note["preferred_surfaces"] = preferred
+                note["original_reading"] = "".join(part["reading"] or "" for part in cases[key]["prior_units"])
             note["web_search"] = answer.get("web_search", 0)
             row.setdefault("detail", []).append(note)
             add_range_readings(doc, cases[key]["surface"], lookup)
@@ -1346,9 +1399,12 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(load(lexicon)))
     edited_readings = {(op["doc"], op.get("sentence")) for op in operations
                        if op["op"] in REVIEW_MARKS | {"reading", "clear", "replace_units", "replace_range", "review_comment",
-                                        "split_reading", "revert", "resolve_boundary", "join_dictionary_boundaries"}}
+                                        "split_reading", "split_dictionary_candidate", "revert", "resolve_boundary",
+                                        "join_dictionary_boundaries"}}
     voicing_updated = record_overrides(state, voicing_before, docs, operations, lookup)
-    record_boundary_edits(state, voicing_before, docs, operations)
+    record_boundary_edits(state, voicing_before, docs, [op for op in operations
+                          if op["op"] != "split_dictionary_candidate"
+                          or (op["doc"], op["sentence"], *op["span"]) not in requested_splits])
     for number, doc in docs.items():
         if number in approvals:
             for row in doc["sentences"]:

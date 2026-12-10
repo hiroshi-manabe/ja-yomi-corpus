@@ -215,6 +215,8 @@ A reviewer mark favors search when a source could improve confidence in the read
 
 Marked ranges consisting only of kana and length marks, such as `あま〜い`, go through detailed boundary review without web search.
 
+In bulk review, a dictionary candidate can be split at any internal character boundary. A split withdraws that occurrence's registration vote. When the browser can uniquely distribute the original reading using visible kana and dictionary readings, it submits the split directly. An unresolved split sends the whole range, original reading, and chosen boundaries to detailed review.
+
 The detailed range editor can join or split at every character boundary. It uses visible kana, the existing reading, and source-specific dictionary candidates to distribute readings. Reviewers can type readings directly when there is no reliable distribution. A row can be edited or commented on. Adding a comment after editing asks for confirmation, then suspends the edits. **クリア** removes the comment and restores suspended edits. **元に戻す** restores the published segmentation and reading. The issue includes the active edits or the comment. The importer uses the comment to request another API review of that row's published ranges and returns the row to detailed review.
 
 ## Build sequence
