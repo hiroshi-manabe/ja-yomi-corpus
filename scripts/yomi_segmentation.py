@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 38
+ANNOTATION_POSTPROCESS_VERSION = 39
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -224,6 +224,9 @@ TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六
 TSU_NATIVE_READINGS = {"ヒト", "フタ", "ミッ", "ヨッ", "イツ", "ムッ", "ナナ", "ヤッ", "ココノ"}
 _selection_thread = local()
 KANJI_NUMERAL_SEQUENCE = re.compile(fr"(?:[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*)+")
+SONG_ORDINAL = re.compile(
+    fr"(?:何|[0-9０-９]+|[{KANJI_DIGITS}{KANJI_NUMERAL_UNITS}]+)(?P<counter>曲)目"
+)
 KANJI_DIGIT_CONTEXT_FORMS = {"一二三", "二八", "五七五", "七五三"}
 
 
@@ -600,6 +603,11 @@ def numeric_postprocess(text, units, morphemes=()):
                 if char in DESIGNATION_HYPHENS:
                     cuts.update((i, i + 1))
                     protected.add((i, i + 1))
+    for match in SONG_ORDINAL.finditer(text):
+        if match.start() in cuts:
+            counter = match.start("counter")
+            cuts.update((counter, counter + 1))
+            protected.update(((counter, counter), (counter + 1, counter + 1)))
     # Protect duration cuts even when they were already applied to the baseline.
     for match in re.finditer("日間", text):
         start, end = match.span()

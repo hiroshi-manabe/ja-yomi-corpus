@@ -504,6 +504,24 @@ class NgramTests(unittest.TestCase):
             self.assertEqual(prepared["units"][0], (0, 4, "四六時中"))
             self.assertEqual(prepared["kanji_digit_runs"], [])
 
+    def test_song_title_count_preserves_lexical_kyokumoku(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, expected in (
+            ("曲目一覧", ["曲目", "一覧"]),
+            ("1曲目", ["1", "曲", "目"]),
+            ("２曲目", ["２", "曲", "目"]),
+            ("二十三曲目", ["二十三", "曲", "目"]),
+            ("何曲目", ["何", "曲", "目"]),
+        ):
+            with self.subTest(text=text):
+                self.assertIn(("曲目", "キョクモク"),
+                              [(m.surface(), m.reading_form()) for m in tokenize(text)])
+                prepared = prepare_annotation(text, tokenize)
+                self.assertEqual([unit[2] for unit in prepared["units"]], expected)
+                if expected[-1] == "目":
+                    _, protected = numeric_postprocess(text, prepared["units"], tokenize(text))
+                    self.assertIn((len(text) - 1, len(text) - 1), protected)
+
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()
         for text, expected in (
