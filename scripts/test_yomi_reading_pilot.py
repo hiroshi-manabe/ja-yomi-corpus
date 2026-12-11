@@ -463,6 +463,20 @@ class ReadingPilotTest(unittest.TestCase):
             with self.subTest(text=surface):
                 self.assertEqual("".join(token.reading_form() for token in sudachi_b(reviewed=True)(surface)), reading)
 
+    def test_iu_inflections_use_written_ruby(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, surface, reading in (
+            ("そう言います。", "言い", "イイ"),
+            ("何も言わない。", "言わ", "イワ"),
+            ("そう言った。", "言っ", "イッ"),
+            ("そう言えばいい。", "言え", "イエ"),
+            ("本当のことを言えない。", "言え", "イエ"),
+            ("先に言おう。", "言おう", "イオウ"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual([token.reading_form() for token in tokenize(text)
+                                  if token.surface() == surface], [reading])
+
     def test_registered_digit_letter_word_survives_numeric_postprocessing(self):
         tokenize = sudachi_b(reviewed=True)
         for text, surfaces in (
