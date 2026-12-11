@@ -21,7 +21,8 @@ from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alpha
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_joins import RULES, apply_dictionary_joins, join_matches, token_signature
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
-from yomi_lexicon import annotation_dictionary
+from yomi_compound_readings import compound_reading_defaults
+from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
@@ -34,7 +35,8 @@ from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, H
 
 MODEL = "gpt-6.2-sol"
 READING_KANA = re.compile(r"[ァ-ヺー]+")
-PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration", "fixed_lexical_reading", "compatibility_symbol"}
+PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration", "fixed_lexical_reading", "compatibility_symbol",
+                           "fixed_compound_reading"}
 MODEL_READING_CORRECTIONS = {
     ("一部", "イブ"): "イチブ",
 }
@@ -122,12 +124,19 @@ def reading_view(prepared, units, *, target_spans=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
     defaults = prepared_alphabet_readings(prepared["text"])
-    defaults.update(contextual_reading_defaults(prepared["text"], units))
+    context = contextual_reading_defaults(prepared["text"], units)
+    defaults.update(context)
     laughter = set(laughter_spans(prepared["text"]))
     w_units = {(a, b) for a, b, surface in alphabet_spans(prepared["text"]) if W_RUN.fullmatch(surface)}
     weekday_readings = weekend_day_readings(prepared["text"])
     range_readings = range_day_readings(prepared["text"], units)
     duration_readings = few_days_readings(units)
+    baseline = {
+        (a, b): context.get((a, b), duration_readings.get((a, b), corrected_reading(
+            surface, katakana(meta["reading"]))))
+        for (a, b, surface), meta in zip(prepared.get("sudachi_b", ()), prepared.get("sudachi_meta", ()))
+    }
+    compounds = compound_reading_defaults(prepared["text"], units, baseline)
     numbered, records = 0, []
     for start, end, surface in units:
         span = (start, end)
@@ -145,6 +154,9 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(reading=duration_readings[span], method="fixed_duration", review=[])
         elif reading := COMPATIBILITY_SYMBOL_READINGS.get(surface):
             record.update(reading=reading, method="compatibility_symbol", review=[])
+        elif span in compounds and span not in numeral_status and reading_target(surface):
+            record.update(reading=compounds[span], method="fixed_compound_reading",
+                          context_reading=compounds[span], review=[])
         elif span in numeral_status or reading_target(surface):
             record["method"] = numeral_status.get(span, "api")
             if span in numeral_status:
@@ -304,9 +316,10 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
             if repair and not current.get("tentative_boundary", {}).get("joins"):
                 if choices := dictionary_join_candidates(text, repair, raw, units):
                     current["dictionary_joins"] = choices
+            prepared["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
             view, units = reading_view(prepared, units)
             baseline = {key: prepared[key] for key in ("units", "sudachi_b", "annotation_postprocess_version")}
-            baseline["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
+            baseline["sudachi_meta"] = prepared["sudachi_meta"]
             current.update(status="draft", api_view=view, units=units,
                            boundary_corrected=repair is not None, sudachi_baseline=baseline)
             raw_units = [tuple(unit) for unit in prepared["sudachi_b"]]

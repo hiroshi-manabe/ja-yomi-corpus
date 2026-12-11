@@ -673,6 +673,34 @@ class ReadingPilotTest(unittest.TestCase):
         project_drafts([projectable])
         self.assertEqual([item["reading"] for item in projectable["ruby"]], ["ニチ"] * 3 + ["ジュウヨッカ"])
 
+    def test_compound_reading_prefills_only_matching_units(self):
+        dictionary = annotation_dictionary()
+        tokenizer = dictionary.create()
+        text = "楽天市場と他の市場を比べた。"
+        raw = tokenizer.tokenize(text, SplitMode.B)
+        prepared = prepare_annotation(text, lambda _: raw)
+        prepared["sudachi_meta"] = sudachi_baseline_metadata(text, raw, tokenizer)
+        view, units = reading_view(prepared, prepared["units"])
+        markets = [unit for unit in units if unit["surface"] == "市場"]
+        first, second = markets
+        self.assertEqual((first["reading"], first["method"]), ("イチバ", "fixed_compound_reading"))
+        self.assertNotIn("number", first)
+        self.assertIn("number", second)
+        self.assertIn("] 市場 と", view)
+        row = dict(status="draft", units=[first])
+        project_drafts([row])
+        self.assertEqual([ruby["reading"] for ruby in row["ruby"]], ["イチバ"])
+
+        merged = [(0, 4, "楽天市場"), *prepared["units"][2:]]
+        _, updated = reading_view(prepared, merged)
+        self.assertNotIn("fixed_compound_reading", [unit["method"] for unit in updated])
+
+        for meta, raw_unit in zip(prepared["sudachi_meta"], prepared["sudachi_b"]):
+            if raw_unit == (2, 4, "市場"):
+                meta["reading"] = "イチバ"
+        _, updated = reading_view(prepared, prepared["units"])
+        self.assertNotIn("fixed_compound_reading", [unit["method"] for unit in updated])
+
     def test_few_days_readings_are_prefilled_without_numbering_the_units(self):
         text = "数日前、数日間、5日、日数、日が昇る。"
         prepared = prepare_fixed_annotation(text)
