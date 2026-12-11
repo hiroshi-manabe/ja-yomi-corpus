@@ -28,7 +28,11 @@ class RubyAlignmentTest(unittest.TestCase):
                 token = tokenizer.tokenize(surface, SplitMode.B)[0]
                 self.assertEqual((token.surface(), token.reading_form()), (surface, reading))
         self.assertEqual(dictionary_readings("頰かむり", dictionary), ("ホオカムリ",))
-        self.assertIn("キュウジタイ", dictionary_readings("舊字体", dictionary))
+        from yomi_kanji_variants import spelling_variants
+
+        self.assertEqual(set(spelling_variants("頰髙")), {"頰髙", "頬高", "頬髙", "頰高"})
+        for surface in ("舊字体", "旧字体", "国", "國", "中国語", "汉字", "漢字"):
+            self.assertEqual(spelling_variants(surface), (surface,))
 
     def test_first_reading_cue_uses_confirmed_counts_and_exact_dictionary_pairs(self):
         with TemporaryDirectory() as temporary:
