@@ -58,6 +58,17 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertEqual(tokenize(word + "します。")[0].surface(), word)
         self.assertEqual([m.surface() for m in tokenize("お進めください。")][:2], ["お", "進め"])
 
+    def test_sudachi_cost_adjustments_favor_existing_b_entries_in_context(self):
+        tokenize = annotation_dictionary().create().tokenize
+        for sentence, expected in (
+            ("ヤドリギは光合成をしている。", ("光合成", "コウゴウセイ")),
+            ("レジ袋の代わりにごみ収集用の袋を使う。", ("レジ袋", "レジブクロ")),
+            ("多数の下等者がいた。", ("下等", "カトウ")),
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertIn(expected, [(m.surface(), m.reading_form())
+                                         for m in tokenize(sentence, SplitMode.B)])
+
     def test_model_reading_corrections_match_the_exact_unit_and_reading(self):
         for surface, raw, expected, flags in (
             ("一部", "イブ", "イチブ", []),

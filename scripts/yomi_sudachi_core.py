@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 EXCLUSIONS = Path(__file__).resolve().parents[1] / "lexicon" / "sudachi-excluded-headwords.txt"
 READING_CORRECTIONS = EXCLUSIONS.with_name("sudachi-reading-corrections.tsv")
+COST_ADJUSTMENTS = EXCLUSIONS.with_name("sudachi-cost-adjustments.tsv")
 SYSTEM_DICTIONARY_V2 = 0xCE9F011A92394434
 HEADER_SIZE = 272
 RECOMMENDATION_FORMS = ("おすすめ", "お勧め", "お薦め", "お奨め")
@@ -122,6 +123,25 @@ def lookup_table_offset(data, offsets, key):
     return ids_start + position
 
 
+def adjust_cost(data, params_start, entry, delta):
+    offset = params_start + 6 * entry.word_id() + 4
+    cost, = unpack_from("<h", data, offset)
+    pack_into("<h", data, offset, max(-32768, min(32767, cost + delta)))
+
+
+def patch_costs(data, dictionary, params_start):
+    from sudachipy import SplitMode
+
+    for line in COST_ADJUSTMENTS.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        surface, reading, delta = line.split("\t")
+        for entry in dictionary.lookup(surface):
+            if (entry.surface() == surface and entry.reading_form() == reading
+                    and not entry.split(SplitMode.B)):
+                adjust_cost(data, params_start, entry, int(delta))
+
+
 @lru_cache(maxsize=1)
 def annotation_system_dictionary(directory):
     from sudachipy import Dictionary
@@ -130,7 +150,7 @@ def annotation_system_dictionary(directory):
     with original.open("rb") as stream:
         version_key = file_digest(stream, "sha256").digest()
     revision = sha256(version_key + EXCLUSIONS.read_bytes() + READING_CORRECTIONS.read_bytes()
-                      + Path(__file__).read_bytes()).hexdigest()[:20]
+                      + COST_ADJUSTMENTS.read_bytes() + Path(__file__).read_bytes()).hexdigest()[:20]
     destination = directory / f"sudachi-core-{revision}.dic"
     if destination.is_file():
         return destination
@@ -147,9 +167,8 @@ def annotation_system_dictionary(directory):
             for surface in RECOMMENDATION_FORMS:
                 for entry in dictionary.lookup(surface):
                     if entry.part_of_speech()[0] == "名詞" and entry.reading_form() == "オススメ":
-                        cost_offset = params_start + 6 * entry.word_id() + 4
-                        cost, = unpack_from("<h", data, cost_offset)
-                        pack_into("<h", data, cost_offset, cost - RECOMMENDATION_COST_REDUCTION)
+                        adjust_cost(data, params_start, entry, -RECOMMENDATION_COST_REDUCTION)
+            patch_costs(data, dictionary, params_start)
             for surface in sorted(excluded_headwords()):
                 expected = {entry.word_id() for entry in dictionary.lookup(surface)}
                 position = lookup_table_offset(data, offsets, surface)
