@@ -35,25 +35,36 @@ def corrected_reading(surface, reading):
 
 
 def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
-    from sudachipy import sudachipy
+    from sudachipy import Dictionary, sudachipy
+    import yomi_dictionary_registration as registration
 
     lexical_source = source.read_bytes()
     entries = [row for row in json.loads(lexical_source) if "sudachi" in row and not row.get("disabled")
                and row["surface"] not in excluded_headwords()]
     supplement = SUPPLEMENT.read_bytes()
     existing = {(row["surface"], row["reading"]) for row in entries}
+    system = annotation_system_dictionary(GENERATED)
     for line in supplement.decode().splitlines():
         if not line or line.startswith("#"):
             continue
-        surface, reading = line.split("\t")
+        surface, reading, *pos = line.split("\t")
+        if pos:
+            forms = registration.registration_rows(
+                {"lemma": surface, "reading": reading}, pos[0].split("/"),
+                Dictionary(dict=str(system)), json.loads(potentials.TEMPLATES.read_bytes()),
+            )
+            if forms is None:
+                raise ValueError(f"No Sudachi inflection template for {surface}")
+            entries.extend(forms)
+            continue
         if (surface, reading) not in existing and surface not in excluded_headwords():
             entries.append({"surface": surface, "reading": reading, "sudachi": {
                 "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
                 "connection": 5146, "cost": 5500,
             }})
-    system = annotation_system_dictionary(GENERATED)
     revision = sha256(lexical_source + supplement + Path(__file__).read_bytes() + system.name.encode()
-                      + Path(potentials.__file__).read_bytes() + potentials.TEMPLATES.read_bytes()).hexdigest()
+                      + Path(registration.__file__).read_bytes() + Path(potentials.__file__).read_bytes()
+                      + potentials.TEMPLATES.read_bytes()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
     with Path(sudachipy.__file__).open("rb") as extension:
