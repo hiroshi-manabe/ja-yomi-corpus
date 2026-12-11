@@ -14,6 +14,7 @@ import unicodedata
 from bccwj_benchmark_alignment import KANJI, KANA
 from sample_bccwj_benchmark import LABELS, PREVIEW_LOCATIONS
 from yomi_lexicon import GENERATED, annotation_dictionary, corrected_reading, reviewed_entries
+from yomi_kanji_variants import spelling_variants
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN
 
 
@@ -211,8 +212,8 @@ def alignments(surface, kana):
 
 
 def dictionary_readings(surface, lexicon):
-    readings = {corrected_reading(surface, katakana(entry.reading_form()))
-                for key in {surface, width_key(surface)} for entry in lexicon.lookup(key)}
+    readings = {corrected_reading(surface, corrected_reading(key, katakana(entry.reading_form())))
+                for key in {surface, *spelling_variants(width_key(surface))} for entry in lexicon.lookup(key)}
     return tuple(sorted(reading for reading in readings if KANA.fullmatch(reading)))
 
 

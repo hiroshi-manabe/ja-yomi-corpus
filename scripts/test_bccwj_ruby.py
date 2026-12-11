@@ -14,6 +14,22 @@ from yomi_test_fixtures import fixed_sudachi_dictionary
 
 
 class RubyAlignmentTest(unittest.TestCase):
+    def test_japanese_spelling_aliases_and_core_reading_repairs(self):
+        from sudachipy import SplitMode
+
+        dictionary = annotation_dictionary()
+        tokenizer = dictionary.create()
+        for surface, reading in (
+            ("頬かむり", "ホオカムリ"), ("頰かむり", "ホオカムリ"),
+            ("つっかえ棒", "ツッカエボウ"), ("アテンダンス", "アテンダンス"),
+            ("或いは", "アルイハ"),
+        ):
+            with self.subTest(surface=surface):
+                token = tokenizer.tokenize(surface, SplitMode.B)[0]
+                self.assertEqual((token.surface(), token.reading_form()), (surface, reading))
+        self.assertEqual(dictionary_readings("頰かむり", dictionary), ("ホオカムリ",))
+        self.assertIn("キュウジタイ", dictionary_readings("舊字体", dictionary))
+
     def test_first_reading_cue_uses_confirmed_counts_and_exact_dictionary_pairs(self):
         with TemporaryDirectory() as temporary:
             bundle = Path(temporary)

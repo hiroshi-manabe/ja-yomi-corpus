@@ -49,24 +49,36 @@ def utf16_span(data, offset):
 def patch_readings(data, dictionary, params_start):
     count, = unpack_from("<I", data, params_start - 4)
     info_table = params_start + 6 * count
+    replacements = {}
     for (surface, original), replacement in system_reading_corrections().items():
         before = original.encode("utf-16-le")
         after = replacement.encode("utf-16-le")
-        if len(before) != len(after):
-            raise ValueError(f"Sudachi reading correction changes encoded length for {surface}")
         for entry in dictionary.lookup(surface):
             if entry.reading_form() != original:
                 continue
-            # A WordInfo starts with the surface, headword length, POS ID,
-            # normalized form and dictionary-form word ID before the reading.
-            offset, = unpack_from("<I", data, info_table + 4 * entry.word_id())
+            # The table points to absolute WordInfo offsets.
+            slot = info_table + 4 * entry.word_id()
+            offset, = unpack_from("<I", data, slot)
             _, end = utf16_span(data, offset)
             _, cursor = length_prefix(data, end)
             _, end = utf16_span(data, cursor + 2)
-            start, stop = utf16_span(data, end + 4)
+            length_at = end + 4
+            start, stop = utf16_span(data, length_at)
             if data[start:stop] != before:
                 raise ValueError(f"Sudachi reading field disagrees for {surface}")
-            data[start:stop] = after
+            if len(before) == len(after):
+                data[start:stop] = after
+                continue
+            end = unpack_from("<I", data, slot + 4)[0] if entry.word_id() + 1 < count else len(data)
+            length = len(after) // 2
+            prefix = (bytes((length,)) if length < 128 else
+                      bytes((0x80 | length >> 8, length & 0xFF)))
+            replacements[slot] = data[offset:length_at] + prefix + after + data[stop:end]
+    cursor = len(data)
+    for slot, word_info in replacements.items():
+        pack_into("<I", data, slot, cursor)
+        cursor += len(word_info)
+    return b"".join(replacements.values())
 
 
 def lexicon_offsets(data):
@@ -131,7 +143,7 @@ def annotation_system_dictionary(directory):
             offsets = lexicon_offsets(data)
             _, _, ids_start, ids_size = offsets
             params_start = ids_start + ids_size + 4
-            patch_readings(data, dictionary, params_start)
+            appended = patch_readings(data, dictionary, params_start)
             for surface in RECOMMENDATION_FORMS:
                 for entry in dictionary.lookup(surface):
                     if entry.part_of_speech()[0] == "名詞" and entry.reading_form() == "オススメ":
@@ -148,5 +160,8 @@ def annotation_system_dictionary(directory):
                     raise ValueError(f"Sudachi lookup index disagrees for {surface}")
                 # Zero the count only. Word IDs, splits and connection costs elsewhere remain valid.
                 data[position] = 0
+        if appended:
+            with staged.open("ab") as stream:
+                stream.write(appended)
         staged.replace(destination)
     return destination
