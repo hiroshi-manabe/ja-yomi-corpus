@@ -69,6 +69,20 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertIn(expected, [(m.surface(), m.reading_form())
                                          for m in tokenize(sentence, SplitMode.B)])
 
+    def test_sudachi_compound_overrides_keep_a_splits(self):
+        dictionary = annotation_dictionary()
+        tokenize = dictionary.create().tokenize
+        for sentence, surface, reading, a_split in (
+            ("それなら一石二鳥だ。", "一石二鳥", "イッセキニチョウ", ["一石", "二鳥"]),
+            ("二度手間にならずに済む。", "二度手間", "ニドデマ", ["二度", "手間"]),
+            ("焼き海苔を添える。", "焼き海苔", "ヤキノリ", ["焼き", "海苔"]),
+            ("芋焼酎もいただいた。", "芋焼酎", "イモジョウチュウ", ["芋", "焼酎"]),
+        ):
+            with self.subTest(surface=surface):
+                unit, = [m for m in tokenize(sentence, SplitMode.B) if m.surface() == surface]
+                self.assertEqual(unit.reading_form(), reading)
+                self.assertEqual([m.surface() for m in unit.split(SplitMode.A)], a_split)
+
     def test_model_reading_corrections_match_the_exact_unit_and_reading(self):
         for surface, raw, expected, flags in (
             ("一部", "イブ", "イチブ", []),

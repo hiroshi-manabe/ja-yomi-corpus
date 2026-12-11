@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 EXCLUSIONS = Path(__file__).resolve().parents[1] / "lexicon" / "sudachi-excluded-headwords.txt"
 READING_CORRECTIONS = EXCLUSIONS.with_name("sudachi-reading-corrections.tsv")
 COST_ADJUSTMENTS = EXCLUSIONS.with_name("sudachi-cost-adjustments.tsv")
+B_UNIT_OVERRIDES = EXCLUSIONS.with_name("sudachi-b-unit-overrides.tsv")
 SYSTEM_DICTIONARY_V2 = 0xCE9F011A92394434
 HEADER_SIZE = 272
 RECOMMENDATION_FORMS = ("おすすめ", "お勧め", "お薦め", "お奨め")
@@ -47,6 +48,40 @@ def utf16_span(data, offset):
     return start, start + length * 2
 
 
+def reading_offset(data, offset):
+    _, end = utf16_span(data, offset)
+    _, cursor = length_prefix(data, end)
+    _, end = utf16_span(data, cursor + 2)
+    return end + 4
+
+
+def patch_b_splits(data, dictionary, params_start, overrides):
+    from sudachipy import SplitMode
+
+    count, = unpack_from("<I", data, params_start - 4)
+    info_table = params_start + 6 * count
+    for surface, reading in overrides:
+        for entry in dictionary.lookup(surface):
+            if entry.surface() != surface or entry.reading_form() != reading:
+                continue
+            split = entry.split(SplitMode.B)
+            if not split:
+                continue
+            slot = info_table + 4 * entry.word_id()
+            offset, = unpack_from("<I", data, slot)
+            end = (unpack_from("<I", data, slot + 4)[0]
+                   if entry.word_id() + 1 < count else len(data))
+            _, a_start = utf16_span(data, reading_offset(data, offset))
+            b_start = a_start + 1 + 4 * data[a_start]
+            split_size = 4 * len(split)
+            if (data[b_start] != len(split) or b_start + 1 + split_size > end
+                    or unpack_from(f"<{len(split)}I", data, b_start + 1)
+                    != tuple(m.word_id() for m in split)):
+                raise ValueError(f"Sudachi B split field disagrees for {surface}")
+            # Keep the WordInfo record size and leave the A split intact.
+            data[b_start:end] = b"\0" + data[b_start + 1 + split_size:end] + bytes(split_size)
+
+
 def patch_readings(data, dictionary, params_start):
     count, = unpack_from("<I", data, params_start - 4)
     info_table = params_start + 6 * count
@@ -60,10 +95,7 @@ def patch_readings(data, dictionary, params_start):
             # The table points to absolute WordInfo offsets.
             slot = info_table + 4 * entry.word_id()
             offset, = unpack_from("<I", data, slot)
-            _, end = utf16_span(data, offset)
-            _, cursor = length_prefix(data, end)
-            _, end = utf16_span(data, cursor + 2)
-            length_at = end + 4
+            length_at = reading_offset(data, offset)
             start, stop = utf16_span(data, length_at)
             if data[start:stop] != before:
                 raise ValueError(f"Sudachi reading field disagrees for {surface}")
@@ -129,7 +161,7 @@ def adjust_cost(data, params_start, entry, delta):
     pack_into("<h", data, offset, max(-32768, min(32767, cost + delta)))
 
 
-def patch_costs(data, dictionary, params_start):
+def patch_costs(data, dictionary, params_start, b_overrides):
     from sudachipy import SplitMode
 
     for line in COST_ADJUSTMENTS.read_text(encoding="utf-8").splitlines():
@@ -138,7 +170,7 @@ def patch_costs(data, dictionary, params_start):
         surface, reading, delta = line.split("\t")
         for entry in dictionary.lookup(surface):
             if (entry.surface() == surface and entry.reading_form() == reading
-                    and not entry.split(SplitMode.B)):
+                    and ((surface, reading) in b_overrides or not entry.split(SplitMode.B))):
                 adjust_cost(data, params_start, entry, int(delta))
 
 
@@ -150,7 +182,8 @@ def annotation_system_dictionary(directory):
     with original.open("rb") as stream:
         version_key = file_digest(stream, "sha256").digest()
     revision = sha256(version_key + EXCLUSIONS.read_bytes() + READING_CORRECTIONS.read_bytes()
-                      + COST_ADJUSTMENTS.read_bytes() + Path(__file__).read_bytes()).hexdigest()[:20]
+                      + COST_ADJUSTMENTS.read_bytes() + B_UNIT_OVERRIDES.read_bytes()
+                      + Path(__file__).read_bytes()).hexdigest()[:20]
     destination = directory / f"sudachi-core-{revision}.dic"
     if destination.is_file():
         return destination
@@ -163,12 +196,18 @@ def annotation_system_dictionary(directory):
             offsets = lexicon_offsets(data)
             _, _, ids_start, ids_size = offsets
             params_start = ids_start + ids_size + 4
+            b_overrides = {
+                tuple(line.split("\t"))
+                for line in B_UNIT_OVERRIDES.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("#")
+            }
+            patch_b_splits(data, dictionary, params_start, b_overrides)
             appended = patch_readings(data, dictionary, params_start)
             for surface in RECOMMENDATION_FORMS:
                 for entry in dictionary.lookup(surface):
                     if entry.part_of_speech()[0] == "名詞" and entry.reading_form() == "オススメ":
                         adjust_cost(data, params_start, entry, -RECOMMENDATION_COST_REDUCTION)
-            patch_costs(data, dictionary, params_start)
+            patch_costs(data, dictionary, params_start, b_overrides)
             for surface in sorted(excluded_headwords()):
                 expected = {entry.word_id() for entry in dictionary.lookup(surface)}
                 position = lookup_table_offset(data, offsets, surface)
