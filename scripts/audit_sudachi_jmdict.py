@@ -8,7 +8,7 @@ from struct import unpack_from
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import KANJI, alignments, katakana
+from bccwj_ruby import KANA, KANJI, alignments, katakana
 from yomi_lexicon import annotation_dictionary
 from yomi_sudachi_core import lexicon_offsets, length_prefix, utf16_span
 
@@ -37,6 +37,8 @@ def audit(jmdict, dictionary):
     pairs = {}
     gaps = []
     reading_gaps = []
+    split_reading_gaps = []
+    common = set()
     for word in jmdict["words"]:
         for spelling in word["kanji"] or [{"text": "", "common": False}]:
             surface = spelling["text"]
@@ -45,10 +47,21 @@ def audit(jmdict, dictionary):
                     continue
                 key = surface or kana["text"]
                 pairs.setdefault(key, set()).add(katakana(kana["text"]))
+                if spelling["common"] or not surface and kana["common"]:
+                    common.add(key)
     for surface, readings in pairs.items():
         tokens = tokenizer.tokenize(surface, SplitMode.B)
         if len(tokens) != 1 or tokens[0].is_oov():
             gaps.append([surface, sorted(readings), [unit.surface() for unit in tokens]])
+            if len(tokens) < 2:
+                continue
+            parts = [[unit.surface(), katakana(unit.reading_form())] for unit in tokens]
+            joined = "".join(reading for _, reading in parts)
+            if joined not in readings and all(KANA.fullmatch(reading) for _, reading in parts):
+                split_reading_gaps.append({
+                    "surface": surface, "parts": parts, "jmdict": sorted(readings),
+                    "common": surface in common, "has_oov": any(unit.is_oov() for unit in tokens),
+                })
         elif tokens[0].reading_form() not in readings:
             reading_gaps.append([surface, tokens[0].reading_form(), sorted(readings)])
     invalid = [
@@ -58,7 +71,8 @@ def audit(jmdict, dictionary):
         and not alignments(surface, katakana(reading))
     ]
     return {"version": jmdict["version"], "surfaces": len(pairs), "segmentation_gaps": gaps,
-            "selected_reading_gaps": reading_gaps, "kana_mismatches": invalid}
+            "selected_reading_gaps": reading_gaps, "split_reading_gaps": split_reading_gaps,
+            "kana_mismatches": invalid}
 
 
 def main():
