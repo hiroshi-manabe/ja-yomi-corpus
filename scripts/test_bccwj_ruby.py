@@ -23,10 +23,14 @@ class RubyAlignmentTest(unittest.TestCase):
             ("頬かむり", "ホオカムリ"), ("頰かむり", "ホオカムリ"),
             ("つっかえ棒", "ツッカエボウ"), ("アテンダンス", "アテンダンス"),
             ("或いは", "アルイハ"),
+            ("数百", "スウヒャク"), ("一回", "イッカイ"),
+            ("足踏み", "アシブミ"), ("陶板", "トウバン"),
         ):
             with self.subTest(surface=surface):
                 token = tokenizer.tokenize(surface, SplitMode.B)[0]
                 self.assertEqual((token.surface(), token.reading_form()), (surface, reading))
+        self.assertEqual(dictionary_readings("数百", dictionary), ("スウヒャク", "スウヒャッ"))
+        self.assertEqual(tokenizer.tokenize("数百万円", SplitMode.B)[0].reading_form(), "スウヒャク")
         self.assertEqual(dictionary_readings("頰かむり", dictionary), ("ホオカムリ",))
         from yomi_kanji_variants import spelling_variants
 
