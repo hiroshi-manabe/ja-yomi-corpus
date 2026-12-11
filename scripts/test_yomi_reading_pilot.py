@@ -256,9 +256,9 @@ class ReadingPilotTest(unittest.TestCase):
         text = "そう言う。"
         tokens = tokenizer.tokenize(text, SplitMode.B)
         meta = sudachi_baseline_metadata(text, tokens, tokenizer)
-        self.assertEqual(meta[1], dict(reading="ユウ", prepared_reading="イウ", user_dictionary=False))
+        self.assertEqual(meta[1], dict(reading="イウ", user_dictionary=False))
         for surface, readings in (("私", {"ワタシ", "ワタクシ", "アタシ"}), ("日本", {"ニホン", "ニッポン"}),
-                                  ("言う", {"イウ", "ユウ"})):
+                                  ("言う", {"イウ"})):
             entries = dictionary.lookup(surface)
             self.assertTrue(all(entry.dictionary_id() == 0 for entry in entries))
             self.assertLessEqual(readings, {entry.reading_form() for entry in entries})
@@ -445,7 +445,8 @@ class ReadingPilotTest(unittest.TestCase):
     def test_core_ruby_spellings_keep_inflections_and_distinct_readings(self):
         patched = fixed_sudachi_dictionary()
         upstream = Dictionary(dict="core")
-        for (surface, old), new in system_reading_corrections().items():
+        corrections = system_reading_corrections()
+        for surface, old in corrections:
             with self.subTest(surface=surface):
                 before = upstream.lookup(surface)
                 after = patched.lookup(surface)
@@ -453,7 +454,7 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertEqual(
                     [(word.word_id(), word.part_of_speech(), word.dictionary_form(), word.reading_form()) for word in after],
                     [(word.word_id(), word.part_of_speech(), word.dictionary_form(),
-                      new if word.reading_form() == old else word.reading_form()) for word in before],
+                      corrections.get((surface, word.reading_form()), word.reading_form())) for word in before],
                 )
         for surface, reading in (("間近く", "マヂカク"), ("手近かった", "テヂカカッタ"),
                                  ("近々", "チカヂカ"), ("鼻血", "ハナヂ"),

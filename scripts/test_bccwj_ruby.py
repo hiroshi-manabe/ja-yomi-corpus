@@ -22,13 +22,17 @@ class RubyAlignmentTest(unittest.TestCase):
         for surface, reading in (
             ("頬かむり", "ホオカムリ"), ("頰かむり", "ホオカムリ"),
             ("つっかえ棒", "ツッカエボウ"), ("アテンダンス", "アテンダンス"),
-            ("或いは", "アルイハ"),
+            ("或いは", "アルイハ"), ("若しくは", "モシクハ"), ("若くは", "モシクハ"),
             ("数百", "スウヒャク"), ("一回", "イッカイ"),
             ("足踏み", "アシブミ"), ("陶板", "トウバン"),
         ):
             with self.subTest(surface=surface):
                 token = tokenizer.tokenize(surface, SplitMode.B)[0]
                 self.assertEqual((token.surface(), token.reading_form()), (surface, reading))
+        for text in ("そう言う。", "よく言うことだ。", "結論から言うと。"):
+            readings = [m.reading_form() for m in tokenizer.tokenize(text, SplitMode.B)
+                        if m.surface() == "言う"]
+            self.assertEqual(readings, ["イウ"])
         self.assertEqual(dictionary_readings("数百", dictionary), ("スウヒャク", "スウヒャッ"))
         self.assertEqual(tokenizer.tokenize("数百万円", SplitMode.B)[0].reading_form(), "スウヒャク")
         self.assertEqual(dictionary_readings("頰かむり", dictionary), ("ホオカムリ",))
