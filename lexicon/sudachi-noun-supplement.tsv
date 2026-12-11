@@ -1,4 +1,4 @@
-# Surface, reading, and optional slash-separated POS template. JMdict evidence and attribution in docs/reading-and-review.md.
+# Surface, reading, and optional slash-separated POS template and noun cost. JMdict evidence and attribution in docs/reading-and-review.md.
 頬かむり	ホオカムリ
 頰かむり	ホオカムリ
 頰冠り	ホオカブリ
@@ -34,3 +34,4 @@
 あら汁	アラジル
 週齢	シュウレイ
 味わい深い	アジワイブカイ	形容詞/一般/*/*/形容詞/終止形-一般
+三日月	ミカヅキ		4300

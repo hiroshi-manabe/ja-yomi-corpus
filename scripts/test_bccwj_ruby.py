@@ -42,6 +42,15 @@ class RubyAlignmentTest(unittest.TestCase):
         for surface in ("舊字体", "旧字体", "国", "國", "中国語", "汉字", "漢字"):
             self.assertEqual(spelling_variants(surface), (surface,))
 
+    def test_crescent_moon_is_a_common_noun_in_sudachi_b(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text in ("三日月", "三日月が見える。"):
+            with self.subTest(text=text):
+                token = tokenize(text)[0]
+                self.assertEqual((token.surface(), token.reading_form()), ("三日月", "ミカヅキ"))
+                self.assertEqual(prepare_annotation(text, tokenize)["units"][0], (0, 3, "三日月"))
+        self.assertEqual(tokenize("三日月さん")[0].part_of_speech()[1:4], ("固有名詞", "人名", "姓"))
+
     def test_first_reading_cue_uses_confirmed_counts_and_exact_dictionary_pairs(self):
         with TemporaryDirectory() as temporary:
             bundle = Path(temporary)

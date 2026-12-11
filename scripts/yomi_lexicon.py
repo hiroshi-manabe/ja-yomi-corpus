@@ -47,10 +47,12 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     for line in supplement.decode().splitlines():
         if not line or line.startswith("#"):
             continue
-        surface, reading, *pos = line.split("\t")
-        if pos:
+        surface, reading, *options = line.split("\t")
+        template = options[0] if options else ""
+        cost = int(options[1]) if len(options) > 1 else 5500
+        if template:
             forms = registration.registration_rows(
-                {"lemma": surface, "reading": reading}, pos[0].split("/"),
+                {"lemma": surface, "reading": reading}, template.split("/"),
                 Dictionary(dict=str(system)), json.loads(potentials.TEMPLATES.read_bytes()),
             )
             if forms is None:
@@ -60,7 +62,7 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
         if (surface, reading) not in existing and surface not in excluded_headwords():
             entries.append({"surface": surface, "reading": reading, "sudachi": {
                 "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
-                "connection": 5146, "cost": 5500,
+                "connection": 5146, "cost": cost,
             }})
     revision = sha256(lexical_source + supplement + Path(__file__).read_bytes() + system.name.encode()
                       + Path(registration.__file__).read_bytes() + Path(potentials.__file__).read_bytes()
