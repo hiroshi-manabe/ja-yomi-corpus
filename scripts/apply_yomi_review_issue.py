@@ -53,7 +53,8 @@ from yomi_boundary_memory import (EDIT_ACTIONS as BOUNDARY_EDIT_ACTIONS, boundar
                                   refresh_boundary_defaults)
 from yomi_segmentation import ARABIC_NUMERAL, checked_units, prepare_annotation, regular_verb_matcher
 
-REVIEW_MARKS = {"mark_kana", "mark_number", "mark_symbol"}
+UNIT_REVIEW_MARKS = {"mark_kana", "mark_number", "mark_symbol"}
+REVIEW_MARKS = UNIT_REVIEW_MARKS | {"mark_group"}
 ACTIONS = REVIEW_MARKS | {"reading", "clear", "skip", "exclude", "unskip", "replace_units", "split_reading", "revert",
            "approve_bulk", "approve_details", "resolve_boundary", "replace_range", "review_comment", "split_dictionary_candidate",
            "keep_kana_boundary", "join_dictionary_boundaries"}
@@ -1201,7 +1202,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 saved_resolutions[number, sid] = row
             else:
                 resolutions[number, sid] = join_units(row["text"], units, rule) if join else units
-        elif action in REVIEW_MARKS | {"reading", "clear"}:
+        elif action in UNIT_REVIEW_MARKS | {"reading", "clear"}:
             mark_states = {"bulk", "completed"} if action == "mark_symbol" else {"bulk"}
             if row is None or (action in REVIEW_MARKS and doc["state"] not in mark_states):
                 raise ValueError("A span edit requires a sentence in the appropriate review queue")
@@ -1363,7 +1364,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 row["dictionary"] = [badge for badge in badges if badge["span"] != op["span"]]
                 if not row["dictionary"]:
                     row.pop("dictionary")
-        elif action == "replace_range":
+        elif action in {"replace_range", "mark_group"}:
             if "provisional_b" in op:
                 location = number, sid, *op["span"]
                 if (doc["state"] != "bulk" or doc.get("skipped") or row is None
@@ -1377,17 +1378,24 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if op["individual"]:
                     detached.setdefault(number, set()).add((sid, *op["span"]))
                 continue
-            if surface := op.get("group"):
+            surface = op.get("group")
+            if surface or action == "mark_group":
                 span = op.get("span")
                 if (doc["state"] != "bulk" or row is None or type(op.get("individual")) is not bool
                         or "register" in op or not isinstance(span, list) or len(span) != 2
                         or any(type(point) is not int for point in span)
                         or not any(g["surface"] == surface and [sid, *span] in g["occurrences"]
                                    for g in doc.get("repeated_expressions", ()))
-                        or row["text"][slice(*span)] != surface or not editable_span(row, *span)):
-                    raise ValueError("Replacement is outside a repeated expression")
+                        or row["text"][slice(*span)] != surface or not (members := editable_span(row, *span))):
+                    raise ValueError("Edit is outside a repeated expression")
                 if op["individual"]:
                     detached.setdefault(number, set()).add((sid, *span))
+                if action == "mark_group":
+                    if "units" in op:
+                        raise ValueError("A repeated expression review cannot replace units")
+                    # The range validator checks final unit edges before merging adjacent marks.
+                    pending.setdefault((number, sid), []).extend([u["start"], u["end"]] for u in members)
+                    continue
             elif op.get("learned_boundary") is True:
                 if doc["state"] != "bulk" or row is None or "register" in op or not (
                         choice := boundary_choice(row, op.get("span"))):

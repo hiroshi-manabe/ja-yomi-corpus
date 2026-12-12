@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
-  reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits,
+  reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, toggleRepeatedReview,
   replaySession, returnedReviewState, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
 
@@ -361,6 +361,55 @@ test("repeated edits use an observed layout and keep a detached occurrence indep
   assert.equal(changed[1][1].units[0].reading, "ロテンフロ");
   assert.equal(repeatedUnits(review, review.members[2])[1].reading, "ブロ");
   assert.equal(repeatedDefaults(current, review).some(op => op.sentence === 12), false);
+});
+
+test("a linked V6 review sends each whole span and survives reload, detaching and rejoining", () => {
+  const entry = {surface: "V6", occurrences: [[10, 0, 2], [11, 0, 2]]};
+  const parts = [unit("V", "ブイ"), {...unit("6", null, null, 1), target: false}];
+  const current = {...doc("old", sentence(10, ...parts), sentence(11, ...parts)), state: "bulk",
+    repeated_expressions: [entry]};
+  const edits = new Map();
+  const group = () => repeatedGroup(current, entry, edits);
+  const set = changes => changes.forEach(([key, op]) => op ? edits.set(key, op) : edits.delete(key));
+  const toggle = i => set(toggleRepeatedReview(current, group(), group().members[i]));
+  toggle(0);
+  const draft = {...session(current, [...edits]), mode: "in-progress", queue: "bulk"};
+  const fresh = {...current, revision: "new"};
+  const replayed = replaySession(draft, {documents: [fresh]}, [fresh]);
+  const {payload} = prepareSubmission(replayed, new Set([1]), replayed.edits.map(([, op]) => op));
+  assert.deepEqual(payload.operations, [
+    ...[10, 11].map(sentence => ({op: "mark_group", doc: 1, sentence, span: [0, 2], group: "V6", individual: false})),
+    {op: "approve_bulk", doc: 1},
+  ]);
+  const lost = {...fresh, repeated_expressions: []};
+  assert.equal(replaySession(draft, {documents: [lost]}, [lost]).replayWarning.failed, 2);
+  assert.deepEqual(repeatedDefaults(current, group()), []);
+  toggle(1);
+  assert.equal(edits.size, 0);
+  set(repeatedChanges(current, group(), group().members[1], parts, true));
+  toggle(1);
+  assert.deepEqual([...edits.values()].map(op => [op.op, op.sentence, op.individual]), [["mark_group", 11, true]]);
+  toggle(0);
+  toggle(1);
+  const detached = group().members[1];
+  const restored = rejoinRepeated(current, group(), detached);
+  assert.equal(restored.changed, true);
+  assert.equal(restored.edit.op, "mark_group");
+  assert.equal(restored.edit.individual, false);
+});
+
+test("undoing group review restores edited readings and leaves independent candidate splits alone", () => {
+  const entry = {surface: "白夜", occurrences: [[10, 0, 2], [11, 0, 2], [12, 0, 2]]};
+  const original = unit("白夜", "ビャクヤ", "ハクヤ");
+  const current = {...doc("old", ...[10, 11, 12].map(n => sentence(n, original))), state: "bulk"};
+  const edits = new Map([["1:12:0:split", {op: "split_dictionary_candidate"}]]);
+  const group = () => repeatedGroup(current, entry, edits);
+  for (const [k, op] of repeatedChanges(current, group(), group().members[0], [unit("白夜", "ハクヤ")])) edits.set(k, op);
+  const before = structuredClone(edits);
+  for (const [k, op] of toggleRepeatedReview(current, group(), group().members[0])) edits.set(k, op);
+  assert.deepEqual([...edits.values()].map(op => op.op), ["split_dictionary_candidate", "mark_group", "mark_group"]);
+  for (const [k, op] of toggleRepeatedReview(current, group(), group().members[1])) edits.set(k, op);
+  assert.deepEqual(edits, before);
 });
 
 test("crossing repeated boundaries and conflicting readings have no automatic default", () => {

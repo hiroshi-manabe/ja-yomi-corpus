@@ -742,6 +742,56 @@ class PagesExclusionTests(unittest.TestCase):
         laughter = updated_unit("ｗw", None, 0, lambda _: (), {})
         self.assertEqual([c["reading"] for c in laughter["choices"]], ["ダブリューダブリュー", None])
 
+    def test_group_marks_send_complete_ranges_and_allow_detaching_one_occurrence(self):
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r0")])))
+            approval = dict(op="approve_bulk", doc=1)
+
+            def submit(*marks):
+                issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r0"},
+                             operations=[*marks, approval])
+                _, docs = apply(bundle, issue, {}, {}, request=review)
+                return docs[1]
+
+            def review(cases):
+                for case in cases.values():
+                    self.assertEqual(case["surface"], text)
+                    self.assertEqual(case["prior_units"], parts)
+                return {key: dict(units=[dict(surface=text, reading="ブイシックス")], note_ja="グループ名。")
+                        for key in cases}
+
+            for text in ("V6", "V 6"):
+                parts = [dict(surface=c, reading="ブイ" if c == "V" else None) for c in text]
+                units = [dict(part, start=i, end=i+1, target=i == 0, choices=[], ruby=[], review=[], changes=[])
+                         for i, part in enumerate(parts)]
+                occurrences = [[i, 0, len(text)] for i in (1, 2)]
+                group = dict(surface=text, occurrences=occurrences)
+                doc = dict(number=1, state="bulk", revision="r0", repeated_expressions=[group],
+                           sentences=[dict(number=i, status="draft", text=text, units=units) for i in (1, 2)])
+                path = bundle / "documents/1.json"
+                path.write_text(json.dumps(doc))
+                marks = [dict(op="mark_group", doc=1, sentence=sid, span=[a, b], group=text, individual=False)
+                         for sid, a, b in occurrences]
+                linked = submit(*marks)
+                self.assertEqual(linked["state"], "detail")
+                self.assertEqual(linked["repeated_expressions"], [group])
+                for row in linked["sentences"]:
+                    self.assertEqual([note["span"] for note in row["detail"]], [[0, len(text)]])
+                    self.assertEqual([u["surface"] for u in row["units"]], [text])
+                detached = submit(dict(marks[0], individual=True))
+                self.assertNotIn("repeated_expressions", detached)
+                self.assertIn("detail", detached["sentences"][0])
+                self.assertNotIn("detail", detached["sentences"][1])
+                self.assertEqual([u["surface"] for u in detached["sentences"][1]["units"]], list(text))
+                for invalid in (dict(span=[0, 1]), dict(group="V"), dict(individual=1), dict(units=parts)):
+                    with self.assertRaisesRegex(ValueError, "repeated expression"):
+                        submit(dict(marks[0], **invalid))
+                path.write_text(json.dumps(dict(doc, state="completed")))
+                with self.assertRaisesRegex(ValueError, "repeated expression"):
+                    submit(marks[0])
+
     def test_kana_marks_open_one_range_and_register_the_final_join(self):
         self.check_marked_range_registration(
             [dict(surface="またして", reading="マタシテ"), dict(surface="も", reading="モ")],
