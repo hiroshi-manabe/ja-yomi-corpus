@@ -12,6 +12,7 @@ from yomi_hybrid import Support, accept, cache_proposals, combine, replay_propos
 from yomi_lexicon import annotation_dictionary
 from yomi_ngram import UnitVocabulary, decode, decode_with_dictionary, dictionary_candidates, unit_tokens, write_training
 from yomi_segmentation import guarded_dictionary_span, numeric_postprocess, prepare_annotation, prepare_units, sudachi_b, sudachi_b_tags
+from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class State:
@@ -425,7 +426,7 @@ class NgramTests(unittest.TestCase):
             ("４ｯﾂ", ["４", "ｯﾂ"]),
             ("ひとつぶ", ["ひと", "つぶ"]),
             ("一ツ橋", ["一ツ橋"]),
-            ("十六ツ", ["十六", "ツ"]),
+            ("十六ツ", ["十", "六", "ツ"]),
         ):
             with self.subTest(text=text):
                 self.assertEqual([u[2] for u in prepare_annotation(text, tokenize)["units"]], expected)
@@ -504,13 +505,23 @@ class NgramTests(unittest.TestCase):
             self.assertEqual(prepared["units"][0], (0, 4, "四六時中"))
             self.assertEqual(prepared["kanji_digit_runs"], [])
 
+    def test_place_values_keep_digits_and_lexical_uses_intact(self):
+        for expected in ("二十｜一", "百｜二十｜三", "一｜万｜円", "一｜億｜二千｜万｜円",
+                         "二十｜三｜万｜三千｜五百｜六十｜七", "二十｜人", "二十｜一｜人", "第｜十｜一｜回",
+                         "二〇二六", "一〇万｜円", "二十歳", "八百万", "万年雪", "四万｜温泉",
+                         "四｜万｜円", "十二｜ヶ｜乢", "十｜一｜十｜一"):
+            with self.subTest(expected=expected):
+                text = expected.replace("｜", "")
+                row = prepare_fixed_annotation(text)
+                self.assertEqual("｜".join(u[2] for u in row["units"]), expected)
+
     def test_song_title_count_preserves_lexical_kyokumoku(self):
         tokenize = sudachi_b(reviewed=True)
         for text, expected in (
             ("曲目一覧", ["曲目", "一覧"]),
             ("1曲目", ["1", "曲", "目"]),
             ("２曲目", ["２", "曲", "目"]),
-            ("二十三曲目", ["二十三", "曲", "目"]),
+            ("二十三曲目", ["二十", "三", "曲", "目"]),
             ("何曲目", ["何", "曲", "目"]),
         ):
             with self.subTest(text=text):

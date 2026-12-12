@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 39
+ANNOTATION_POSTPROCESS_VERSION = 40
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -219,7 +219,20 @@ DATE_WEEKDAY = re.compile(
 )
 FIXED_BOUNDARIES = re.compile(r"(?<=に)おける|ならでは|一昨日|一昨年|太平洋|日本海")
 LIKING_INFLECTION = re.compile(r"入([っらりる][ぁ-ゖ]*)")
-KANJI_NUMERAL_UNITS = "十拾百佰陌千仟阡万萬億兆"
+KANJI_SMALL_PLACES = "十拾百佰陌千仟阡"
+KANJI_NUMERAL_UNITS = KANJI_SMALL_PLACES + "万萬億兆"
+KANJI_PLACE_PART = re.compile(
+    fr"[{KANJI_DIGITS}]{VARIATION_SELECTOR}*(?:[{KANJI_SMALL_PLACES}]{VARIATION_SELECTOR}*)?"
+    fr"|[{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*"
+)
+# Within each four-digit section the places must occur in descending order.
+KANJI_PLACE_SECTION = re.compile(
+    fr"(?:[{KANJI_DIGITS}]?[千仟阡])?(?:[{KANJI_DIGITS}]?[百佰陌])?(?:[{KANJI_DIGITS}]?[十拾])?[{KANJI_DIGITS}]?"
+)
+# Sudachi also tags some place names as numbers. Leave their boundaries
+# available for contextual repair, including names ending in ヶ + terrain.
+PLACE_NAME_CONTEXT = re.compile(r"(?:四万|八万|九十九)(?=温泉|町|村|駅|地区|の|から)|"
+                                r"[一二三四五六七八九十百千]+(?=ヶ[峠乢山岳谷島原丘崎浜沢])")
 TSU_NUMERALS = frozenset("123456789１２３４５６７８９一二三四五六七八九壱弐参壹貳參")
 TSU_NATIVE_READINGS = {"ヒト", "フタ", "ミッ", "ヨッ", "イツ", "ムッ", "ナナ", "ヤッ", "ココノ"}
 _selection_thread = local()
@@ -500,10 +513,45 @@ def hyphenated_designations(text):
         yield match, reading
 
 
+def kanji_place_spans(text, morphemes):
+    """Match complete place-value runs covered by consecutive Sudachi numerals."""
+    if not any(char in KANJI_NUMERAL_UNITS for char in text):
+        return
+    numeric = {}
+    for m in morphemes:
+        if m.begin() >= m.end():
+            continue
+        if m.part_of_speech()[:2] == ("名詞", "数詞"):
+            numeric[m.begin()] = (m.end(), m.end())
+        # A preceding numeral can be followed by a dictionary 十人 or 一回.
+        # The standalone words remain untouched (the run must span 2+ kanji).
+        elif (m.surface(), m.reading_form()) in {("十人", "ジュウニン"), ("一回", "イッカイ")}:
+            numeric[m.begin()] = (m.end() - 1, m.end())
+    for match in KANJI_NUMERAL_SEQUENCE.finditer(text):
+        start, end = match.span()
+        numeral = VARIATION_SELECTORS.sub("", match[0])
+        if (len(numeral) < 2 or not any(char in KANJI_NUMERAL_UNITS for char in numeral)
+                or PLACE_NAME_CONTEXT.match(text, start)):
+            continue
+        cursor = start
+        while cursor < end and cursor in numeric:
+            cursor, raw_end = numeric[cursor]
+        if cursor == end:
+            yield start, end, raw_end, numeral
+
+
 def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
     protected = set()
+    for start, end, raw_end, numeral in kanji_place_spans(text, morphemes):
+        if start not in cuts or raw_end not in cuts:
+            continue
+        protected.add((start, end))
+        # Preserve mixed notation such as 一〇万円 and approximations like 十二三.
+        if all(KANJI_PLACE_SECTION.fullmatch(section) for section in re.split("[万萬億兆]", numeral)):
+            cuts.difference_update(range(start + 1, end))
+            cuts.update(part.end() for part in KANJI_PLACE_PART.finditer(text, start, end))
     fused_starts = set()
     registered_words = {m.begin(): m.end() for m in morphemes
                         if DIGIT_LATIN_WORD.fullmatch(m.surface()) and m.dictionary_id() > 0}

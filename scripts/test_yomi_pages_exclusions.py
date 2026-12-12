@@ -26,6 +26,7 @@ from yomi_reading_pilot import attach_reading, prepare_rows, project_drafts, rea
 from yomi_reading_review import run
 from yomi_segmentation import prepare_annotation, sudachi_b
 from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_NOTE, mark_kangxi_radical_skips
+from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class PagesExclusionTests(unittest.TestCase):
@@ -928,6 +929,39 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([unit["surface"] for unit in final if unit["start"] >= start][:2], ["は", "いりません"])
         self.assertEqual([unit["reading"] for unit in final if unit["start"] >= start][:2], ["ハ", "イリマセン"])
         self.assertTrue(any(unit["surface"] == "はいります" for unit in final))
+
+    @patch("yomi_reading_review.search")
+    @patch("yomi_reading_review.triage_batch")
+    @patch("yomi_reading_review.APIQueryCache")
+    def test_place_value_ruby_and_quantity_search_survive_publication(self, _, triage, search):
+        text = "三千年"
+        raw = prepare_fixed_annotation(text)
+        _, units = reading_view(raw, raw["units"])
+        self.assertEqual([u["surface"] for u in units], [text])
+        attach_reading(units[0], "サンゼンネン?")
+        triage.return_value = {"1.1": dict(decision="SEARCH", reading=None, search="reading")}, {}
+        search.return_value = dict(reading="サンゼンネン", search_count=1, findings_ja="年数を確認。",
+                                   citations=[dict(url="https://example.com/")])
+        documents = dict(documents=[dict(text=text, sentences=[dict(number=1, start=0, end=3)])])
+        example = prepare_fixed_annotation("二十三万三千五百六十七")
+        view, parts = reading_view(example, example["units"])
+        self.assertEqual(view, "[1:二十] [2:三] [3:万] [4:三千] [5:五百] [6:六十] [7:七]")
+        for part, kana in zip(parts, "ニジュウ サン マン サンゼン ゴヒャク ロクジュウ ナナ".split(), strict=True):
+            attach_reading(part, kana)
+        rows = [dict(number=i, text=p["text"], status="draft", units=u, sudachi_baseline=p)
+                for i, (p, u) in enumerate(((raw, units), (example, parts)), 1)]
+        project_drafts(rows)
+        drafts = dict(rows=rows)
+        reviewed = run(drafts, {"pairs": []}, documents)
+        with TemporaryDirectory() as tmp:
+            output = Path(tmp) / "pages"
+            source = dict(rows=[dict(r, status="ready_for_reading") for r in rows])
+            build(reviewed, drafts, source, [dict(number=1, sentences=[1, 2])], output)
+            first, second = json.loads((output / "documents/1.json").read_bytes())["sentences"]
+        self.assertEqual([(u["surface"], u["ruby"]) for u in first["units"]],
+                         [("三千", [[0, 2, "サンゼン"]]), ("年", [[0, 1, "ネン"]])])
+        self.assertEqual(first["search_evidence"][0]["span"], [0, 3])
+        self.assertTrue(all(u["target"] and u["ruby"] for u in first["units"] + second["units"]))
 
     @patch("yomi_reading_review.APIQueryCache")
     def test_numeric_postprocessing_is_part_of_the_editor_baseline(self, _):

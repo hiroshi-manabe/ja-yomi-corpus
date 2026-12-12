@@ -321,27 +321,28 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertFalse(applied)
                 self.assertEqual(blocked[0]["reason"], "protected_numeric_boundary")
 
-    def test_compound_kanji_numeral_preserves_sudachi_boundaries(self):
+    def test_place_boundaries_survive_recheck_with_or_without_sudachi_number_joining(self):
         unjoined = Dictionary(config=Config(pathRewritePlugin=[]), dict="core").create()
-        for numeral, split in (("二十", ["二", "十"]), ("二十三", ["二十", "三"]),
-                               ("二十三万三千五百六十七", ["二十三万", "三千五百六十七"])):
+        for parts in (["二十"], ["二十", "一"], ["百", "二十", "三"],
+                      ["二十", "三", "万", "三千", "五百", "六十", "七"]):
+            numeral = "".join(parts)
             text = numeral + "円。"
-            for tokenizer, before, after in (
-                (self.tokenizer, [numeral], split),
-                (self.tokenizer, [numeral, "円"], [numeral + "円"]),
-                (unjoined, list(numeral), [numeral]),
-            ):
-                with self.subTest(before=before, after=after):
-                    raw = tokenizer.tokenize(text, SplitMode.B)
-                    prepared = prepare_annotation(text, lambda _: raw)
-                    api_units = list(prepared["units"])
-                    units, applied, blocked = apply_proposal(
-                        prepared, dict(before=before, after=after), self.dictionary, raw, api_units=api_units)
-                    self.assertEqual(units, prepared["sudachi_b"])
-                    self.assertFalse(applied)
-                    self.assertEqual(blocked, [
-                        dict(span=[0, len("".join(before))], reason="protected_numeric_boundary")])
-                    self.assertEqual([surface for _, _, surface in api_units[:len(after)]], after)
+            for tokenizer in (fixed_sudachi_dictionary().create(), unjoined):
+                raw = tokenizer.tokenize(text, SplitMode.B)
+                prepared = prepare_annotation(text, lambda _: raw)
+                self.assertEqual([u[2] for u in prepared["units"]], parts + ["円", "。"])
+                for before, after in ((parts, [numeral] if len(parts) > 1 else list(numeral)),
+                                      ([parts[-1], "円"], [parts[-1] + "円"])):
+                    with self.subTest(before=before, after=after):
+                        api_units = list(prepared["units"])
+                        units, applied, blocked = apply_proposal(
+                            prepared, dict(before=before, after=after), self.dictionary, raw, api_units=api_units)
+                        self.assertEqual(units, prepared["units"])
+                        self.assertFalse(applied)
+                        start = text.index("".join(before))
+                        self.assertEqual(blocked, [
+                            dict(span=[start, start + len("".join(before))], reason="protected_numeric_boundary")])
+                        self.assertEqual([u[2] for u in api_units if start <= u[0]][:len(after)], after)
 
     @patch("yomi_boundary_correction.recheck_sources")
     @patch("yomi_boundary_correction.ask")

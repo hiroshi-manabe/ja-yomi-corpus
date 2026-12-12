@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | A plain number such as `123` | The original digits, with no ruby. | Confirm that leaving the number unannotated is intentional. |
 | `1人` meaning one person | Ruby `ひとり` over the entire `1人`, including the digit. | Select or correct the reading on the whole expression. |
-| A run of two or more consecutive kanji numerals, including `〇` | Preserve the run without assigning a benchmark reading or displaying ruby. | Mark it intentionally unannotated. Use context to identify lexical exceptions. |
+| A digit-by-digit kanji sequence such as `二〇二六` | Preserve the run without assigning a benchmark reading or displaying ruby. | Mark it intentionally unannotated. Use context to identify lexical exceptions. |
 | A lexical exception such as the celebration `七五三` or the given name in `加藤一二三` | Annotate the lexical reading, such as `しちごさん` or `ひふみ`. | Confirm the reading in context and use the ordinary alignment policy to determine its ruby bases. |
 
 These decisions describe the visible annotation. A bare number may have several perfectly ordinary spoken readings. The corpus does not ask the reviewer to supply one for every occurrence. The `1人` decision covers lexicalized expressions whose reading belongs to the combination. For a regular expression such as `1本`, keep the split and the source readings when BCCWJ and Sudachi agree. A digit next to a counter does not by itself require review or whole-span ruby. The lexicalized `1つ（ヒトツ）` has ruby `ひと` on the digit, followed by the visible kana `つ`.
@@ -21,7 +21,23 @@ Keep established names such as `7-Eleven`, `Wi-Fi`, and `Blu-ray` together with 
 
 When the sentence provides clear motor-racing context, keep `F1（エフワン）` as one unit and send that reading through the regular dictionary-candidate workflow if it is missing. Uses such as the keyboard shortcut stay `F｜1`.
 
-Apply this rule to runs such as `十二三`, `十三`, `二十五`, and `二〇一〇` in numeric use. The same written sequence can take a reading in a lexical use, such as `一二三` in the name `加藤一二三`. Preserve any BCCWJ source kana as evidence. An intentionally unannotated run does not count as a missing benchmark reading. For context, the reference project recognizes digit-style strings such as `二〇〇二` and handles unit-bearing strings such as `十三` on its ordinary lexical path. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58)
+## Kanji place values
+
+For fresh annotations, group a kanji digit with an immediately following `十`, `百`, or `千`. Keep `万`, `億`, and `兆` separate. Apply this after Sudachi B and before boundary review. Give each resulting unit its own reading target. A proposed boundary edit can change the view sent for rechecking while the stored numeric boundaries stay fixed.
+
+| Source | Prepared units |
+| --- | --- |
+| 二十一 | 二十｜一 |
+| 一万円 | 一｜万｜円 |
+| 二十三万三千五百六十七 | 二十｜三｜万｜三千｜五百｜六十｜七 |
+| 二十人 | 二十｜人 |
+| 二十一回 | 二十｜一｜回 |
+
+Require the full numeric run to align with Sudachi number tokens. Also recognize a final `十人（ジュウニン）` or `一回（イッカイ）` when an earlier numeral continues into that token. Leave lexical entries such as `二十歳` intact. Allow contextual correction for potential place names such as `四万温泉`. Preserve Sudachi's cuts for mixed notation or irregular place order, including `一〇万円` and `十二三`.
+
+Some dictionary names also denote quantities. If the normal reading pass resolves `三千年` as `サンゼンネン`, split it into `三千（サンゼン）｜年（ネン）` and preserve any search evidence over the full span. Keep `三千年（ミチトシ）`, verified names and unresolved readings together. The same reading check handles a digit plus a small place followed by `本` or `里`.
+
+The digit-by-digit rule still applies to numeric sequences such as `二〇一〇`. The same written sequence can take a reading in a lexical use, such as `一二三` in the name `加藤一二三`. Preserve any BCCWJ source kana as evidence. An intentionally unannotated run does not count as a missing benchmark reading. For context, the reference project recognizes digit-style strings such as `二〇〇二` and handles unit-bearing strings such as `十三` on its ordinary lexical path. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58)
 
 ## Special numeric reading units
 

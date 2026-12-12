@@ -15,6 +15,7 @@ from yomi_api_cache import APIQueryCache, chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
+from yomi_numeric_readings import quantity_readings
 from yomi_reading_pilot import (READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
                                 apply_repeated_readings, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 repeated_reading_layout)
@@ -264,20 +265,34 @@ def web_evidence_index(reviewed):
 
 
 def finalize_numeric_units(row):
-    units, duration_ruby = [], []
+    units, replacements, ruby = [], [], []
     for unit in row["units"]:
-        if not is_one_day_duration(unit) or unit.get("review"):
+        start, end = unit["span"]
+        surface = unit["surface"]
+        if not unit.get("review") and is_one_day_duration(unit):
+            units.append(dict(span=(start, start + 1), surface=surface[0],
+                              reading=None, method="no_reading_target"))
+            units.append(dict(span=(start + 1, end), surface="日", reading="ニチ", method=unit["method"],
+                              number=unit["number"], review=[], one_day_duration=True))
+            ruby.append(dict(span=(start + 1, end), reading="ニチ"))
+        elif (unit.get("method") == "api" and not unit.get("review")
+              and (readings := quantity_readings(surface, unit["reading"]))):
+            for a, b, part, kana in ((start, end - 1, surface[:-1], readings[0]),
+                                     (end - 1, end, surface[-1], readings[1])):
+                units.append(dict(span=(a, b), surface=part, reading=kana, method="numeric_split", review=[]))
+                ruby.append(dict(span=(a, b), reading=kana))
+        else:
             units.append(unit)
             continue
-        start, end = unit["span"]
-        units.append(dict(span=(start, start + 1), surface=unit["surface"][0],
-                          reading=None, method="no_reading_target"))
-        units.append(dict(span=(start + 1, end), surface="日", reading="ニチ", method=unit["method"],
-                          number=unit["number"], review=[], one_day_duration=True))
-        duration_ruby.append(dict(span=(start + 1, end), reading="ニチ"))
-    if duration_ruby:
+        replacements.append((start, end))
+    if replacements:
         row["units"] = units
-        row["ruby"] = sorted([*row.get("ruby", ()), *duration_ruby], key=lambda item: tuple(item["span"]))
+        ruby.extend(item for item in row.get("ruby", ()) if not any(
+            a <= item["span"][0] and item["span"][1] <= b for a, b in replacements))
+        row["ruby"] = sorted(ruby, key=lambda item: tuple(item["span"]))
+        if tentative := row.get("tentative_boundary"):
+            tentative["units"] = [(*u["span"], u["surface"]) for u in units]
+    return replacements
 
 
 def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
@@ -399,8 +414,6 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
             unit.update(candidate)
             searched_units.add((number, tuple(unit["span"])))
         changed.add(number)
-    if repeated_evidence:
-        result["repeated_search_evidence"] = repeated_evidence
 
     for number, row in rows.items():
         if row["status"] != "draft":
@@ -470,9 +483,17 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
         unit = units[case][1]
         record.update(reading=unit["reading"], review=list(unit["review"]),
                       status="review" if unit["review"] else "resolved")
-    for row in rows.values():
+    # A confirmed search can now cover two final units. Keep its original span.
+    split_spans = set()
+    for number, row in rows.items():
         if row["status"] == "draft":
-            finalize_numeric_units(row)
+            split_spans.update((number, a, b) for a, b in finalize_numeric_units(row))
+    for record in decisions.values():
+        span = (record["number"], *record["span"])
+        if span in split_spans and record.get("web") and record["status"] == "resolved":
+            repeated_evidence.append(dict(occurrences=[span], reading=record["reading"], web=record["web"]))
+    if repeated_evidence:
+        result["repeated_search_evidence"] = repeated_evidence
     result["reading_review"] = dict(model=SOL, reasoning_effort="low", calls=calls,
                                     decisions=decisions, counts=dict(Counter(r["status"] for r in decisions.values())))
     return result

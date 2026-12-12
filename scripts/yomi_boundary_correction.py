@@ -17,9 +17,8 @@ from yomi_boundary_pilot import (
     dictionary_split_support, request_body, screen_boundary_with_retries, source_instruction, verify_source_evidence,
 )
 from yomi_lexicon import annotation_dictionary
-from yomi_segmentation import (ARABIC_NUMERAL, KANJI_NUMERAL_SEQUENCE, KANJI_NUMERAL_UNITS, PERCENT_SIGNS,
-                               VARIATION_SELECTORS, annotation_postprocess, checked_units, numeric_postprocess,
-                               prepare_annotation)
+from yomi_segmentation import (ARABIC_NUMERAL, PERCENT_SIGNS, annotation_postprocess, checked_units,
+                               numeric_postprocess, prepare_annotation)
 
 MODEL = "gpt-6.2-sol"
 PROTECTED_SYMBOLS = PERCENT_SIGNS.union(COMPATIBILITY_SYMBOL_READINGS)
@@ -100,19 +99,6 @@ def protected_numeric_spans(prepared, raw=()):
     text, units = prepared["text"], prepared["units"]
     _, spans = numeric_postprocess(text, units, raw)
     spans.update(tuple(run["span"]) for run in prepared.get("kanji_digit_runs", []))
-    if not any(char in KANJI_NUMERAL_UNITS for char in text):
-        return spans
-    raw_numbers = {(token.begin(), token.end()) for token in raw
-                   if token.part_of_speech()[:2] == ("名詞", "数詞")}
-    for match in KANJI_NUMERAL_SEQUENCE.finditer(text):
-        numeral = VARIATION_SELECTORS.sub("", match[0])
-        if len(numeral) < 2 or not any(char in KANJI_NUMERAL_UNITS for char in numeral):
-            continue
-        start, end = match.span()
-        parts = [(a, b) for a, b, _ in units if start <= a < b <= end]
-        # Keep Sudachi's boundaries only when it recognized the full run as a number.
-        if parts and parts[0][0] == start and parts[-1][1] == end and raw_numbers.issuperset(parts):
-            spans.add((start, end))
     return spans
 
 

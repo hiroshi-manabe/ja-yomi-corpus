@@ -19,7 +19,7 @@ from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import ROOT, annotation_dictionary
 from yomi_reading_pilot import attach_reading
-from yomi_segmentation import ARABIC_NUMERAL, sudachi_b
+from yomi_segmentation import ARABIC_NUMERAL, KANJI_NUMERAL_UNITS, sudachi_b
 
 
 SOL = "gpt-6.2-sol"
@@ -137,7 +137,9 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                 kanji_counter = (adjacent and "number" in previous and not previous.get("fixed_reading")
                                  and (numeral[-1:] in VARIABLE_KANJI_ENDINGS or surface == "品")
                                  and KANJI_COUNTER_NUMBER.fullmatch(numeral)
-                                 and surface not in {"日", "月"} and numeral + surface not in {"一人", "二人"}
+                                 and surface not in {"日", "月"}
+                                 and (numeral + surface not in {"一人", "二人"}
+                                      or start > 0 and text[start - 1] in KANJI_NUMERAL_UNITS)
                                  and is_counter is not None and is_counter(surface))
                 fixed_reading = None
                 if (alternatives or surface == "方") and adjacent and previous["surface"] in HONORIFIC_PREFIX_READINGS:

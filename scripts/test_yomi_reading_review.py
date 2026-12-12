@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from build_yomi_pages import restore_confirmed_reading_searches
-from yomi_reading_review import confirmed_search_evidence, parse_search, run, web_evidence_index
+from yomi_reading_review import confirmed_search_evidence, finalize_numeric_units, parse_search, run, web_evidence_index
 
 
 def draft(number, surface, reading):
@@ -13,6 +13,24 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    def test_fused_quantity_split_depends_on_resolved_reading(self):
+        for kana, method, review, expected in (
+            ("サンゼンネン", "api", [], [("三千", "サンゼン"), ("年", "ネン")]),
+            ("ミチトシ", "api", [], [("三千年", "ミチトシ")]),
+            ("サンゼンネン", "verified_name", [], [("三千年", "サンゼンネン")]),
+            ("サンゼンネン", "api", ["uncertain_reading"], [("三千年", "サンゼンネン")]),
+        ):
+            with self.subTest(kana=kana, method=method, review=review):
+                row = draft(1, "三千年", kana)
+                row["units"][0].update(method=method, review=review)
+                row["ruby"] = [dict(span=(0, 3), reading=kana)]
+                row["tentative_boundary"] = dict(units=[(0, 3, "三千年")])
+                finalize_numeric_units(row)
+                self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]], expected)
+                self.assertEqual([(r["span"], r["reading"]) for r in row["ruby"]],
+                                 [(tuple(u["span"]), u["reading"]) for u in row["units"]])
+                self.assertEqual(row["tentative_boundary"]["units"], [(*u["span"], u["surface"]) for u in row["units"]])
+
     @patch("yomi_reading_review.search")
     @patch("yomi_reading_review.triage_batch")
     def test_repeated_expression_searches_once_for_all_parts_and_preserves_each_layout(self, triage, search):

@@ -195,6 +195,21 @@ class RendakuReviewTest(unittest.TestCase):
             self.assertEqual([p["astra_source"] for p in pairs], ["compound_cache"] * 3)
             self.assertEqual(ask.call_count, 2)
 
+    def test_kanji_counter_after_a_place_is_not_standalone_hitori(self):
+        rows = []
+        for i, (prefix, counter) in enumerate([("", "人"), ("二十", "人"), ("二十", "本")], 1):
+            row = draft(i, "一", counter, "ニン" if counter == "人" else "ポン")
+            row["units"][0].update(number="2", reading="イチ")
+            row["text"] = prefix + row["text"]
+            for u in row["units"]:
+                u["span"] = tuple(pos + len(prefix) for pos in u["span"])
+            if prefix:
+                row["units"].insert(0, dict(surface=prefix, span=(0, len(prefix)), reading="ニジュウ", number="3"))
+            rows.append(row)
+        pairs = candidate_pairs(rows, lambda s: (), is_counter=lambda s: s in {"本", "人"})
+        self.assertEqual([(p["marked"], p["number_span"]) for p in pairs],
+                         [("二十⟦一｜人⟧", (2, 3)), ("二十⟦一｜本⟧", (2, 3))])
+
     def test_counter_check_requires_a_split_number_and_preserves_date_exceptions(self):
         rows = [draft(1, "1", "杯", "ハイ"), draft(2, "₁", "杯", "ハイ"),
                 draft(3, "１４", "日", "ビ"), draft(4, "17", "日", "ビ")]
