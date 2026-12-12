@@ -9,6 +9,20 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def test_bulk_approval_returns_when_a_linked_b_occurrence_changes(self):
+        payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old"},
+                       operations=[dict(op="approve_bulk", doc=7)])
+        unit = dict(start=0, end=2, surface="県下", reading="ケンカ", provisional_b=True)
+        row = dict(number=9, text="県下", status="draft", units=[unit])
+        old = dict(number=7, state="bulk", revision="old", sentences=[row])
+        new = dict(old, revision="new", sentences=[dict(row, units=[dict(unit, provisional_b=False)])])
+        index = dict(documents=[dict(number=7, revision="new", state="bulk")])
+        with (patch.object(worker, "document_at_revision", return_value=old),
+              patch.object(worker, "load", return_value=new)):
+            effective, _, returned, _, _ = worker.plan_review(Path("."), "main", index, payload)
+        self.assertIsNone(effective)
+        self.assertEqual(returned[0]["replay"], [])
+
     def test_does_not_carry_bulk_approval_onto_an_unseen_provisional_b_review(self):
         approval = dict(op="approve_bulk", doc=7)
         payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old"}, operations=[approval])

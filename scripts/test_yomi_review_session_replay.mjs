@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
-  isDictionaryCandidateUnit, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
+  isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits,
   replaySession, returnedReviewState, reviewMarkOperation} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
@@ -419,4 +419,62 @@ test("linked reading candidates use the selected part offsets across the group",
   assert.deepEqual(part.choices.map(choice => choice.reading), ["デン", "トノ", "ドノ"]);
   assert.deepEqual(repeatedReadingCandidates([first, second, joined], 0, 3).choices.map(choice => choice.reading),
     ["アンコクデン", "アンコクトノ"]);
+});
+
+function provisionalDocument() {
+  const b = {...unit("三国志", "サンゴクシ"), provisional_b: true};
+  const first = {...b, split_suggestions: [{kind: "provisional_b", units: [unit("三国", "サンゴク"), unit("志", "シ")]}]};
+  return {...doc("v1", sentence(14, unit("歴史", "レキシ")),
+    sentence(11, first, unit("中国", "チュウゴク", null, 3)), sentence(12, b), sentence(13, b),
+    sentence(10, unit("中国", "チュウゴク"), unit("歴史", "レキシ", null, 2)),
+    sentence(15, {...b, reading: "ベツ"})), state: "bulk", repeated_expressions: [
+      {surface: "中国", occurrences: [[11, 3, 5], [10, 0, 2]]},
+      {surface: "三国志", occurrences: [[11, 0, 3], [12, 0, 3]]},
+      {surface: "歴史", occurrences: [[10, 2, 4], [14, 0, 2]]},
+    ]};
+}
+
+test("one document order for linked expressions and exact provisional B pairs", () => {
+  const current = provisionalDocument();
+  const edits = new Map();
+  const links = numberedGroups(current, edits);
+  assert.deepEqual([...links].map(([key, item]) => [key, item.number]),
+    [["10:2", 1], ["14:0", 1], ["11:0", 2], ["12:0", 2], ["13:0", 2], ["11:3", 3], ["10:0", 3]]);
+  const {group, member} = links.get("12:0");
+  assert.deepEqual(group.provisional, ["三国志", "サンゴクシ"]);
+  assert.equal(group.suggestedLayouts.length, 1);
+  assert.equal(group.layouts.length, 1);
+  assert.equal(repeatedUnits(group, member)[0].split_suggestions, undefined);
+  assert.deepEqual(repeatedDefaults(current, group), []);
+  assert.equal(numberedGroups({...current, state: "completed"}, edits).size, 0);
+  edits.set("1:14:scope", {op: "skip"});
+  assert.equal(numberedGroups(current, edits).get("12:0").number, 2);
+  edits.set("1:11:0:split", {op: "split_reading"});
+  assert.equal(numberedGroups(current, edits).has("11:0"), false);
+});
+
+test("provisional B edits use the pair, respect exceptions and replay only against matching tags", () => {
+  const current = provisionalDocument();
+  const edits = new Map();
+  let {group, member} = numberedGroups(current, edits).get("11:0");
+  const [detached] = repeatedChanges(current, group, member, member.units, true);
+  edits.set(...detached);
+  group = numberedGroups(current, edits).get("12:0").group;
+  const selected = repeatedChanges(current, group, group.members[1], group.suggestedLayouts[0].parts);
+  assert.deepEqual(selected.map(([, op]) => op.sentence), [12, 13]);
+  for (const [key, op] of selected) {
+    assert.deepEqual(op.provisional_b, ["三国志", "サンゴクシ"]);
+    assert.equal(op.group, undefined);
+    assert.equal(op.individual, false);
+    edits.set(key, op);
+  }
+  ({group, member} = numberedGroups(current, edits).get("11:0"));
+  assert.equal(repeatedUnits(group, member).length, 1);
+  assert.equal(rejoinRepeated(current, group, member).edit.units.length, 2);
+  const saved = {...session(current, [...edits]), mode: "in-progress", queue: "bulk"};
+  const newer = {...provisionalDocument(), revision: "v2"};
+  const replay = () => replaySession(saved, {documents: [newer]}, [newer]);
+  assert.equal(replay().edits.length, 3);
+  delete newer.sentences[1].units[0].provisional_b;
+  assert.equal(replay().edits.length, 0);
 });

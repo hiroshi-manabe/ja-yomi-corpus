@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from uuid import UUID, uuid4
 
 from apply_yomi_review_issue import (ACTIONS, GENERATED, HISTORY_ISSUE, REVIEWED, candidate_vote_key,
-                                    eligible_votes, load, proposal_occurrences, provisional_b_reviews)
+                                    eligible_votes, load, proposal_occurrences, provisional_b_members, provisional_b_reviews)
 from run_yomi_batch import LIVE, PAGES_LOCK, git
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
@@ -90,6 +90,11 @@ def compatible_split_readings(old, new):
     return all(latest.get(surface) == readings for surface, readings in old.get("split_readings", {}).items())
 
 
+def provisional_b_changed(before, after):
+    return (provisional_b_reviews(before) != provisional_b_reviews(after)
+            or provisional_b_members(before) != provisional_b_members(after))
+
+
 def reconcile_revisions(repo, upstream, index, payload):
     if payload["format"] == HISTORY_ISSUE:
         return payload
@@ -134,7 +139,7 @@ def reconcile_revisions(repo, upstream, index, payload):
         for sid, row in current.items():
             if dictionary(previous[sid]) != dictionary(row):
                 raise RevisionConflict(f"document {number}, sentence {sid}: dictionary candidates changed")
-            if provisional_b_reviews(previous[sid]) != provisional_b_reviews(row):
+            if provisional_b_changed(previous[sid], row):
                 raise RevisionConflict(f"document {number}, sentence {sid}: provisional B review changed")
         for position, op in enumerate(operations):
             if op["doc"] != number:
@@ -177,7 +182,7 @@ def return_preview(repo, upstream, entry, old_revision, operations):
         return []
     before = {row["number"]: row for row in original["sentences"]}
     after = {row["number"]: row for row in current["sentences"]}
-    changed_b = any(provisional_b_reviews(before.get(sid, {})) != provisional_b_reviews(row)
+    changed_b = any(provisional_b_changed(before.get(sid, {}), row)
                     for sid, row in after.items())
     if any(op.get("sentence") is None and op["op"] not in {"approve_bulk", "approve_details"}
            for _, op in operations):
