@@ -1,7 +1,6 @@
 """Annotate privacy-cleared sentences and propose dictionary additions."""
 import argparse
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 
@@ -20,8 +19,7 @@ import yomi_rendaku_review as rendaku
 from bccwj_ruby import width_key
 from html_entities import FILTERED_HTML_ENTITY, has_html_entity
 from yomi_api_cache import APIQueryCache
-from yomi_lexicon import annotation_dictionary
-from yomi_segmentation import checked_units, prepare_annotation, sudachi_b
+from yomi_segmentation import checked_units
 from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_KIND, KANGXI_SKIP_NOTE
 
 
@@ -31,61 +29,19 @@ def write_receipt(directory, name, value):
         stream.write("\n")
 
 
-def annotate_skips(reviewed, documents, *, saved_screening=None, saved_repairs=None):
-    """Prepare restorable annotations without changing the existing skip decisions."""
-    skipped = [row for row in reviewed["rows"]
-               if row["status"] in {"skip_alphabet", "skip_source", "skip_masking"}
-               and (row.get("reason") or {}).get("kind") != KANGXI_SKIP_KIND]
-    if not skipped:
-        return dict(drafts={"rows": []}, reviewed={"rows": []})
-    numbers = {row["number"] for row in skipped}
-    reusable_repairs = [row for row in (saved_repairs or {}).get("rows", ())
-                        if row["number"] in numbers and row.get("source_space_joins")]
-    reusable_numbers = {row["number"] for row in reusable_repairs}
-    reusable_screening = [row for row in (saved_screening or {}).get("rows", ())
-                          if row["number"] in reusable_numbers]
-    tokenize = sudachi_b(reviewed=True)
-    items = []
-    for row in skipped:
-        if row["number"] in reusable_numbers:
-            continue
-        prepared = prepare_annotation(row["text"], tokenize)
-        items.append((row["number"], prepared, *boundary.boundary_view(prepared)))
-    screening = {"rows": []}
-    if items:
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            screening = boundary.grammar_then_boundary(items, rendaku.SOL, 10, pool, APIQueryCache(),
-                                                       continue_after_source_skip=True)
-    # Preserve source verdicts in the receipt and keep going in the restored draft.
-    routing = dict(rows=[{**row, "answer": {**row["answer"], "grammar": "OK"}} for row in screening["rows"]])
-    intake = {"rows": [dict(number=row["number"], text=row["text"], skip=False) for row in skipped]}
-    repairs = correction.run(routing, intake) if items else {"rows": [], "calls": []}
-    screening["rows"].extend(reusable_screening)
-    routing["rows"].extend(reusable_screening)
-    repairs["rows"].extend(reusable_repairs)
-    rows = reading.prepare_rows(routing, repairs, intake, annotation_dictionary().create(),
-                                retain_source_skips=True, read_tentative=True)
-    drafts = reading.assign_prepared_rows(rows, retain_masked=True)
-    overrides = rendaku.load_overrides()
-    voiced = rendaku.run(drafts, overrides=overrides)
-    context_only = [dict(number=row["number"], text=row["text"], status="context") for row in reviewed["rows"]
-                    if row["number"] not in numbers and row["status"] not in review.PRIVATE_STATUSES and "text" in row]
-    final = review.run({**drafts, "rows": [*drafts["rows"], *context_only]}, voiced, documents,
-                       allow_web_search=False, overrides=overrides)
-    final["rows"] = [row for row in final["rows"] if row["number"] in numbers]
-    joins = dictionary_candidates.run(drafts, final, repairs, documents, joins_only=True)
-    apply_dictionary_join_decisions(final, joins)
-    return dict(screening=screening, correction=repairs, drafts=drafts, rendaku=voiced, reviewed=final,
-                dictionary_joins=joins)
-
-
-def attach_skip_annotations(reviewed, restore):
-    drafts, final = reading.indexed(restore["drafts"]), reading.indexed(restore["reviewed"])
-    for row in reviewed["rows"]:
+def apply_reversible_skips(reviewed, drafts, skips):
+    """Keep the full annotation and apply the intake verdict only at publication."""
+    initial = reading.indexed(drafts)
+    restore = dict(drafts={"rows": []}, reviewed={"rows": []})
+    for i, row in enumerate(reviewed["rows"]):
         number = row["number"]
-        if number in final:
-            row["restorable"] = dict(draft=drafts[number], row=final[number])
-
+        if number not in skips:
+            continue
+        restore["drafts"]["rows"].append(initial[number])
+        restore["reviewed"]["rows"].append(row)
+        reviewed["rows"][i] = dict(number=number, text=row["text"], **skips[number],
+                                   restorable=dict(draft=initial[number], row=row))
+    return restore
 
 
 def apply_dictionary_join_decisions(reviewed, report):
@@ -201,28 +157,27 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     for row, original in zip(intake["rows"], eligible, strict=True):
         row["number"] = original["number"]
     record("01-alphabet", intake)
-    passed = [row for row in intake["rows"] if not row["skip"]]
-    screening = boundary.run([row["text"] for row in passed], rendaku.SOL, "en", 10, 6,
-                             labels_only=True, grammar=True)
+    # Only rows that survived the hard filters reach intake. A reversible skip
+    # affects review eligibility, never the context or quality of annotation.
+    numbers = [row["number"] for row in intake["rows"]]
+    screening = boundary.run([row["text"] for row in intake["rows"]], rendaku.SOL, "en", 10, 6,
+                             labels_only=True, grammar=True, continue_after_source_skip=True)
     for row in screening["rows"]:
-        row["number"] = passed[row["number"] - 1]["number"]
+        row["number"] = numbers[row["number"] - 1]
     for key in ("grammar_batches", "source_confirmation_batches", "batches"):
         for batch in screening[key]:
-            batch["numbers"] = [passed[number - 1]["number"] for number in batch["numbers"]]
+            batch["numbers"] = [numbers[number - 1] for number in batch["numbers"]]
     record("02-screening", screening)
-    repairs = record("03-correction", correction.run(screening, intake))
-    inventory = repeated.inventories(documents, {row["number"] for row in passed}) if link_repeated else {}
-    if inventory:
-        drafts = reading.run(screening, repairs, intake, documents=documents, repeated_inventory=inventory)
-    else:
-        drafts = reading.run(screening, repairs, intake, documents=documents)
+    repairs = record("03-correction", correction.run(screening, intake, defer_skips=True))
+    inventory = repeated.inventories(documents, set(numbers)) if link_repeated else {}
+    drafts = reading.run(screening, repairs, intake, documents=documents, repeated_inventory=inventory,
+                         defer_skips=True)
+    skips = reading.skip_decisions(screening, repairs, intake)
+    for row in drafts["masking"]["rows"]:
+        if row["skip"]:
+            skips.setdefault(row["number"], dict(status="skip_masking"))
     drafts_by_number = reading.indexed(drafts)
-    alphabet_skips = {row["number"] for row in intake["rows"] if row["skip"]}
-    drafts["rows"] = []
-    for number, row in source_rows.items():
-        if number in alphabet_skips:
-            row = {**row, "status": "skip_alphabet"}
-        drafts["rows"].append(drafts_by_number.get(number, row))
+    drafts["rows"] = [drafts_by_number.get(number, row) for number, row in source_rows.items()]
     record("04-reading", drafts)
     overrides = rendaku.load_overrides()
     voiced = record("05-rendaku", rendaku.run(drafts, overrides=overrides))
@@ -232,9 +187,8 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
         reviewed["repeated_expressions"] = inventory
     candidates = dictionary_candidates.run(drafts, reviewed, repairs, documents)
     apply_dictionary_join_decisions(reviewed, candidates)
-    restore = annotate_skips(reviewed, documents, saved_screening=screening, saved_repairs=repairs)
-    attach_skip_annotations(reviewed, restore)
     kana_report = kana_boundary.run(reviewed)
+    restore = apply_reversible_skips(reviewed, drafts, skips)
     record("06-reading-review", reviewed)
     record("07-dictionary-candidates", candidates)
     record("08-skip-restore", restore)

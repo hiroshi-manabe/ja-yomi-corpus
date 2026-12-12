@@ -124,13 +124,14 @@ def build_new_documents(root, numbering):
                 else:
                     decisions.update(data.get("reading_review", {}).get("decisions", {}))
                     repeated.update(data.get("repeated_expressions", {}))
+                    rows["repeated_search_evidence"].extend(data.get("repeated_search_evidence", ()))
     source = {"rows": [{"number": row["number"], "status": "excluded"} if row["status"] == "excluded"
                        else {"number": row["number"], "text": row["text"], "status": "ready_for_reading"}
                        for row in rows["reviewed"]]}
     with TemporaryDirectory(dir=root) as scratch:
         staged = Path(scratch) / "new-documents"
         build({"rows": rows["reviewed"], "reading_review": {"decisions": decisions},
-               "repeated_expressions": repeated},
+               "repeated_expressions": repeated, "repeated_search_evidence": rows["repeated_search_evidence"]},
               {"rows": rows["drafts"], "name_readings": rows["name_readings"]},
               source, numbering, staged,
               dictionary_candidates={"candidates": candidates, "voting": "document"})

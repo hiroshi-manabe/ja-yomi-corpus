@@ -264,8 +264,28 @@ def dictionary_join_candidates(text, repair, raw, units):
     return [choices[cut] for cut in sorted(choices)]
 
 
+def skip_decisions(screening, correction, intake):
+    """Keep the first reversible verdict even if later checks also flag a row."""
+    repairs, intake_rows = indexed(correction), indexed(intake)
+    skips = {}
+    for number, screened in indexed(screening).items():
+        repair = repairs.get(number, {})
+        if intake_rows[number]["skip"]:
+            skips[number] = dict(status="skip_alphabet")
+        elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") in REVIEW_LABELS
+              and screened.get("source_confirmation")):
+            skips[number] = dict(status="skip_source", reason=screened["source_confirmation"])
+        elif repair.get("source_space_joins"):
+            skips[number] = dict(status="skip_source", reason=dict(
+                kind="space_inside_word", spans=repair["source_space_joins"]))
+        elif repair.get("source_recheck", {}).get("status") == "skip":
+            skips[number] = dict(status="skip_source", reason=repair["source_recheck"]["evidence"])
+    return skips
+
+
 def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skips=False, read_tentative=False):
     repairs, intake_rows = indexed(correction), indexed(intake)
+    skips = {} if retain_source_skips else skip_decisions(screening, correction, intake)
     rows = []
     for number, screened in indexed(screening).items():
         text = screened["text"]
@@ -275,21 +295,14 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
         repair = repairs.get(number)
         if intake_row["text"] != text or (repair and repair["text"] != text):
             raise ValueError(f"Receipts disagree on source sentence {number}")
-        if intake_row["skip"]:
-            current.update(status="skip_alphabet")
-        elif (isinstance(screened["answer"], dict) and screened["answer"].get("grammar") in REVIEW_LABELS
-              and screened.get("source_confirmation")):
-            current.update(status="skip_source", reason=screened["source_confirmation"])
-        elif not retain_source_skips and repair and repair.get("source_space_joins"):
-            current.update(status="skip_source", reason=dict(
-                kind="space_inside_word", spans=repair["source_space_joins"]))
-        elif not retain_source_skips and repair and repair.get("source_recheck", {}).get("status") == "skip":
-            current.update(status="skip_source", reason=repair["source_recheck"]["evidence"])
+        if number in skips:
+            current.update(skips[number])
         else:
             tentative = None
-            if (screened.get("format_error") or
-                    (screened["answer"] != {"boundary": "OK", "grammar": "OK"}
-                     and (not repair or repair["status"] != "cleared"))):
+            answer = screened["answer"]
+            boundary_ok = isinstance(answer, dict) and answer.get("boundary") == "OK" and (
+                answer.get("grammar") == "OK" or retain_source_skips and not screened.get("source_format_error"))
+            if screened.get("format_error") or (not boundary_ok and (not repair or repair["status"] != "cleared")):
                 tentative = tentative_boundary(text, repair, tokenizer)
                 last_blocks = repair["rounds"][-1].get("blocked", ()) if repair and repair.get("rounds") else ()
                 dictionary_only = (repair and repair.get("reason") == "all_matches_blocked" and last_blocks
@@ -481,11 +494,13 @@ def project_drafts(rows, *, evidence_rows=None):
         row["ruby"] = ruby
 
 
-def run(screening, correction, intake, *, documents=None, repeated_inventory=None):
-    rows = prepare_rows(screening, correction, intake, annotation_dictionary().create(), read_tentative=True)
-    if documents is None:
+def run(screening, correction, intake, *, documents=None, repeated_inventory=None, defer_skips=False):
+    rows = prepare_rows(screening, correction, intake, annotation_dictionary().create(),
+                        retain_source_skips=defer_skips, read_tentative=True)
+    if documents is None and not defer_skips:
         return assign_prepared_rows(rows)
-    return assign_prepared_rows(rows, documents=documents, repeated_inventory=repeated_inventory)
+    return assign_prepared_rows(rows, retain_masked=defer_skips, documents=documents,
+                                repeated_inventory=repeated_inventory)
 
 
 def split_name_unit(text, span, parts):

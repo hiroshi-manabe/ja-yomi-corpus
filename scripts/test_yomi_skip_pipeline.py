@@ -1,0 +1,83 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import yomi_annotation_pipeline as pipeline
+from yomi_reading_pilot import attach_reading
+
+
+class ReversibleSkipTest(unittest.TestCase):
+    @patch("yomi_api_cache._api_query", side_effect=AssertionError("Unexpected live API call"))
+    def test_full_annotation_precedes_reversible_skips(self, _query):
+        numbers = [11, 22, 33, 44]
+        source = dict(rows=[dict(number=n, text="勝", status="ready_for_reading") for n in numbers])
+        documents = dict(documents=[dict(text="勝", sentences=[dict(number=n, start=0, end=1)]) for n in numbers])
+        intake = dict(rows=[dict(number=i, text="勝", skip=i == 2) for i in range(1, 5)])
+        evidence = dict(before="勝", after="正", reason="表記の誤り")
+
+        def labels(_cache, _model, views, prompt, *args, **kwargs):
+            grammar = prompt == pipeline.boundary.SOURCE_SCREEN_INSTRUCTION
+            return ({key: "REVIEW" if grammar and key in ("2", "3") else "OK" for key in views}, [],
+                    dict(numbers=list(map(int, views)), cached=True))
+
+        def confirm(_cache, _model, rows):
+            for row in rows:
+                if row["answer"]["grammar"] == "REVIEW":
+                    row["source_confirmation"] = evidence
+            return []
+
+        def assign(batch, _cache):
+            self.assertEqual([r["number"] for r in batch], numbers)
+            for row in batch:
+                attach_reading(row["units"][0], "マサル?")
+            return []
+
+        def triage(batch, _cache):
+            return {key: dict(decision="SEARCH", reading=None, search="Find ruby") for key in batch}, {}
+
+        result = dict(reading="マサル", findings_ja="読みを確認。", search_count=1,
+                      citations=[dict(url="https://example.test/ruby")])
+        masking = dict(rows=[dict(number=n, skip=True) for n in numbers[1:]])
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(pipeline.content, "run", return_value=(source, documents, {})),
+            patch.object(pipeline.alphabet, "screen", return_value=intake),
+            patch.object(pipeline.boundary, "screen_labels", side_effect=labels),
+            patch.object(pipeline.boundary, "confirm_source", side_effect=confirm),
+            patch.object(pipeline.repeated, "inventories", return_value={}) as inventories,
+            patch.object(pipeline.reading, "screen_masking", return_value=masking),
+            patch.object(pipeline.reading, "name_reading_prefills", return_value=({}, [])) as names,
+            patch.object(pipeline.reading, "assign_isolated", side_effect=assign) as readings,
+            patch.object(pipeline.rendaku, "run", return_value=dict(pairs=[])) as voiced,
+            patch.object(pipeline.review, "triage_batch", side_effect=triage),
+            patch.object(pipeline.review, "search", return_value=result) as search,
+            patch.object(pipeline.dictionary_candidates, "run", return_value=dict(candidates={})) as candidates,
+            patch.object(pipeline.kana_boundary, "run", return_value={}) as kana,
+            patch.object(pipeline.katakana_boundary, "run", return_value={}) as katakana,
+        ):
+            path = Path(tmp) / "receipts"
+            pipeline.run(source, documents, path, verbose=False, link_repeated=True)
+            reviewed = json.loads((path / "06-reading-review.json").read_bytes())
+            saved = json.loads((path / "08-skip-restore.json").read_bytes())
+            screening = json.loads((path / "02-screening.json").read_bytes())
+        inventories.assert_called_once_with(documents, set(numbers))
+        names.assert_called_once()
+        self.assertEqual([r["number"] for r in names.call_args.args[0]], numbers)
+        for stage in (readings, voiced, candidates, kana, katakana):
+            stage.assert_called_once()
+        self.assertEqual(search.call_count, 4)
+        self.assertEqual(screening["batches"][0]["numbers"], numbers)
+        self.assertEqual([r["status"] for r in reviewed["rows"]],
+                         ["draft", "skip_alphabet", "skip_source", "skip_masking"])
+        self.assertEqual(reviewed["rows"][2]["reason"], evidence)
+        restored = [r["restorable"]["row"] for r in reviewed["rows"][1:]]
+        self.assertEqual(saved["reviewed"]["rows"], restored)
+        for row in [reviewed["rows"][0], *restored]:
+            self.assertEqual(row["status"], "draft")
+            self.assertNotIn("tentative_boundary", row)
+            self.assertEqual(row["units"][0]["reading"], "マサル")
+            self.assertEqual(row["units"][0]["review"], [])
+            key = str(row["number"]) + ".1"
+            self.assertEqual(reviewed["reading_review"]["decisions"][key]["web"], result)

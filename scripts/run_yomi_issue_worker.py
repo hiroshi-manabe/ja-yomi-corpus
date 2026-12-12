@@ -14,7 +14,8 @@ from urllib.request import urlopen
 from uuid import UUID, uuid4
 
 from apply_yomi_review_issue import (ACTIONS, GENERATED, HISTORY_ISSUE, REVIEWED, candidate_vote_key,
-                                    eligible_votes, load, proposal_occurrences, provisional_b_members, provisional_b_reviews)
+                                    eligible_votes, load, proposal_occurrences, provisional_b_members, provisional_b_reviews,
+                                    restore_skipped_rows)
 from run_yomi_batch import LIVE, PAGES_LOCK, git
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
@@ -194,6 +195,7 @@ def return_preview(repo, upstream, entry, old_revision, operations):
 def filter_dictionary(repo, review, operations):
     approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
     docs = {number: load(repo / "docs/documents" / f"{number}.json") for number in approvals}
+    restore_skipped_rows(docs, operations)
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     keys = {key for _, _, _, key in proposal_occurrences(docs)}
     matches = {}

@@ -1186,6 +1186,60 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual(restored, dict(number=1, text="A", status="draft", units=row["restorable"]["units"],
                                         unskipped=True))
 
+    def test_unskip_restores_search_notes_and_activates_only_the_restored_dictionary_vote(self):
+        surface, reading = "四文屋", "シモンヤ"
+        text = "山田" + surface
+        units = [dict(number=1, span=[0, 2], surface="山田", reading="ヤマダ", method="verified_name"),
+                 dict(number=2, span=[2, 5], surface=surface, reading=reading)]
+        draft = dict(number=1, text=text, status="draft", units=units,
+                     ruby=[dict(span=u["span"], reading=u["reading"]) for u in units])
+        drafts = dict(rows=[draft], name_readings=[dict(numbers=["1"], names={
+            "山田": dict(lines=["1"], decision="KNOWN", parts=["山田"], readings=["ヤマダ"])})])
+        skipped = dict(number=1, text=text, status="skip_source", restorable=dict(draft=draft, row=draft))
+        web = dict(search_count=1, reading=reading, findings_ja="店名の読み。", citations=[dict(url="https://example.org")])
+        reviewed = dict(rows=[skipped], repeated_search_evidence=[
+            dict(reading=reading, web=web, occurrences=[[1, 2, 5]])])
+        sources = dict(rows=[dict(number=1, text=text, status="ready_for_reading",
+                                  units=[[0, 2, "山田"], [2, 5, surface]])])
+        proposal = dict(status="proposed", surface=surface, reading=reading,
+                        answer=dict(lemma=surface, reading=reading, pos="proper", reason="店名"),
+                        sudachi_pos=["名詞", "固有名詞", "一般", "*", "*", "*"],
+                        evidence=[dict(number=1, span=[2, 5])])
+        candidates = dict(voting="document", candidates={"1": proposal})
+        with TemporaryDirectory() as temp, patch("yomi_api_cache.urlopen", side_effect=AssertionError):
+            bundle = Path(temp) / "pages"
+            build(reviewed, drafts, sources, [dict(number=1, sentences=[1])], bundle,
+                  dictionary_candidates=candidates)
+            doc = json.loads((bundle / "documents/1.json").read_bytes())
+            saved = doc["sentences"][0]["restorable"]
+            self.assertEqual(saved["known_names"][0]["span"], [0, 2])
+            self.assertEqual(saved["search_evidence"][0]["note_ja"], web["findings_ja"])
+            candidate, = saved["dictionary"]
+            approval = dict(op="approve_bulk", doc=1)
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                         revisions={"1": doc["revision"]}, operations=[approval],
+                         dictionary_review=dict(disabled=[], enabled={}, support={}))
+            state = {}
+            _, untouched = apply(bundle, issue, {}, state)
+            self.assertEqual(untouched[1]["sentences"][0]["status"], "skip_source")
+            self.assertEqual(state["submissions"][issue["submission"]]["dictionary_entries"], [])
+            self.assertNotIn("dictionary_vote_history", state)
+            key = json.dumps([surface, reading], ensure_ascii=False, separators=(",", ":"))
+            issue["dictionary_review"]["enabled"][key] = candidate["decision"]["proposal"]
+            with self.assertRaisesRegex(ValueError, "absent from the submitted documents"):
+                apply(bundle, issue, {}, {})
+            issue["operations"].insert(0, dict(op="unskip", doc=1, sentence=1))
+            state = {}
+            entry = dict(surface=surface, reading=reading)
+            with patch("apply_yomi_review_issue.registration_rows", return_value=[entry]):
+                _, updated = apply(bundle, issue, {}, state, defer_dictionary=True)
+        restored, = updated[1]["sentences"]
+        self.assertEqual(restored["status"], "draft")
+        self.assertEqual(restored["known_names"], saved["known_names"])
+        self.assertEqual(restored["search_evidence"], saved["search_evidence"])
+        self.assertEqual(state["submissions"][issue["submission"]]["dictionary_entries"], [entry])
+        self.assertEqual(restored["dictionary"][0]["pending_registration"], issue["submission"])
+
     def test_skipped_tentative_boundaries_receive_ruby_and_restore_as_pending(self):
         text = "国共にある。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

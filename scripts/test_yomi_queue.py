@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from run_yomi_batch import build_new_documents, tick as batch_tick
+from run_yomi_batch import build_new_documents, publish, tick as batch_tick
 from run_yomi_queue import load, publish_prefetched, tick
 from yomi_api_cache import json_bytes
 
@@ -45,6 +45,57 @@ class QueueTests(unittest.TestCase):
             with patch("run_yomi_batch.build", side_effect=build) as builder:
                 build_new_documents(root, entries)
             builder.assert_called_once()
+
+    def test_skipped_and_active_rows_keep_shared_search_and_name_notes_through_publication(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            pages = root / "checkout" / "docs"
+            pages.mkdir(parents=True)
+            (pages / "index.json").write_bytes(json_bytes(dict(documents=[])))
+            entries = []
+            for n, reading in enumerate(("アサヒ", "ヨウ"), 1):
+                numbers = [2 * n - 1, 2 * n]
+                entries.append(dict(number=n, display_number=n, sentences=numbers))
+                directory = root / "receipts" / str(n)
+                directory.mkdir(parents=True)
+                units = [dict(surface="夏目", reading="ナツメ", span=[0, 2], method="verified_name"),
+                         dict(surface="陽", reading=reading, span=[2, 3], number="1", method="api")]
+                drafts = [dict(number=i, text="夏目陽", status="draft", units=units,
+                               sudachi_baseline=dict(units=[[0, 2, "夏目"], [2, 3, "陽"]]),
+                               ruby=[dict(span=u["span"], reading=u["reading"]) for u in units]) for i in numbers]
+                lines = list(map(str, numbers))
+                names = {"夏目": dict(parts=["夏目"], readings=["ナツメ"], decision="KNOWN", lines=lines)}
+                draft = dict(rows=drafts, name_readings=[dict(numbers=lines, names=names)])
+                skipped = dict(number=numbers[1], text="夏目陽", status="skip_source",
+                               restorable=dict(draft=drafts[1], row=drafts[1]))
+                web = dict(reading=reading, search_count=1, findings_ja="読みを確認。",
+                           citations=[dict(url=f"https://example.test/{n}", title="資料")])
+                note = dict(web=web, reading=reading, occurrences=[[i, 2, 3] for i in numbers])
+                reviewed = dict(rows=[drafts[0], skipped], repeated_search_evidence=[note])
+                (directory / "04-reading.json").write_bytes(json_bytes(draft))
+                (directory / "06-reading-review.json").write_bytes(json_bytes(reviewed))
+                (directory / "07-dictionary-candidates.json").write_bytes(json_bytes(dict(candidates={})))
+
+            def check(bundle):
+                for n in (1, 2):
+                    normal, skipped = load(bundle / f"documents/{n}.json")["sentences"]
+                    self.assertEqual(skipped["status"], "skip_source")
+                    for row in (normal, skipped["restorable"]):
+                        self.assertEqual(row["known_names"][0]["span"], [0, 2])
+                        note, = row["search_evidence"]
+                        self.assertEqual(note["span"], [2, 3])
+                        self.assertEqual(note["sources"][0]["url"], f"https://example.test/{n}")
+
+            with (patch("build_yomi_pages.annotation_dictionary") as dictionary,
+                  patch("build_yomi_pages.collect_dictionary_evidence", return_value={}),
+                  patch("build_yomi_pages.load_ruby_dictionary", return_value={}),
+                  patch("run_yomi_batch.annotation_dictionary", dictionary),
+                  patch("run_yomi_batch.git", return_value=""),
+                  patch("run_yomi_batch.urlopen", side_effect=lambda *a, **kw: (pages / "index.json").open("rb"))):
+                bundle = build_new_documents(root, entries)
+                check(bundle)
+                publish(root, pages.parent, entries, bundle, preserve_annotations=True)
+                check(pages)
 
     def test_configured_target_starts_a_group_below_500_only(self):
         with TemporaryDirectory() as temp:

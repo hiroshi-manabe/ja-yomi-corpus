@@ -520,6 +520,32 @@ def apply_learned_boundary_defaults(doc, remembered, dictionary, lookup):
     return reports
 
 
+def restore_skipped_rows(docs, operations):
+    """Expose only explicitly restored annotations to vote and edit validation."""
+    for op in operations:
+        if op["op"] != "unskip" or op["doc"] not in docs:
+            continue
+        doc = docs[op["doc"]]
+        sid = op.get("sentence")
+        if sid is None:
+            doc["skipped"] = False
+            continue
+        row = next((s for s in doc["sentences"] if s["number"] == sid), None)
+        if row is None or not row["status"].startswith("skip_"):
+            continue
+        row["unskipped"] = True
+        if row.get("status_before_skip"):
+            row["status"] = row.pop("status_before_skip")
+        elif restore := row.get("restorable"):
+            if (restore["status"] not in {"draft", "boundary_review"}
+                    or not restore.keys() <= {"status", "units", "dictionary", "tentative_boundary",
+                                              "dictionary_joins", "known_names", "search_evidence"}):
+                raise ValueError("Invalid saved annotation for unskip")
+            row.update(row.pop("restorable"))
+        else:
+            row["status"] = "draft" if row.get("units") else "boundary_review"
+
+
 def proposal_occurrences(docs):
     proposals = {}
     for number, doc in docs.items():
@@ -1034,6 +1060,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         raise StaleReviewIssue("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
+    restore_skipped_rows(docs, operations)
     voicing_rows = {(op["doc"], op.get("sentence")) for op in operations
                     if op["op"] in EDIT_ACTIONS | BOUNDARY_EDIT_ACTIONS | {"revert"}}
     voicing_before = {(number, row["number"]): deepcopy(row)
@@ -1198,27 +1225,16 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 pending.setdefault((number, sid), []).append(op["span"])
                 if doc["state"] == "completed":
                     doc["state"] = "bulk"
-        elif action in {"skip", "unskip"}:
+        elif action == "skip":
             if row is None:
-                doc["skipped"] = action == "skip"
-            elif action == "skip":
+                doc["skipped"] = True
+            else:
                 row.setdefault("status_before_skip", row["status"])
                 row["status"] = "skip_human"
-            else:
-                if row["status"].startswith("skip_"):
-                    row["unskipped"] = True
-                if row.get("status_before_skip"):
-                    row["status"] = row.pop("status_before_skip")
-                elif restore := row.get("restorable"):
-                    if (not row["status"].startswith("skip_") or restore["status"] not in {"draft", "boundary_review"}
-                            or not restore.keys() <= {"status", "units", "dictionary", "tentative_boundary",
-                                                     "dictionary_joins"}):
-                        raise ValueError("Invalid saved annotation for unskip")
-                    row.update(row.pop("restorable"))
-                else:
-                    row["status"] = "draft" if row.get("units") else "boundary_review"
-                if not row.get("units"):
-                    doc["state"] = "bulk"
+        elif action == "unskip":
+            # Restored before taking snapshots, including for edits on this row.
+            if row is not None and not row.get("units"):
+                doc["state"] = "bulk"
         elif action == "join_dictionary_boundaries":
             if (number not in approvals or doc["state"] != "bulk" or row is None or not row.get("units")
                     or doc.get("skipped") or row["status"].startswith("skip_") or any(

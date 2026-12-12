@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits,
-  replaySession, returnedReviewState, reviewMarkOperation} from "../review-app/review-sessions.js";
+  replaySession, returnedReviewState, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
@@ -114,6 +114,26 @@ function session(old, edits, editors = []) {
   return {docs: [{number: old.number, revision: old.revision}], mode: "completed",
     edits: edits.map(([key, edit]) => [key, {...edit, replayBase: editReplayBase(old, edit)}]), editors};
 }
+
+test("a saved proposal enters the ballot only while its skip is undone", () => {
+  const proposal = {lemma: "子張", reading: "シチョウ", pos: ["名詞", "固有名詞"]};
+  const restorable = {...sentence(10, unit("子張", "シチョウ")), dictionary: [
+    {kind: "candidate", surface: "子張", reading: "シチョウ", decision: {proposal}}
+  ]};
+  const docs = [{number: 1, state: "bulk", revision: "new", sentences: [
+    {number: 10, status: "skip_source", text: "子張", restorable}
+  ]}];
+  const edits = new Map();
+  const active = {mode: "in-progress", queue: "bulk", docs, dictionaryDecisions: {}};
+  const submit = () => prepareSubmission(active, new Set([1]), [...edits.values()], new Set(),
+    dictionaryVotes(votingDocuments(docs, edits))).payload;
+  assert.equal(submit().dictionary_review, undefined);
+  edits.set("1:10:scope", {doc: 1, sentence: 10, op: "unskip"});
+  assert.deepEqual(Object.values(submit().dictionary_review.enabled), [proposal]);
+  edits.clear();
+  assert.equal(submit().dictionary_review, undefined);
+  assert.equal(docs[0].sentences[0].status, "skip_source");
+});
 
 test("an automatic reading-addition proposal defaults on and can be turned off", () => {
   const proposal = {lemma: "施術", reading: "セジュツ", pos: ["名詞", "普通名詞", "サ変可能", "*", "*", "*"]};

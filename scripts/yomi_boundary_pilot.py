@@ -474,7 +474,8 @@ def grammar_then_boundary(items, model, batch_size, pool, cache, *, continue_aft
                 batches=boundary_reports, rows=list(rows.values()))
 
 
-def run(sentences, model, language, batch_size, workers, *, labels_only=False, grammar=False):
+def run(sentences, model, language, batch_size, workers, *, labels_only=False, grammar=False,
+        continue_after_source_skip=False):
     tokenize = sudachi_b(reviewed=True)
     items = []
     for i, text in enumerate(sentences, 1):
@@ -483,7 +484,8 @@ def run(sentences, model, language, batch_size, workers, *, labels_only=False, g
     cache = APIQueryCache()
     if grammar:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            screened = grammar_then_boundary(items, model, batch_size, pool, cache)
+            screened = grammar_then_boundary(items, model, batch_size, pool, cache,
+                                             continue_after_source_skip=continue_after_source_skip)
         return dict(model=model, reasoning_effort=MODEL_EFFORT[model], language=language, labels_only=labels_only,
                     grammar=True, batch_size=batch_size, **screened)
     batches = [items[i:i + batch_size] for i in range(0, len(items), batch_size)]

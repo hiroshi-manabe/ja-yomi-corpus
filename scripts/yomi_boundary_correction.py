@@ -408,7 +408,7 @@ def recheck_sources(rows, cache, model=MODEL):
     return reports
 
 
-def run(screening, intake=None):
+def run(screening, intake=None, *, defer_skips=False):
     intake_rows = {row["number"]: row for row in intake["rows"]} if intake else {}
     dictionary = annotation_dictionary()
     tokenizer = dictionary.create()
@@ -420,7 +420,7 @@ def run(screening, intake=None):
         if row.get("format_error"):
             continue
         if isinstance(answer, dict):
-            if answer.get("grammar") in REVIEW_LABELS:
+            if not defer_skips and answer.get("grammar") in REVIEW_LABELS:
                 source_review.append(row["number"])
                 continue
             answer = answer.get("boundary")
@@ -432,7 +432,7 @@ def run(screening, intake=None):
             precheck = intake_rows[number]
             if precheck["text"] != text:
                 raise ValueError(f"Intake sentence {number} differs from screening")
-            if precheck["skip"]:
+            if precheck["skip"] and not defer_skips:
                 excluded.append(number)
                 continue
         raw = tokenize(text)
@@ -524,8 +524,11 @@ def run(screening, intake=None):
                          kanji_digit_runs=prepared["kanji_digit_runs"], kaomoji_spans=prepared["kaomoji_spans"]))
     calls.extend(dict(call, step="source_recheck") for call in recheck_sources(rows, cache))
     for row in rows:
+        # A successful rescreen settled the boundary. A separate source
+        # defect can still skip the sentence without reopening that decision.
         if (row.get("reason") == "source_confirmation_pending"
-                and row.get("source_recheck", {}).get("status") == "ok"):
+                and row["rounds"][-1].get("rescreen") == "OK"
+                and row.get("source_recheck", {}).get("status") in {"ok", "skip"}):
             row["status"] = "cleared"
             del row["reason"]
             del row["source_confirmation"]

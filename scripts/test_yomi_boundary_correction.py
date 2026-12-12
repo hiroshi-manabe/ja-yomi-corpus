@@ -343,6 +343,38 @@ class BoundaryCorrectionTest(unittest.TestCase):
                         dict(span=[0, len("".join(before))], reason="protected_numeric_boundary")])
                     self.assertEqual([surface for _, _, surface in api_units[:len(after)]], after)
 
+    @patch("yomi_boundary_correction.recheck_sources")
+    @patch("yomi_boundary_correction.ask")
+    def test_accepted_boundary_is_independent_of_confirmed_source_skip(self, ask, recheck):
+        text = "子張が伸という帯に書き付けた。"
+        tokenizer = fixed_sudachi_dictionary().create()
+        prepared = prepare_fixed_annotation(text)
+        evidence = dict(before="伸", after="紳", reason="帯を指す語の誤変換")
+        screening = dict(rows=[dict(number=30286, text=text, api_view=boundary_view(prepared)[0],
+                                    answer=dict(boundary="REVIEW: 子 張", grammar="REVIEW"),
+                                    source_confirmation=evidence)])
+        intake = dict(rows=[dict(number=30286, text=text, skip=False)])
+        ask.side_effect = [
+            ({"30286": dict(before=["子", "張"], after=["子張"])}, {}),
+            ({"30286": "OK"}, {}),
+        ]
+
+        def confirm(rows, _cache):
+            rows[0]["source_recheck"] = dict(status="skip", evidence=evidence)
+            return []
+
+        recheck.side_effect = confirm
+        with patch("yomi_boundary_correction.annotation_dictionary", fixed_sudachi_dictionary):
+            repairs = run(screening, intake, defer_skips=True)
+        repair, = repairs["rows"]
+        self.assertEqual(repair["status"], "cleared")
+        self.assertEqual(repair["source_recheck"]["status"], "skip")
+        skipped, = prepare_rows(screening, repairs, intake, tokenizer)
+        self.assertEqual((skipped["status"], skipped["reason"]), ("skip_source", evidence))
+        restored, = prepare_rows(screening, repairs, intake, tokenizer, retain_source_skips=True)
+        self.assertEqual(restored["units"][0]["surface"], "子張")
+        self.assertNotIn("tentative_boundary", restored)
+
     def test_overlapping_matches_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "overlapping_matches"):
             self.apply(["あ", "あ", "あ"], ["あ", "あ"], ["ああ"])
