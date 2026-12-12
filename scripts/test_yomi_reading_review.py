@@ -13,6 +13,43 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    def test_numeric_homographs_follow_the_resolved_reading_only(self):
+        for surface, quantity, lexical in (
+            ("一行", ("イチ", "ギョウ"), ("イッ", "コウ")),
+            ("一幕", ("イチ", "マク"), ("ヒト", "マク")),
+            ("一足", ("イッ", "ソク"), ("ヒト", "アシ")),
+            ("一日", ("イチ", "ニチ"), ("ツイ", "タチ")),
+            ("十分", ("ジュッ", "プン"), ("ジュウ", "ブン")),
+            ("十分", ("ジッ", "プン"), ("ジュウ", "ブン")),
+            ("万人", ("マン", "ニン"), ("バン", "ニン")),
+        ):
+            with self.subTest(surface=surface, quantity=quantity):
+                row = dict(number=1, units=[
+                    dict(span=(0, 2), surface=surface, reading="".join(quantity), method="api"),
+                    dict(span=(2, 3), surface=surface[0], reading=lexical[0], method="api"),
+                    dict(span=(3, 4), surface=surface[1], reading=lexical[1], method="api"),
+                    dict(span=(4, 5), surface="。", reading=None, method="no_reading_target"),
+                ], tentative_boundary=dict(units=[]), ruby=[dict(span=(0, 2), reading="".join(quantity))])
+                self.assertEqual(finalize_numeric_units(row), [(0, 2), (2, 4)])
+                self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]],
+                                 [*zip(surface, quantity), (surface, "".join(lexical)), ("。", None)])
+                self.assertEqual([r["reading"] for r in row["ruby"]], [*quantity, "".join(lexical)])
+                self.assertEqual(row["tentative_boundary"]["units"], [(*u["span"], u["surface"]) for u in row["units"]])
+                self.assertFalse(finalize_numeric_units(row))
+
+    def test_numeric_homographs_leave_unresolved_names_and_part_evidence_intact(self):
+        for kana, extra in (("イチギョウ", {"review": ["uncertain_reading"]}),
+                            ("イチギョウ", {"method": "verified_name"}), ("ヒトクダリ", {}), ("カズユキ", {})):
+            unit = dict(surface="一行", span=[0, 2], reading=kana, method="api")
+            unit.update(extra)
+            self.assertFalse(finalize_numeric_units(dict(number=1, units=[unit])))
+        left = dict(surface="十", span=[0, 1], reading="ジュウ", method="api")
+        right = dict(surface="分", span=[1, 2], reading="ブン", method="api")
+        self.assertFalse(finalize_numeric_units(dict(number=1, units=[left, right]), searched={(1, (0, 1))}))
+        for extra in (dict(span=[2, 3]), dict(review=["counter_review"]), dict(method="verified_name"),
+                      dict(rendaku=dict(override_key="test")), dict(surface="分間", span=[1, 3])):
+            self.assertFalse(finalize_numeric_units(dict(number=1, units=[left, dict(right, **extra)])))
+
     def test_fused_quantity_split_depends_on_resolved_reading(self):
         for kana, method, review, expected in (
             ("サンゼンネン", "api", [], [("三千", "サンゼン"), ("年", "ネン")]),

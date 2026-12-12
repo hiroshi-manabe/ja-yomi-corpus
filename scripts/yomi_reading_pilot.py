@@ -36,7 +36,7 @@ from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, H
 MODEL = "gpt-6.2-sol"
 READING_KANA = re.compile(r"[ァ-ヺー]+")
 PROJECTED_LOCAL_READINGS = {"verified_name", "fixed_duration", "fixed_lexical_reading", "compatibility_symbol",
-                           "fixed_compound_reading", "numeric_split"}
+                           "fixed_compound_reading", "numeric_split", "numeric_join"}
 MODEL_READING_CORRECTIONS = {
     ("一部", "イブ"): "イチブ",
 }

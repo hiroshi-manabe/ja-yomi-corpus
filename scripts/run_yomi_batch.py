@@ -22,7 +22,7 @@ from build_yomi_pages import (build, copy_review_app, dictionary_boundary_matche
                               mark_first_kanji_counter_reviews, mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
                               record_unverified_name_searches,
                               refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
-                              refresh_dictionary_boundary_matches, refresh_kaomoji,
+                              refresh_dictionary_boundary_matches, refresh_kaomoji, refresh_numeric_boundary_choices,
                               refresh_document_candidate_joins, refresh_known_name_notes, refresh_provisional_b,
                               refresh_missing_kana_number_splits, refresh_review_reading_choices, restore_confirmed_reading_searches,
                               reviewed_dictionary_forms)
@@ -251,11 +251,12 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             missing_splits = refresh_missing_kana_number_splits(doc)
             reading_choices = refresh_review_reading_choices(doc, lookup)
             boundary_defaults = apply_learned_boundary_defaults(doc, learned, dictionary, lookup)
+            numeric_choices = refresh_numeric_boundary_choices(doc, lookup)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or human_rendaku or kanji_counter_marked or provisional_changed
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices
-                    or names_marked or search_notes or boundary_defaults):
+                    or names_marked or search_notes or boundary_defaults or numeric_choices):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         index["rendaku_review_seen"] = sorted(seen)

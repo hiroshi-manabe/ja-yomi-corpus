@@ -12,12 +12,64 @@ PLACE_ENDINGS = {"十": ("ジュウ", "ジュッ", "ジッ"), "百": ("ヒャク
                  "千": ("セン", "ゼン")}
 COUNTER_READINGS = {"年": ("ネン",), "本": ("ホン", "ボン", "ポン"), "里": ("リ",)}
 
+# Only complete, resolved readings of these exact units determine a boundary.
+QUANTITY_PARTS = {
+    "一行": (("イチ", "ギョウ"),),
+    "一幕": (("イチ", "マク"),),
+    "一足": (("イッ", "ソク"),),
+    "一日": (("イチ", "ニチ"),),
+    "十分": (("ジュッ", "プン"), ("ジッ", "プン")),
+    "万人": (("マン", "ニン"),),
+}
+LEXICAL_READINGS = {
+    "一行": {"イッコウ", "ヒトクダリ"},
+    "一幕": {"ヒトマク"},
+    "一足": {"ヒトアシ"},
+    "一日": {"ツイタチ", "イッピ"},
+    "十分": {"ジュウブン"},
+    "万人": {"バンニン", "バンジン"},
+}
+
+# Either boundary is plausible for the very same reading. Keep it local.
+CONTEXTUAL_NUMBERS = {
+    "第一": ("ダイ", "イチ"),
+    "一番": ("イチ", "バン"),
+    "一時": ("イチ", "ジ"),
+    "一杯": ("イッ", "パイ"),
+    "一本": ("イッ", "ポン"),
+    "一円": ("イチ", "エン"),
+}
+
 
 def mixed_arabic_numeral(surface):
     return bool(ARABIC_NUMERAL.search(surface) and any(char.isalpha() for char in surface))
 
 
+def local_numeric_boundary(surface, reading):
+    """Do not infer a global preference from an edit to a numeric convention."""
+    return (reading in LEXICAL_READINGS.get(surface, ())
+            or any(reading == "".join(pair) for pair in QUANTITY_PARTS.get(surface, ()))
+            or (surface in CONTEXTUAL_NUMBERS and reading == "".join(CONTEXTUAL_NUMBERS[surface])))
+
+
+def lexical_number_reading(text, left, right):
+    """Recognize a complete lexical reading before treating the second part as a counter."""
+    if len(left["surface"]) != 1 or len(right["surface"]) != 1:
+        return None
+    accepted = LEXICAL_READINGS.get(left["surface"] + right["surface"])
+    start, middle = left["span"]
+    if (not accepted or middle != right["span"][0] or (start and text[start - 1:start].isnumeric())
+            or any(u.get("method") != "api" or not u.get("reading") or u.get("review")
+                   or u.get("name_evidence") or u.get("rendaku", {}).get("override_key") for u in (left, right))):
+        return None
+    kana = left["reading"] + right["reading"]
+    return kana if kana in accepted else None
+
+
 def quantity_readings(surface, reading):
+    for parts in QUANTITY_PARTS.get(surface, ()):
+        if reading == "".join(parts):
+            return parts
     match = QUANTITY_SURFACE.fullmatch(surface)
     if match and reading:
         place, counter = match.groups()

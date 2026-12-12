@@ -18,6 +18,7 @@ from bccwj_ruby import KANJI, dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import ROOT, annotation_dictionary
+from yomi_numeric_readings import lexical_number_reading
 from yomi_reading_pilot import attach_reading
 from yomi_segmentation import ARABIC_NUMERAL, KANJI_NUMERAL_UNITS, sudachi_b
 
@@ -153,7 +154,8 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                         alternatives = []
                         if prefix == "オ" and surface == "方":
                             fixed_reading = "カタ"
-                if alternatives or fixed_reading or kanji_counter:
+                # A cached quantity such as 一｜行（イチ｜ギョウ）must not overwrite 一行（イッコウ）.
+                if (alternatives or fixed_reading or kanji_counter) and not lexical_number_reading(text, previous, unit):
                     if not kanji_counter and adjacent and is_counter is not None and is_counter(surface):
                         mixed = MIXED_COUNTER_NUMBER.search(text, 0, middle)
                         if mixed and mixed.start() <= start and mixed.start() in unit_starts:

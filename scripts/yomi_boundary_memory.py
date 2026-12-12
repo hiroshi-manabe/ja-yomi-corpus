@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from bccwj_ruby import collect_dictionary_evidence, katakana
+from yomi_numeric_readings import local_numeric_boundary
 
 ROOT = Path(__file__).resolve().parents[1] / "local-data/review-import"
 SEED = ROOT / "boundary-defaults.json"
@@ -36,7 +37,7 @@ def remembered_layouts(history):
     for item in history.values():
         parts = tuple(map(tuple, item["after"]))
         key = span_key(parts)
-        if key[1] and "".join(s for s, _ in item["before"]) == key[0]:
+        if key[1] and not local_numeric_boundary(*key) and "".join(s for s, _ in item["before"]) == key[0]:
             result[key].add(parts)
     return result
 
@@ -108,8 +109,11 @@ def refresh_boundary_defaults(doc, remembered, dictionary, lookup, make_unit):
             linked[number].append((a, b))
     reports = []
     for row in doc["sentences"]:
-        if row["status"] != "draft" or row.get("dictionary_joins") or row.get("learned_boundaries"):
+        choices = row.get("learned_boundaries", ())
+        if (row["status"] != "draft" or row.get("dictionary_joins")
+                or any(not choice.get("contextual") for choice in choices)):
             continue
+        linked[row["number"]].extend(choice["span"] for choice in choices)
         units = row.get("units", [])
         consumed = 0
         for i in range(len(units)-1, -1, -1):

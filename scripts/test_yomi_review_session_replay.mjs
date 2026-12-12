@@ -94,6 +94,38 @@ test("indexed search preserves literal characters and requires exact adjacent un
   }
 });
 
+test("numeric homophones switch independently, replay, and retain whole-span detailed review", () => {
+  const row = sentence(7, unit("一杯", "イッパイ"), unit("一", "イッ", null, 2), unit("杯", "パイ", null, 3));
+  row.learned_boundaries = [
+    {contextual: true, span: [0, 2], alternatives: [[unit("一", "イッ"), unit("杯", "パイ", null, 1)]]},
+    {contextual: true, span: [2, 4], alternatives: [[unit("一杯", "イッパイ", null, 2)]]},
+  ];
+  const current = {...doc("old", row), state: "bulk"};
+  const edits = new Map();
+  const at = i => learnedBoundaryGroup(current, row, row.learned_boundaries[i], edits);
+  const set = changes => changes.forEach(([key, op]) => op ? edits.set(key, op) : edits.delete(key));
+  for (let i = 0; i < 2; i++) {
+    const {group, member} = at(i);
+    assert.equal(group.contextual, true);
+    set(repeatedChanges(current, group, member, group.layouts[1]));
+    assert.equal(edits.size, i + 1);
+  }
+  assert.deepEqual([...edits.values()].map(op => op.units.map(p => p.surface)), [["一", "杯"], ["一杯"]]);
+  set(toggleRepeatedReview(current, at(1).group, at(1).member));
+  const draft = {...session(current, [...edits]), mode: "in-progress", queue: "bulk"};
+  const fresh = {...current, revision: "new"};
+  const replayed = replaySession(draft, {documents: [fresh]}, [fresh]);
+  const {payload} = prepareSubmission(replayed, new Set([1]), replayed.edits.map(([, {replayBase, ...op}]) => op));
+  assert.deepEqual(payload.operations, [
+    {op: "replace_range", doc: 1, sentence: 7, span: [0, 2], learned_boundary: true,
+      units: [{surface: "一", reading: "イッ"}, {surface: "杯", reading: "パイ"}]},
+    {op: "mark_group", doc: 1, sentence: 7, span: [2, 4], learned_boundary: true},
+    {op: "approve_bulk", doc: 1},
+  ]);
+  set(toggleRepeatedReview(current, at(1).group, at(1).member));
+  assert.deepEqual(at(1).member.edit.units, [{surface: "一杯", reading: "イッパイ"}]);
+});
+
 test("a remembered split keeps the original joined layout available for submission", () => {
   const row = sentence(7, unit("私", "ワタシ"), unit("的", "テキ", null, 1));
   row.learned_boundaries = [{span: [0, 2], alternatives: [[unit("私的", "ワタシテキ")]]}];

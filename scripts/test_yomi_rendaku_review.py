@@ -19,6 +19,17 @@ def draft(number, left, target, reading):
 
 
 class RendakuReviewTest(unittest.TestCase):
+    def test_lexical_readings_do_not_consult_the_numeric_cache(self):
+        rows = []
+        for i, (word, a, b) in enumerate([("一行", "イッ", "コウ"), ("十分", "ジュウ", "ブン"),
+                                          ("一行", "イチ", "ギョウ"), ("十分", "ジュッ", "プン")], 1):
+            row = draft(i, word[0], word[1], b)
+            row["units"][0].update(number="2", reading=a, method="api")
+            row["units"][1].update(method="api")
+            rows.append(row)
+        pairs = candidate_pairs(rows, lambda _: (), is_counter=lambda _: True)
+        self.assertEqual([p["number"] for p in pairs], [3, 4])
+
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")
     def test_kanji_counter_pairs_cache_both_readings_by_exact_surface(self, ask, _):

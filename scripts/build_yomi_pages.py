@@ -25,6 +25,7 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
+from yomi_numeric_readings import CONTEXTUAL_NUMBERS
 from yomi_optional_readings import optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
@@ -579,6 +580,58 @@ def ranked(readings, current, history):
             break
         result.append(pending.pop(0))
     return result
+
+
+def refresh_numeric_boundary_choices(doc, lookup):
+    """Offer both layouts for a homophone without changing the selected reading or units."""
+    if doc["state"] != "bulk" or doc.get("skipped"):
+        return False
+    linked = defaultdict(list)
+    for group in doc.get("repeated_expressions", ()):
+        for sid, a, b in group["occurrences"]:
+            linked[sid].append((a, b))
+
+    def part(surface, reading):
+        # All alternatives here contain only kanji, with one ruby over the unit.
+        choices = [dict(reading=k, ruby=[[0, len(surface), k]]) for k in ranked(lookup(surface), reading, Counter())]
+        return dict(surface=surface, reading=reading, ruby=choices[0]["ruby"], choices=choices)
+
+    changed = False
+    for original in doc["sentences"]:
+        row = original.get("restorable") or original
+        if row["status"] != "draft" or row.get("dictionary_joins"):
+            continue
+        previous = row.get("learned_boundaries", [])
+        choices = [c for c in previous if not c.get("contextual")]
+        occupied = linked[original["number"]] + [c["span"] for c in choices]
+        occupied.extend(d["span"] for d in row.get("dictionary", ()) if d["kind"] in {"candidate", "proposed"})
+        units = row.get("units", ())
+        for i, unit in enumerate(units):
+            start = unit["start"]
+            end = start + 2
+            surface = original["text"][start:end]
+            if not (pair := CONTEXTUAL_NUMBERS.get(surface)) or (
+                    surface[0] == "一" and start and original["text"][start - 1].isnumeric()):
+                continue
+            parts = units[i:i + (1 if unit["end"] == end else 2)]
+            if (parts[-1]["end"] != end or "".join(u["surface"] for u in parts) != surface
+                    or any(start < b and a < end for a, b in occupied)
+                    or any(u.get("provisional_b") or u.get("split_suggestions") for u in parts)):
+                continue
+            joined = "".join(pair)
+            if tuple(u.get("reading") for u in parts) != ((joined,) if len(parts) == 1 else pair):
+                continue
+            alternative = ([part(s, k) for s, k in zip(surface, pair)] if len(parts) == 1
+                           else [part(surface, joined)])
+            choices.append(dict(span=[start, end], contextual=True, alternatives=[alternative]))
+            occupied.append((start, end))
+        if previous != choices:
+            if choices:
+                row["learned_boundaries"] = choices
+            else:
+                row.pop("learned_boundaries")
+            changed = True
+    return changed
 
 
 def prepared_readings(source_row, lookup=lambda _: ()):
@@ -1140,6 +1193,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             restore_confirmed_reading_searches(public, reviewed)
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
+        refresh_numeric_boundary_choices(public, lookup)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]

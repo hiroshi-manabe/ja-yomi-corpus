@@ -39,6 +39,23 @@ Some dictionary names also denote quantities. If the normal reading pass resolve
 
 The digit-by-digit rule still applies to numeric sequences such as `二〇一〇`. The same written sequence can take a reading in a lexical use, such as `一二三` in the name `加藤一二三`. Preserve any BCCWJ source kana as evidence. An intentionally unannotated run does not count as a missing benchmark reading. For context, the reference project recognizes digit-style strings such as `二〇〇二` and handles unit-bearing strings such as `十三` on its ordinary lexical path. [Reference numeral tests](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_numeric_surfaces.py#L23-L58)
 
+## Numerals with lexical readings
+
+For new annotations, use the resolved reading of the exact expression to set its default boundary. Keep the full kana sequence unchanged. Both pieces of a kanji quantity receive ruby, including the numeral in `一｜日`. The separate rule for Arabic `1｜日` leaves the digit without ruby.
+
+| Expression | One unit | Two units |
+| --- | --- | --- |
+| 一行 | イッコウ, ヒトクダリ | イチ｜ギョウ |
+| 一幕 | ヒトマク | イチ｜マク |
+| 一足 | ヒトアシ | イッ｜ソク |
+| 一日 | ツイタチ, イッピ | イチ｜ニチ |
+| 十分 | ジュウブン | ジュッ｜プン, ジッ｜プン |
+| 万人 | バンニン, バンジン | マン｜ニン |
+
+If two adjacent units already give a listed lexical reading, bypass the counter cache for that pair. Finalize boundaries after reading review. Leave unresolved readings, verified names, and separately sourced readings on individual parts intact. The rule requires matching outer boundaries, so it cannot repair `十｜分間` in `十分間に合った`.
+
+For `第一` (ダイ｜イチ), `一番` (イチ｜バン), `一時` (イチ｜ジ), `一杯` (イッ｜パイ), `一本` (イッ｜ポン), and `一円` (イチ｜エン), both layouts can have the same reading. Keep the incoming layout and offer `=` and `/` for that occurrence in bulk review. For example, a reviewer can keep `お腹一杯` and split `一｜杯のお茶` independently. The option itself adds no review point. Long-pressing the reading requests detailed review of the whole expression. Edits to the listed spellings and readings remain in the review history and do not set a global boundary preference.
+
 ## Special numeric reading units
 
 The reference project explicitly lists the following 26 forms. Use this inventory for benchmark cases. It applies to half-width and full-width digits, preserving the original surface. A lexical reading can span multiple Sudachi B units. Keep the B boundaries, reading span and visible ruby range separately. [Reference inventory](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/src/yomi_corpus/yomi/numeric_compounds.py#L46-L75)

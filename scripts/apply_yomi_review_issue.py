@@ -540,7 +540,7 @@ def restore_skipped_rows(docs, operations):
         elif restore := row.get("restorable"):
             if (restore["status"] not in {"draft", "boundary_review"}
                     or not restore.keys() <= {"status", "units", "dictionary", "tentative_boundary",
-                                              "dictionary_joins", "known_names", "search_evidence"}):
+                                              "dictionary_joins", "known_names", "search_evidence", "learned_boundaries"}):
                 raise ValueError("Invalid saved annotation for unskip")
             row.update(row.pop("restorable"))
         else:
@@ -1379,7 +1379,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     detached.setdefault(number, set()).add((sid, *op["span"]))
                 continue
             surface = op.get("group")
-            if surface or action == "mark_group":
+            if surface or (action == "mark_group" and op.get("learned_boundary") is not True):
                 span = op.get("span")
                 if (doc["state"] != "bulk" or row is None or type(op.get("individual")) is not bool
                         or "register" in op or not isinstance(span, list) or len(span) != 2
@@ -1400,6 +1400,12 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if doc["state"] != "bulk" or row is None or "register" in op or not (
                         choice := boundary_choice(row, op.get("span"))):
                     raise ValueError("Replacement is outside a remembered boundary")
+                if action == "mark_group":
+                    if (not choice.get("contextual") or "units" in op
+                            or not (members := editable_span(row, *op["span"]))):
+                        raise ValueError("Invalid contextual boundary review")
+                    pending.setdefault((number, sid), []).extend([u["start"], u["end"]] for u in members)
+                    continue
                 spans = [part["surface"] for part in op["units"]]
                 if not any(spans == [part["surface"] for part in alternative]
                            for alternative in choice["alternatives"]):

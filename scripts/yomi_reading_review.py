@@ -15,7 +15,7 @@ from yomi_api_cache import APIQueryCache, chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
-from yomi_numeric_readings import quantity_readings
+from yomi_numeric_readings import lexical_number_reading, quantity_readings
 from yomi_reading_pilot import (READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
                                 apply_repeated_readings, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 repeated_reading_layout)
@@ -264,23 +264,36 @@ def web_evidence_index(reviewed):
     return evidence
 
 
-def finalize_numeric_units(row):
+def finalize_numeric_units(row, *, searched=()):
+    """Apply exact numeric layouts after the reading has settled, without changing its kana."""
     units, replacements, ruby = [], [], []
-    for unit in row["units"]:
+    source = row["units"]
+    i = 0
+    while i < len(source):
+        unit = source[i]
+        i += 1
         start, end = unit["span"]
         surface = unit["surface"]
+        following = source[i] if i < len(source) else None
         if not unit.get("review") and is_one_day_duration(unit):
             units.append(dict(span=(start, start + 1), surface=surface[0],
                               reading=None, method="no_reading_target"))
             units.append(dict(span=(start + 1, end), surface="日", reading="ニチ", method=unit["method"],
                               number=unit["number"], review=[], one_day_duration=True))
             ruby.append(dict(span=(start + 1, end), reading="ニチ"))
-        elif (unit.get("method") == "api" and not unit.get("review")
+        elif (unit.get("method") == "api" and not unit.get("review") and not unit.get("name_evidence")
               and (readings := quantity_readings(surface, unit["reading"]))):
             for a, b, part, kana in ((start, end - 1, surface[:-1], readings[0]),
                                      (end - 1, end, surface[-1], readings[1])):
                 units.append(dict(span=(a, b), surface=part, reading=kana, method="numeric_split", review=[]))
                 ruby.append(dict(span=(a, b), reading=kana))
+        elif (following and (reading := lexical_number_reading(row.get("text", ""), unit, following))
+              and not any((row["number"], tuple(u["span"])) in searched for u in (unit, following))):
+            end = following["span"][1]
+            units.append(dict(span=(start, end), surface=surface + following["surface"],
+                              reading=reading, method="numeric_join", review=[]))
+            ruby.append(dict(span=(start, end), reading=reading))
+            i += 1
         else:
             units.append(unit)
             continue
@@ -484,10 +497,11 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
         record.update(reading=unit["reading"], review=list(unit["review"]),
                       status="review" if unit["review"] else "resolved")
     # A confirmed search can now cover two final units. Keep its original span.
+    searched_units.update((r["number"], tuple(r["span"])) for r in decisions.values() if r.get("web"))
     split_spans = set()
     for number, row in rows.items():
         if row["status"] == "draft":
-            split_spans.update((number, a, b) for a, b in finalize_numeric_units(row))
+            split_spans.update((number, a, b) for a, b in finalize_numeric_units(row, searched=searched_units))
     for record in decisions.values():
         span = (record["number"], *record["span"])
         if span in split_spans and record.get("web") and record["status"] == "resolved":

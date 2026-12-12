@@ -12,7 +12,7 @@ from apply_yomi_review_issue import (StaleReviewIssue, apply, apply_learned_boun
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
-                              missing_kana_number_split, refresh_missing_kana_number_splits,
+                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_numeric_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, reading_split_suggestions,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_review_reading_choices)
@@ -30,6 +30,73 @@ from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_contextual_numbers_keep_the_input_layout_and_ignore_global_history(self):
+        rows, history = [], {}
+        for word, a, b in (("第一", "ダイ", "イチ"), ("一番", "イチ", "バン"), ("一時", "イチ", "ジ"),
+                           ("一杯", "イッ", "パイ"), ("一本", "イッ", "ポン"), ("一円", "イチ", "エン")):
+            joined = [(word, a+b)]
+            split = [(word[0], a), (word[1], b)]
+            history[word] = dict(before=joined, after=split)
+            for layout in (joined, split):
+                units = [updated_unit(s, k, i, lambda _: (), {}) for i, (s, k) in enumerate(layout)]
+                rows.append(dict(text=word, status="draft", number=len(rows)+1, units=units))
+        history["一日"] = dict(before=[("一", "イチ"), ("日", "ニチ")], after=[("一日", "イチニチ")])
+        self.assertFalse(remembered_layouts(history))
+        for word, kana in (("第一人者", "ダイイチニンシャ"), ("一番", "ヒトツガイ"), ("第一", "ダイイッ")):
+            rows.append(dict(text=word, status="draft", number=len(rows)+1,
+                             units=[updated_unit(word, kana, 0, lambda _: (), {})]))
+        doc = dict(state="bulk", sentences=rows)
+        before = deepcopy(rows)
+        self.assertTrue(refresh_numeric_boundary_choices(doc, lambda _: ()))
+        self.assertFalse(refresh_numeric_boundary_choices(doc, lambda _: ()))
+        for row, original in zip(rows, before):
+            self.assertEqual(row["units"], original["units"])
+            if row["number"] > 12:
+                self.assertNotIn("learned_boundaries", row)
+                continue
+            choice, = row["learned_boundaries"]
+            self.assertTrue(choice["contextual"])
+            alternative, = choice["alternatives"]
+            self.assertEqual(len(alternative) + len(row["units"]), 3)
+            self.assertEqual("".join(u["reading"] for u in alternative), "".join(u["reading"] for u in row["units"]))
+            self.assertTrue(all(u["ruby"] for u in alternative))
+        doc["repeated_expressions"] = [dict(occurrences=[[1, 0, 2], [2, 0, 2]])]
+        rows[2]["units"][0]["provisional_b"] = True
+        self.assertTrue(refresh_numeric_boundary_choices(doc, lambda _: ()))
+        self.assertFalse(any(r.get("learned_boundaries") for r in rows[:3]))
+
+    def test_contextual_boundary_import_and_detailed_review_after_unskip(self):
+        lookup = lambda _: ()
+        units = [updated_unit(s, r, i, lookup, {}) for s, r, i in
+                 [("一杯", "イッパイ", 0), ("一", "イッ", 2), ("杯", "パイ", 3)]]
+        row = dict(number=7, text="一杯一杯", status="skip_source", restorable=dict(status="draft", units=units))
+        doc = dict(number=1, state="bulk", revision="trial", sentences=[row])
+        self.assertTrue(refresh_numeric_boundary_choices(doc, lookup))
+        state = dict(boundary_history={})
+        issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "trial"},
+                     operations=[dict(op="unskip", doc=1, sentence=7),
+                                 dict(op="replace_range", doc=1, sentence=7, span=[0, 2], learned_boundary=True,
+                                      units=[dict(surface="一", reading="イッ"), dict(surface="杯", reading="パイ")]),
+                                 dict(op="mark_group", doc=1, sentence=7, span=[2, 4], learned_boundary=True),
+                                 dict(op="approve_bulk", doc=1)])
+
+        def review(cases):
+            case, = cases.values()
+            self.assertEqual(case["surface"], "一杯")
+            return {key: dict(units=[dict(surface="一杯", reading="イッパイ")], note_ja="確認。") for key in cases}
+
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="trial")])))
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            _, updated = apply(bundle, issue, {}, state, request=review)
+        self.assertEqual(updated[1]["state"], "detail")
+        result, = updated[1]["sentences"]
+        self.assertEqual([u["surface"] for u in result["units"]], ["一", "杯", "一杯"])
+        self.assertEqual([note["span"] for note in result["detail"]], [[2, 4]])
+        self.assertFalse(remembered_layouts(state["boundary_history"]))
+
     def test_human_boundary_default_matches_whole_reading_and_can_be_undone(self):
         dictionary = annotation_dictionary()
         lookup = lambda word: dictionary_readings(word, dictionary)
