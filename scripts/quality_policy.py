@@ -499,7 +499,7 @@ def recipe():
         "semantic_spam_study.py", "semantic_prefilter.py", "campaign_matcher.py", "spun_text.py",
         "fluency_gate.py", "fluency_calibration.json", "projected_lm.py", "collect_precision_nospin.py",
         "document_line_wrap.py", "interword_space.py", "line_wrap_profile.py", "line_wrap_candidate.py", "tutoring_reuse.py",
-        "yomi_segmentation.py", "yomi_boundary_joins.py", "yomi_lexicon.py", "yomi_sudachi_core.py", "bccwj_full_b.py", "bccwj_ruby.py",
+        "yomi_segmentation.py", "yomi_boundary_joins.py", "yomi_lexicon.py", "yomi_b_candidates.py", "yomi_sudachi_core.py", "bccwj_full_b.py", "bccwj_ruby.py",
         "assemble_selection.py", "selection_manifest.py", "reviewed_precision_pages.json",
         "reviewed_spam_sha256.json", "fluency_reviewed_spans.json",
     )

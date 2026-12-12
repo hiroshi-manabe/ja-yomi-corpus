@@ -123,7 +123,7 @@ def refresh_boundary_defaults(doc, remembered, dictionary, lookup, make_unit):
                 original = units[i:j]
                 end = original[-1]["end"]
                 if end - start > max_length or any(
-                    u.get("review") or (u.get("target") and not u.get("reading"))
+                    u.get("review") or u.get("provisional_b") or (u.get("target") and not u.get("reading"))
                     or any(option.get("required") for option in u.get("split_suggestions", ()))
                     for u in original
                 ):

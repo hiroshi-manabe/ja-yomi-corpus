@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from yomi_sudachi_core import annotation_system_dictionary, excluded_headwords, system_reading_corrections
 import yomi_sudachi_potentials as potentials
+import yomi_b_candidates as reviewed_b
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED = ROOT / "lexicon" / "reviewed.json"
@@ -64,9 +65,11 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
                 "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
                 "connection": 5146, "cost": cost,
             }})
+    splits = {key: parts for key, parts in reviewed_b.b_decisions().items() if len(parts) > 1}
     revision = sha256(lexical_source + supplement + Path(__file__).read_bytes() + system.name.encode()
                       + Path(registration.__file__).read_bytes() + Path(potentials.__file__).read_bytes()
-                      + potentials.TEMPLATES.read_bytes()).hexdigest()
+                      + potentials.TEMPLATES.read_bytes() + reviewed_b.SOURCE.read_bytes()
+                      + Path(reviewed_b.__file__).read_bytes() + json.dumps(splits, sort_keys=True).encode()).hexdigest()
     release = f"{version('SudachiDict-core')}-{version('SudachiPy')}"
     # A source rebuild can change the native dictionary builder at the same version.
     with Path(sudachipy.__file__).open("rb") as extension:
@@ -75,7 +78,10 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
     compiled = destination / "user.dic"
     if compiled.is_file():
         return compiled
+    reviewed_b.register_b_entries(entries, system, json.loads(potentials.TEMPLATES.read_bytes()))
     entries.extend(list(potentials.potential_rows(system, entries)))
+    if splits:
+        reviewed_b.apply_splits(entries, system, splits)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory) as scratch:
         staged = Path(scratch) / "dictionary"
@@ -86,7 +92,7 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
             base_forms = {
                 (row["surface"], row["reading"], tuple(row["sudachi"]["pos"][:5])): index
                 for index, row in enumerate(entries)
-                if row["sudachi"]["pos"][-1] == "終止形-一般"
+                if row["sudachi"]["pos"][-1] == "終止形-一般" and row["sudachi"]["connection"] != -1
             }
             for row in entries:
                 word, kana, spec = row["surface"], row["reading"], row["sudachi"]
@@ -94,13 +100,15 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
                 right = spec.get("right_connection", left)
                 a_units = spec.get("a_units", ())
                 a_split = "/".join(",".join(unit) for unit in a_units) if a_units else "*"
+                b_split = spec.get("b_split", "*")
+                kind = "C" if b_split != "*" else "B" if a_units else "A"
                 form = spec.get("dictionary_form")
                 # Sudachi 0.6.11 reads dictionary-form IDs as offsets in this
                 # lexicon. The U prefix would encode a tagged ID used by splits.
                 form_id = base_forms[(*form, tuple(spec["pos"][:5]))] if form else "*"
                 writer.writerow([word, left, right, spec["cost"],
                                  word, *spec["pos"], kana, spec.get("normalized", word),
-                                 form_id, "B" if a_units else "A", a_split, "*", "*", "*"])
+                                 form_id, kind, a_split if a_units else b_split, b_split, "*", "*"])
         sudachipy.build_user_dic(system=str(system), lex=[user_csv], output=staged / "user.dic",
                                  description="ja-yomi-corpus reviewed and generated entries")
         try:

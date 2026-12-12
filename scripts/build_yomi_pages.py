@@ -17,6 +17,7 @@ from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, ad
 from fineweb_pilot import REVISION
 from html_entities import FILTERED_HTML_ENTITY
 from yomi_api_cache import json_bytes
+from yomi_b_candidates import b_decisions, b_key, provisional_b_parts
 from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading_omission_cues
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
@@ -42,6 +43,7 @@ FIRST_RENDAKU_REVIEW = "First review of rendaku"
 FIRST_KANJI_COUNTER_REVIEW = "漢数字と助数詞の初回確認"
 ASTRA_COUNTER_REVIEW = "Counter checked by Astra"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
+FIRST_PROVISIONAL_B = "暫定B単位の初回確認"
 
 
 def restore_confirmed_reading_searches(doc, reviewed):
@@ -193,6 +195,60 @@ def mark_first_dictionary_uses(doc, forms, first_uses):
                 if FIRST_DICTIONARY_USE not in unit["changes"]:
                     unit["changes"].append(FIRST_DICTIONARY_USE)
                     changed = True
+    return changed
+
+
+def provisional_b_suggestion(parts):
+    """Keep the reviewed component readings, including kana-only parts."""
+    units = []
+    for surface, reading in parts:
+        target = reading_target(surface)
+        ruby = [list(base) for base in project(surface, reading, {})[1]] if target else []
+        choices = [dict(reading=reading, ruby=ruby)] if target else []
+        units.append(dict(surface=surface, reading=reading, target=target, ruby=ruby, choices=choices))
+    return dict(kind="provisional_b", units=units)
+
+
+def refresh_provisional_b(doc, seen, decisions):
+    """Keep one review point per pending B reading, in publication order.
+
+    Only tagged Sudachi occurrences participate. A later one can take over if
+    the first is skipped, excluded or corrected to a different reading.
+    """
+    changed = False
+    bulk = doc["state"] == "bulk"
+    for row in doc["sentences"]:
+        active = bulk and not doc.get("skipped") and row["status"] in {"draft", "boundary_review"}
+        for annotation in (row, row.get("restorable", {})):
+            for unit in annotation.get("units", ()):
+                options = unit.get("split_suggestions", ())
+                previous = next((s for s in options if s.get("kind") == "provisional_b"), None)
+                if (not unit.get("provisional_b") and not previous
+                        and FIRST_PROVISIONAL_B not in unit.get("changes", ())):
+                    continue
+                before = unit.copy()
+                pair = unit["surface"], unit["reading"]
+                parts = provisional_b_parts(*pair) if bulk and pair[1] else ()
+                key = b_key(*pair) if parts else None
+                pending = key is not None and key not in decisions
+                first = pending and active and annotation is row and key not in seen
+                if not pending:
+                    unit.pop("provisional_b", None)
+                if first:
+                    seen.add(key)
+                    if FIRST_PROVISIONAL_B not in unit["changes"]:
+                        unit["changes"] = [*unit["changes"], FIRST_PROVISIONAL_B]
+                    if not previous or tuple((p["surface"], p["reading"]) for p in previous["units"]) != parts:
+                        unit["split_suggestions"] = [provisional_b_suggestion(parts)]
+                else:
+                    unit["changes"] = [reason for reason in unit["changes"] if reason != FIRST_PROVISIONAL_B]
+                    if previous:
+                        other = [s for s in options if s.get("kind") != "provisional_b"]
+                        if other:
+                            unit["split_suggestions"] = other
+                        else:
+                            unit.pop("split_suggestions")
+                changed |= unit != before
     return changed
 
 
@@ -719,7 +775,7 @@ def dictionary_candidate_splits(dictionary, lookup):
                        for entry in annotation.get("dictionary", ()) if entry["kind"] in {"candidate", "proposed"}}
             for unit in annotation.get("units", ()) if targets else ():
                 key = (unit["start"], unit["end"]), unit["surface"], unit["reading"]
-                if key not in targets:
+                if key not in targets or unit.get("provisional_b"):
                     continue
                 changed = add_range_readings(doc, unit["surface"], lookup, limit=16)
                 if (any(item.get("kind") == "document_candidate"
@@ -805,7 +861,7 @@ def refresh_document_candidate_joins(doc):
                 if j <= i or not row["text"].startswith(surface, start):
                     continue
                 parts = units[i:j + 1]
-                if (any(part["reading"] is None or part["review"] or part.get("split_suggestions")
+                if (any(part["reading"] is None or part["review"] or part.get("split_suggestions") or part.get("provisional_b")
                         or part.get("web_evidence") for part in parts)
                         or "".join(part["reading"] for part in parts) != reading
                         or parts[-1]["end"] != end
@@ -865,6 +921,12 @@ def refresh_dictionary_boundary_matches(doc, matches):
     return changed
 
 
+def copy_review_app(destination):
+    """Keep review controls in sync with the annotation format being published."""
+    for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
+        copyfile(APP / name, destination / name)
+
+
 def build(reviewed, drafts, source, numbering, destination, *, dictionary_candidates=None):
     rows, initial = indexed(reviewed), indexed(drafts)
     source_rows = indexed(source)
@@ -903,6 +965,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
 
     index, published_proposals, visible_sources = [], set(), set()
     kanji_seen = {}
+    provisional_seen, decisions = set(), b_decisions()
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (destination / "documents").mkdir()
     for doc in numbering:
@@ -950,6 +1013,10 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             baseline_readings = prepared_readings(baseline, lookup)
             joined_readings = prepared_join_readings(baseline, baseline_readings)
             split_baseline = split_candidate_units(baseline, baseline_readings)
+            provisional = {(a, b, surface, kana) for (a, b, surface), meta in
+                           zip(baseline.get("sudachi_b", ()), baseline.get("sudachi_meta", ()))
+                           if (kana := katakana(meta["reading"])) and provisional_b_parts(surface, kana)
+                           and b_key(surface, kana) not in decisions}
             draft_units = {tuple(u["span"]): u for u in original_draft["units"]}
             draft = {span: u["reading"] for span, u in draft_units.items()}
             units, line["units"] = row["units"], []
@@ -1036,7 +1103,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     line["units"][-1]["rendaku_override_key"] = key
                 if use_context_baseline:
                     line["units"][-1]["context_reading"] = context_reading
-                if not target and (suggestions := kana_boundary_suggestions(
+                if (start, end, surface, reading) in provisional:
+                    line["units"][-1]["provisional_b"] = True
+                elif not target and (suggestions := kana_boundary_suggestions(
                         surface, reading, required=unit.get("kana_boundary_unsure", False))):
                     line["units"][-1]["split_suggestions"] = suggestions
                 elif (target and (original := split_baseline.get((start, end, surface))) and original != reading
@@ -1062,6 +1131,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         if not count:
             public["pre_screened"] = True
         mark_first_kanji_counter_reviews(public, kanji_seen, dict(rows=[rows[line["number"]] for line in lines]))
+        refresh_provisional_b(public, provisional_seen, decisions)
         refresh_dictionary_readings(public)
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
@@ -1079,8 +1149,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         if not count:
             entry["pre_screened"] = True
         index.append(entry)
-    for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
-        copyfile(APP / name, destination / name)
+    copy_review_app(destination)
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
     if kanji_seen:

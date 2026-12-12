@@ -9,6 +9,7 @@ from yomi_annotation_pipeline import apply_dictionary_join_decisions
 from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, run, sudachi_pos
 from yomi_dictionary_reading_cues import dictionary_reading_annotations
 from yomi_lexicon import annotation_dictionary
+from yomi_test_fixtures import fixed_sudachi_dictionary
 from yomi_segmentation import regular_verb_readings, sudachi_b
 
 
@@ -50,7 +51,7 @@ class DictionaryCandidateTests(unittest.TestCase):
         name = dict(span=[0, 4], parts=[[0, 2, "ミハシ"], [2, 4, "ミホ"]])
         row = dict(number=1, text="三橋美穂さん。", status="draft", units=[surname, given])
         doc = dict(state="bulk", sentences=[row])
-        dictionary = annotation_dictionary()
+        dictionary = fixed_sudachi_dictionary()
         refresh = dictionary_reading_annotations(dictionary)
         self.assertFalse(refresh(doc))
 

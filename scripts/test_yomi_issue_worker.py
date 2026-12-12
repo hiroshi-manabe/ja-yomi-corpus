@@ -9,6 +9,23 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def test_does_not_carry_bulk_approval_onto_an_unseen_provisional_b_review(self):
+        approval = dict(op="approve_bulk", doc=7)
+        payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old"}, operations=[approval])
+        unit = dict(start=0, end=2, surface="県下", reading="ケンカ")
+        row = dict(number=9, text="県下", status="draft", units=[unit])
+        old = dict(number=7, state="bulk", revision="old", sentences=[row])
+        option = dict(kind="provisional_b", units=[dict(surface="県", reading="ケン"), dict(surface="下", reading="カ")])
+        new = dict(old, revision="new", sentences=[dict(row, units=[dict(unit, split_suggestions=[option])])])
+        index = dict(documents=[dict(number=7, revision="new", state="bulk")])
+        with (patch.object(worker, "document_at_revision", return_value=old),
+              patch.object(worker, "load", return_value=new)):
+            effective, applied, returned, _, _ = worker.plan_review(Path("."), "main", index, payload)
+        self.assertIsNone(effective)
+        self.assertEqual(applied, [])
+        self.assertIn("provisional B review changed", returned[0]["reason"])
+        self.assertEqual(returned[0]["replay"], [])
+
     def test_issue_receipt_can_close_before_dictionary_result_is_published(self):
         issue = dict(number=42, submission="submission")
         dictionary = dict(issue, kind="dictionary")

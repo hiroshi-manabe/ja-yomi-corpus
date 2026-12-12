@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches,
+import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+  isDictionaryCandidateUnit, learnedBoundaryGroup, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits,
   replaySession, returnedReviewState, reviewMarkOperation} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
@@ -39,6 +40,29 @@ test("only the confirmed scope of a returned review waits for import", () => {
   const rejected = reconcileSubmissions([submitted], {resubmission: {status: "rejected"}});
   assert.deepEqual(state(rejected).waiting, []);
   assert.deepEqual(state(rejected).reviewable.map(item => item.doc), [1, 2, 3]);
+});
+
+test("a provisional B starts joined and only its proposed cuts toggle independently", () => {
+  const parts = [unit("一", "イッ"), unit("価", "カ"), unit("関数", "カンスウ")];
+  const item = {...unit("一価関数", "イッカカンスウ"), provisional_b: true,
+    split_suggestions: [{kind: "provisional_b", units: parts}]};
+  const [option] = readingSplits(item, "bulk");
+  assert.deepEqual(readingSplits(item, "completed"), []);
+  assert.deepEqual(readingSplits(item, "detail"), []);
+  assert.deepEqual(splitOffsets(option.parts), [1, 2]);
+  const edit = (cut, active) => readingSplitEdit(option, cut, active, active.includes(cut) ? "/" : "=", "bulk");
+  const split = {op: "split_reading", choice: 0};
+  assert.deepEqual(edit(2, []), {...split, cuts: [2]});
+  assert.deepEqual(edit(1, [2]), split);
+  assert.deepEqual(edit(2, [1, 2]), {...split, cuts: [1]});
+  assert.equal(edit(1, [1]), null);
+  const row = {...sentence(1, item), dictionary: [{...item, kind: "candidate", span: [0, 4]}]};
+  assert.equal(isDictionaryCandidateUnit(row, item), false);
+  const group = repeatedGroup({number: 1, sentences: [row]}, {surface: item.surface, occurrences: [[1, 0, 4]]}, new Map());
+  assert.deepEqual(group.members, []);
+  const kana = {...unit("カナだけ", "カナダケ"), target: false, provisional_b: true,
+    split_suggestions: [{kind: "provisional_b", units: [unit("カナ", "カナ"), unit("だけ", "ダケ")]}]};
+  assert.deepEqual(readingSplitEdit(readingSplits(kana, "bulk")[0], 2, [], "=", "bulk"), split);
 });
 
 test("dictionary candidate cuts use an anchored suffix and leave ambiguous readings for review", () => {

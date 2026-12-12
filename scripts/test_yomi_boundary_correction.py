@@ -12,6 +12,7 @@ from yomi_boundary_pilot import BOUNDARY_QUOTE_INSTRUCTION, boundary_view
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import prepare_rows, run as run_reading
 from yomi_segmentation import prepare_annotation
+from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotation
 
 
 class BoundaryCorrectionTest(unittest.TestCase):
@@ -374,7 +375,7 @@ class BoundaryCorrectionTest(unittest.TestCase):
     @patch("yomi_boundary_correction.ask")
     def test_review_continues_until_both_boundary_edits_clear(self, ask, _):
         text = "三日月が山に沈んだとき、熾天使が現れた。"
-        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        prepared = prepare_fixed_annotation(text)
         screening = dict(grammar=True, rows=[
             dict(number=1, text=text, api_view=boundary_view(prepared)[0],
                  answer={"boundary": "REVIEW: 三 日 月", "grammar": "OK"}),
@@ -385,7 +386,8 @@ class BoundaryCorrectionTest(unittest.TestCase):
             ({"1": {"before": ["熾天", "使"], "after": ["熾天使"]}}, {}),
             ({"1": "OK"}, {}),
         ]
-        row, = run(screening)["rows"]
+        with patch("yomi_boundary_correction.annotation_dictionary", fixed_sudachi_dictionary):
+            row, = run(screening)["rows"]
         self.assertEqual(row["status"], "cleared")
         self.assertEqual(len(row["rounds"]), 2)
         self.assertEqual(ask.call_count, 4)
@@ -431,14 +433,15 @@ class BoundaryCorrectionTest(unittest.TestCase):
     @patch("yomi_boundary_correction.recheck_sources", return_value=[])
     def test_loop_returns_the_last_applied_boundaries_for_review(self, recheck, ask, _):
         text = "三日月が山に沈んだ。"
-        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        prepared = prepare_fixed_annotation(text)
         screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="要確認")])
         ask.side_effect = [
             ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
             ({"1": "REVIEW: 三日月"}, {}),
             *(({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),) * 3,
         ]
-        row, = run(screening)["rows"]
+        with patch("yomi_boundary_correction.annotation_dictionary", fixed_sudachi_dictionary):
+            row, = run(screening)["rows"]
         self.assertEqual((row["status"], row["reason"]), ("review", "segmentation_loop"))
         self.assertEqual(row["units"][0], (0, 3, "三日月"))
         self.assertNotIn("applied", row["rounds"][-1])

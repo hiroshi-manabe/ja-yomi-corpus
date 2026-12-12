@@ -10,7 +10,7 @@ from yomi_boundary_pilot import (
     verify_source_evidence,
 )
 from yomi_segmentation import prepare_annotation, sudachi_b
-from yomi_test_fixtures import prepare_fixed_annotation
+from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotation
 
 
 class BoundaryPilotTest(unittest.TestCase):
@@ -194,7 +194,7 @@ class BoundaryPilotTest(unittest.TestCase):
             elif prompt == BOUNDARY_QUOTE_INSTRUCTION:
                 self.assertEqual(prompt, BOUNDARY_QUOTE_INSTRUCTION)
                 self.assertEqual(sent, {"1": "昨日 は 三 日 月 。",
-                                        "3": boundary_view(prepare_annotation(awkward, sudachi_b(reviewed=True)))[0]})
+                                        "3": boundary_view(prepare_fixed_annotation(awkward))[0]})
                 answers = {"1": "REVIEW: 三 日 月", "3": "REVIEW: missing span"}
             else:
                 self.assertIn(prompt, [boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, n) for n in (1, 2)])
@@ -204,7 +204,8 @@ class BoundaryPilotTest(unittest.TestCase):
                           "usage": {}}), False
 
         query.side_effect = respond
-        report = run([clean, defective, awkward], "gpt-6.2-sol", "en", 10, 1, labels_only=True, grammar=True)
+        with patch("yomi_boundary_pilot.prepare_annotation", lambda text, _: prepare_fixed_annotation(text)):
+            report = run([clean, defective, awkward], "gpt-6.2-sol", "en", 10, 1, labels_only=True, grammar=True)
         self.assertEqual(requests, [source_screen, SOURCE_CONFIRMATION_INSTRUCTION,
                                     BOUNDARY_QUOTE_INSTRUCTION,
                                     boundary_retry_prompt(BOUNDARY_QUOTE_INSTRUCTION, 1),
@@ -289,15 +290,15 @@ class BoundaryPilotTest(unittest.TestCase):
             ("確かに名刀正宗で切りつけられたような気持ちになります。", "正 宗", False),
             ("日本とブラジルの国共にある滝です。", "国共 に", False),
         ]
-        tokenize = sudachi_b(reviewed=True)
         rows = []
         for text, quote, _ in cases:
-            _, tokens = boundary_view(prepare_annotation(text, tokenize))
+            _, tokens = boundary_view(prepare_fixed_annotation(text))
             flags = checked_spans([quote], tokens)
             self.assertIsNotNone(flags[0]["span"], text)
             rows.append({"text": text, "flags": flags})
 
-        suppress_supported_b_splits(rows)
+        with patch("yomi_boundary_pilot.annotation_dictionary", fixed_sudachi_dictionary):
+            suppress_supported_b_splits(rows)
         for row, (text, quote, suppressed) in zip(rows, cases, strict=True):
             with self.subTest(text=text):
                 key = "suppressed_dictionary_splits" if suppressed else "flags"

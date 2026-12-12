@@ -755,8 +755,8 @@ class PagesExclusionTests(unittest.TestCase):
         for initial_state in ("bulk", "completed"):
             with self.subTest(state=initial_state):
                 self.check_marked_range_registration(
-                    [dict(surface="＋", reading=None), dict(surface="α", reading="アルファ")],
-                    ["mark_symbol", "clear"], "プラスアルファ", "普通名詞", initial_state=initial_state)
+                    [dict(surface="＋", reading=None), dict(surface="β", reading="ベータ")],
+                    ["mark_symbol", "clear"], "プラスベータ", "普通名詞", initial_state=initial_state)
 
     def check_marked_range_registration(self, parts, actions, reading, pos, *, initial_state="bulk"):
         with TemporaryDirectory() as temp:

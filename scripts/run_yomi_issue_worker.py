@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from uuid import UUID, uuid4
 
 from apply_yomi_review_issue import (ACTIONS, GENERATED, HISTORY_ISSUE, REVIEWED, candidate_vote_key,
-                                    eligible_votes, load, proposal_occurrences)
+                                    eligible_votes, load, proposal_occurrences, provisional_b_reviews)
 from run_yomi_batch import LIVE, PAGES_LOCK, git
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
@@ -134,6 +134,8 @@ def reconcile_revisions(repo, upstream, index, payload):
         for sid, row in current.items():
             if dictionary(previous[sid]) != dictionary(row):
                 raise RevisionConflict(f"document {number}, sentence {sid}: dictionary candidates changed")
+            if provisional_b_reviews(previous[sid]) != provisional_b_reviews(row):
+                raise RevisionConflict(f"document {number}, sentence {sid}: provisional B review changed")
         for position, op in enumerate(operations):
             if op["doc"] != number:
                 continue
@@ -175,11 +177,13 @@ def return_preview(repo, upstream, entry, old_revision, operations):
         return []
     before = {row["number"]: row for row in original["sentences"]}
     after = {row["number"]: row for row in current["sentences"]}
+    changed_b = any(provisional_b_reviews(before.get(sid, {})) != provisional_b_reviews(row)
+                    for sid, row in after.items())
     if any(op.get("sentence") is None and op["op"] not in {"approve_bulk", "approve_details"}
            for _, op in operations):
         return []
-    return [pos for pos, op in operations if op.get("sentence") is None
-            or (op["sentence"] in after and before.get(op["sentence"]) == after[op["sentence"]])]
+    return [pos for pos, op in operations if (op.get("sentence") is None and not changed_b)
+            or (op.get("sentence") in after and before.get(op["sentence"]) == after[op["sentence"]])]
 
 
 def filter_dictionary(repo, review, operations):

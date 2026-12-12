@@ -19,12 +19,14 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import (add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
                         project, width_key)
-from build_yomi_pages import (APP, add_range_readings, build, complete_first_dictionary_uses, mark_first_dictionary_uses,
-                              mark_first_kanji_counter_reviews, ranked,
-                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_reading_requirements,
+from build_yomi_pages import (add_range_readings, build, complete_first_dictionary_uses, copy_review_app,
+                              mark_first_dictionary_uses, mark_first_kanji_counter_reviews, ranked,
+                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_provisional_b,
+                              refresh_reading_requirements,
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_repeated_expressions import editable_span, prune_groups
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
+from yomi_b_candidates import b_decision, b_decisions, b_partition, provisional_b_parts
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
 from yomi_boundary_pilot import request_body
@@ -311,6 +313,44 @@ def partial_reading_split(parts, cuts):
     return groups
 
 
+def provisional_b_reviews(row):
+    """Capture the provisional boundaries actually offered for review."""
+    return {(unit["start"], unit["end"]): (unit["surface"], unit["reading"],
+                                          tuple((p["surface"], p["reading"]) for p in option["units"]))
+            for unit in row.get("units", ()) for option in unit.get("split_suggestions", ())
+            if option.get("kind") == "provisional_b"}
+
+
+def b_annotation_reading(surface, reading):
+    # The dictionary needs the complete reading even for parts left blank in the corpus.
+    return None if surface == "〇" or ARABIC_NUMERAL.fullmatch(surface) else reading
+
+
+def accepted_provisional_b(reviews, splits, docs, decisions):
+    accepted = {}
+    for location, (surface, reading, pieces) in reviews.items():
+        number, sid, start, end = location
+        doc = docs[number]
+        row = next((r for r in doc["sentences"] if r["number"] == sid), None)
+        if (doc.get("skipped") or not row or row["status"] not in {"draft", "boundary_review"}
+                or any(a < end and start < b for note in row.get("detail", ()) for a, b in [note["span"]])):
+            continue
+        expected = splits.get(location, [[surface, reading]])
+        actual = [[u["surface"], u["reading"]] for u in row.get("units", ())
+                  if u["start"] < end and start < u["end"]]
+        if actual != [[s, b_annotation_reading(s, r)] for s, r in expected]:
+            continue
+        if provisional_b_parts(surface, reading) != pieces:
+            raise ValueError("Provisional B split no longer matches the dictionary")
+        key, partition = b_decision(surface, reading, expected)
+        previous = decisions.get(key, accepted.get(key))
+        if previous is not None and previous != partition:
+            raise ValueError("Conflicting provisional B decisions")
+        if key not in decisions:
+            accepted[key] = partition
+    return accepted
+
+
 def kana_review_unit(unit):
     surface = unit["surface"]
     return (not unit["target"] and bool(unit["reading"])
@@ -340,7 +380,7 @@ def merge_review_ranges(ranges):
     return result
 
 
-def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
+def replace_review_range(row, span, units, dictionary, lookup, *, model=False, provisional_b=False):
     first, last = range_indices(row, span)
     original = row["units"][first:last]
     if [original[0]["start"], original[-1]["end"]] != span:
@@ -355,7 +395,7 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
         replacement = old.get((start, end, reading))
         if replacement is None or (model and reading is None and replacement["review"]
                                    and optional_reading_choices(surface) is not None):
-            replacement = updated_unit(surface, reading, start, lookup, evidence)
+            replacement = updated_unit(surface, reading, start, lookup, evidence, override=provisional_b)
             if model:
                 replacement["changes"] = ["Model review"]
         replacements.append(replacement)
@@ -368,6 +408,46 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False):
         if not row["dictionary"]:
             row.pop("dictionary")
     return replacements
+
+
+def apply_provisional_b_splits(doc, decisions, dictionary, lookup):
+    """Carry an approved partition into exact, pending Sudachi occurrences."""
+    if not decisions or doc["state"] != "bulk" or doc.get("skipped"):
+        return False
+    changed = False
+    for row in doc["sentences"]:
+        if row["status"] not in {"draft", "boundary_review"}:
+            continue
+        for unit in list(row.get("units", ())):
+            if not unit.get("provisional_b") or not unit.get("reading"):
+                continue
+            parts = b_partition(unit["surface"], unit["reading"], decisions)
+            if not parts or len(parts) == 1:
+                continue
+            span = [unit["start"], unit["end"]]
+            previous = dict(row, units=list(row["units"]))
+            units = [dict(surface=s, reading=b_annotation_reading(s, r)) for s, r in parts]
+            for replacement in replace_review_range(row, span, units, dictionary, lookup, provisional_b=True):
+                replacement["changes"] = [*unit["changes"], "Human boundary preference"]
+                replacement["review"] = list(unit["review"])
+            preserve_search_evidence(row, previous)
+            changed = True
+    return changed
+
+
+def refresh_queued_provisional_b(bundle, index, docs, decisions, dictionary, lookup):
+    """Retire accepted markers or offer skipped ones at the next reviewable use."""
+    seen = set()
+    for entry in index["documents"]:
+        number = entry["number"]
+        if number not in docs and entry["state"] != "bulk":
+            continue
+        doc = docs.get(number) or load(bundle / "documents" / f"{number}.json")
+        changed = apply_provisional_b_splits(doc, decisions, dictionary, lookup)
+        if refresh_provisional_b(doc, seen, decisions) or changed:
+            revision(doc)
+            docs[number] = doc
+            entry["revision"] = doc["revision"]
 
 
 def apply_learned_boundary_defaults(doc, remembered, dictionary, lookup):
@@ -753,7 +833,7 @@ def registered_merge_refresh(dictionary, forms):
                         or (start, end, surface) not in prepared):
                     continue
                 parts = [unit for unit in row["units"] if unit["start"] < end and start < unit["end"]]
-                if (len(parts) < 2 or any(unit["review"] or any(
+                if (len(parts) < 2 or any(unit["review"] or unit.get("provisional_b") or any(
                         option.get("required") for option in unit.get("split_suggestions", ())) for unit in parts)
                         or span_reading(parts, (start, end)) != reading
                         or any(a < end and start < b for a, b in
@@ -912,6 +992,13 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     evidence_history = state.get("search_evidence_history", {})
     vote_proofs = dictionary_vote_proofs(docs)
     approvals = {op["doc"] for op in operations if op["op"] in {"approve_bulk", "approve_details"}}
+    b_reviews = {(number, row["number"], *span): review for number, doc in docs.items()
+                 if number in approvals and doc["state"] == "bulk" and not doc.get("skipped")
+                 for row in doc["sentences"] if row["status"] in {"draft", "boundary_review"}
+                 for span, review in provisional_b_reviews(row).items()}
+    refresh_b = b_reviews or any(unit.get("provisional_b") for doc in docs.values() for row in doc["sentences"]
+                                for unit in row.get("restorable", row).get("units", ()))
+    b_splits = {}
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     dictionary_review = issue.get("dictionary_review")
     validated = ()
@@ -1132,6 +1219,9 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 suggestion["required"] = False
                 continue
             parts = suggestion["units"]
+            provisional_b = suggestion.get("kind") == "provisional_b"
+            if provisional_b and (number, sid, *op["span"]) not in b_reviews:
+                raise ValueError("A provisional B split requires a bulk approval")
             recovering = suggestion.get("kind") == "missing_kana_number"
             if "cuts" in op and (doc["state"] != "bulk" or recovering or suggestion.get("required")):
                 raise ValueError("Selected split offsets require an optional bulk-review split")
@@ -1156,13 +1246,18 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 else:
                     part = group[0]
                     reading = part["reading"] if len(group) == 1 else "".join(item["reading"] for item in group)
-                    replacement = updated_unit(surface, reading, start, lookup, evidence)
-                    if len(group) == 1 and "choices" in part:
+                    if provisional_b:
+                        reading = b_annotation_reading(surface, reading)
+                    replacement = updated_unit(surface, reading, start, lookup, evidence, override=provisional_b)
+                    if not provisional_b and len(group) == 1 and "choices" in part:
                         replacement["choices"] = part["choices"]
                     if not recovering:
                         replacement["review"] = list(unit["review"])
                 replacements.append(replacement)
                 start = replacement["end"]
+            if provisional_b:
+                b_splits[number, sid, *op["span"]] = [
+                    [surface, "".join(p["reading"] for p in group)] for surface, group in zip(surfaces, groups, strict=True)]
             row["units"][i:i + 1] = replacements
             if badges := row.get("dictionary"):
                 row["dictionary"] = [badge for badge in badges if badge["span"] != op["span"]]
@@ -1459,14 +1554,22 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     index["documents"] = list(entries.values())
     if voicing_updated:
         refresh_queued_rendaku(bundle, index, docs, state.get("rendaku_overrides", {}), dictionary, lookup)
+    if refresh_b or voicing_updated:
+        decisions = b_decisions(state)
+        accepted = accepted_provisional_b(b_reviews, b_splits, docs, decisions)
+        refresh_queued_provisional_b(bundle, index, docs, decisions | accepted, dictionary, lookup)
+        if accepted:
+            registration["provisional_b_decisions"] = accepted
     if evidence_history:
         state["search_evidence_history"] = evidence_history
     if vote_proofs:
         archive = state.setdefault("dictionary_vote_history", {})
         for number, records in vote_proofs.items():
             archive[f"{number}:{revisions[str(number)]}"] = records
-    submissions[identifier] = dict(digest=digest, **registration)
     public_receipt(index, identifier, "applied")
+    if accepted := registration.get("provisional_b_decisions"):
+        state.setdefault("provisional_b_decisions", {}).update(accepted)
+    submissions[identifier] = dict(digest=digest, **registration)
     return index, docs
 
 
@@ -1632,8 +1735,7 @@ def write_bundle(bundle, destination, index, docs, *, lexicon=REVIEWED):
     with TemporaryDirectory(dir=destination.parent) as temporary:
         staged = Path(temporary) / "pages"
         (staged / "documents").mkdir(parents=True)
-        for name in ("index.html", "style.css", "review.js", "review-sessions.js", "syntax.js"):
-            copyfile(APP / name, staged / name)
+        copy_review_app(staged)
         (staged / ".nojekyll").touch()
         for entry in index["documents"]:
             number = entry["number"]

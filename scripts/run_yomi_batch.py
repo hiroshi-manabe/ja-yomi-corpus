@@ -13,19 +13,23 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
-from apply_yomi_review_issue import (apply_learned_boundary_defaults, registered_merge_refresh, revision,
+from apply_yomi_review_issue import (apply_learned_boundary_defaults, apply_provisional_b_splits,
+                                     registered_merge_refresh, revision,
                                      update_public_dictionary_history)
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import (build, dictionary_boundary_matches, dictionary_candidate_splits, known_name_notes, mark_first_dictionary_uses,
+from build_yomi_pages import (build, copy_review_app, dictionary_boundary_matches, dictionary_candidate_splits,
+                              known_name_notes, mark_first_dictionary_uses,
                               mark_first_kanji_counter_reviews, mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
                               record_unverified_name_searches,
                               refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
                               refresh_dictionary_boundary_matches, refresh_kaomoji,
-                              refresh_document_candidate_joins, refresh_known_name_notes,
+                              refresh_document_candidate_joins, refresh_known_name_notes, refresh_provisional_b,
                               refresh_missing_kana_number_splits, refresh_review_reading_choices, restore_confirmed_reading_searches,
                               reviewed_dictionary_forms)
 import yomi_api_cache
+import yomi_b_candidates
 from yomi_annotation_pipeline import run
+from yomi_b_candidates import b_decisions, b_key
 from yomi_batch_requests import BatchPending, BatchRequests, save
 from yomi_boundary_memory import SEED as BOUNDARY_HISTORY_SEED, read_history as read_boundary_history, remembered_layouts
 from yomi_name_readings import unverified_name_occurrences
@@ -54,6 +58,20 @@ def transport_for_tick(transport):
         yield
     finally:
         yomi_api_cache.batch_transport = previous
+
+
+@contextmanager
+def pinned_b_decisions(root):
+    """Keep all API rounds and worker threads on the same dictionary until publication."""
+    pin = root / "b-decisions.json"
+    if not pin.exists():
+        save(pin, yomi_api_cache.json_bytes({"provisional_b_decisions": b_decisions()}))
+    previous = yomi_b_candidates.STATE
+    yomi_b_candidates.STATE = pin
+    try:
+        yield
+    finally:
+        yomi_b_candidates.STATE = previous
 
 
 def run_documents(root, transport, numbering, workers, *, link_repeated=False):
@@ -128,6 +146,15 @@ def git(repo, *args):
     return subprocess.check_output(["/usr/bin/git", "-C", str(repo), *args], text=True).strip()
 
 
+def pending_provisional_b(bundle, index):
+    """Reserve first uses already awaiting review before appending prefetched groups."""
+    return {b_key(unit["surface"], unit["reading"])
+            for entry in index["documents"] if entry["state"] == "bulk"
+            for row in load(bundle / "documents" / f'{entry["number"]}.json')["sentences"]
+            for unit in row.get("units", ())
+            if any(s.get("kind") == "provisional_b" for s in unit.get("split_suggestions", ()))}
+
+
 def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None,
             preserve_annotations=False):
     attempted = root / "publish-commit.txt"
@@ -183,6 +210,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         seen = set(index.get("rendaku_review_seen", ()))
         kanji_seen = index.setdefault("kanji_counter_review_seen", {})
         first_uses = index.setdefault("dictionary_first_uses", {})
+        provisional_seen = pending_provisional_b(current, index)
+        decisions = b_decisions()
         lexicon = load(publication_lexicon)
         dictionary = annotation_dictionary(source=publication_lexicon)
         refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
@@ -203,6 +232,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             if not preserve_annotations:
                 repaired |= refresh_kaomoji(doc)
             marked = mark_first_rendaku_reviews(doc, reviewed, seen)
+            provisional_changed = apply_provisional_b_splits(doc, decisions, dictionary, lookup)
             registered_merges = refresh_registered_merges(doc)
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
@@ -213,6 +243,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             human_rendaku = bool(overrides) and refresh_overrides(doc, overrides, dictionary, lookup)
             kanji_counter_marked = mark_first_kanji_counter_reviews(doc, kanji_seen, reviewed)
             record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
+            provisional_changed |= refresh_provisional_b(doc, provisional_seen, decisions)
             reading_badges = refresh_dictionary_readings(doc)
             candidate_joins = refresh_document_candidate_joins(doc)
             candidate_splits = refresh_candidate_splits(doc)
@@ -221,7 +252,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             boundary_defaults = apply_learned_boundary_defaults(doc, learned, dictionary, lookup)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
-                    or human_rendaku or kanji_counter_marked
+                    or human_rendaku or kanji_counter_marked or provisional_changed
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices
                     or names_marked or search_notes or boundary_defaults):
                 revision(doc)
@@ -238,6 +269,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             for key, pos in catalog.items():
                 existing_proposals[key] = pos if existing_proposals.get(key, pos) == pos else None
         update_public_dictionary_history(current, index, docs, publication_lexicon)
+        copy_review_app(current)
         (current / "documents").mkdir(exist_ok=True)
         for number in docs:
             name = f"documents/{number}.json"
@@ -288,10 +320,12 @@ def tick(root, repo, workers, *, publication_lexicon=REVIEWED, sync_pages=False,
     transport = BatchRequests(root / "jobs")
     if transport.collect():
         return
-    done = run_documents(root, transport, numbering, workers, link_repeated=(root / "link-repeated").exists())
+    with pinned_b_decisions(root):
+        done = run_documents(root, transport, numbering, workers, link_repeated=(root / "link-repeated").exists())
+        if done == len(numbering):
+            additions = build_new_documents(root, numbering)
     print(f"{done}/{len(numbering)} documents complete. {len(transport.pending)} new requests ready.", flush=True)
     if done == len(numbering):
-        additions = build_new_documents(root, numbering)
         if local_only:
             save(marker, yomi_api_cache.json_bytes({"documents": len(numbering), "bundle": additions.name}))
             return
