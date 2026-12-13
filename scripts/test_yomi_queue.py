@@ -213,6 +213,36 @@ class QueueTests(unittest.TestCase):
                                             started / "new-documents", publication_lexicon=lexicon,
                                             sync_pages=True, generation="current")
 
+    def test_prefetch_through_respects_capacity_then_returns_to_normal_target(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            groups = [group(root, slot) for slot in range(3)]
+            for directory in groups:
+                path = directory / "numbering.json"
+                entries = load(path)
+                for entry in entries:
+                    entry["display_number"] = 2781 + entry["number"]
+                path.write_bytes(json_bytes(entries))
+            index = dict(annotation_queue="current", documents=visible(500))
+
+            def advance():
+                tick(root, root / "checkout", "current", root / "lexicon.json",
+                     ready_target=500, prefetch_through=2800, max_in_flight=1)
+
+            with patch("run_yomi_queue.live_index", return_value=index), patch("run_yomi_queue.advance_group"):
+                for directory in groups[:2]:
+                    advance()
+                    active = [g for g in groups if (g / "started").exists() and not (g / "published.json").exists()]
+                    self.assertEqual(active, [directory])
+                    (directory / "published.json").touch()
+                    index["documents"].extend(dict(**item, state="bulk", count=1)
+                                              for item in load(directory / "numbering.json"))
+                advance()
+                self.assertFalse((groups[2] / "started").exists())
+                index["documents"] = index["documents"][21:]
+                advance()
+                self.assertTrue((groups[2] / "started").exists())
+
     def test_waiting_groups_reserve_slots_and_top_up_in_tens(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

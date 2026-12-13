@@ -89,7 +89,8 @@ def publish_prefetched(spool, repo, generation, publication_lexicon, visible):
 
 
 def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, local_only=False,
-         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None, ready_target=READY_TARGET, link_repeated=False):
+         max_in_flight=MAX_IN_FLIGHT, prefetch_spool=None, ready_target=READY_TARGET, link_repeated=False,
+         prefetch_through=None):
     visible = {}
     if not local_only:
         index = live_index()
@@ -101,7 +102,7 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
         if prefetch_spool is not None and publish_prefetched(prefetch_spool, repo, generation, publication_lexicon, visible):
             return
     ready = sum(entry["state"] == "bulk" and entry["count"] > 0 for entry in visible.values())
-    queued, active = [], []
+    reserved, queued, active = [], [], []
     unpublished = prefetched = 0
     for group in sorted(root.glob("group-*")):
         numbering = load(group / "numbering.json")
@@ -115,11 +116,16 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
         elif (group / "started").exists():
             active.append(group)
             unpublished += 1
+        elif (not local_only and prefetch_through is not None
+              and all(entry["display_number"] <= prefetch_through for entry in numbering)):
+            reserved.append(group)
         else:
             queued.append(group)
+    queued = reserved + queued
     capacity = max(0, max_in_flight - unpublished)
     shortage = max(0, ready_target - ready - unpublished * GROUP_SIZE)
-    adding = capacity if local_only else min(capacity, (shortage + GROUP_SIZE - 1) // GROUP_SIZE)
+    needed = max(len(reserved), (shortage + GROUP_SIZE - 1) // GROUP_SIZE)
+    adding = capacity if local_only else min(capacity, needed)
     for group in queued[:adding]:
         pin = group / "pipeline-directory.txt"
         if next_pipeline is not None and not pin.exists():
@@ -172,6 +178,9 @@ def main():
     ready_target = config.get("ready_target", READY_TARGET)
     if type(ready_target) is not int or ready_target < 1:
         parser.error("ready_target must be a positive integer")
+    prefetch_through = config.get("prefetch_through")
+    if prefetch_through is not None and (type(prefetch_through) is not int or prefetch_through < 1):
+        parser.error("prefetch_through must be a positive display number")
     link_repeated = config.get("link_repeated", False)
     if type(link_repeated) is not bool:
         parser.error("link_repeated must be a boolean")
@@ -190,7 +199,8 @@ def main():
             return
         tick(root, root / "checkout", config.get("generation") if args.local_only else config["generation"],
              args.publication_lexicon, next_pipeline, local_only=args.local_only, max_in_flight=args.max_in_flight,
-             prefetch_spool=prefetch_spool, ready_target=ready_target, link_repeated=link_repeated)
+             prefetch_spool=prefetch_spool, ready_target=ready_target, link_repeated=link_repeated,
+             prefetch_through=prefetch_through)
 
 
 if __name__ == "__main__":
