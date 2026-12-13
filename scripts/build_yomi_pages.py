@@ -31,8 +31,9 @@ from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
-from yomi_rendaku_review import (INITIAL_VOICING, KANJI_COUNTER_NUMBER, UNCACHED_COUNTERS, VOICING_ALTERNATIVES,
-                                 following_compound_kanji, initial_alternatives)
+from yomi_rendaku_review import (ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
+                                 UNCACHED_COUNTERS, VOICING_ALTERNATIVES, following_compound_kanji, initial_alternatives,
+                                 kanji_counter_review_key)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
                                few_days_readings, has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
                                weekend_day_readings)
@@ -41,8 +42,6 @@ APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
 VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
-FIRST_KANJI_COUNTER_REVIEW = "漢数字と助数詞の初回確認"
-ASTRA_COUNTER_REVIEW = "Counter checked by Astra"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 FIRST_PROVISIONAL_B = "暫定B単位の初回確認"
 
@@ -521,11 +520,13 @@ def mark_first_kanji_counter_reviews(doc, seen, reviewed=None):
             if (left["end"] != right["start"] or not KANJI_COUNTER_NUMBER.fullmatch(numeral)
                     or not (left["reading"] and right["reading"])):
                 continue
-            key = sha256(json_bytes([numeral, counter, left["reading"], right["reading"]])).hexdigest()
+            key = kanji_counter_review_key(numeral, counter, left["reading"], right["reading"])
             if not (all(u.get("kanji_counter_review_key") == key for u in (left, right))
                     or all((u["start"], u["end"], u["surface"], u["reading"]) in confirmed for u in (left, right))):
                 continue
-            if counter in UNCACHED_COUNTERS:
+            if all(u.get("kanji_counter_human") for u in (left, right)):
+                label = None
+            elif counter in UNCACHED_COUNTERS:
                 label = ASTRA_COUNTER_REVIEW
             else:
                 occurrence = [doc["number"], row["number"], right["start"]]
@@ -535,6 +536,7 @@ def mark_first_kanji_counter_reviews(doc, seen, reviewed=None):
         for i, unit in enumerate(units):
             if i not in matched:
                 if unit.pop("kanji_counter_review_key", None):
+                    unit.pop("kanji_counter_human", None)
                     unit["changes"] = [reason for reason in unit["changes"] if reason != FIRST_KANJI_COUNTER_REVIEW]
                     changed = True
                 continue
@@ -1140,7 +1142,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if (draft_reading != reading and not resolved_reading_format_failure(draft_units.get(span, {}), unit)
                         and not accepted_voicing_change(unit, draft_reading, reading)):
                     changes.append("Reading review")
-                if unit.get("rendaku", {}).get("source") == "fresh":
+                if unit.get("rendaku", {}).get("source") == "unresolved":
+                    changes.append("漢数字と助数詞の読みが未確定")
+                elif unit.get("rendaku", {}).get("source") == "fresh":
                     changes.append("Counter checked by Astra" if unit["rendaku"].get("counter")
                                    else "Rendaku checked by Astra")
                 reading_choices = []
@@ -1169,6 +1173,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if unit.get("rendaku_separate"):
                     line["units"][-1]["rendaku_separate"] = True
                 decision = unit.get("rendaku", {})
+                if decision.get("counter") and decision.get("source") == "human_override":
+                    line["units"][-1]["kanji_counter_human"] = True
                 if ((key := decision.get("override_key"))
                         and (decision.get("reading") == reading or decision.get("source") == "human_conflict")):
                     line["units"][-1]["rendaku_override_key"] = key

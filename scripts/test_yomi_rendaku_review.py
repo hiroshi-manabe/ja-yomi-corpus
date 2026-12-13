@@ -8,7 +8,10 @@ from yomi_rendaku_review import (ASTRA, COMPOUND_PROMPT, COUNTER_PROMPT, KANJI_C
                                  run, voicing_decision)
 from yomi_reading_review import apply_rendaku
 from yomi_rendaku_overrides import record_overrides
-from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, confirmed_whole_key, whole_override_values
+from yomi_rendaku_review import (HUMAN_RENDAKU_CONFLICT, confirmed_whole_key, kanji_counter_override,
+                                 kanji_counter_review_key, whole_override_values)
+from yomi_reading_pilot import attach_reading, reading_view
+from yomi_segmentation import prepare_annotation, sudachi_b
 
 
 def draft(number, left, target, reading):
@@ -19,6 +22,103 @@ def draft(number, left, target, reading):
 
 
 class RendakuReviewTest(unittest.TestCase):
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_kana_counter_checks_the_kanji_side_and_reuses_only_the_ending(self, ask, _):
+        tokenize = sudachi_b(reviewed=True)
+        rows = {}
+        def add(number, surface, raw):
+            prepared = prepare_annotation(surface, tokenize)
+            _, units = reading_view(prepared, prepared["units"])
+            left, right = units
+            attach_reading(left, raw)
+            self.assertEqual(right["method"], "visible_kana")
+            self.assertNotIn("number", right)
+            rows[number] = dict(number=number, text=surface, units=units, status="draft")
+
+        add(1, "二十キロ", "ニジュウ")
+        add(2, "三十キロ", "サンジュウ")
+        add(3, "三百キロ", "サンヒャク")
+        add(4, "六百キロ", "ロクヒャク")
+        add(5, "八百キロ", "ハッピャク")
+        add(6, "数十キロ", "スウジュウ")
+        def respond(pairs, model, instruction, payload, *args, **kwargs):
+            if not pairs:
+                return {}, []
+            self.assertEqual((model, instruction), (ASTRA, KANJI_COUNTER_PROMPT))
+            self.assertEqual([payload(p) for p in pairs], ["⟦二十｜キロ⟧", "⟦三百｜キロ⟧"])
+            values = {p["id"]: [r, "キロ"] for p, r in zip(pairs, ["ニジュッ", "サンビャッ"], strict=True)}
+            return values, [dict(ids=list(values), cached=False)]
+        ask.side_effect = respond
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "compounds.sqlite3"
+            report = run(dict(rows=list(rows.values())), compound_cache_path=path, overrides={})
+            self.assertEqual(report["counter_sources"], {"fresh": 2, "compound_cache": 4})
+            apply_rendaku(rows, report)
+            self.assertEqual([row["units"][0]["reading"] for row in rows.values()],
+                             ["ニジュッ", "サンジュッ", "サンビャッ", "ロッピャッ", "ハッピャッ", "スウジュッ"])
+            self.assertIn("ニジュウ", {a["reading"] for a in rows[1]["units"][0]["reading_alternatives"]})
+            for row in rows.values():
+                self.assertEqual(row["units"][1]["reading"], "キロ")
+                self.assertNotIn("number", row["units"][1])
+            add(7, "四十ｷﾛ", "ヨンジュウ")
+            add(8, "百キロ", "ヒャク")
+            ask.side_effect = lambda pairs, *_: self.fail("Unexpected API call") if pairs else ({}, [])
+            second = run(dict(rows=[rows[7], rows[8]]), compound_cache_path=path, overrides={})
+            self.assertEqual([p["kanji_counter_readings"] for p in second["pairs"]],
+                             [["ヨンジュッ", "キロ"], ["ヒャッ", "キロ"]])
+            key, vote = kanji_counter_override("二十", "キロ", "ニジュウ", "キロ")
+            corrected = run(dict(rows=[rows[7]]), compound_cache_path=path, overrides={key: {"1": vote}})
+            self.assertEqual(corrected["pairs"][0]["kanji_counter_readings"], ["ヨンジュウ", "キロ"])
+            self.assertEqual(corrected["counter_sources"], {"human_override": 1})
+            conflict = run(dict(rows=[rows[7]]), compound_cache_path=path,
+                           overrides={key: {"1": vote, "2": '["ジュッ","キロ"]'}})
+            self.assertEqual(conflict["pairs"][0]["voicing"]["status"], HUMAN_RENDAKU_CONFLICT)
+
+    def test_kana_counter_requires_an_adjacent_number_and_dictionary_counter(self):
+        rows = []
+        for i, surface in enumerate(("キロ", "ファン", "か", "メートル", "キロ", "キロ"), 1):
+            row = draft(i, "二十", surface, surface)
+            left, right = row["units"]
+            right.pop("number")
+            right["method"] = "visible_kana"
+            left.update(number="1", reading="ニジュウ")
+            if i == 4:
+                left["span"] = (0, 1)
+            if i == 5:
+                left["repeated_reading_peer"] = True
+            if i == 6:
+                left["surface"] = "20"
+            rows.append(row)
+        pairs = candidate_pairs(rows, lambda _: (), is_counter=lambda word: word != "ファン")
+        self.assertEqual([p["number"] for p in pairs], [1])
+
+    @patch("yomi_rendaku_review.APIQueryCache")
+    @patch("yomi_rendaku_review.ask")
+    def test_unsafe_or_uncertain_counter_result_cannot_spread(self, ask, _):
+        rows = []
+        for i, word in enumerate(("二十", "三十", "四十", "五十"), 1):
+            row = draft(i, word, "キロ", "キロ")
+            left, right = row["units"]
+            left.update(number="1", reading="ジュウ")
+            right.pop("number")
+            right["method"] = "visible_kana"
+            rows.append(row)
+        replies = iter((["ニジュッ", "キロメートル"], ["サンジュッ?", "キロ"], ["シジュウ", "キロ"], ["ゴジュッ", "キロ"]))
+        ask.side_effect = lambda pairs, *_: ({p["id"]: next(replies) for p in pairs}, [])
+        with TemporaryDirectory() as temp:
+            report = run(dict(rows=rows), compound_cache_path=Path(temp) / "cache", overrides={})
+            again = run(dict(rows=rows[2:]), compound_cache_path=Path(temp) / "cache", overrides={})
+            self.assertEqual(again["pairs"][0]["kanji_counter_readings"], ["シジュウ", "キロ"])
+        self.assertEqual([p.get("kanji_counter_readings") for p in report["pairs"]],
+                         [None, None, ["シジュウ", "キロ"], ["ゴジュッ", "キロ"]])
+        apply_rendaku({row["number"]: row for row in rows}, report)
+        for row in rows[:2]:
+            self.assertTrue(all(u["rendaku"]["source"] == "unresolved" for u in row["units"]))
+            self.assertEqual(row["units"][1]["reading"], "キロ")
+        self.assertNotEqual(kanji_counter_review_key("二十", "歳", "ニジュッ", "サイ"),
+                            kanji_counter_review_key("三十", "歳", "サンジュッ", "サイ"))
+
     def test_lexical_readings_do_not_consult_the_numeric_cache(self):
         rows = []
         for i, (word, a, b) in enumerate([("一行", "イッ", "コウ"), ("十分", "ジュウ", "ブン"),

@@ -241,7 +241,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             drafts = load(receipts / "04-reading.json")
             names_marked = refresh_known_name_notes(doc, known_name_notes(drafts))
-            human_rendaku = bool(overrides) and refresh_overrides(doc, overrides, dictionary, lookup)
+            human_rendaku = refresh_overrides(doc, overrides, dictionary, lookup)
             kanji_counter_marked = mark_first_kanji_counter_reviews(doc, kanji_seen, reviewed)
             record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
             provisional_changed |= refresh_provisional_b(doc, provisional_seen, decisions)

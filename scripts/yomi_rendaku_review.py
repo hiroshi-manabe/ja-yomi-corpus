@@ -18,8 +18,8 @@ from bccwj_ruby import KANJI, dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import ROOT, annotation_dictionary
-from yomi_numeric_readings import lexical_number_reading
-from yomi_reading_pilot import attach_reading
+from yomi_numeric_readings import PLACE_ENDINGS, lexical_number_reading
+from yomi_reading_pilot import READING_KANA, attach_reading
 from yomi_segmentation import ARABIC_NUMERAL, KANJI_NUMERAL_UNITS, sudachi_b
 
 
@@ -38,8 +38,11 @@ LEXICAL_COUNTER_FORMS = EXCEPTIONS.keys() | {"20歳", "20才"}
 LARGE_NUMBER_UNITS = "万億兆京"
 NUMBER_GROUP = re.compile(r"(?:(?P<thousands>[1-9]?)千)?(?:(?P<hundreds>[1-9]?)百)?"
                           r"(?:(?P<tens>[1-9]?)十)?(?P<ones>[0-9]?)")
-KANJI_COUNTER_NUMBER = re.compile(r"(?:[一二三四五六七八九]?[十百千万億兆])*[一二三四五六七八九]?")
+KANJI_COUNTER_NUMBER = re.compile(r"数[十百]|(?:[一二三四五六七八九]?[十百千万億兆])*[一二三四五六七八九]?")
 VARIABLE_KANJI_ENDINGS = frozenset("一四六七八九十百")
+KATAKANA_COUNTER = re.compile("[ァ-ヺー]+")
+FIRST_KANJI_COUNTER_REVIEW = "漢数字と助数詞の初回確認"
+ASTRA_COUNTER_REVIEW = "Counter checked by Astra"
 HONORIFIC_PREFIX_READINGS = {"お": {"オ"}, "ご": {"ゴ"}, "御": {"オ", "ゴ"}}
 VOICING_GROUPS = (
     "カガ キギ クグ ケゲ コゴ サザ シジ スズ セゼ ソゾ タダ チヂ ツヅ テデ トド "
@@ -64,6 +67,61 @@ def initial_alternatives(reading, options):
         return []
     initials = VOICING_ALTERNATIVES.get(reading[0], ())
     return sorted({other for other in options if other and other[0] in initials and reading[1:] == other[1:]})
+
+
+def kanji_counter_forms(numeral, counter):
+    """Map reusable place readings to full readings, only for reversible patterns."""
+    if (counter in CONTEXTUAL_COUNTERS | UNCACHED_COUNTERS or numeral + counter in {"二十歳", "二十才"}
+            or not re.fullmatch("[二三四五六七八九数]?[十百]", numeral)):
+        return {}
+    digit = numeral[:-1]
+    stem = {"": "", "二": "ニ", "三": "サン", "四": "ヨン", "五": "ゴ", "六": "ロク",
+            "七": "ナナ", "八": "ハチ", "九": "キュウ", "数": "スウ"}[digit]
+    if numeral[-1] == "十":
+        return {ending: stem + ending for ending in PLACE_ENDINGS["十"]}
+    # Rebuild the complete hundred. A literal prefix from Sudachi may be ロクヒャ.
+    base = {"三": "サンビャ", "六": "ロッピャ", "八": "ハッピャ"}.get(digit, stem + "ヒャ")
+    return {"ヒャク": base + "ク", "ヒャッ": base + "ッ"}
+
+
+def kanji_counter_pattern(numeral, counter, reading):
+    for ending, full in kanji_counter_forms(numeral, counter).items():
+        if full == reading:
+            return numeral[-1], ending
+    return numeral, reading
+
+
+def kanji_counter_review_key(numeral, counter, number_reading, counter_reading):
+    numeral, number_reading = kanji_counter_pattern(numeral, width_key(counter), number_reading)
+    return sha256(json_bytes([numeral, width_key(counter), number_reading, counter_reading])).hexdigest()
+
+
+def counter_override_key(numeral, counter):
+    counter = width_key(counter)
+    scope = numeral[-1] if kanji_counter_forms(numeral, counter) else numeral
+    return json_bytes(["kanji_counter", scope, counter]).decode()
+
+
+def kanji_counter_override(numeral, counter, number_reading, counter_reading):
+    counter = width_key(counter)
+    if (counter in CONTEXTUAL_COUNTERS | UNCACHED_COUNTERS or not KANJI_COUNTER_NUMBER.fullmatch(numeral)
+            or not all(READING_KANA.fullmatch(r or "") for r in (number_reading, counter_reading))
+            or KATAKANA_COUNTER.fullmatch(counter) and counter_reading != counter):
+        return None
+    forms = kanji_counter_forms(numeral, counter)
+    if forms and number_reading not in forms.values():
+        return None
+    _, ending = kanji_counter_pattern(numeral, counter, number_reading)
+    return counter_override_key(numeral, counter), json_bytes([ending, counter_reading]).decode()
+
+
+def kanji_counter_from_override(numeral, counter, value):
+    counter = width_key(counter)
+    ending, right = json.loads(value)
+    forms = kanji_counter_forms(numeral, counter)
+    left = forms.get(ending) if forms else ending
+    if left and kanji_counter_override(numeral, counter, left, right):
+        return left, right
 
 
 def load_overrides():
@@ -125,23 +183,26 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
             surface = unit["surface"]
             if surface.isspace():
                 continue
-            if (previous is not None and "number" in unit and not unit.get("fixed_reading")
+            kana_counter = (unit.get("method") == "visible_kana" and previous is not None
+                            and "number" in previous and KATAKANA_COUNTER.fullmatch(width_key(surface)))
+            if (previous is not None and ("number" in unit or kana_counter) and not unit.get("fixed_reading")
                     and not unit.get("repeated_reading_peer")
                     and "visible_kana_mismatch" not in unit.get("review", ())):
                 start, middle = previous["span"][0], unit["span"][0]
                 end = unit["span"][1]
                 text = row["text"]
                 adjacent = previous["span"][1] == middle
-                options = lookup(surface) if unit["reading"] else ()
+                options = lookup(surface) if unit["reading"] and not kana_counter else ()
                 alternatives = initial_alternatives(unit["reading"], options)
                 numeral = previous["surface"]
                 kanji_counter = (adjacent and "number" in previous and not previous.get("fixed_reading")
-                                 and (numeral[-1:] in VARIABLE_KANJI_ENDINGS or surface == "品")
+                                 and not previous.get("repeated_reading_peer")
+                                 and (numeral[-1:] in VARIABLE_KANJI_ENDINGS or surface == "品" or kana_counter)
                                  and KANJI_COUNTER_NUMBER.fullmatch(numeral)
                                  and surface not in {"日", "月"}
                                  and (numeral + surface not in {"一人", "二人"}
                                       or start > 0 and text[start - 1] in KANJI_NUMERAL_UNITS)
-                                 and is_counter is not None and is_counter(surface))
+                                 and is_counter is not None and is_counter(width_key(surface)))
                 fixed_reading = None
                 if (alternatives or surface == "方") and adjacent and previous["surface"] in HONORIFIC_PREFIX_READINGS:
                     if honorific_spans is None:
@@ -160,14 +221,17 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                         mixed = MIXED_COUNTER_NUMBER.search(text, 0, middle)
                         if mixed and mixed.start() <= start and mixed.start() in unit_starts:
                             start = mixed.start()
+                    identifier = f'{previous["number"]}:kana' if kana_counter else unit["number"]
                     pair = dict(
-                        id=f'{row["number"]}.{unit["number"]}', number=row["number"], span=unit["span"],
+                        id=f'{row["number"]}.{identifier}', number=row["number"], span=unit["span"],
                         previous=text[start:middle] if adjacent else previous["surface"],
                         surface=surface, draft=unit["reading"], alternatives=alternatives,
                         marked=text[:start] + f"⟦{text[start:middle]}｜{text[middle:end]}⟧" + text[end:],
                     )
                     if kanji_counter:
                         pair["number_span"] = previous["span"]
+                        if kana_counter:
+                            pair["visible_counter"] = unit["reading"]
                     elif fixed_reading:
                         pair["fixed_reading"] = fixed_reading
                     elif surface == "方" and adjacent and {"カタ", "ガタ"} <= set(options):
@@ -357,7 +421,7 @@ def confirm_compounds(compounds, api_cache, cache_path, *, counter=False, overri
     return calls
 
 
-def confirm_kanji_counters(pairs, api_cache, cache_path):
+def confirm_kanji_counters(pairs, api_cache, cache_path, overrides=None):
     if not pairs:
         return []
 
@@ -378,10 +442,42 @@ def confirm_kanji_counters(pairs, api_cache, cache_path):
         for surface, reading in zip((pair["previous"], pair["surface"]), readings, strict=True):
             unit = dict(surface=surface, reading=None)
             attach_reading(unit, reading)
-            if unit.get("review"):
+            if not unit["reading"] or unit.get("review"):
                 return None
             result.append(unit["reading"])
+        if pair.get("visible_counter", result[1]) != result[1]:
+            return None
         return result
+
+    def cache_keys(pair):
+        numeral, counter = pair["previous"], width_key(pair["surface"])
+        descriptor = [ASTRA, KANJI_COUNTER_PROMPT, numeral, counter]
+        if counter in CONTEXTUAL_COUNTERS:
+            descriptor.append(width_key(pair["marked"]))
+        exact = sha256(json_bytes(descriptor)).digest()
+        forms = kanji_counter_forms(numeral, counter)
+        if not forms:
+            return exact, exact, forms
+        shared = sha256(json_bytes([ASTRA, KANJI_COUNTER_PROMPT, "ending", numeral[-1], counter])).digest()
+        return exact, shared, forms
+
+    def cached(pair):
+        exact, shared, forms = cache_keys(pair)
+        # An established reading for this spelling can be exceptional (e.g. シジュウ).
+        hit = db.execute("SELECT numeral,counter FROM kanji_counters WHERE key=?", (exact,)).fetchone()
+        if hit:
+            return checked(pair, hit)
+        if forms:
+            hit = db.execute("SELECT numeral,counter FROM kanji_counters WHERE key=?", (shared,)).fetchone()
+            if hit and hit[0] in forms:
+                return checked(pair, (forms[hit[0]], hit[1]))
+            # Existing exact 十/百 decisions predate the shared keys.
+            if len(pair["previous"]) > 1:
+                key, _, _ = cache_keys({**pair, "previous": pair["previous"][-1]})
+                hit = db.execute("SELECT numeral,counter FROM kanji_counters WHERE key=?", (key,)).fetchone()
+                if hit and hit[0] in forms:
+                    return checked(pair, (forms[hit[0]], hit[1]))
+        return None
 
     cache_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     pending, calls = {}, []
@@ -397,15 +493,18 @@ def confirm_kanji_counters(pairs, api_cache, cache_path):
         for pair in pairs:
             if "astra_source" in pair:
                 continue
-            descriptor = [ASTRA, KANJI_COUNTER_PROMPT, width_key(pair["previous"]), width_key(pair["surface"])]
-            if width_key(pair["surface"]) in CONTEXTUAL_COUNTERS:
-                descriptor.append(width_key(pair["marked"]))
-            key = sha256(json_bytes(descriptor)).digest()
-            hit = db.execute("SELECT numeral,counter FROM kanji_counters WHERE key=?", (key,)).fetchone()
-            if hit:
+            numeral, counter = pair["previous"], width_key(pair["surface"])
+            values = set((overrides or {}).get(counter_override_key(numeral, counter), {}).values())
+            if len(values) > 1:
+                pair.update(astra_source="human_conflict", voicing={"status": HUMAN_RENDAKU_CONFLICT})
+                continue
+            if values and (human := kanji_counter_from_override(numeral, counter, values.pop())):
+                assign(pair, human, "human_override")
+                continue
+            if hit := cached(pair):
                 assign(pair, hit, "compound_cache")
             else:
-                pending.setdefault(key, deque()).append(pair)
+                pending.setdefault(cache_keys(pair)[1], deque()).append(pair)
         while pending:
             first = {key: queue.popleft() for key, queue in pending.items()}
             answers, checks = ask(list(first.values()), ASTRA, KANJI_COUNTER_PROMPT,
@@ -416,15 +515,23 @@ def confirm_kanji_counters(pairs, api_cache, cache_path):
                 for key, pair in first.items():
                     readings = checked(pair, answers[pair["id"]])
                     source = "request_cache" if pair["id"] in request_hits else "fresh"
-                    if readings is not None:
-                        stored = db.execute("INSERT OR IGNORE INTO kanji_counters VALUES (?,?,?)", (key, *readings))
-                        if not stored.rowcount:
-                            readings = db.execute("SELECT numeral,counter FROM kanji_counters WHERE key=?",
-                                                  (key,)).fetchone()
-                            source = "compound_cache"
-                        for other in pending.pop(key):
-                            assign(other, readings, "compound_cache")
-                    elif not pending[key]:
+                    if readings:
+                        exact, shared, forms = cache_keys(pair)
+                        left, right = readings
+                        if left in forms.values():
+                            _, ending = kanji_counter_pattern(pair["previous"], width_key(pair["surface"]), left)
+                            entry = shared, ending, right
+                        else:
+                            entry = exact, left, right
+                        stored = db.execute("INSERT OR IGNORE INTO kanji_counters VALUES (?,?,?)", entry)
+                        if not stored.rowcount and (existing := cached(pair)):
+                            readings, source = existing, "compound_cache"
+                        # An exceptional reading can only answer the same written quantity.
+                        for other in pending[key]:
+                            if hit := cached(other):
+                                assign(other, hit, "compound_cache")
+                        pending[key] = deque(other for other in pending[key] if "astra_source" not in other)
+                    if not pending[key]:
                         del pending[key]
                     assign(pair, readings, source)
     return calls
@@ -456,10 +563,10 @@ def run(readings, *, compound_cache_path=COMPOUND_CACHE_PATH, overrides=None):
     for pair in counters:
         pair["compound"] = "COUNTER"
     compounds = [pair for pair in other_pairs if pair["compound"] == "COMPOUND"]
-    checks = confirm_compounds(compounds, api_cache, compound_cache_path,
-                               overrides=load_overrides() if overrides is None else overrides)
+    overrides = load_overrides() if overrides is None else overrides
+    checks = confirm_compounds(compounds, api_cache, compound_cache_path, overrides=overrides)
     counter_checks = confirm_compounds(counters, api_cache, compound_cache_path, counter=True)
-    kanji_checks = confirm_kanji_counters(kanji_counters, api_cache, compound_cache_path)
+    kanji_checks = confirm_kanji_counters(kanji_counters, api_cache, compound_cache_path, overrides=overrides)
     checked = compounds + counters + kanji_counters
     return dict(pairs=pairs, calls=calls + checks + counter_checks + kanji_checks,
                 counts=dict(Counter(pair["compound"] for pair in pairs)),
