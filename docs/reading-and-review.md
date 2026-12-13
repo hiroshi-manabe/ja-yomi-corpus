@@ -37,7 +37,11 @@ Before alphabet intake and reading annotation, Sol checks the selected, privacy-
 
 Judge the excerpt in context. An isolated keyword, slang term, or genre label is insufficient evidence for exclusion.
 
-The check excludes a document for clear sexual depictions involving minors or actionable instructions for serious physical harm, such as making weapons or producing dangerous agents. Adult sexual content, unclear ages, ordinary mentions of minors, and non-actionable reporting remain eligible. The `00-content.json` receipt records verdict counts and API usage. Excluded text and source URLs stay out of later stages and Pages exports. The review queue labels pre-screened exclusions. Run the command shown under the label from the local project checkout to see the selected text and screening receipts. For example, `python3 scripts/inspect_yomi_screening.py 140` looks up displayed document 140. [Intake prompt](../scripts/yomi_content_intake.py)
+The check excludes a document for clear sexual depictions involving minors or actionable instructions for serious physical harm, such as making weapons or producing dangerous agents. Adult sexual content, unclear ages, ordinary mentions of minors, and non-actionable reporting remain eligible. [Intake prompt](../scripts/yomi_content_intake.py)
+
+Sol returns just `KEEP` for eligible documents. For each exclusion, the local `00-content.json` receipt stores the document number, screened sentence IDs, label and a brief Japanese explanation (`reason_ja`, up to 80 characters), alongside the aggregate counts and API usage. The reason, excluded text and URL stay out of later annotation stages and Pages exports.
+
+Run `python3 scripts/inspect_yomi_screening.py 1811 --receipts-only` to see the original decisions and any separately saved `00-content-recheck.json` for a displayed document. Omit `--receipts-only` to include the selected sentences. Older receipts may contain only the counts.
 
 ### Automatic annotation skips
 
