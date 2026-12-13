@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 40
+ANNOTATION_POSTPROCESS_VERSION = 41
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -25,6 +25,7 @@ CONTRACTED_AUXILIARIES = {
 }
 DAY_DURATION = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]*日間")
 NUMBER_CHARACTER = re.compile(r"[0-9０-９〇一二三四五六七八九十百千万]")
+DIGIT_LIST_COMMA = re.compile(r"(?<=[0-9０-９])、(?=[0-9０-９])")
 PERCENT_SIGNS = frozenset("%％")
 ORDINAL_NEIGHBOR = re.compile(r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９_＿]")
 ELAPSED_DAYS = re.compile(r"経[っつちてたるれ過]")
@@ -544,6 +545,10 @@ def numeric_postprocess(text, units, morphemes=()):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
     protected = set()
+    # Restore both edges before applying counter rules to the following number.
+    for comma in DIGIT_LIST_COMMA.finditer(text):
+        cuts.update(comma.span())
+        protected.add(comma.span())
     for start, end, raw_end, numeral in kanji_place_spans(text, morphemes):
         if start not in cuts or raw_end not in cuts:
             continue

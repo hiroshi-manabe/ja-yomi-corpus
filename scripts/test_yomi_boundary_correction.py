@@ -208,6 +208,28 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertEqual([(unit["surface"], unit.get("number")) for unit in draft["units"][:2]],
                                  [(numeral, None), (sign, None)])
 
+    def test_digit_list_join_only_changes_the_recheck_view(self):
+        for left, right in (("34", "5"), ("３４", "５"), ("34", "５")):
+            text = left + "、" + right + "歳。"
+            raw = self.tokenizer.tokenize(text, SplitMode.B)
+            prepared = prepare_annotation(text, lambda _: raw)
+            for before in ([left, "、", right], [left, "、"], ["、", right]):
+                with self.subTest(before=before):
+                    view = list(prepared["units"])
+                    proposal = dict(before=before, after=["".join(before)])
+                    units, applied, blocked = apply_proposal(prepared, proposal, self.dictionary, raw, api_units=view)
+                    self.assertEqual([part[2] for part in units], [left, "、", right, "歳", "。"])
+                    self.assertIn("".join(before), [part[2] for part in view])
+                    self.assertFalse(applied)
+                    self.assertEqual([item["reason"] for item in blocked], ["protected_numeric_boundary"])
+
+    def test_numeric_comma_does_not_block_an_adjacent_repair(self):
+        before = ["34", "、", "5", "歳の"]
+        units, applied, blocked = self.apply(before, before, ["34、5歳", "の"])
+        self.assertEqual([part[2] for part in units], ["34", "、", "5", "歳", "の"])
+        self.assertTrue(applied)
+        self.assertEqual([item["reason"] for item in blocked], ["protected_numeric_boundary"])
+
     def test_normalizing_percent_boundaries_keeps_other_changes_in_the_proposal(self):
         before = ["6.1", "%", "の", "内", "分泌"]
         after = ["6.1%", "の", "内分泌"]

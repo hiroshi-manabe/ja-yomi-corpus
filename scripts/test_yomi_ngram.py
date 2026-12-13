@@ -533,12 +533,28 @@ class NgramTests(unittest.TestCase):
                     _, protected = numeric_postprocess(text, prepared["units"], tokenize(text))
                     self.assertIn((len(text) - 1, len(text) - 1), protected)
 
+    def test_numeric_commas_in_digit_lists_preserve_both_edges(self):
+        for text, expected in (
+            ("34、5", ["34", "、", "5"]),
+            ("３４、5、６", ["３４", "、", "5", "、", "６"]),
+            ("34,500、３４．５", ["34,500", "、", "３４．５"]),
+            ("34、名", ["34、名"]),
+        ):
+            with self.subTest(text=text):
+                result, protected = numeric_postprocess(text, [(0, len(text), text)])
+                self.assertEqual([word for _, _, word in result], expected)
+                for start, end, word in result:
+                    if word == "、":
+                        self.assertIn((start, end), protected)
+
     def test_numeric_postprocessing_without_corpus_evidence(self):
         tokenize = sudachi_b()
         for text, expected in (
             ("もう１つは", ["もう", "１つ", "は"]),
             ("14日間", ["14日", "間"]),
             ("5、6日", ["5", "、", "6", "日"]),
+            ("34、5歳", ["34", "、", "5", "歳"]),
+            ("34,500、34.5", ["34,500", "、", "34.5"]),
             ("2〜3日", ["2", "〜", "3", "日"]),
             ("3つ星ホテル", ["3つ星", "ホテル"]),
             ("12つ", ["12", "つ"]),
