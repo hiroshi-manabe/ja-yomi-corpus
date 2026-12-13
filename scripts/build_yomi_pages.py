@@ -858,8 +858,12 @@ def registration_proposals(report):
             answer = candidate["answer"]
             decision = dict(reason=answer["reason"], label=answer["pos"])
             if status == "proposed":
-                decision["proposal"] = dict(lemma=answer["lemma"], reading=answer["reading"],
-                                            pos=candidate["sudachi_pos"])
+                # Older receipts may contain a model-supplied translation or alias.
+                pos = candidate["sudachi_pos"]
+                if pos[-1] == "終止形-一般":
+                    decision["proposal"] = dict(lemma=answer["lemma"], reading=answer["reading"], pos=pos)
+                else:
+                    decision["proposal"] = dict(lemma=candidate["surface"], reading=candidate["reading"], pos=pos)
             for item in candidate["evidence"]:
                 key = tuple(item["span"]), candidate["surface"], candidate["reading"]
                 badge = dict(kind="candidate", span=item["span"], surface=candidate["surface"],

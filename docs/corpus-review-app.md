@@ -192,6 +192,8 @@ python scripts/apply_yomi_review_issue.py pages issue.json next-pages private-re
 
 Republish manually staged bundles after review. The index carries public receipts with a submission UUID and status, plus the issue number when available. Stale document revisions stage a rejected receipt during manual import. For other final rejections, use `--reject 'Short public reason'` and publish the resulting bundle. Use a reason suitable for the public site. Exclusion removes an item from subsequent bundles, including search and candidate data. Earlier public revisions and third-party copies can persist, so run the disclosure check before the first publication.
 
+Dictionary proposals preserve the spelling and reading of the reviewed unit. For non-inflecting words, the model decides eligibility and part of speech only. For example, a mention of スペースポート alongside 宙港（チュウコウ） cannot change the proposed reading of 宙港. For 五段動詞, 一段動詞 and 形容詞, the proposed dictionary form must reproduce the spelling and reading through Sudachi inflection and any joined endings. The importer checks each occurrence again, including saved votes. A mismatch defers that registration and leaves the rest of the issue eligible for import.
+
 ### Mac issue worker
 
 The `com.ja-yomi-corpus.issue-worker` LaunchAgent runs at login and every two minutes while the Mac is awake. It runs one tick of `scripts/run_yomi_issue_worker.py` with a private work directory and one or more `--reviewer` GitHub logins. The Mac currently auto-imports review payloads from `hiroshi-manabe`. Review issues from other accounts remain available for manual import. The worker uses the Mac's GitHub CLI credentials and the regular annotation API credentials.

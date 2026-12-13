@@ -1,10 +1,12 @@
 """Register reviewed proposals using POS and inflection templates from Sudachi core."""
+from functools import cache
 from hashlib import sha256
 from importlib.metadata import version
 import json
 
 from yomi_api_cache import json_bytes
 from yomi_lexicon import REVIEWED
+from yomi_segmentation import verb_ending
 
 TEMPLATES = REVIEWED.with_name("registration-templates.json")
 HISTORY_ISSUE = "ja-yomi-dictionary-history-issue-v1"
@@ -129,6 +131,49 @@ def registration_rows(entry, pos, dictionary, templates):
     lemma, reading = entry["lemma"], entry["reading"]
     if any(m.reading_form() == reading for m in dictionary.lookup(lemma)):
         return []
+    return template_rows(entry, pos, templates)
+
+
+def matches_selected_form(selected, entry, pos, forms, lookup):
+    """Only a conjugating entry may differ from the approved surface and reading."""
+    if forms is None:
+        return False
+    if selected == (entry["lemma"], entry["reading"]):
+        return True
+    if not pos or pos[-1] != "終止形-一般":
+        return False
+    surface, reading = selected
+    if not forms:  # Already registered.
+        return any(m.dictionary_form() == entry["lemma"] and m.reading_form() == reading
+                   for m in lookup(surface))
+    if any((row["surface"], row["reading"]) == selected for row in forms):
+        return True
+
+    # Sudachi stores 着こなし and て separately. Account for endings joined by postprocessing.
+    @cache
+    def matches_tail(start, offset, previous):
+        if start == len(surface):
+            return offset == len(reading)
+        if previous[0] == "助詞":
+            return False
+        for end in range(start + 1, len(surface) + 1):
+            suffix = surface[start:end]
+            for m in lookup(suffix):
+                kana = m.reading_form()
+                tag = (*m.part_of_speech(), m.surface(), m.dictionary_form())
+                if (m.surface() == suffix and reading.startswith(kana, offset) and verb_ending(previous, tag)
+                        and matches_tail(end, offset + len(kana), tag)):
+                    return True
+        return False
+
+    return any(matches_tail(len(row["surface"]), len(row["reading"]),
+                            (*row["sudachi"]["pos"], row["surface"], entry["lemma"]))
+               for row in forms if row["surface"] and row["reading"]
+               and surface.startswith(row["surface"]) and reading.startswith(row["reading"]))
+
+
+def template_rows(entry, pos, templates):
+    lemma, reading = entry["lemma"], entry["reading"]
     if pos is None:
         return None
     template = templates["templates"].get("/".join(pos))

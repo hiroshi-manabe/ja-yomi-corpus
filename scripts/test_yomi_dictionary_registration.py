@@ -240,12 +240,15 @@ class DictionaryRegistrationTest(unittest.TestCase):
         docs, enabled = {}, {}
         for i, (surface, reading, pos) in enumerate([
             ("ならでは", "ナラデハ", ["接尾辞", "名詞的", "一般", "*", "*", "*"]),
-            ("ならではの", "ナラデハノ", ["接尾辞", "形状詞的", "*", "*", "*", "*"]),
+            ("ならでは", "ナラデハ", ["接尾辞", "形状詞的", "*", "*", "*", "*"]),
         ], 1):
             proposal = dict(lemma="ならでは", reading="ナラデハ", pos=pos)
             entry = dict(kind="candidate", surface=surface, reading=reading, span=[0, len(surface)],
                          decision=dict(proposal=proposal))
-            enabled[candidate_vote_key(entry)] = proposal
+            if i == 1:
+                enabled[candidate_vote_key(entry)] = proposal
+            else:
+                entry["approved_proposal"] = proposal
             row = dict(number=i, status="draft", dictionary=[entry],
                        units=[dict(start=0, end=len(surface), surface=surface, reading=reading)])
             docs[i] = dict(state="completed", sentences=[row])
@@ -255,6 +258,35 @@ class DictionaryRegistrationTest(unittest.TestCase):
                          [("ならでは", "ナラデハ", ["接尾辞", "名詞的"])])
         self.assertFalse(deferred)
         self.assertTrue(all(doc["sentences"][0]["dictionary"][0]["kind"] == "registered" for doc in docs.values()))
+
+    def test_import_checks_stale_pairs_even_when_another_vote_has_the_same_lemma(self):
+        docs, enabled = {}, {}
+        noun = ["名詞", "普通名詞", "一般", "*", "*", "*"]
+        verb = ["動詞", "一般", "*", "*", "五段-カ行", "終止形-一般"]
+        for i, (surface, reading, lemma, kana, pos) in enumerate([
+            ("宙港", "チュウコウ", "宙港", "スペースポート", noun),
+            ("ろうぼう", "ロウボウ", "廊坊", "ロウボウ", noun),
+            ("バタついて", "バタツイテ", "バタつく", "バタツク", verb),
+            ("バタついた", "バタツイダ", "バタつく", "バタツク", verb),
+        ], 1):
+            proposal = dict(lemma=lemma, reading=kana, pos=pos)
+            badge = dict(kind="candidate", span=[0, len(surface)], surface=surface, reading=reading,
+                         decision=dict(proposal=proposal, reason="登録可", label=pos[0]))
+            enabled[candidate_vote_key(badge)] = proposal
+            row = dict(number=i, status="draft", dictionary=[badge],
+                       units=[dict(start=0, end=len(surface), surface=surface, reading=reading)])
+            docs[i] = dict(state="completed", sentences=[row])
+        dictionary = Dictionary(dict="core")
+        origins = {}
+        rows, deferred = register_proposals(docs, set(docs), proposal_occurrences(docs), set(), {},
+                                            dictionary, enabled, origins=origins)
+        self.assertEqual({tuple(json.loads(key)) for key in deferred}, {
+            ("宙港", "チュウコウ"), ("ろうぼう", "ロウボウ"), ("バタついた", "バタツイダ")})
+        self.assertEqual([row["surface"] for row in rows if "dictionary_form" not in row["sudachi"]], ["バタつく"])
+        self.assertEqual([src["document"] for sources in origins.values() for src in sources], [3])
+        self.assertEqual(docs[3]["sentences"][0]["dictionary"][0]["kind"], "registered")
+        for i in (1, 2, 4):
+            self.assertNotIn("dictionary", docs[i]["sentences"][0])
 
     def test_history_issue_toggles_all_forms_and_preserves_published_annotation(self):
         with TemporaryDirectory() as temporary:

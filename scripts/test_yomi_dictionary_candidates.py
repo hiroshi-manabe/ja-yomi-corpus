@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from apply_yomi_review_issue import candidate_vote_key, proposal_occurrences, register_proposals
+from build_yomi_pages import registration_proposals
 from yomi_annotation_pipeline import apply_dictionary_join_decisions
 from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, run, sudachi_pos
 from yomi_dictionary_reading_cues import dictionary_reading_annotations
@@ -262,6 +263,77 @@ class DictionaryCandidateTests(unittest.TestCase):
                          ["existing_inflection", "skip"])
         self.assertEqual([item["proposed_reading"] for item in classify.call_args.args[0].values()],
                          ["カンラレテ"])
+
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.chat_query")
+    def test_linked_noun_preserves_the_reviewed_pair_in_every_badge(self, query, _):
+        rows, repairs, sentences = [], [], []
+        text = ""
+        for i in range(1, 8):
+            sentence = "スペースポート（宙港）。" if i == 1 else "宙港に着いた。"
+            start = sentence.index("宙港")
+            rows.append(dict(number=i, text=sentence, status="draft", units=[
+                dict(span=(start, start + 2), surface="宙港", reading="チュウコウ", method="api")]))
+            repairs.append(dict(number=i, text=sentence, status="cleared",
+                                initial_units=[(start, start + 1, "宙"), (start + 1, start + 2, "港")]))
+            sentences.append(dict(number=i, start=len(text), end=len(text) + len(sentence)))
+            text += sentence
+        document = dict(number=1, text=text, sentences=sentences)
+        reviewed = dict(rows=rows, repeated_expressions={"1": ["宙港"]})
+        groups = candidate_groups(dict(rows=rows), reviewed, dict(rows=repairs), dict(documents=[document]))
+
+        def reply(cache, body, parse):
+            payload = json.loads(body["messages"][-1]["content"])
+            item, = payload.values()
+            self.assertEqual((item["surface"], item["proposed_reading"], item["occurrences"]), ("宙港", "チュウコウ", 7))
+            self.assertIn("スペースポート（⟦宙港⟧）", item["examples"][0]["sentence"])
+            answer = dict(pos="普通名詞", reason="Reusable term.")
+            if lemma:
+                answer.update(lemma=lemma, reading="スペースポート")
+            message = dict(content=json.dumps({"1": answer}))
+            return parse(dict(choices=[dict(finish_reason="stop", message=message)], usage={})), False
+
+        query.side_effect = reply
+        tokenize = fixed_sudachi_dictionary().create().tokenize
+        for lemma in (None, "宙港", "宇宙港"):
+            with self.subTest(lemma=lemma):
+                query.reset_mock()
+                report = classify_groups(groups, {r["number"]: r for r in rows}, lambda _: [], tokenize=tokenize)
+                query.assert_called_once()
+                candidate, = report["candidates"].values()
+                self.assertTrue(all(item["linked"] for item in candidate["evidence"]))
+                self.assertEqual(candidate["status"], "proposed")
+                self.assertEqual((candidate["surface"], candidate["reading"]), ("宙港", "チュウコウ"))
+                self.assertEqual((candidate["answer"]["lemma"], candidate["answer"]["reading"]), ("宙港", "チュウコウ"))
+                if lemma:  # A saved receipt may predate the classifier fix.
+                    candidate["answer"].update(lemma=lemma, reading="スペースポート")
+                badges = registration_proposals(report)
+                self.assertEqual(set(badges), set(range(1, 8)))
+                for proposals in badges.values():
+                    badge, = proposals.values()
+                    proposal = badge["decision"]["proposal"]
+                    self.assertEqual((proposal["lemma"], proposal["reading"]), ("宙港", "チュウコウ"))
+
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.classify")
+    def test_predicate_lemmas_must_generate_the_observed_spelling_and_reading(self, classify, _):
+        tokenize = fixed_sudachi_dictionary().create().tokenize
+        for surface, reading, pos, lemma, kana, valid in (
+            ("取り戻さ", "トリモドサ", "五段動詞", "取り戻す", "トリモドス", True),
+            ("立て替え", "タテカエ", "一段動詞", "立て替える", "タテカエル", True),
+            ("手っ取り早く", "テットリバヤク", "形容詞", "手っ取り早い", "テットリバヤイ", True),
+            ("取り戻さ", "トリモドサ", "五段動詞", "取戻す", "トリモドス", False),
+            ("立て替え", "タテカエ", "一段動詞", "立て替える", "タチカエル", False),
+            ("手っ取り早く", "テットリバヤク", "形容詞", "手っ取り早い", "テットリハヤイ", False),
+        ):
+            with self.subTest(surface=surface, lemma=lemma, kana=kana):
+                groups = {(surface, reading): [dict(number=1, document=1, span=(0, len(surface)))]}
+                classify.return_value = {"1": dict(pos=pos, lemma=lemma, reading=kana, reason="Inflection.")}, {}
+                report = classify_groups(groups, {1: dict(text=surface)}, lambda _: [], tokenize=tokenize)
+                candidate, = report["candidates"].values()
+                self.assertEqual(candidate["status"] == "proposed", valid)
+                if valid:
+                    self.assertEqual((candidate["answer"]["lemma"], candidate["answer"]["reading"]), (lemma, kana))
 
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.classify")
