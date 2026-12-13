@@ -634,7 +634,7 @@ When a name search identifies the person but supplies no URL citation, the pipel
 
 For linked expressions, the document inventory runs before reading assignment. The pipeline reads one representative occurrence, applies its reading to the other occurrences' boundaries, and searches the full expression once if reading review calls for a search. It attaches the same evidence to occurrences that retain the verified reading. If an occurrence cannot use that reading with its current boundaries, it remains a review point and retains the group's reading for reference. Dictionary review makes one decision for the linked spelling and reading in the document. Each occurrence keeps its own split and review controls.
 
-When a reviewer marks a linked expression for detailed review, the importer asks about the first marked occurrence in the document and applies its proposed boundaries, readings, explanation and sources to all linked marks. It groups the marks before splitting requests into batches. Detached occurrences, ranges extended with adjacent marks and later comments get independent reviews.
+The importer combines adjacent marks for detailed review. It asks once per linked expression and relative range in a document, then shares the proposed boundaries, readings, explanation and sources across matching occurrences. Separate marked ranges within the same expression get separate answers. The importer groups the marks before splitting requests into batches. Detached occurrences, ranges extended outside the group and later comments get independent reviews.
 
 A search that leaves a displayed reading provisional adds the footnote `検索で読みを確認できなかったため、暫定です。` The reading still requires review.
 

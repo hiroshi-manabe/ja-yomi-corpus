@@ -809,6 +809,69 @@ class PagesExclusionTests(unittest.TestCase):
         laughter = updated_unit("ｗw", None, 0, lambda _: (), {})
         self.assertEqual([c["reading"] for c in laughter["choices"]], ["ダブリューダブリュー", None])
 
+    def test_group_marks_select_only_displayed_units(self):
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            entry = dict(number=1, state="bulk", revision="r0")
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[entry])))
+            text = "かぼちゃの種オイル"
+            parts = [dict(surface=s, reading=r) for s, r in
+                     (("かぼちゃ", "カボチャ"), ("の", "ノ"), ("種", "グサ"), ("オイル", "オイル"))]
+            rows, occurrences = [], []
+            for sid, prefix in ((7, "この"), (8, "")):
+                units = [updated_unit(prefix, "コノ", 0, lambda _: (), {})] if prefix else []
+                start = len(prefix)
+                original = parts if prefix else [dict(surface="かぼちゃの", reading="カボチャノ"), *parts[2:]]
+                for part in original:
+                    surface = part["surface"]
+                    reading = "タネ" if surface == "種" else part["reading"]
+                    units.append(updated_unit(surface, reading, start, lambda _: (), {}))
+                    start += len(surface)
+                units[-1]["changes"] = ["Boundary correction"]
+                rows.append(dict(number=sid, status="draft", text=prefix + text, units=units))
+                occurrences.append([sid, len(prefix), start])
+            group = dict(surface=text, occurrences=occurrences)
+            (bundle / "documents/1.json").write_text(json.dumps(dict(entry, sentences=rows, repeated_expressions=[group])))
+            marks = [dict(op="mark_group", doc=1, sentence=sid, span=[a, b], group=text, individual=False,
+                          units=parts, marks=[[a, a+4], [a+4, a+5], [a+5, a+6]]) for sid, a, b in occurrences]
+            calls = []
+
+            def review(cases):
+                calls.extend(cases.values())
+                return {k: dict(units=v["prior_units"], note_ja="確認済み。") for k, v in cases.items()}
+
+            def submit(*ops):
+                calls.clear()
+                issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r0"},
+                             operations=[*ops, dict(op="approve_bulk", doc=1)])
+                return apply(bundle, issue, {}, {}, request=review)[1][1]
+
+            result = submit(*marks)
+            self.assertEqual([c["surface"] for c in calls], ["かぼちゃの種"])
+            self.assertEqual(calls[0]["prior_units"], parts[:3])
+            for row, span in zip(result["sentences"], ([2, 8], [0, 6])):
+                self.assertEqual([note["span"] for note in row["detail"]], [span])
+                self.assertEqual(row["units"][-1]["changes"], ["Boundary correction"])
+
+            # Two separate requests, each shared across the two occurrences. Keep the unmarked reading edit.
+            result = submit(*(dict(op, marks=[op["marks"][0], [op["span"][1]-3, op["span"][1]]]) for op in marks))
+            self.assertCountEqual([c["surface"] for c in calls], ["かぼちゃ", "オイル"])
+            for row in result["sentences"]:
+                self.assertEqual(len(row["detail"]), 2)
+                self.assertEqual(row["units"][-2]["reading"], "グサ")
+            submit(marks[0], dict(marks[1], individual=True))
+            self.assertEqual(len(calls), 2)
+            submit(*marks, dict(op="mark_kana", doc=1, sentence=7, span=[0, 2], prior="コノ"))
+            self.assertCountEqual([c["surface"] for c in calls], ["このかぼちゃの種", "かぼちゃの種"])
+
+            for invalid in (dict(units=None), dict(units=parts[:-1]), dict(marks=[]), dict(marks=[[0, 2]]),
+                            dict(marks=[[2, 3]]), dict(marks=[[2, 6], [2, 6]]), dict(marks=[[2, 8]]),
+                            dict(marks=[[2, 6.0]])):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    submit(dict(marks[0], **invalid))
+                self.assertEqual(calls, [])
+
     def test_group_marks_send_complete_ranges_and_allow_detaching_one_occurrence(self):
         with TemporaryDirectory() as temp:
             bundle = Path(temp)

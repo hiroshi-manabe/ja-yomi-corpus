@@ -427,6 +427,24 @@ def merge_review_ranges(ranges):
     return result
 
 
+def repeated_review_marks(row, op, members, dictionary, lookup):
+    """Apply the displayed layout, then accept only marks on its complete units."""
+    if "marks" not in op:
+        # Legacy whole-expression requests carry no layout.
+        if "units" in op:
+            raise ValueError("A repeated expression layout requires explicit review marks")
+        return [[u["start"], u["end"]] for u in members]
+    parts = replace_review_range(row, op["span"], op.get("units"), dictionary, lookup)
+    available = {(u["start"], u["end"]) for u in parts}
+    marks = op["marks"]
+    if (not isinstance(marks, list) or not marks or any(
+            not isinstance(span, list) or len(span) != 2 or any(type(x) is not int for x in span)
+            or tuple(span) not in available for span in marks)
+            or len({tuple(span) for span in marks}) != len(marks)):
+        raise ValueError("Each repeated expression review mark must identify a distinct displayed unit")
+    return marks
+
+
 def replace_review_range(row, span, units, dictionary, lookup, *, model=False, provisional_b=False):
     first, last = range_indices(row, span)
     original = row["units"][first:last]
@@ -1425,19 +1443,19 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if op["individual"]:
                     detached.setdefault(number, set()).add((sid, *span))
                 if action == "mark_group":
-                    if "units" in op:
-                        raise ValueError("A repeated expression review cannot replace units")
+                    marks = repeated_review_marks(row, op, members, dictionary, lookup)
                     if not op["individual"]:
-                        linked_marks[number, sid, *span] = surface
-                    # The range validator checks final unit edges before merging adjacent marks.
-                    pending.setdefault((number, sid), []).extend([u["start"], u["end"]] for u in members)
+                        # Separate subranges of one expression must never share answers.
+                        for a, b in merge_review_ranges(marks):
+                            linked_marks[number, sid, a, b] = (surface, a - span[0], b - span[0])
+                    pending.setdefault((number, sid), []).extend(marks)
                     continue
             elif op.get("learned_boundary") is True:
                 if doc["state"] != "bulk" or row is None or "register" in op or not (
                         choice := boundary_choice(row, op.get("span"))):
                     raise ValueError("Replacement is outside a remembered boundary")
                 if action == "mark_group":
-                    if (not choice.get("contextual") or "units" in op
+                    if (not choice.get("contextual") or "units" in op or "marks" in op
                             or not (members := editable_span(row, *op["span"]))):
                         raise ValueError("Invalid contextual boundary review")
                     pending.setdefault((number, sid), []).extend([u["start"], u["end"]] for u in members)

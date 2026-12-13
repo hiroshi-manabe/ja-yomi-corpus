@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
-  reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedUnits, toggleRepeatedReview,
+  reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   replaySession, returnedReviewState, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
 
@@ -395,7 +395,53 @@ test("repeated edits use an observed layout and keep a detached occurrence indep
   assert.equal(repeatedDefaults(current, review).some(op => op.sentence === 12), false);
 });
 
-test("a linked V6 review sends each whole span and survives reload, detaching and rejoining", () => {
+test("linked detail marks follow the displayed units, including after detaching and reloading", () => {
+  const entry = {surface: "かぼちゃの種オイル", occurrences: [[10, 1, 10], [11, 0, 9]]};
+  const parts = start => [
+    {...unit("かぼちゃ", "カボチャ", null, start), target: false},
+    {...unit("の", "ノ", null, start + 4), target: false},
+    unit("種", "タネ", "グサ", start + 5),
+    {...unit("オイル", "オイル", null, start + 6), target: false},
+  ];
+  const current = {...doc("old", sentence(10, {...unit("🎃", null), target: false}, ...parts(1)),
+    sentence(11, ...parts(0))), state: "bulk", repeated_expressions: [entry]};
+  const edits = new Map();
+  const group = () => repeatedGroup(current, entry, edits);
+  const mark = (i, selected, individual = false) => {
+    const g = group(), member = g.members[i];
+    for (const [key, op] of repeatedChanges(current, g, member, repeatedUnits(g, member), individual, selected)) {
+      edits.set(key, op);
+    }
+  };
+  mark(0, new Set([5]));
+  assert.deepEqual([...edits.values()].map(op => op.marks), [[[6, 7]], [[5, 6]]]);
+  mark(1, undefined, true);
+  assert.deepEqual(repeatedReviewOffsets(group().members[1]), new Set([5]));
+  mark(0, new Set([0, 1, 2, 3, 4, 5]));
+  const detached = group().members[1];
+  assert.deepEqual(detached.edit.marks, [[5, 6]]);
+  const joined = rejoinRepeated(current, group(), detached);
+  assert.equal(joined.changed, true);
+  edits.set(detached.key, joined.edit);
+  const draft = {...session(current, [...edits]), mode: "in-progress", queue: "bulk"};
+  const fresh = {...current, revision: "new"};
+  const replayed = replaySession(draft, {documents: [fresh]}, [fresh]);
+  const {payload} = prepareSubmission(replayed, new Set([1]), replayed.edits.map(([, op]) => op));
+  const marks = payload.operations.filter(op => op.op === "mark_group");
+  assert.deepEqual(marks.map(op => op.marks), [[[1, 5], [5, 6], [6, 7]], [[0, 4], [4, 5], [5, 6]]]);
+  for (const op of marks) {
+    assert.equal(op.individual, false);
+    assert.deepEqual(op.units, parts(0).map(({surface, reading}) => ({surface, reading})));
+  }
+  const g = group(), member = g.members[0];
+  assert.equal(repeatedChanges(current, g, member, [unit(entry.surface, "カボチャノタネオイル")]), null);
+  const merged = repeatedChanges(current, g, member, [unit("かぼちゃの種", "カボチャノタネ"), parts(0)[3]]);
+  assert.deepEqual(merged.map(([, op]) => op.marks), [[[1, 7]], [[0, 6]]]);
+  mark(1, new Set());
+  assert.ok([...edits.values()].every(op => op.op === "replace_range" && !op.marks));
+});
+
+test("a legacy linked V6 review sends each whole span and survives reload, detaching and rejoining", () => {
   const entry = {surface: "V6", occurrences: [[10, 0, 2], [11, 0, 2]]};
   const parts = [unit("V", "ブイ"), {...unit("6", null, null, 1), target: false}];
   const current = {...doc("old", sentence(10, ...parts), sentence(11, ...parts)), state: "bulk",
