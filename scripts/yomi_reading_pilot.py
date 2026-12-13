@@ -503,6 +503,13 @@ def run(screening, correction, intake, *, documents=None, repeated_inventory=Non
                                 repeated_inventory=repeated_inventory)
 
 
+def name_evidence(evidence, span):
+    note = {key: evidence[key] for key in ("search_count", "findings_ja", "citations")}
+    if gloss := evidence.get("source_gloss"):
+        note["source_gloss"] = dict(gloss, span=list(span), reading="".join(evidence["readings"]))
+    return note
+
+
 def split_name_unit(text, span, parts):
     """Apply a complete name reading when its parts exactly partition one unit."""
     if len(parts) < 2:
@@ -530,7 +537,7 @@ def split_name_unit(text, span, parts):
         return None
     if evidence := parts[0][2]:
         first_target = next(unit for unit in units if unit["method"] == "verified_name")
-        first_target["name_evidence"] = {key: evidence[key] for key in ("search_count", "findings_ja", "citations")}
+        first_target["name_evidence"] = name_evidence(evidence, span)
     return units
 
 
@@ -573,7 +580,7 @@ def prefill_name_readings(rows, prefills):
             unit.update(method="verified_name", reading=candidate["reading"], review=[])
             changed = True
             if evidence and name_span not in noted:
-                unit["name_evidence"] = {key: evidence[key] for key in ("search_count", "findings_ja", "citations")}
+                unit["name_evidence"] = name_evidence(evidence, name_span)
                 noted.add(name_span)
         if changed:
             row["units"] = units

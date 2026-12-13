@@ -47,14 +47,27 @@ FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 FIRST_PROVISIONAL_B = "暫定B単位の初回確認"
 
 
-def restore_confirmed_reading_searches(doc, reviewed):
-    """Attach saved citations to unchanged public readings, including restorable rows."""
-    evidence = web_evidence_index(reviewed)
+def span_evidence_index(reviewed):
+    """Index evidence that belongs to a whole expression, even across unit boundaries."""
     grouped = defaultdict(list)
     for group in reviewed.get("repeated_search_evidence", ()):
         if note := confirmed_search_evidence(group["web"], group["reading"]):
             for number, start, end in group["occurrences"]:
                 grouped[number].append(dict(note, span=[start, end]))
+    for row in reviewed.get("rows", ()):
+        annotation = row.get("restorable", {}).get("row", row)
+        for unit in annotation.get("units", ()):
+            if gloss := unit.get("name_evidence", {}).get("source_gloss"):
+                grouped[row["number"]].append(dict(span=gloss["span"], reading=gloss["reading"],
+                                                   note_ja=gloss["note_ja"], sources=[]))
+    return grouped
+
+
+def restore_confirmed_reading_searches(doc, reviewed, *, grouped=None):
+    """Attach saved evidence to unchanged public readings, including restorable rows."""
+    evidence = web_evidence_index(reviewed)
+    if grouped is None:
+        grouped = span_evidence_index(reviewed)
     if not evidence and not grouped:
         return 0
     texts = {row["number"]: row.get("text") for row in reviewed["rows"]}
@@ -63,7 +76,7 @@ def restore_confirmed_reading_searches(doc, reviewed):
         if not row.get("text") or row["text"] != texts.get(row["number"]):
             continue
         for annotation in (row, row.get("restorable", {})):
-            for note in grouped[row["number"]]:
+            for note in grouped.get(row["number"], ()):
                 start, end = note["span"]
                 parts = [u for u in annotation.get("units", ()) if u["start"] < end and start < u["end"]]
                 if (parts and parts[0]["start"] == start and parts[-1]["end"] == end
@@ -1011,6 +1024,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     proposals = registration_proposals(dictionary_candidates) if dictionary_candidates is not None else {}
     boundary_matches = dictionary_boundary_matches(dictionary_candidates) if dictionary_candidates is not None else {}
     search_evidence = web_evidence_index(reviewed)
+    span_evidence = span_evidence_index(reviewed)
     unconfirmed_searches = {}
     known_names = known_name_notes(drafts)
     unverified_names = unverified_name_occurrences(drafts)
@@ -1193,8 +1207,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         refresh_candidate_splits(public)
         refresh_missing_kana_number_splits(public)
         refresh_review_reading_choices(public, lookup)
-        if reviewed.get("repeated_search_evidence"):
-            restore_confirmed_reading_searches(public, reviewed)
+        if span_evidence:
+            restore_confirmed_reading_searches(public, reviewed, grouped=span_evidence)
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
         refresh_numeric_boundary_choices(public, lookup)

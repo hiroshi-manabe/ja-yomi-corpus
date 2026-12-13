@@ -457,6 +457,35 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False, p
     return replacements
 
 
+def apply_review_answer(row, span, case, answer, dictionary, lookup):
+    """Apply a shared suggestion using this occurrence's offsets and existing units."""
+    explanation = answer["note_ja"]
+    preferred = case.get("preferred_surfaces")
+    try:
+        if preferred and [unit["surface"] for unit in answer["units"]] != preferred:
+            raise ValueError("Response changes the requested dictionary candidate boundaries")
+        units = replace_review_range(row, span, answer["units"], dictionary, lookup, model=True)
+    except ValueError:
+        note = dict(span=span, note_ja="区切りと読みの対応を確認してください。 " + explanation)
+    else:
+        evidence = deepcopy(answer.get("web_evidence"))
+        note = dict(span=span, note_ja=evidence["note_ja"] if evidence else explanation)
+        if answer.get("provisional_reading"):
+            units[0]["review"] = list(dict.fromkeys([*units[0]["review"], "uncertain_reading"]))
+        if evidence:
+            if len(units) == 1 and units[0]["reading"] == evidence["reading"]:
+                units[0]["web_evidence"] = evidence
+                units[0]["review"] = [flag for flag in units[0]["review"] if flag in {"no_alignment", "ambiguous_alignment"}]
+            else:
+                note["sources"] = evidence["sources"]
+                row.setdefault("search_evidence", []).append(dict(evidence, span=span))
+    if preferred:
+        note["preferred_surfaces"] = preferred
+        note["original_reading"] = "".join(part["reading"] or "" for part in case["prior_units"])
+    note["web_search"] = answer.get("web_search", 0)
+    row.setdefault("detail", []).append(note)
+
+
 def apply_provisional_b_splits(doc, decisions, dictionary, lookup, *, approving=None):
     """Carry a partition into pending occurrences or untouched ones being approved."""
     if not decisions or (approving is None and doc["state"] != "bulk") or doc.get("skipped"):
@@ -1180,7 +1209,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     pending, resolutions, saved_resolutions, boundary_choices = {}, {}, {}, {}
     requested_splits = {}
     comments, dictionary_boundary_joins, requested_registrations = {}, [], {}
-    detached = {}
+    detached, linked_marks = {}, {}
     for op in operations:
         action, number, sid = op["op"], op["doc"], op.get("sentence")
         if action == "exclude" or (number, None) in excluded or (number, sid) in excluded:
@@ -1398,6 +1427,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if action == "mark_group":
                     if "units" in op:
                         raise ValueError("A repeated expression review cannot replace units")
+                    if not op["individual"]:
+                        linked_marks[number, sid, *span] = surface
                     # The range validator checks final unit edges before merging adjacent marks.
                     pending.setdefault((number, sid), []).extend([u["start"], u["end"]] for u in members)
                     continue
@@ -1500,8 +1531,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         ):
             raise ValueError("Choose each unresolved kana boundary before approving the document")
 
-    review_ranges = {}
-    for number, sid in pending.keys() | comments.keys():
+    review_ranges, representatives = {}, {}
+    for number, sid in sorted(pending.keys() | comments.keys()):
         doc = docs[number]
         row = next(item for item in doc["sentences"] if item["number"] == sid)
         if doc.get("skipped") or row["status"].startswith("skip_"):
@@ -1516,13 +1547,18 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 first, last = range_indices(row, span)
                 ranges.append([row["units"][first]["start"], row["units"][last-1]["end"]])
         for span in merge_review_ranges(ranges):
-            review_ranges[f'{number}:{sid}:{span[0]}'] = (doc, row, span, comment)
+            # Share only intact linked marks. A neighboring mark can expand a single range.
+            group = linked_marks.get((number, sid, *span))
+            owner = f'{number}:{sid}:{span[0]}'
+            if group and not comment and (sid, *span) not in detached.get(number, ()):
+                owner = representatives.setdefault((number, group), owner)
+            review_ranges.setdefault(owner, []).append((doc, row, span, comment))
 
     keys = sorted(review_ranges)
     for start in range(0, len(keys), 8):
         cases = {}
         for key in keys[start:start + 8]:
-            doc, row, span, comment = review_ranges[key]
+            doc, row, span, comment = review_ranges[key][0]
             i = doc["sentences"].index(row)
             first, last = range_indices(row, span)
             units = row["units"][first:last]
@@ -1536,34 +1572,12 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if any(requested):
                 cases[key]["preferred_surfaces"] = [part for u, parts in zip(units, requested, strict=True)
                                                      for part in (parts or (u["surface"],))]
-        for key, answer in request(cases).items():
-            doc, row, span, _ = review_ranges[key]
-            explanation = answer["note_ja"]
-            try:
-                if ((preferred := cases[key].get("preferred_surfaces"))
-                        and [unit["surface"] for unit in answer["units"]] != preferred):
-                    raise ValueError("Response changes the requested dictionary candidate boundaries")
-                units = replace_review_range(row, span, answer["units"], dictionary, lookup, model=True)
-            except ValueError:
-                note = dict(span=span, note_ja="区切りと読みの対応を確認してください。 " + explanation)
-            else:
-                evidence = answer.get("web_evidence")
-                note = dict(span=span, note_ja=evidence["note_ja"] if evidence else explanation)
-                if answer.get("provisional_reading"):
-                    units[0]["review"] = list(dict.fromkeys([*units[0]["review"], "uncertain_reading"]))
-                if evidence:
-                    if len(units) == 1 and units[0]["reading"] == evidence["reading"]:
-                        units[0]["web_evidence"] = evidence
-                        units[0]["review"] = [flag for flag in units[0]["review"] if flag in {"no_alignment", "ambiguous_alignment"}]
-                    else:
-                        note["sources"] = evidence["sources"]
-                        row.setdefault("search_evidence", []).append(dict(evidence, span=span))
-            if preferred := cases[key].get("preferred_surfaces"):
-                note["preferred_surfaces"] = preferred
-                note["original_reading"] = "".join(part["reading"] or "" for part in cases[key]["prior_units"])
-            note["web_search"] = answer.get("web_search", 0)
-            row.setdefault("detail", []).append(note)
-            add_range_readings(doc, cases[key]["surface"], lookup)
+        answers = request(cases)
+        for key, case in cases.items():
+            doc = review_ranges[key][0][0]
+            for _, row, span, _ in review_ranges[key]:
+                apply_review_answer(row, span, case, answers[key], dictionary, lookup)
+            add_range_readings(doc, case["surface"], lookup)
             doc["state"] = "detail"
 
     registration = {}

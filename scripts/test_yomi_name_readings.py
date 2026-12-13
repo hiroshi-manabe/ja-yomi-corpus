@@ -4,7 +4,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from build_yomi_pages import build, known_name_notes, record_unverified_name_searches, refresh_known_name_notes
+from build_yomi_pages import (build, known_name_notes, record_unverified_name_searches, refresh_known_name_notes,
+                              restore_confirmed_reading_searches)
 from yomi_name_readings import (NAME_SEARCH_UNVERIFIED, document_names, name_parts, unverified_name_occurrences,
                                unverified_name_spans)
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, project_drafts, reading_view
@@ -22,6 +23,77 @@ def draft(number, surfaces):
 
 
 class NameReadingTest(unittest.TestCase):
+    @patch("yomi_reading_pilot.assign_isolated")
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.chat_query")
+    def test_uncited_lookup_matches_the_names_explicit_source_reading(self, inventory, lookup, assign):
+        rows = [draft(35702, ["立崎", "衣織", "さん", "。"]),
+                draft(35710, ["立崎衣織", " ", "たちざき", "・", "いおり", "／"])]
+        numbers = [row["number"] for row in rows]
+        document = dict(number=1, sentences=[dict(number=35702, start=0), dict(number=35710, start=len(rows[0]["text"]))])
+        entry = dict(surface="立崎衣織", parts=["立崎", "衣織"], lines=numbers, decision="SEARCH")
+        inventory.return_value = (([entry], {}), False)
+        lookup.return_value = dict(identity="MATCHED", readings=["タチザキ", "イオリ"], search_count=1,
+                                   findings_ja="原文で確認。", citations=[])
+        result = assign_prepared_rows(rows, documents={"documents": [document]},
+                                      repeated_inventory={"1": ["立崎衣織"]})
+        lookup.assert_called_once()
+        assign.assert_not_called()
+        self.assertEqual(unverified_name_spans(result), {})
+        name = result["name_readings"][0]["names"]["立崎衣織"]
+        gloss = name["lookup"]["source_gloss"]
+        self.assertEqual((gloss["number"], gloss["quote"]), (35710, "立崎衣織 たちざき・いおり"))
+        self.assertIn(gloss["quote"], gloss["note_ja"])
+        for row in rows:
+            self.assertEqual([(u["surface"], u["reading"]) for u in row["units"][:2]],
+                             [("立崎", "タチザキ"), ("衣織", "イオリ")])
+            baseline = [(*unit["span"], unit["surface"]) for unit in row["units"]]
+            row["sudachi_baseline"] = dict(units=baseline, sudachi_b=baseline, sudachi_meta=[
+                dict(reading=u["reading"] or u["surface"]) for u in row["units"]])
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "pages"
+            source = dict(rows=[dict(number=r["number"], text=r["text"], status="ready_for_reading") for r in rows])
+            build(result, result, source, [dict(number=1, sentences=numbers)], output)
+            published = json.loads((output / "documents/1.json").read_bytes())
+        for row in published["sentences"]:
+            note, = row["search_evidence"]
+            self.assertEqual((note["span"], note["reading"], note["note_ja"], note["sources"]),
+                             ([0, 4], "タチザキイオリ", gloss["note_ja"], []))
+        edited, skipped = published["sentences"]
+        edited.pop("search_evidence")
+        edited["units"][1]["reading"] = "イオル"
+        expected = skipped.pop("search_evidence")
+        skipped["restorable"] = dict(units=skipped.pop("units"))
+        reviewed = dict(rows=[rows[0], dict(number=35710, text=rows[1]["text"], restorable=dict(row=rows[1]))])
+        self.assertEqual(restore_confirmed_reading_searches(published, reviewed), 1)
+        self.assertNotIn("search_evidence", edited)
+        self.assertEqual(skipped["restorable"]["search_evidence"], expected)
+        self.assertEqual(restore_confirmed_reading_searches(published, reviewed), 0)
+
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.chat_query")
+    def test_uncited_lookup_requires_complete_unambiguous_adjacent_reading(self, inventory, lookup):
+        entry = dict(surface="土鍋 薫", parts=["土鍋", "薫"], lines=[1], decision="SEARCH")
+        inventory.return_value = (([entry], {}), False)
+        kana = ["ドナベ", "カオル"]
+        for text, readings, identity, expected in (
+            ("土鍋 薫（どなべかおる）という芸名。", kana, "MATCHED", kana),
+            ("土鍋 薫(ドナベ カオル)", kana, "MATCHED", kana),
+            ("土鍋 薫（どなべかおる）", kana, "UNVERIFIED", ["", ""]),
+            ("土鍋 薫（どなべかおる）", ["ドナベ", ""], "MATCHED", ["", ""]),
+            ("土鍋 薫（どな・べかおる）", kana, "MATCHED", ["", ""]),
+            ("土鍋 薫（つちなべかおる）", kana, "MATCHED", ["", ""]),
+            ("土鍋 薫（どなべかおる）、土鍋 薫（どなべかおり）", kana, "MATCHED", ["", ""]),
+            ("土鍋 薫と別人（どなべかおる）", kana, "MATCHED", ["", ""]),
+            ("新土鍋 薫（どなべかおる）", kana, "MATCHED", ["", ""]),
+        ):
+            with self.subTest(text=text, readings=readings, identity=identity):
+                lookup.return_value = dict(identity=identity, readings=readings, search_count=1, citations=[],
+                                           findings_ja="土鍋 薫（どなべかおる）")
+                item = document_names({"1": text, "2": "土鍋 薫（どなべかおる）"}, object())["names"]["土鍋 薫"]
+                self.assertEqual(item["readings"], expected)
+                self.assertEqual("source_gloss" in item["lookup"], bool(expected[0]))
+
     def test_split_requires_complete_name_and_preserves_approved_joins(self):
         joined = draft(1, ["舒淇", "さん", "。"])
         joined["tentative_boundary"] = {"units": [(0, 2, "舒淇"), (2, 4, "さん"), (4, 5, "。")]}

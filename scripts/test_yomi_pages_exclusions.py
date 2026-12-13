@@ -859,6 +859,88 @@ class PagesExclusionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "repeated expression"):
                     submit(marks[0])
 
+    @patch("apply_yomi_review_issue.APIQueryCache")
+    @patch("apply_yomi_review_issue.search")
+    @patch("apply_yomi_review_issue.chat_query")
+    def test_group_review_shares_search_only_for_exact_linked_marks_in_one_document(self, query, search, _):
+        def propose(cache, body, parse):
+            cases = json.loads(body["messages"][-1]["content"])
+            answers = {}
+            for key, case in cases.items():
+                units = [dict(surface="宙", reading="チュウ"), dict(surface="港", reading="コウ")]
+                if case["surface"] == "宙港だ":
+                    units.append(dict(surface="だ", reading="ダ"))
+                answers[key] = dict(units=units, note_ja="暫定。", search_lead=case["surface"])
+            return answers, False
+
+        def lookup(payload, cache, **kwargs):
+            reading = "チュウコウダ" if payload["search_lead"] == "宙港だ" else "チュウコウ"
+            return dict(reading=reading, search_count=1, findings_ja=f"出典{search.call_count}",
+                        citations=[dict(url=f"https://example.org/{search.call_count}")])
+
+        query.side_effect = propose
+        search.side_effect = lookup
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp) / "pages"
+            (bundle / "documents").mkdir(parents=True)
+            entries, operations = [], []
+            # Nine linked marks cross the normal eight-case request limit.
+            for number, ids in ((1, range(1, 12)), (2, (12, 13))):
+                entry = dict(number=number, revision="r0", state="bulk")
+                entries.append(entry)
+                rows, occurrences = [], []
+                for sid in ids:
+                    prefix, reading = ("ここが", "ココガ") if sid % 2 else ("あそこが", "アソコガ")
+                    start, end = len(prefix), len(prefix) + 2
+                    units = [dict(surface=s, reading=r, start=a, end=b, target=s == "宙港",
+                                  choices=[], ruby=[], review=[], changes=[])
+                             for s, r, a, b in ((prefix, reading, 0, start), ("宙港", "ソラミナト", start, end),
+                                                ("だ", "ダ", end, end + 1))]
+                    rows.append(dict(number=sid, status="draft", text=prefix + "宙港だ", units=units))
+                    occurrences.append([sid, start, end])
+                    operations.append(dict(op="mark_group", doc=number, sentence=sid, span=[start, end],
+                                           group="宙港", individual=sid == 10))
+                    if sid == 11:
+                        operations.append(dict(op="mark_kana", doc=number, sentence=sid, span=[end, end + 1], prior="ダ"))
+                operations.append(dict(op="approve_bulk", doc=number))
+                group = dict(surface="宙港", occurrences=occurrences)
+                doc = dict(entry, sentences=rows, repeated_expressions=[group])
+                (bundle / f"documents/{number}.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=entries)))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r0", "2": "r0"},
+                         operations=operations)
+            state = {}
+            index, docs = apply(bundle, issue, {}, state)
+            self.assertEqual(search.call_count, 4)
+            self.assertEqual(sum(len(json.loads(call.args[1]["messages"][-1]["content"]))
+                                 for call in query.call_args_list), 4)
+            notes = {}
+            for doc in docs.values():
+                for row in doc["sentences"]:
+                    sid = row["number"]
+                    start = row["text"].index("宙港")
+                    note, = row["detail"]
+                    evidence, = row["search_evidence"]
+                    self.assertEqual(note["span"], [start, start + (3 if sid == 11 else 2)])
+                    self.assertEqual(evidence["span"], note["span"])
+                    self.assertEqual(evidence["sources"], note["sources"])
+                    self.assertEqual(evidence["note_ja"], note["note_ja"])
+                    self.assertEqual([(u["start"], u["surface"], u["reading"]) for u in row["units"][1:3]],
+                                     [(start, "宙", "チュウ"), (start + 1, "港", "コウ")])
+                    notes[sid] = note["note_ja"]
+            self.assertEqual({notes[i] for i in range(1, 10)}, {notes[1]})
+            self.assertEqual(notes[12], notes[13])
+            self.assertEqual(len(set(notes.values())), 4)
+
+            next_bundle = Path(temp) / "next"
+            write_bundle(bundle, next_bundle, index, docs)
+            search.reset_mock()
+            followups = [dict(op="review_comment", doc=1, sentence=i, comment=f"確認{i}") for i in (1, 2)]
+            comment_issue = dict(issue, submission=str(uuid4()), revisions={"1": docs[1]["revision"]},
+                                 operations=[*followups, dict(op="approve_details", doc=1)])
+            apply(next_bundle, comment_issue, {}, state)
+            self.assertCountEqual([call.args[0]["reviewer_comment"] for call in search.call_args_list], ["確認1", "確認2"])
+
     def test_kana_marks_open_one_range_and_register_the_final_join(self):
         self.check_marked_range_registration(
             [dict(surface="またして", reading="マタシテ"), dict(surface="も", reading="モ")],
