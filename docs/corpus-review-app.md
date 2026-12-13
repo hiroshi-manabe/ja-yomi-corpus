@@ -95,13 +95,23 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 1800.** The next general reading audit starts at **1801**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 1900.** The next general reading audit starts at **1901**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
 | 2026-12-09 | Completed documents 1201–1400 after review issues #51–56. The audit covered 2,572 annotated sentences, including edited and untouched rows. | `c3c1f1b` | Joined the two split `100均` occurrences in this range (sentences 24232 and 24249, live in `4c607ea`). Corrected 安曇野 (22064), 国清寺 (23841), and 御年 (24421), verified live in `a83ced4`. |
 | 2026-12-10 | Completed documents 1401–1600 after issues #57–62. Screened 2,702 annotated sentences, including 45 whose saved status or annotation changed since the pre-review snapshot. | `87a43d0` | Added the missing ノ in three readings and skipped four source-error rows in `a3391e4`. |
 | 2026-12-11 | Completed documents 1601–1800. Screened 2,723 annotated sentences, including 95 whose saved status or annotation changed since the pre-review snapshot, and checked flagged cases in context. | `668279e8` | Corrected 28300 and skipped 27561, 29901, and 29912 in `13142fd`. |
+| 2026-12-14 | Documents 1801–1900 after issues #73–77. 99 completed documents, 1811 excluded at screening. Checked 1,349 retained sentences, including 41 with changed status, boundaries or readings since `5bab03b`. | `cc23487` | Reported one likely misreading and source issues. No corpus changes. |
+
+The 1801–1900 audit covered 7,783 reading targets. All required readings were present.
+
+- In 31340 (1881), change 勧仁 in 北海道勧仁塾道場 from カンジン to カンニン. The [dojo's own site](https://www7b.biglobe.ne.jp/~asadan/hokkaidokanninzyuku/top.html) uses Kanninjuku and its [teacher list](https://www7b.biglobe.ne.jp/~asadan/hokkaidokanninzyuku/teacher.html) matches 山村弘一 in the sentence. 勧仁 already had a boundary flag. The reading was unchanged during review.
+- In 30731 (1839), the restored sentence has 真っ｜二つ (マッ｜フタツ). The [reviewed B entry](../lexicon/sudachi-reviewed-b.tsv) prefers マップタツ, but [精選版 日本国語大辞典](https://kotobank.jp/word/%E7%9C%9F%E4%BA%8C-2083953) also accepts まっふたつ.
+- The standalone digit rule leaves two names without ruby, [92 (クニ)](https://www.oricon.co.jp/news/53353/) in 30378 (1813) and [00 (ダブルオー)](https://www.bandainamco.co.jp/releases/images/3/38101.pdf) in 30895 (1850).
+- Consider skipping 1828 as a whole. Repeated garbling includes 調べようというしました (30565), 書屋をめぐって正規を探して (30568), and 胃腸のステップがずっと低いはボルテージも滅入ります (30572).
+- Other likely source errors are GFAP養成組織 in 30367 (1812, compare GFAP陽性腫瘍 in 30368), 取り入れていています and いくつが置かれ in 30421–30422 (1818), するになってので in 30676 (1835), アフターザービス in 31069 (1861), and などがが in 31484 (1893).
+- Extraction issues include detached continuations in 30225 and 30227 (1803), 30934 and 30946 (1852), 31210 (1872), and 31285 (1877). Punctuation breaks split phrases across 30328–30329, 30713–30714, 31464–31465, 31495–31496, 31497–31498, and 31562–31563.
 
 The 1601–1800 audit flagged one likely reading error and six source or extraction issues. The reading was corrected and the three source-error sentences were skipped at the reviewer’s request.
 
