@@ -4,7 +4,7 @@ import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRub
   isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   replaySession, returnedReviewState, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
-import {indexedSearch, searchMatcher, validReading} from "../review-app/syntax.js";
+import {indexedSearch, parseUnits, rememberRangeReadings, repartitionDetail, searchMatcher, validReading} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -222,6 +222,78 @@ test("required ruby blocks approval and allows supplying a reading, clearing it 
     assert.equal(firstMissingRuby(current, [op, approve]), undefined);
   }
   assert.ok(firstMissingRuby(current, [{...base, op: "replace_units", units: [{surface: "甲", reading: null}]}, approve]));
+});
+
+test("detail review restores the exact split after joining, even with no dictionary", () => {
+  const original = parseUnits("露天/ロテン 風呂/ブロ");
+  const one = repartitionDetail(["露天風呂"], original, original, undefined, {});
+  assert.deepEqual(one, {ambiguous: false, units: parseUnits("露天風呂/ロテンブロ")});
+  const split = ["露天", "風呂"];
+  assert.deepEqual(repartitionDetail(split, one.units, original, undefined, {}), {ambiguous: false, units: original});
+  const history = rememberRangeReadings(original);
+  assert.deepEqual(repartitionDetail(split, parseUnits("露天風呂/ロテンフロ"), original, history, {}).units,
+    parseUnits("露天/ロテン 風呂/フロ"));
+  assert.equal(repartitionDetail(split, parseUnits("露天風呂/アイウエオ"), original, history, {}).ambiguous, true);
+});
+
+test("remembered detail edits beat the original and dictionary only when compatible with the current reading", () => {
+  const original = parseUnits("一/イチ 行/コウ");
+  const edited = parseUnits("一/イッ 行/コウ");
+  const history = rememberRangeReadings(edited);
+  const words = {一: ["イチ", "イ"], 行: ["チコウ", "ッコウ"]};
+  assert.deepEqual(repartitionDetail(["一", "行"], parseUnits("一行/イッコウ"), original, history, words).units, edited);
+  assert.deepEqual(repartitionDetail(["一", "行"], parseUnits("一行/イチコウ"), original, history, words).units, original);
+  const changed = repartitionDetail(["一", "行"], parseUnits("一行/イチギョウ"), original, history, words);
+  assert.deepEqual(changed.units, parseUnits("一/イチ 行/ギョウ"));
+  const joined = parseUnits("露天風呂/ロテンブロ");
+  assert.deepEqual(repartitionDetail(["露天", "風呂"], joined, joined, undefined, {露天: ["ロテン"]}).units,
+    parseUnits("露天/ロテン 風呂/ブロ"));
+});
+
+test("a manually moved kana boundary takes priority even when the full reading stays identical", () => {
+  const original = parseUnits("井/イ 上/ノウエ");
+  const edited = parseUnits("井/イノ 上/ウエ");
+  const merged = parseUnits("井上/イノウエ");
+  const history = rememberRangeReadings(edited, rememberRangeReadings(original));
+  const words = {井: ["イ"], 上: ["ノウエ"]};
+  assert.deepEqual(repartitionDetail(["井", "上"], merged, original, history, words).units, edited);
+});
+
+test("detail reading offsets survive a different order of merges, draft serialization and a new grouping", () => {
+  const original = parseUnits("東京都庁/トウキョウトチョウ");
+  let units = parseUnits("東/トウ 京/キョウ 都/ト 庁/チョウ");
+  let history;
+  for (const layout of ["東 京都 庁", "東京都 庁", "東京都庁", "東京 都庁"]) {
+    history = JSON.parse(JSON.stringify(rememberRangeReadings(units, history)));
+    const next = repartitionDetail(layout.split(" "), units, original, history, {});
+    assert.equal(next.ambiguous, false);
+    units = next.units;
+  }
+  assert.deepEqual(units, parseUnits("東京/トウキョウ 都庁/トチョウ"));
+});
+
+test("repeated surfaces, supplementary characters and silent numbers retain their own positions on a failed split", () => {
+  const original = parseUnits("𠮷/ヨシ 2 一/イチ 露天風呂/ロテンブロ 一/イツ");
+  const history = rememberRangeReadings(original);
+  const result = repartitionDetail(["𠮷", "2", "一", "露天", "風呂", "一"], original, original, history, {});
+  assert.equal(result.ambiguous, true);
+  assert.deepEqual(result.units, parseUnits("𠮷/ヨシ 2 一/イチ 露天 風呂 一/イツ"));
+  assert.deepEqual(repartitionDetail(["𠮷", "2", "一", "露天風呂", "一"], original, original, history, {}).units, original);
+});
+
+test("detail history follows compatible revisions but stays out of issue operations", () => {
+  const row = {...sentence(7, unit("露天風呂", "ロテンブロ")), detail: [{span: [0, 4]}]};
+  const old = {...doc("old", row), state: "detail"};
+  const history = rememberRangeReadings(parseUnits("露天/ロテン 風呂/ブロ"));
+  const local = {historyOnly: true, history, replayBase: editReplayBase(old, {op: "replace_range", sentence: 7, span: [0, 4]})};
+  const draft = {...session(old, [], [["1:7:0:review-range", local]]), mode: "in-progress", queue: "detail"};
+  const fresh = {...old, revision: "fresh"};
+  const replay = doc => replaySession(draft, {documents: [doc]}, [doc]);
+  const kept = replay(fresh);
+  assert.deepEqual(kept.editors, draft.editors);
+  const {payload} = prepareSubmission(kept, new Set([1]), []);
+  assert.deepEqual(payload.operations, [{op: "approve_details", doc: 1}]);
+  assert.deepEqual(replay({...fresh, sentences: [{...row, units: [unit("露天風呂", "ロテンフロ")]}]}).editors, []);
 });
 
 test("detailed review submits explicit registrations without repeating bulk votes", () => {
