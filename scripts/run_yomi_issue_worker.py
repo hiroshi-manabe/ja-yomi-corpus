@@ -96,6 +96,28 @@ def provisional_b_changed(before, after):
             or provisional_b_members(before) != provisional_b_members(after))
 
 
+def detail_review_row(row):
+    """Keep only dictionary badges that may affect a detail target."""
+    targets = row.get("detail", ())
+
+    def relevant(badge):
+        if not targets:
+            return False
+        if not badge.get("span"):
+            return True
+        start, end = badge["span"]
+        return any(not note.get("span") or start < note["span"][1] and note["span"][0] < end
+                   for note in targets)
+
+    def scoped(item):
+        return {**item, "dictionary": [badge for badge in item.get("dictionary", ()) if relevant(badge)]}
+
+    context = scoped(row)
+    if "restorable" in row:
+        context["restorable"] = scoped(row["restorable"])
+    return context
+
+
 def reconcile_revisions(repo, upstream, index, payload):
     if payload["format"] == HISTORY_ISSUE:
         return payload
@@ -137,8 +159,13 @@ def reconcile_revisions(repo, upstream, index, payload):
         def dictionary(row):
             return row.get("dictionary", row.get("restorable", {}).get("dictionary", []))
 
+        context_badges_only = (
+            new.get("state") == "detail" and "dictionary_review" not in payload
+            and any(op["doc"] == number and op["op"] == "approve_details" for op in operations)
+            and all(detail_review_row(previous[sid]) == detail_review_row(row) for sid, row in current.items())
+        )
         for sid, row in current.items():
-            if dictionary(previous[sid]) != dictionary(row):
+            if not context_badges_only and dictionary(previous[sid]) != dictionary(row):
                 raise RevisionConflict(f"document {number}, sentence {sid}: dictionary candidates changed")
             if provisional_b_changed(previous[sid], row):
                 raise RevisionConflict(f"document {number}, sentence {sid}: provisional B review changed")
@@ -153,6 +180,11 @@ def reconcile_revisions(repo, upstream, index, payload):
                 raise RevisionConflict(f"document {number}, sentence {sid}: sentence unavailable")
             elif previous[sid] != current[sid]:
                 before, after = previous[sid], current[sid]
+                if context_badges_only and before.get("detail"):
+                    # A comment is sent back for exactly the row's detail ranges.
+                    if op["op"] == "review_comment" or (op["op"] == "replace_range" and op.get("span")
+                            and any(op["span"] == note.get("span") for note in before["detail"])):
+                        continue
                 if (op == {"op": "unskip", "doc": number, "sentence": sid}
                         and before["status"].startswith("skip_") and after.get("unskipped")
                         and after["status"] in {"draft", "boundary_review"}
@@ -244,6 +276,8 @@ def plan_review(repo, upstream, index, payload):
     for number, indexed in groups.items():
         submitted = dict(format=payload["format"], revisions={str(number): revisions[str(number)]},
                          operations=[op for _, op in indexed])
+        if "dictionary_review" in payload:
+            submitted["dictionary_review"] = payload["dictionary_review"]
         try:
             result = reconcile_revisions(repo, upstream, index, submitted)
         except RevisionConflict as conflict:

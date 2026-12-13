@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
-  replaySession, returnedReviewState, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
+  pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {indexedSearch, parseUnits, rememberRangeReadings, repartitionDetail, searchMatcher, validReading} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
@@ -40,6 +40,86 @@ test("only the confirmed scope of a returned review waits for import", () => {
   const rejected = reconcileSubmissions([submitted], {resubmission: {status: "rejected"}});
   assert.deepEqual(state(rejected).waiting, []);
   assert.deepEqual(state(rejected).reviewable.map(item => item.doc), [1, 2, 3]);
+});
+
+test("a returned detail approval reopens on the latest revision and stays linked after editing", () => {
+  const approval = {op: "approve_details", doc: 2201};
+  const original = {submission: "parent", operations: [approval, {op: "approve_details", doc: 2202}]};
+  const item = {doc: 2201, revision: "current", replay: [0]};
+  const row = {...sentence(31499, unit("6つ子", "ムツゴ")), detail: [{span: [0, 3]}]};
+  const doc = {number: 2201, revision: "current", state: "detail", sentences: [row]};
+  const session = returnedSession(original, item, doc);
+  assert.equal(session.queue, "detail");
+  assert.deepEqual(session.edits, []);
+  assert.deepEqual(session.unapplied, []);
+  const submit = ops => prepareSubmission(session, new Set([2201]), ops).payload;
+  assert.deepEqual(submit([]).operations, [approval]);
+  const comment = {op: "review_comment", doc: 2201, sentence: 31499, comment: "読みを確認"};
+  const payload = submit([comment]);
+  assert.equal(payload.return_of, original.submission);
+  assert.deepEqual(payload.revisions, {2201: "current"});
+  assert.deepEqual(payload.operations, [comment, approval]);
+  const receipt = {returned: [item]};
+  const index = {submission_receipts: {parent: receipt}};
+  assert.ok(pendingReturn(session, index));
+  receipt.returned = [{...item, child: "sent"}];
+  assert.equal(pendingReturn(session, index), false);
+  assert.equal(pendingReturn({docs: session.docs, payload}, index), false);
+  assert.equal(pendingReturn(session, {}), false);
+});
+
+test("returned sessions restore only verified operations, including range edits and comments", () => {
+  const range = {doc: 1, sentence: 4, op: "replace_range", span: [0, 1], units: [{surface: "日", reading: "ニチ"}]};
+  const comment = {doc: 1, sentence: 5, op: "review_comment", comment: "再確認"};
+  const conflict = {doc: 1, sentence: 6, op: "skip"};
+  const original = {submission: "parent", operations: [{doc: 2, op: "skip"}, range, conflict, comment]};
+  const item = {doc: 1, revision: "current", replay: [1, 3]};
+  const doc = {number: 1, revision: "current", state: "detail", sentences: [4, 5, 6].map(n =>
+    ({...sentence(n, unit("日", "ヒ")), detail: [{span: [0, 1]}]}))};
+  const draft = returnedSession(original, item, doc);
+  const edits = new Map(draft.edits);
+  assert.deepEqual(edits.get("1:4:0:review-range").units, range.units);
+  assert.equal(edits.get("1:5:review-comment").comment, comment.comment);
+  assert.deepEqual(draft.unapplied, [conflict]);
+  assert.equal(edits.size, 2);
+  const changed = returnedSession(original, item, {...doc, revision: "changed"});
+  assert.deepEqual(changed.edits, []);
+  assert.deepEqual(changed.unapplied, [range, conflict, comment]);
+  assert.throws(() => returnedSession(original, item, {...doc, state: "excluded"}));
+});
+
+test("a returned bulk edit uses ordinary boundary, reading and dictionary controls", () => {
+  const parts = [unit("年", "ネン"), unit("生", "セイ", "ウマレ", 1)];
+  const row = sentence(4, {...unit("年生", "ネンセイ"), split_suggestions: [{units: parts}]});
+  const proposal = {lemma: "年生", reading: "ネンセイ", pos: "普通名詞"};
+  row.dictionary = [{kind: "candidate", surface: "年生", reading: "ネンセイ", decision: {proposal}}];
+  const split = {doc: 1, sentence: 4, op: "split_reading", span: [0, 2], choice: 0};
+  const reading = {doc: 1, sentence: 4, op: "reading", span: [1, 2], prior: "セイ", reading: "ウマレ"};
+  const original = {submission: "parent", operations: [split, reading, {doc: 1, op: "approve_bulk"}],
+                    dictionary_review: {disabled: [], enabled: {}}};
+  const item = {doc: 1, revision: "current", replay: [0, 1, 2]};
+  const doc = {number: 1, revision: "current", state: "bulk", sentences: [row]};
+  const session = returnedSession(original, item, doc);
+  const edits = new Map(session.edits);
+  assert.equal(edits.get("1:4:0:split").op, "split_reading");
+  assert.equal(edits.get('1:4:1:{"split":0,"choice":0}').reading, "ウマレ");
+  assert.equal(session.dictionaryDecisions['["年生","ネンセイ"]'].enabled, false);
+  const {payload} = prepareSubmission(session, new Set([1]), session.edits.map(([, {layout, replayBase, ...op}]) => op));
+  assert.deepEqual(payload.operations, original.operations);
+});
+
+test("a returned completed correction stays a free edit and excludes unrelated operations", () => {
+  const change = {doc: 1, sentence: 7, op: "replace_units", units: [{surface: "方", reading: "カタ"}]};
+  const override = {...change, sentence: 8, override_ranges: [[0, 1]]};
+  const original = {submission: "parent", operations: [change, override, {doc: 2, op: "approve_bulk"}]};
+  const item = {doc: 1, revision: "current", replay: [0, 1]};
+  const doc = {number: 1, revision: "current", state: "completed",
+    sentences: [7, 8].map(n => sentence(n, unit("方", "ホウ")))};
+  const session = returnedSession(original, item, doc);
+  assert.equal(session.mode, "completed");
+  assert.deepEqual(session.unapplied, [override]);
+  assert.deepEqual(session.edits.map(([k]) => k), ["1:7:line"]);
+  assert.deepEqual(prepareSubmission(session, new Set([1]), [change]).payload.operations, [change]);
 });
 
 test("a provisional B starts joined and only its proposed cuts toggle independently", () => {

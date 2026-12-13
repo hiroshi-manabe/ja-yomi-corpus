@@ -9,6 +9,59 @@ from yomi_api_cache import json_bytes
 
 
 class IssueWorkerTests(unittest.TestCase):
+    def plan_changed_document(self, old_rows, new_rows, operations, *, state="detail", **extra):
+        old = dict(number=7, state=state, revision="old", sentences=old_rows)
+        new = dict(old, revision="new", sentences=new_rows)
+        index = dict(documents=[dict(number=7, revision="new", state=state)])
+        payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old"}, operations=operations, **extra)
+        with (patch.object(worker, "document_at_revision", return_value=old),
+              patch.object(worker, "load", return_value=new)):
+            return worker.plan_review(Path("."), "main", index, payload)
+
+    def test_detail_approval_survives_background_registration_in_context(self):
+        # Issue #76 approved 6つ子 while an unrelated badge was rejected and two were registered.
+        target = dict(number=31499, text="6つ子で", status="draft", detail=[dict(span=[0, 3])])
+        rejected = dict(number=31495, text="にいてんごむっ", status="draft")
+        approved = dict(number=31503, text="兄松弟松", status="draft")
+        badges = [dict(kind="registered", span=[i, i + 2]) for i in (0, 2)]
+        old = [dict(rejected, dictionary=[dict(kind="registered", span=[0, 7], pending_registration="pending")]),
+               target, dict(approved, dictionary=[dict(b, pending_registration="pending") for b in badges])]
+        new = [rejected, target, dict(approved, dictionary=badges)]
+        approval = [dict(op="approve_details", doc=7)]
+        effective, applied, returned, _, _ = self.plan_changed_document(old, new, approval)
+        self.assertEqual((applied, returned), ([7], []))
+        self.assertEqual(effective["revisions"], {"7": "new"})
+        self.assertEqual(effective["operations"], approval)
+        for updated, operations, extra in [
+            ([rejected, dict(target, detail=[dict(span=[0, 2])]), new[2]], approval, {}),
+            ([dict(rejected, units=[]), target, new[2]], approval, {}),
+            (new, approval, dict(dictionary_review=dict(disabled=[]))),
+            (new, [dict(op="approve_bulk", doc=7)], dict(state="bulk")),
+        ]:
+            with self.subTest(updated=updated, operations=operations, extra=extra):
+                plan = self.plan_changed_document(old, updated, operations, **extra)
+                self.assertIsNone(plan[0])
+                self.assertIn("dictionary candidates changed", plan[2][0]["reason"])
+
+    def test_detail_badge_on_same_sentence_must_be_disjoint_from_every_target(self):
+        row = dict(number=9, text="甲乙丙丁", status="draft", detail=[dict(span=[0, 1]), dict(span=[2, 4])])
+        approval = dict(op="approve_details", doc=7)
+        edit = dict(op="replace_range", doc=7, sentence=9, span=[0, 1], units=[dict(surface="甲", reading="コウ")])
+
+        def plan(badge, *edits):
+            return self.plan_changed_document([dict(row, dictionary=[badge])], [row], [*edits, approval])
+
+        outside = dict(kind="registered", span=[1, 2])
+        self.assertEqual(plan(outside)[1], [7])
+        self.assertEqual(plan(outside, edit)[0]["operations"], [edit, approval])
+        for badge in [dict(span=[0, 1]), dict(span=[1, 3]), dict(kind="registered")]:
+            self.assertIsNone(plan(badge)[0])
+        comment = dict(op="review_comment", doc=7, sentence=9, comment="確認")
+        self.assertEqual(plan(outside, comment)[0]["operations"], [comment, approval])
+        self.assertIsNone(plan(dict(span=[0, 1]), comment)[0])
+        self.assertIsNone(plan(outside, dict(op="skip", doc=7, sentence=9))[0])
+        self.assertIsNone(plan(outside, dict(edit, span=[1, 2]))[0])
+
     def test_bulk_approval_returns_when_a_linked_b_occurrence_changes(self):
         payload = dict(format="ja-yomi-review-issue-v1", revisions={"7": "old"},
                        operations=[dict(op="approve_bulk", doc=7)])
