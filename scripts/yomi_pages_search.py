@@ -23,7 +23,7 @@ def prune_search_shards(bundle, shards):
 def build_search_index(bundle, index):
     groups = defaultdict(list)
     for entry in sorted(index["documents"], key=lambda entry: entry["number"]):
-        if entry.get("state") == "completed":
+        if entry.get("state") == "completed" and not entry.get("skipped"):
             groups[entry["number"] // DOCUMENTS_PER_SHARD].append(entry["number"])
 
     directory = bundle / SEARCH_DIRECTORY

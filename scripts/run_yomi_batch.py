@@ -150,7 +150,7 @@ def git(repo, *args):
 def pending_provisional_b(bundle, index):
     """Reserve first uses already awaiting review before appending prefetched groups."""
     return {b_key(unit["surface"], unit["reading"])
-            for entry in index["documents"] if entry["state"] == "bulk"
+            for entry in index["documents"] if entry["state"] == "bulk" and not entry.get("skipped")
             for row in load(bundle / "documents" / f'{entry["number"]}.json')["sentences"]
             for unit in row.get("units", ())
             if any(s.get("kind") == "provisional_b" for s in unit.get("split_suggestions", ()))}
@@ -227,6 +227,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             receipts = root / "receipts" / str(number)
             reviewed = load(receipts / "06-reading-review.json")
             doc = docs[number]
+            if doc.get("skipped"):
+                new_documents[number]["skipped"] = True
             source_skips = mark_kangxi_radical_skips(doc)
             symbol_readings = refresh_compatibility_symbol_readings(doc)
             repaired = refresh_reading_requirements(doc) or number in ruby_refreshed

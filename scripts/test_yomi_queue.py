@@ -106,7 +106,7 @@ class QueueTests(unittest.TestCase):
                 live.return_value = dict(annotation_queue="current", documents=visible(500))
                 tick(root, root / "checkout", "current", root / "lexicon.json", ready_target=500)
                 advance.assert_not_called()
-                live.return_value["documents"] = visible(499)
+                live.return_value["documents"][-1]["skipped"] = True
                 tick(root, root / "checkout", "current", root / "lexicon.json", ready_target=500)
             self.assertTrue((first / "started").exists())
             self.assertFalse((second / "started").exists())

@@ -1114,6 +1114,20 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         raise StaleReviewIssue("A document revision is missing or stale")
 
     docs = {number: load(bundle / "documents" / f"{number}.json") for number in ids}
+    if any(doc["state"] == "excluded" for doc in docs.values()):
+        raise ValueError("Excluded documents cannot be edited")
+    # A standalone restoration must not approve the document or reprocess its annotations.
+    if all(op == {"op": "unskip", "doc": op["doc"]} for op in operations):
+        if any(not doc.get("skipped") for doc in docs.values()):
+            raise ValueError("Only skipped documents can be restored")
+        restore_skipped_rows(docs, operations)
+        for number, doc in docs.items():
+            revision(doc)
+            entries[number].pop("skipped", None)
+            entries[number]["revision"] = doc["revision"]
+        public_receipt(index, identifier, "applied")
+        submissions[identifier] = dict(digest=digest)
+        return index, docs
     restore_skipped_rows(docs, operations)
     voicing_rows = {(op["doc"], op.get("sentence")) for op in operations
                     if op["op"] in EDIT_ACTIONS | BOUNDARY_EDIT_ACTIONS | {"revert"}}
@@ -1191,8 +1205,6 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             raise ValueError("Unknown operation")
         number, sid = op["doc"], op.get("sentence")
         doc = docs[number]
-        if doc["state"] == "excluded":
-            raise ValueError("Excluded documents cannot be edited")
         if sid is not None and (type(sid) is not int or sid not in {
             s["number"] for s in doc["sentences"] if s["status"] != "excluded"
         }):
@@ -1229,6 +1241,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
     requested_splits = {}
     comments, dictionary_boundary_joins, requested_registrations = {}, [], {}
     detached, linked_marks = {}, {}
+    document_skips = {op["doc"] for op in operations if op["op"] == "skip" and "sentence" not in op}
     for op in operations:
         action, number, sid = op["op"], op["doc"], op.get("sentence")
         if action == "exclude" or (number, None) in excluded or (number, sid) in excluded:
@@ -1538,6 +1551,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             expected = "detail" if action == "approve_details" else "bulk"
             if sid is not None or doc["state"] != expected:
                 raise ValueError("Approval does not match the document queue")
+            if number in document_skips:
+                continue
             if expected == "detail":
                 for item in doc["sentences"]:
                     item.pop("detail", None)
@@ -1725,6 +1740,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         prune_groups(doc, detached.get(number, ()))
         revision(doc)
         entries[number] = {**entries[number], "state": doc["state"], "count": count, "revision": doc["revision"]}
+        if doc.get("skipped"):
+            entries[number]["skipped"] = True
+        else:
+            entries[number].pop("skipped", None)
     index["documents"] = list(entries.values())
     if voicing_updated:
         refresh_queued_rendaku(bundle, index, docs, state.get("rendaku_overrides", {}), dictionary, lookup)

@@ -101,7 +101,8 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
             visible = {entry["number"]: entry for entry in index["documents"]}
         if prefetch_spool is not None and publish_prefetched(prefetch_spool, repo, generation, publication_lexicon, visible):
             return
-    ready = sum(entry["state"] == "bulk" and entry["count"] > 0 for entry in visible.values())
+    ready = sum(entry["state"] == "bulk" and not entry.get("skipped") and entry["count"] > 0
+                for entry in visible.values())
     reserved, queued, active = [], [], []
     unpublished = prefetched = 0
     for group in sorted(root.glob("group-*")):

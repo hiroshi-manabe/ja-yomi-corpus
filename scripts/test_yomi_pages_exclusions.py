@@ -715,7 +715,6 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
     def test_word_salad_skip_keeps_ruby_and_can_be_restored(self):
-        from apply_yomi_review_issue import restore_skipped_rows
         text = "通って。"
         prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])
@@ -729,8 +728,26 @@ class PagesExclusionTests(unittest.TestCase):
                   dict(rows=[dict(prepared, number=1, status="ready_for_reading")]),
                   [dict(number=10, sentences=[1])], bundle)
             doc = json.loads((bundle / "documents/10.json").read_bytes())
-        self.assertEqual((doc["state"], doc["skipped"], doc["word_salad_reason"]), ("bulk", True, reason))
-        restore_skipped_rows({10: doc}, [dict(doc=10, op="unskip")])
+            self.assertEqual((doc["state"], doc["skipped"], doc["word_salad_reason"]), ("bulk", True, reason))
+            self.assertTrue(json.loads((bundle / "index.json").read_bytes())["documents"][0]["skipped"])
+            def submit(*ops):
+                issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()),
+                             revisions={"10": doc["revision"]}, operations=[dict(doc=10, op=op) for op in ops])
+                index, docs = apply(bundle, issue, {}, {})
+                (bundle / "index.json").write_text(json.dumps(index))
+                (bundle / "documents/10.json").write_text(json.dumps(docs[10]))
+                self.assertEqual(bool(index["documents"][0].get("skipped")), bool(docs[10].get("skipped")))
+                return docs[10]
+            doc = submit("unskip")
+            self.assertNotIn("word_salad_reason", doc)
+            doc = submit("skip", "approve_bulk")
+            self.assertTrue(doc["skipped"])
+            doc = submit("unskip")
+            self.assertEqual(doc["state"], "bulk")
+            doc = submit("approve_bulk")
+            doc = submit("skip")
+            doc = submit("unskip")
+            self.assertEqual(doc["state"], "completed")
         self.assertFalse(doc["skipped"])
         self.assertNotIn("word_salad_reason", doc)
         self.assertEqual(doc["sentences"][0]["units"][0]["ruby"], [[0, 1, "トオ"]])

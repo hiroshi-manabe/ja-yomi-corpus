@@ -1232,6 +1232,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
         entry = dict(number=public["number"], display_number=len(index) + 1, state=public["state"],
                      count=count, revision=public["revision"])
+        if public.get("skipped"):
+            entry["skipped"] = True
         if not count:
             entry["pre_screened"] = True
         index.append(entry)
