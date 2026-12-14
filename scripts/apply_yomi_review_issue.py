@@ -577,6 +577,7 @@ def restore_skipped_rows(docs, operations):
         sid = op.get("sentence")
         if sid is None:
             doc["skipped"] = False
+            doc.pop("word_salad_reason", None)
             continue
         row = next((s for s in doc["sentences"] if s["number"] == sid), None)
         if row is None or not row["status"].startswith("skip_"):

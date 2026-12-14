@@ -55,6 +55,17 @@ class ContentIntakeTests(unittest.TestCase):
         self.assertEqual(receipt["excluded_documents"], 1)
         self.assertEqual(receipt["excluded_sentences"], 2)
 
+    def test_word_salad_retains_full_text_and_annotation_inputs(self):
+        source = dict(rows=[dict(number=3, status="ready_for_reading", text="本文。")])
+        docs = dict(documents=[dict(number=7, text="本文。", sentences=[dict(number=3, start=0)])])
+        decision = dict(label="WORD_SALAD", reason_ja="誤訳が繰り返されている。")
+        with patch("yomi_content_intake.APIQueryCache"), patch("yomi_content_intake.classify",
+                return_value=({"1": decision}, {})):
+            kept, original, receipt = run(source, docs)
+        self.assertEqual((kept, original), (source, docs))
+        self.assertEqual(receipt["exclusions"], [])
+        self.assertEqual(receipt["skips"], [dict(document=7, sentences=[3], **decision)])
+
     def test_retries_invalid_reasons_with_distinct_batch_requests(self):
         payload = {"1": ["テスト。"], "2": ["別の文。"]}
         good = {"1": dict(label="HARM_INSTRUCTIONS", reason_ja="危険な手順の具体的な説明。"),

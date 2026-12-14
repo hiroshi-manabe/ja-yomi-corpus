@@ -714,6 +714,27 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(updated_docs[10]["state"], "detail")
             self.assertEqual(len(updated_docs[10]["sentences"][0]["detail"]), 1)
 
+    def test_word_salad_skip_keeps_ruby_and_can_be_restored(self):
+        from apply_yomi_review_issue import restore_skipped_rows
+        text = "通って。"
+        prepared = prepare_fixed_annotation(text)
+        _, units = reading_view(prepared, prepared["units"])
+        attach_reading(units[0], "トオッテ")
+        draft = dict(number=1, text=text, status="draft", units=units)
+        project_drafts([draft])
+        reason = "誤訳が繰り返されている。"
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp) / "pages"
+            build(dict(rows=[dict(draft, word_salad_reason=reason)]), dict(rows=[draft]),
+                  dict(rows=[dict(prepared, number=1, status="ready_for_reading")]),
+                  [dict(number=10, sentences=[1])], bundle)
+            doc = json.loads((bundle / "documents/10.json").read_bytes())
+        self.assertEqual((doc["state"], doc["skipped"], doc["word_salad_reason"]), ("bulk", True, reason))
+        restore_skipped_rows({10: doc}, [dict(doc=10, op="unskip")])
+        self.assertFalse(doc["skipped"])
+        self.assertNotIn("word_salad_reason", doc)
+        self.assertEqual(doc["sentences"][0]["units"][0]["ruby"], [[0, 1, "トオ"]])
+
     def test_both_tootte_and_kayotte_are_selectable_with_ruby_on_the_kanji(self):
         text = "通って。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

@@ -189,6 +189,10 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     apply_dictionary_join_decisions(reviewed, candidates)
     kana_report = kana_boundary.run(reviewed)
     restore = apply_reversible_skips(reviewed, drafts, skips)
+    # Anchor the document verdict on one retained sentence for multi-document builds.
+    reviewed_rows = reading.indexed(reviewed)
+    for decision in content_receipt.get("skips", ()):
+        reviewed_rows[decision["sentences"][0]]["word_salad_reason"] = decision["reason_ja"]
     record("06-reading-review", reviewed)
     record("07-dictionary-candidates", candidates)
     record("08-skip-restore", restore)

@@ -1212,6 +1212,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                       sentences=lines if count else [], split_readings=split_readings)
         if not count:
             public["pre_screened"] = True
+        elif reason := next((rows[n]["word_salad_reason"] for n in doc["sentences"]
+                             if rows[n].get("word_salad_reason")), None):
+            public.update(skipped=True, word_salad_reason=reason)
         mark_first_kanji_counter_reviews(public, kanji_seen, dict(rows=[rows[line["number"]] for line in lines]))
         refresh_provisional_b(public, provisional_seen, decisions)
         refresh_dictionary_readings(public)
