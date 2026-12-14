@@ -15,7 +15,8 @@ from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_numeric_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, reading_split_suggestions,
-                              record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_review_reading_choices)
+                              record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_reading_requirements,
+                              refresh_review_reading_choices)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_memory import remembered_layouts
@@ -30,6 +31,18 @@ from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_edited_symbol_ruby_and_date_requirements(self):
+        for glyph, reading in (("㍿", "カブシキガイシャ"), ("㈱", "カブ"), ("㊐", "ニチ"), ("〼", "マス")):
+            unit = updated_unit(glyph, reading, 0, lambda _: (), {})
+            self.assertTrue(unit["target"])
+            self.assertEqual(unit["ruby"], ((0, 1, reading),))
+        date = updated_unit("㊐", None, 3, lambda _: (), {})
+        brand = updated_unit("㊍", None, 2, lambda _: (), {})
+        doc = dict(sentences=[dict(text="4/3㊐", units=[date]), dict(text="DE㊍RU", units=[brand])])
+        self.assertTrue(refresh_reading_requirements(doc))
+        self.assertEqual(date["review"], ["missing_required_ruby"])
+        self.assertFalse(brand["target"])
+
     def test_contextual_numbers_keep_the_input_layout_and_ignore_global_history(self):
         rows, history = [], {}
         for word, a, b in (("第一", "ダイ", "イチ"), ("一番", "イチ", "バン"), ("一時", "イチ", "ジ"),

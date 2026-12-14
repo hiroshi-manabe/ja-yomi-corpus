@@ -623,9 +623,14 @@ class ReadingPilotTest(unittest.TestCase):
                                        dict(span=name["span"], reading="ヒフミ")])
 
     def test_compatibility_symbol_readings_are_local_and_source_exact(self):
-        text = "5㎜、13.5㎡、60℃(140℉)、№１。"
-        expected = {"㎜": "ミリ", "㎡": "ヘイホウメートル", "℃": "ド",
-                    "℉": "カシド", "№": "ナンバー"}
+        text = ("5㎜、13.5㎡、60℃(140℉)、№１。5㎝、100㎞、1㎥、20㏄、2ℓ。"
+                "㈱㊑㈲㊒㈳㊓㈶㊖㈿㈻㈹㍿。㍾㍽㍼㍻㋿。させていただき〼。")
+        expected = {"㎜": "ミリ", "㎡": "ヘイホウメートル", "℃": "ド", "℉": "カシド",
+                    "№": "ナンバー", "㎝": "センチ", "㎞": "キロメートル", "㎥": "リッポウメートル",
+                    "㏄": "シーシー", "ℓ": "リットル", "〼": "マス", "㈱": "カブ", "㊑": "カブ",
+                    "㈲": "ユウ", "㊒": "ユウ", "㈳": "シャ", "㊓": "シャ", "㈶": "ザイ", "㊖": "ザイ",
+                    "㈿": "キョウ", "㈻": "ガク", "㈹": "ダイ", "㍿": "カブシキガイシャ",
+                    "㍾": "メイジ", "㍽": "タイショウ", "㍼": "ショウワ", "㍻": "ヘイセイ", "㋿": "レイワ"}
         prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])
         symbols = [unit for unit in units if unit["surface"] in expected]
@@ -647,6 +652,34 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertTrue(missing["target"])
         self.assertEqual(missing["review"], [])
         self.assertEqual(edited["reading"], "ミリメートル")
+        self.assertFalse(refresh_compatibility_symbol_readings(doc))
+
+    def test_weekday_symbols_need_dates_and_use_no_reading_request(self):
+        for glyphs, prefix in (("㈪㈫㈬㈭㈮㈯㈰", "４月３日　"), ("㊊㊋㊌㊍㊎㊏㊐", "4/3")):
+            for glyph, reading in zip(glyphs, "ゲツ カ スイ モク キン ド ニチ".split(), strict=True):
+                with self.subTest(glyph=glyph):
+                    prepared = prepare_fixed_annotation(prefix + glyph + "に開催。")
+                    _, units = reading_view(prepared, prepared["units"])
+                    unit, = [u for u in units if u["surface"] == glyph]
+                    self.assertNotIn("number", unit)
+                    self.assertEqual(unit["reading"], reading)
+                    self.assertEqual(prepared_readings(prepared)[unit["span"]], reading)
+                    row = dict(status="draft", units=units)
+                    project_drafts([row])
+                    self.assertIn(dict(span=unit["span"], reading=reading), row["ruby"])
+        prepared = prepare_fixed_annotation("木造DE㊍RUでコストメリット。㊗㊙")
+        _, units = reading_view(prepared, prepared["units"])
+        self.assertFalse(any(u["method"] == "compatibility_symbol" for u in units))
+
+    def test_symbol_backfill_preserves_context_and_review_choices(self):
+        text = "㈱と4/3㊐、DE㊍RU"
+        company, sunday, brand = units = [dict(surface=c, start=i, end=i + 1, reading=None, ruby=[])
+                                          for i, c in enumerate(text) if c in "㈱㊐㊍"]
+        doc = dict(sentences=[dict(text=text, restorable=dict(units=units))])
+        self.assertEqual(refresh_compatibility_symbol_readings(doc), {"㈱": 1, "㊐": 1})
+        self.assertEqual([c["reading"] for c in company["choices"]], ["カブ", "カブシキガイシャ"])
+        self.assertEqual(sunday["ruby"], [[0, 1, "ニチ"]])
+        self.assertEqual(brand["ruby"], [])
         self.assertFalse(refresh_compatibility_symbol_readings(doc))
 
     def test_kilogram_fallback_uses_the_exact_source_unit(self):

@@ -35,8 +35,8 @@ from yomi_rendaku_review import (ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIE
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, following_compound_kanji, initial_alternatives,
                                  kanji_counter_review_key)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
-                               few_days_readings, has_english_ordinal_suffix, kaomoji_extensions, prepare_annotation, range_day_readings, weekend_day_parts,
-                               weekend_day_readings)
+                               dated_weekday_symbols, few_days_readings, has_english_ordinal_suffix, kaomoji_extensions,
+                               prepare_annotation, range_day_readings, weekend_day_parts, weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -378,6 +378,7 @@ def refresh_reading_requirements(doc):
     for row in doc["sentences"]:
         if not row.get("text"):
             continue
+        dated_symbols = dated_weekday_symbols(row["text"])
         for annotation in (row, row.get("restorable", {})):
             for unit in annotation.get("units", ()):
                 before = unit.get("target", False), unit.get("review", [])
@@ -388,7 +389,7 @@ def refresh_reading_requirements(doc):
                     if surface == "〇" or ARABIC_NUMERAL.fullmatch(surface):
                         if before[0]:
                             unit["target"] = False
-                    elif reading_target(surface):
+                    elif reading_target(surface) or (unit.get("start"), unit.get("end")) in dated_symbols:
                         unit["target"] = True
                 optional = any(choice["reading"] is None for choice in unit.get("choices", ()))
                 if unit.get("target") and not unit.get("reading") and (not optional or flags):
@@ -403,10 +404,12 @@ def refresh_compatibility_symbol_readings(doc):
     """Fill omitted symbol ruby in published data and already prepared batches."""
     added = Counter()
     for row in doc["sentences"]:
+        dated_symbols = dated_weekday_symbols(row.get("text", ""))
         for annotation in (row, row.get("restorable", {})):
             for unit in annotation.get("units", ()):
                 surface = unit["surface"]
-                if not (default := COMPATIBILITY_SYMBOL_READINGS.get(surface)) or unit.get("ruby"):
+                default = COMPATIBILITY_SYMBOL_READINGS.get(surface) or dated_symbols.get((unit.get("start"), unit.get("end")))
+                if not default or unit.get("ruby"):
                     continue
                 reading = unit.get("reading") or default
                 ruby = [[0, len(surface), reading]]
@@ -415,6 +418,7 @@ def refresh_compatibility_symbol_readings(doc):
                             choices=[dict(reading=reading, ruby=ruby), *choices],
                             review=[flag for flag in unit.get("review", ())
                                     if flag not in ALIGNMENT_FLAGS and flag != "missing_required_ruby"])
+                add_review_reading_choices(unit, lambda _: ())
                 added[surface] += 1
     return added
 
@@ -666,6 +670,7 @@ def prepared_readings(source_row, lookup=lambda _: ()):
     prepared_defaults = prepared_alphabet_readings(text)
     prepared_defaults.update(contextual_reading_defaults(text, units))
     prepared_defaults.update(weekend_day_readings(text))
+    prepared_defaults.update(dated_weekday_symbols(text))
     prepared_defaults.update(range_day_readings(text, units))
     prepared_defaults.update(few_days_readings(units))
     result = {}

@@ -10,12 +10,12 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
-from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, STRETCH, katakana, width_key
+from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 41
+ANNOTATION_POSTPROCESS_VERSION = 42
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -213,11 +213,12 @@ PLAYSTATION = re.compile(rf"(?<![{PLAYSTATION_NEIGHBORS}])[PＰ][SＳ][2-5２-�
 PLAYSTATION_READINGS = {
     "PS2": "ピーエスツー", "PS3": "ピーエススリー", "PS4": "ピーエスフォー", "PS5": "ピーエスファイブ",
 }
-WEEKDAY_READINGS = dict(zip("月火水木金土日", ("ゲツ", "カ", "スイ", "モク", "キン", "ド", "ニチ")))
-DATE_WEEKDAY = re.compile(
+DATE_BEFORE_WEEKDAY = (
     r"(?<![0-9０-９])(?:[0-9０-９]{1,2}日|(?:[0-9０-９]{2,4}[/／])?[0-9０-９]{1,2}[/／][0-9０-９]{1,2})"
-    r"[ \t　]*[（(][ \t　]*([月火水木金土日])[ \t　]*[)）]"
+    r"[ \t　]*"
 )
+DATE_WEEKDAY = re.compile(DATE_BEFORE_WEEKDAY + r"[（(][ \t　]*([月火水木金土日])[ \t　]*[)）]")
+DATE_WEEKDAY_SYMBOL = re.compile(DATE_BEFORE_WEEKDAY + rf"([{''.join(WEEKDAY_SYMBOLS)}])")
 FIXED_BOUNDARIES = re.compile(r"(?<=に)おける|ならでは|一昨日|一昨年|太平洋|日本海")
 LIKING_INFLECTION = re.compile(r"入([っらりる][ぁ-ゖ]*)")
 KANJI_SMALL_PLACES = "十拾百佰陌千仟阡"
@@ -473,6 +474,11 @@ def few_days_readings(units):
     return readings
 
 
+def dated_weekday_symbols(text):
+    """Circled kanji can also be part of names, as in 木造DE㊍RU."""
+    return {match.span(1): WEEKDAY_SYMBOLS[match[1]] for match in DATE_WEEKDAY_SYMBOL.finditer(text)}
+
+
 def contextual_reading_defaults(text, units):
     """Supply comparison readings for source-exact units with clear local context."""
     defaults = {match.span(1): WEEKDAY_READINGS[match[1]] for match in DATE_WEEKDAY.finditer(text)}
@@ -666,8 +672,9 @@ def numeric_postprocess(text, units, morphemes=()):
         start, end = match.span()
         if start and end - 1 in cuts and end in cuts and NUMBER_CHARACTER.fullmatch(text[start - 1]):
             protected.add((start, end))
+    weekdays = dated_weekday_symbols(text)
     for pos, char in enumerate(text):
-        if char in COMPATIBILITY_SYMBOL_READINGS:
+        if char in COMPATIBILITY_SYMBOL_READINGS or (pos, pos + 1) in weekdays:
             cuts.update((pos, pos + 1))
             protected.update(((pos, pos), (pos + 1, pos + 1)))
     return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))], protected

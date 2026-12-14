@@ -17,7 +17,7 @@ from uuid import UUID
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import (add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
+from bccwj_ruby import (WEEKDAY_SYMBOLS, add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
                         project, width_key)
 from build_yomi_pages import (add_range_readings, build, complete_first_dictionary_uses, copy_review_app,
                               mark_first_dictionary_uses, mark_first_kanji_counter_reviews, ranked,
@@ -256,7 +256,7 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     if surface == "〇":
         reading = None
     optional = optional_reading_choices(surface)
-    target = optional is not None or reading_target(surface)
+    target = optional is not None or reading_target(surface) or (reading is not None and surface in WEEKDAY_SYMBOLS)
     if not target and reading is None and READING_KANA.fullmatch(kana_view(surface)):
         reading = kana_view(surface)
     alignment, bases = project(surface, reading, evidence) if reading and target else (None, ())

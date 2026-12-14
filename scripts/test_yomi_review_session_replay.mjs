@@ -4,7 +4,7 @@ import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRub
   isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
-import {indexedSearch, parseUnits, rememberRangeReadings, repartitionDetail, searchMatcher, validReading} from "../review-app/syntax.js";
+import {indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -24,6 +24,31 @@ test("Latin word readings may be shorter than their spelling", () => {
   assert.equal(validReading({surface: "NEOの店", reading: "ネオノミセ"}), true);
   assert.equal(validReading({surface: "NEOの店", reading: "ネオミセ"}), false);
   assert.equal(validReading({surface: "東西", reading: "ヒ"}), false);
+});
+
+test("readable symbols retain their original glyph and need a reading in review edits", () => {
+  for (const surface of "㎜㎡℃℉№㈱㈲㈳㈶㈿㈻㈹㊑㊒㊓㊖㍿㋿㍻㍼㍽㍾㎝㎞㎥㏄ℓ〼") {
+    assert.equal(requiresReading(surface), true, surface);
+    assert.equal(validReading({surface, reading: null}), false, surface);
+  }
+  const parts = parseUnits("㈱/かぶ ㍿/カブ ㋿/レイワ ㎥/リュウベイ ㏄/シーシー ℓ/リットル いただき〼/イタダキマス");
+  assert.equal(parts.every(validReading), true);
+  assert.deepEqual(parseUnits(printUnits(parts)), parts);
+  assert.equal(validReading({surface: "いただき〼", reading: "イタダキ"}), false);
+});
+
+test("weekday symbols accept ruby but require it only in date context", () => {
+  for (const surface of "㈪㈫㈬㈭㈮㈯㈰㊊㊋㊌㊍㊎㊏㊐") {
+    assert.equal(requiresReading(surface), false, surface);
+  }
+  const parts = parseUnits("10 日/カ ㊍/モク");
+  assert.equal(parts.every(validReading), true);
+  const date = doc("r", sentence(10, {...unit("10", null), target: false}, unit("日", "カ", null, 2), unit("㊍", "モク", null, 3)));
+  const op = {doc: 1, sentence: 10, op: "replace_units", units: parts};
+  assert.equal(firstMissingRuby(date, [op]), undefined);
+  op.units = parseUnits("10 日/カ ㊍");
+  assert.deepEqual(firstMissingRuby(date, [op]), {sentence: 10, surface: "㊍"});
+  assert.equal(firstMissingRuby(doc("r", sentence(10, ...parseUnits("DE/ディーイー ㊍ RU/アールユー"))), []), undefined);
 });
 
 test("only the confirmed scope of a returned review waits for import", () => {

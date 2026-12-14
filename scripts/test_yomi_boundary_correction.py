@@ -208,6 +208,15 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 self.assertEqual([(unit["surface"], unit.get("number")) for unit in draft["units"][:2]],
                                  [(numeral, None), (sign, None)])
 
+    def test_symbol_readings_survive_join_proposals(self):
+        for prefix, pair in (([], ["㈱", "東京"]), ([], ["いただき", "〼"]),
+                             (["4", "/", "3"], ["㊐", "も"]), ([], ["100", "㎞"])):
+            with self.subTest(pair=pair):
+                units, applied, blocked = self.apply(prefix + pair, pair, ["".join(pair)])
+                self.assertEqual([s for _, _, s in units], prefix + pair)
+                self.assertFalse(applied)
+                self.assertTrue(blocked)
+
     def test_digit_list_join_only_changes_the_recheck_view(self):
         for left, right in (("34", "5"), ("３４", "５"), ("34", "５")):
             text = left + "、" + right + "歳。"

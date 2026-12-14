@@ -29,7 +29,7 @@ from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import W_RUN, laughter_spans, optional_reading_choices
 from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
-                               contextual_reading_defaults, few_days_readings, hyphenated_designations,
+                               contextual_reading_defaults, dated_weekday_symbols, few_days_readings, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
 
 
@@ -129,6 +129,7 @@ def reading_view(prepared, units, *, target_spans=None):
     laughter = set(laughter_spans(prepared["text"]))
     w_units = {(a, b) for a, b, surface in alphabet_spans(prepared["text"]) if W_RUN.fullmatch(surface)}
     weekday_readings = weekend_day_readings(prepared["text"])
+    dated_symbols = dated_weekday_symbols(prepared["text"])
     range_readings = range_day_readings(prepared["text"], units)
     duration_readings = few_days_readings(units)
     baseline = {
@@ -152,7 +153,7 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(reading="ヒャッキン", method="fixed_lexical_reading", review=[])
         elif span in duration_readings:
             record.update(reading=duration_readings[span], method="fixed_duration", review=[])
-        elif reading := COMPATIBILITY_SYMBOL_READINGS.get(surface):
+        elif reading := COMPATIBILITY_SYMBOL_READINGS.get(surface) or dated_symbols.get(span):
             record.update(reading=reading, method="compatibility_symbol", review=[])
         elif span in compounds and span not in numeral_status and reading_target(surface):
             record.update(reading=compounds[span], method="fixed_compound_reading",

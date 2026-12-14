@@ -53,11 +53,28 @@ KANA_REPEAT_TWICE = re.compile(r"([ぁ-ゖァ-ヺｦ-ﾟー]+)×[2２]")
 KILOGRAM_SIGN = "㎏"
 COMPATIBILITY_SYMBOL_READINGS = {
     "㎜": "ミリ",
+    "㎝": "センチ",
+    "㎞": "キロメートル",
     "㎡": "ヘイホウメートル",
+    "㎥": "リッポウメートル",
+    "㏄": "シーシー",
+    "ℓ": "リットル",
     "℃": "ド",
     "℉": "カシド",
     "№": "ナンバー",
+    "㈱": "カブ", "㊑": "カブ",
+    "㈲": "ユウ", "㊒": "ユウ",
+    "㈳": "シャ", "㊓": "シャ",
+    "㈶": "ザイ", "㊖": "ザイ",
+    "㈿": "キョウ", "㈻": "ガク", "㈹": "ダイ",
+    "㍿": "カブシキガイシャ",
+    "㍾": "メイジ", "㍽": "タイショウ", "㍼": "ショウワ", "㍻": "ヘイセイ", "㋿": "レイワ",
+    "〼": "マス",
 }
+WEEKDAY_READINGS = dict(zip("月火水木金土日", ("ゲツ", "カ", "スイ", "モク", "キン", "ド", "ニチ"), strict=True))
+WEEKDAY_SYMBOLS = {glyph: reading for glyphs in ("㈪㈫㈬㈭㈮㈯㈰", "㊊㊋㊌㊍㊎㊏㊐")
+                   for glyph, reading in zip(glyphs, WEEKDAY_READINGS.values(), strict=True)}
+RUBY_SYMBOLS = COMPATIBILITY_SYMBOL_READINGS.keys() | WEEKDAY_SYMBOLS.keys()
 LATIN_LETTER_READINGS = dict(zip(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "エー ビー シー ディー イー エフ ジー エイチ アイ ジェー ケー エル エム エヌ オー "
@@ -79,6 +96,8 @@ def add_review_reading_choices(unit, lookup):
         return False
     if surface == "通って":
         alternatives = (("トオッテ", "トオ"), ("カヨッテ", "カヨ"))
+    elif surface in {"㈱", "㊑"}:
+        alternatives = (("カブ", "カブ"), ("カブシキガイシャ", "カブシキガイシャ"))
     elif inflected := inflected_review_readings(surface, lookup):
         alternatives = tuple((reading, reading[:-2]) for reading in inflected)
     elif (len(surface) == 1 and (letter := width_key(surface)).isascii()
@@ -140,7 +159,7 @@ def pieces(surface):
     for i, c in enumerate(surface):
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
-        elif c in COMPATIBILITY_SYMBOL_READINGS or c == KILOGRAM_SIGN or latin(c) or greek(c):
+        elif c in RUBY_SYMBOLS or c == KILOGRAM_SIGN or latin(c) or greek(c):
             kinds.append("latin_base")
         elif KANJI.fullmatch(c) or i in numeral_positions:
             kinds.append("base")
@@ -182,7 +201,7 @@ def alignments(surface, kana):
         return (((repeat.end(1), len(surface), katakana(repeat[1])),),)
     if not KANA.search(katakana(surface)) and not ARABIC_NUMERAL.fullmatch(surface) and (
             KANJI.search(surface) or any(
-                latin(c) or greek(c) or c == KILOGRAM_SIGN or c in COMPATIBILITY_SYMBOL_READINGS
+                latin(c) or greek(c) or c == KILOGRAM_SIGN or c in RUBY_SYMBOLS
                 for c in surface)):
         return (((0, len(surface), kana),),)
     groups = pieces(surface)

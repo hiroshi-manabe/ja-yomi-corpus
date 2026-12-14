@@ -60,6 +60,8 @@ The [alphabet intake command](../scripts/yomi_alphabet_intake.py) applies the al
 
 Reading preparation gives standalone Latin letters their standard Japanese letter names, such as `M（エム）`. It also gives common case-sensitive quantity symbols their conventional readings, such as `5t` with `トン` and `10 m` with `メートル`. The original spacing and width are preserved and the digits stay without ruby. These readings are part of the comparison baseline. The API still receives the targets and can propose a contextual reading. If it returns no usable reading, the local default is available with the review flag retained.
 
+Single-character organization abbreviations, era names, selected unit symbols and `〼` receive local readings without an API request. Each glyph keeps its own span, including `いただき｜〼（マス）`. The review app offers both カブ (default) and カブシキガイシャ for `㈱` and `㊑`. The full sign `㍿` reads カブシキガイシャ. Parenthesized and circled weekday symbols receive weekday readings only after a date, as in `4/3㊐` or `３日㈰`. This leaves brand spellings such as `木造DE㊍RU` alone.
+
 ```sh
 umask 077
 python scripts/yomi_alphabet_intake.py sentences.txt local-alphabet-intake.json
