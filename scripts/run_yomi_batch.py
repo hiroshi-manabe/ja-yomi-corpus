@@ -216,6 +216,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         lexicon = load(publication_lexicon)
         dictionary = annotation_dictionary(source=publication_lexicon)
         refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
+        from yomi_rendaku_review import counter_lookup
+        is_counter = counter_lookup(dictionary)
         lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
         refresh_candidate_splits = dictionary_candidate_splits(dictionary, lookup)
         forms = reviewed_dictionary_forms(lexicon)
@@ -253,7 +255,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             missing_splits = refresh_missing_kana_number_splits(doc)
             reading_choices = refresh_review_reading_choices(doc, lookup)
             boundary_defaults = apply_learned_boundary_defaults(doc, learned, dictionary, lookup)
-            numeric_choices = refresh_numeric_boundary_choices(doc, lookup)
+            numeric_choices = refresh_numeric_boundary_choices(doc, lookup, is_counter)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or human_rendaku or kanji_counter_marked or provisional_changed

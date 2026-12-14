@@ -1,5 +1,6 @@
 """Build the public Pages reader from cleared annotation receipts."""
 import argparse
+import re
 from collections import Counter, defaultdict
 from functools import cache
 from hashlib import sha256
@@ -25,14 +26,14 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
-from yomi_numeric_readings import CONTEXTUAL_NUMBERS
+from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
 from yomi_optional_readings import optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_rendaku_review import (ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
-                                 UNCACHED_COUNTERS, VOICING_ALTERNATIVES, following_compound_kanji, initial_alternatives,
+                                 UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
                                  kanji_counter_review_key)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
                                dated_weekday_symbols, few_days_readings, has_english_ordinal_suffix, kaomoji_extensions,
@@ -601,8 +602,36 @@ def ranked(readings, current, history):
     return result
 
 
-def refresh_numeric_boundary_choices(doc, lookup):
-    """Offer both layouts for a homophone without changing the selected reading or units."""
+NUMERAL_DEFAULTS = dict(zip("一二三四五六七八九十百千万億兆",
+                            "イチ ニ サン ヨン ゴ ロク ナナ ハチ キュウ ジュウ ヒャク セン マン オク チョウ".split(), strict=True))
+
+
+def quantity_alternative(left, right, reading, lookup):
+    if left + right in {"一人", "二人"}:
+        return ("ヒト" if left == "一" else "フタ"), "リ"
+    if known := QUANTITY_PARTS.get(left + right):
+        return known[0]
+    counters = list(lookup(right))
+    numerals = list(lookup(left))
+    if left in NUMERAL_DEFAULTS:
+        numerals.insert(0, NUMERAL_DEFAULTS[left])
+    preferred = {"人": "ニン", "里": "リ", "合": "ゴウ", "葉": "ヨウ", "朱": "シュ", "尾": "ビ"}
+    if right in preferred:
+        counters.insert(0, preferred[right])
+    if right == "色":
+        counters = ["ショク"]
+    if not counters:
+        return None
+    for k in counters:
+        if k and reading.endswith(k) and (reading[:-len(k)] in numerals and right not in preferred or
+                                          len(left) > 1 and len(reading) > len(k)):
+            return reading[:-len(k)], k
+    if numerals:
+        return numerals[0], counters[0]
+
+
+def refresh_numeric_boundary_choices(doc, lookup, is_counter=None):
+    """Offer local quantity splits without changing the current units or their reading."""
     if doc["state"] != "bulk" or doc.get("skipped"):
         return False
     linked = defaultdict(list)
@@ -627,6 +656,17 @@ def refresh_numeric_boundary_choices(doc, lookup):
         units = row.get("units", ())
         for i, unit in enumerate(units):
             start = unit["start"]
+            word = unit["surface"]
+            match = re.fullmatch(r"([一二三四五六七八九十百千万億兆]+)([^一二三四五六七八九十百千万億兆]+)", word)
+            if (is_counter and match and word not in CONTEXTUAL_NUMBERS and unit.get("reading")
+                    and not unit.get("provisional_b") and not unit.get("split_suggestions")
+                    and not any(start < b and a < unit["end"] for a, b in occupied)
+                    and is_counter(match[2])):
+                left, right = match.groups()
+                if reading_target(right) and (pair := quantity_alternative(left, right, unit["reading"], lookup)):
+                    choices.append(dict(span=[start, unit["end"]], contextual=True,
+                                        alternatives=[[part(left, pair[0]), part(right, pair[1])]]))
+                    occupied.append((start, unit["end"]))
             end = start + 2
             surface = original["text"][start:end]
             if not (pair := CONTEXTUAL_NUMBERS.get(surface)) or (
@@ -1018,6 +1058,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
     review_registrations = reviewed_dictionary_forms(lexicon)
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+    is_counter = counter_lookup(dictionary)
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
     refresh_candidate_splits = dictionary_candidate_splits(dictionary, lookup)
     all_units = [u for row in rows.values() if row["status"] == "draft" for u in row["units"]]
@@ -1225,7 +1266,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             restore_confirmed_reading_searches(public, reviewed, grouped=span_evidence)
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
-        refresh_numeric_boundary_choices(public, lookup)
+        refresh_numeric_boundary_choices(public, lookup, is_counter)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]

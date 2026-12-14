@@ -33,7 +33,24 @@ MIXED_COUNTER_NUMBER = re.compile(
     rf"(?:[十百千万億兆京](?:{ARABIC_NUMERAL.pattern})?)+\Z"
 )
 CONTEXTUAL_COUNTERS = {"分", "日"}
-UNCACHED_COUNTERS = {"品", "間", "巻", "袋", "文", "棟", "足"}
+SUPPLEMENTAL_COUNTERS = frozenset("""
+敗 軒 拍 班 犯 包 筆 発 鉢 盃 波 章 項 冊 戦 作 曲 級 校 室 席 種類 世紀 世帯 試合 層 卓 択 冠 気筒 速 誌
+失点 店舗 紙 通話 客 灯 世代 車線 時限 学期 科目 項目 作品 シーズン セット チーム ケース パック ショット ターン
+ステップ カップ コース クラス 箱 話 色 位 口 世 弾 粒 部屋 房 文字 語 型 字 店 連勝 連敗 連休 連発 楽章 拍子
+回転 得点 包み 山 子 駅 晩 夜 選 線 例 座 瓶 錠 限目
+""".split())
+
+
+def counter_lookup(dictionary):
+    return cache(lambda surface: surface == "人" or surface in SUPPLEMENTAL_COUNTERS or any(
+        entry.part_of_speech()[:3] in COUNTER_POS for entry in dictionary.lookup(surface)))
+
+
+def departure_time(before):
+    return bool(re.search(r"[0-9０-９一二三四五六七八九十〇]\s*[:：時]\s*$", before))
+
+
+UNCACHED_COUNTERS = {"色", "品", "間", "巻", "袋", "文", "棟", "足"}
 LEXICAL_COUNTER_FORMS = EXCEPTIONS.keys() | {"20歳", "20才"}
 LARGE_NUMBER_UNITS = "万億兆京"
 NUMBER_GROUP = re.compile(r"(?:(?P<thousands>[1-9]?)千)?(?:(?P<hundreds>[1-9]?)百)?"
@@ -197,9 +214,10 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                 numeral = previous["surface"]
                 kanji_counter = (adjacent and "number" in previous and not previous.get("fixed_reading")
                                  and not previous.get("repeated_reading_peer")
-                                 and (numeral[-1:] in VARIABLE_KANJI_ENDINGS or surface == "品" or kana_counter)
+                                 and (numeral[-1:] in VARIABLE_KANJI_ENDINGS or surface in {"品", "色"} or kana_counter)
                                  and KANJI_COUNTER_NUMBER.fullmatch(numeral)
                                  and surface not in {"日", "月"}
+                                 and not (surface == "発" and departure_time(text[:start]))
                                  and (numeral + surface not in {"一人", "二人"}
                                       or start > 0 and text[start - 1] in KANJI_NUMERAL_UNITS)
                                  and is_counter is not None and is_counter(width_key(surface)))
@@ -216,7 +234,9 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                         if prefix == "オ" and surface == "方":
                             fixed_reading = "カタ"
                 # A cached quantity such as 一｜行（イチ｜ギョウ）must not overwrite 一行（イッコウ）.
-                if (alternatives or fixed_reading or kanji_counter) and not lexical_number_reading(text, previous, unit):
+                check_color = surface == "色" and ARABIC_NUMERAL.fullmatch(numeral)
+                if ((alternatives or fixed_reading or kanji_counter or check_color)
+                        and not lexical_number_reading(text, previous, unit)):
                     if not kanji_counter and adjacent and is_counter is not None and is_counter(surface):
                         mixed = MIXED_COUNTER_NUMBER.search(text, 0, middle)
                         if mixed and mixed.start() <= start and mixed.start() in unit_starts:
@@ -282,6 +302,8 @@ def voicing_candidates(pair):
 def is_counter_pair(pair, is_counter):
     numeral, surface = pair["previous"], pair["surface"]
     if not (ARABIC_NUMERAL.fullmatch(numeral) or MIXED_COUNTER_NUMBER.fullmatch(numeral)) or not is_counter(surface):
+        return False
+    if surface == "発" and departure_time(pair["marked"].split("⟦", 1)[0]):
         return False
     if surface == "日":
         before = pair["marked"].split("⟦", 1)[0]
@@ -546,8 +568,7 @@ def run(readings, *, compound_cache_path=COMPOUND_CACHE_PATH, overrides=None):
     dictionary = annotation_dictionary()
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     tokenizer = dictionary.create()
-    is_counter = cache(lambda surface: surface == "人" or any(
-        entry.part_of_speech()[:3] in COUNTER_POS for entry in dictionary.lookup(surface)))
+    is_counter = counter_lookup(dictionary)
     pairs = candidate_pairs(readings["rows"], lookup, tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B),
                             is_counter=is_counter)
     counters, kanji_counters, other_pairs = [], [], []

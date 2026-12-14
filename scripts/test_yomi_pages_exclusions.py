@@ -43,6 +43,15 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual(date["review"], ["missing_required_ruby"])
         self.assertFalse(brand["target"])
 
+    def test_seven_colors_has_an_independent_quantity_layout(self):
+        row = dict(number=1, text="七色", status="draft", units=[
+            dict(surface="七色", reading="ナナイロ", start=0, end=2)])
+        doc = dict(state="bulk", sentences=[row])
+        self.assertTrue(refresh_numeric_boundary_choices(doc, lambda s: ("イロ",), lambda s: s == "色"))
+        parts = row["learned_boundaries"][0]["alternatives"][0]
+        self.assertEqual([p["reading"] for p in parts], ["ナナ", "ショク"])
+        self.assertEqual(row["units"][0]["reading"], "ナナイロ")
+
     def test_contextual_numbers_keep_the_input_layout_and_ignore_global_history(self):
         rows, history = [], {}
         for word, a, b in (("第一", "ダイ", "イチ"), ("一番", "イチ", "バン"), ("一時", "イチ", "ジ"),

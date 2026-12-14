@@ -347,6 +347,20 @@ class RendakuReviewTest(unittest.TestCase):
         self.assertEqual([p["voicing"]["accepted_reading"] for p in (extended, repeat, spaced)],
                          ["カイシャ", "カイシャ", "ガイシャ"])
 
+    def test_additional_counters_and_departures(self):
+        from yomi_rendaku_review import counter_lookup, UNCACHED_COUNTERS
+        is_counter = counter_lookup(None)
+        self.assertIn("色", UNCACHED_COUNTERS)
+        for prefix in ("13:", "１３：", "13時", ""):
+            pair = dict(previous="50", surface="発", marked=prefix + "⟦50｜発⟧")
+            self.assertEqual(is_counter_pair(pair, is_counter), not prefix)
+        self.assertTrue(is_counter_pair(dict(previous="3", surface="敗"), is_counter))
+        for suffix in ("章", "冊", "班", "色"):
+            row = draft(1, "八", suffix, "ショウ")
+            row["units"][0].update(number="0", reading="ハチ")
+            pair, = candidate_pairs([row], lambda s: (), is_counter=is_counter)
+            self.assertIn("number_span", pair)
+
     def test_company_names_share_kabushiki_gaisha_key(self):
         rows = [draft(n, "株式", "会社", "カイシャ") for n in range(1, 4)]
         for row, tail in zip(rows, ("で", "三協に", "東京會舘の"), strict=True):
@@ -413,15 +427,15 @@ class RendakuReviewTest(unittest.TestCase):
 
     @patch("yomi_rendaku_review.ask")
     def test_ambiguous_arabic_counters_are_queried_without_caching(self, ask):
-        rows = [draft(1, "1", "品", "ヒン"), draft(2, "1", "間", "ケン")]
-        readings = {"品": ["ヒン", "ピン"], "間": ["ケン", "ゲン", "マ"]}
+        rows = [draft(1, "1", "品", "ヒン"), draft(2, "1", "間", "ケン"), draft(3, "7", "色", "ショク")]
+        readings = {"品": ["ヒン", "ピン"], "間": ["ケン", "ゲン", "マ"], "色": ["ショク", "イロ"]}
         pairs = candidate_pairs(rows, readings.__getitem__)
-        ask.return_value = ({"1.1": "ピン", "2.1": "ケン"}, [])
+        ask.return_value = ({"1.1": "ピン", "2.1": "ケン", "3.1": "ショク"}, [])
         with TemporaryDirectory() as temp:
             path = Path(temp) / "compound.sqlite3"
             for _ in range(2):
                 confirm_compounds(pairs, object(), path, counter=True)
-                self.assertEqual([p["astra_source"] for p in pairs], ["fresh", "fresh"])
+                self.assertEqual([p["astra_source"] for p in pairs], ["fresh", "fresh", "fresh"])
             self.assertEqual(ask.call_count, 2)
             self.assertTrue(all(not call.kwargs["cache_response"] for call in ask.call_args_list))
 
