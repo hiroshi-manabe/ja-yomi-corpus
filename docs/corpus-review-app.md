@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 1900.** The next general reading audit starts at **1901**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 2000.** The next general reading audit starts at **2001**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -105,6 +105,13 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-10 | Completed documents 1401–1600 after issues #57–62. Screened 2,702 annotated sentences, including 45 whose saved status or annotation changed since the pre-review snapshot. | `87a43d0` | Added the missing ノ in three readings and skipped four source-error rows in `a3391e4`. |
 | 2026-12-11 | Completed documents 1601–1800. Screened 2,723 annotated sentences, including 95 whose saved status or annotation changed since the pre-review snapshot, and checked flagged cases in context. | `668279e8` | Corrected 28300 and skipped 27561, 29901, and 29912 in `13142fd`. |
 | 2026-12-14 | Documents 1801–1900 after issues #73–77. 99 completed documents, 1811 excluded at screening. Checked 1,349 retained sentences, including 41 with changed status, boundaries or readings since `5bab03b`. | `cc23487` | Updated 31340 and 30731, skipped document 1828 and six individual sentences in `355c1bb`. Sentence boundaries stayed unchanged. |
+| 2026-12-15 | Documents 1901–2000 after issues #78–81. Screened 1,388 retained sentences, 45 changed and 1,343 unchanged since `e5fb8f5`. | `9d53efd` | Findings recorded below. |
+
+The 1901–2000 scan covered 8,488 reading targets. No required readings were missing. Context checks found the following issues.
+
+- Document 1977 uses シンスケ for 忍介 in 32666 and 32669, but ニンスケ in 32655, 32660 and 32674. The [author's article URL](https://ftk-gift.com/letter-about-ninsuke18/) supports ニンスケ.
+- In 32895 (1993), `(*v.v)` has ブイ on both letters. Treat the range as an emoticon.
+- In 32267 (1949), the source has 受け継いた for 受け継いだ. Possible sentence breaks include 31883–31884, 32244–32245 and 32903–32904.
 
 The 1801–1900 audit covered 7,783 reading targets. All required readings were present.
 
