@@ -54,6 +54,8 @@ KAOMOJI_COMPACT_BODY = re.compile(
     r"(?:ρ_[-‐–・.、;；]|[-‐–・.、;；]_ρ"
     r"|([#*]?)[・·。°゚][_ωдД∀▽△◇ロo][・·。°゚]\1)"
 )
+# Symmetric eyes, optional cheek marks and a visible mouth or space.
+KAOMOJI_V_EYES = re.compile(r"\*?v(?:[._。]|\s+)v[。*]?")
 KAOMOJI_MOTION = re.compile(r"(?:ε[=＝≡]+){1,12}$")
 KAOMOJI_BOX_ARMS = {"┏": "┛", "┌": "┘"}
 KAOMOJI_RUNNING_BODY = re.compile(r"[-・·。°゚´`><^;:,、_ωдД∀▽△◇ロ□*+≧≦!'\"~]{3,24}")
@@ -64,6 +66,8 @@ KAOMOJI_RIGHT_GESTURE = re.compile(
 )
 # Exact faces observed in the corpus audit, with spaces and width variants folded.
 KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
+⋈◍＞◡＜◍
+◍•ᴗ•◍
 ˊ̱˂˃ˋ̱
 〃ω〃
 ˊᵕˋ;
@@ -913,7 +917,12 @@ def kaomoji_extensions(text, spans):
         left_arm, right_arm = left[-1:], text[end:end + 1]
         box_arms = KAOMOJI_BOX_ARMS.get(left_arm) == right_arm
         motion = KAOMOJI_MOTION.search(text, 0, start - 1) if box_arms else None
-        if not (known or body in KAOMOJI_LITERAL_BODIES
+        bow = (width_key(left_arm) == "m" and width_key(right_arm) == "m"
+               and (start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2]))
+               and (end + 1 >= len(text) or not ORDINAL_NEIGHBOR.fullmatch(text[end + 1])))
+        v_eyes = (bow or not ORDINAL_NEIGHBOR.fullmatch(left_arm)) and KAOMOJI_V_EYES.fullmatch(
+            width_key(match[1]).strip())
+        if not (known or v_eyes or body in KAOMOJI_LITERAL_BODIES
                 or (not ORDINAL_NEIGHBOR.fullmatch(left_arm) and
                     (KAOMOJI_COMPACT_BODY.fullmatch(body) or body in kaomoji_dictionary_bodies()))
                 or (motion and KAOMOJI_RUNNING_BODY.fullmatch(body))):

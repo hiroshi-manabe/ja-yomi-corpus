@@ -63,6 +63,16 @@ class BoundaryPilotTest(unittest.TestCase):
         text = "func(__)やabc(o_ _)oは識別子です。"
         self.assertEqual(prepare_fixed_annotation(text)["kaomoji_spans"], [])
 
+    def test_v_eyes_and_decorated_faces(self):
+        for face in ("(*v.v)", "（＊ｖ．ｖ）", "(v.v)", "(*v v)", "(*v_v*)", "(v_v｡)",
+                     "m(v_v)m", "(⋈◍＞◡＜◍)", "(◍•ᴗ•◍)"):
+            with self.subTest(face=face):
+                row = prepare_fixed_annotation("です" + face + "❤ペコリ")
+                self.assertEqual(row["kaomoji_spans"], [(2, 2 + len(face))])
+                self.assertIn(face, [s for _, _, s in row["units"]])
+        for text in ("func(v.v)", "item(v_v)m", "文字列(vv)", "値(v.2)"):
+            self.assertFalse(prepare_fixed_annotation(text)["kaomoji_spans"], text)
+
     def test_compact_faces_keep_their_exact_source_spans(self):
         for prefix, face, suffix in (
             ("結局どれが自分かわからなかった", "(/_<。)", ""),
