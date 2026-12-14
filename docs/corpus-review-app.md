@@ -109,9 +109,9 @@ The completed list supports multiselect, the shared display settings and search.
 
 The 1901–2000 scan covered 8,488 reading targets. No required readings were missing. Context checks found the following issues.
 
-- Document 1977 uses シンスケ for 忍介 in 32666 and 32669, but ニンスケ in 32655, 32660 and 32674. The [author's article URL](https://ftk-gift.com/letter-about-ninsuke18/) supports ニンスケ.
-- In 32895 (1993), `(*v.v)` has ブイ on both letters. Treat the range as an emoticon.
-- In 32267 (1949), the source has 受け継いた for 受け継いだ. Possible sentence breaks include 31883–31884, 32244–32245 and 32903–32904.
+- In `1af9824`, corrected 忍介 in 32666 and 32669 to ニンスケ, matching 32655, 32660 and 32674 in document 1977. The [author's article URL](https://ftk-gift.com/letter-about-ninsuke18/) supports ニンスケ.
+- In 32895 (1993), `(*v.v)` now forms one emoticon with no letter readings.
+- Skipped 32267 (1949) because the source has 受け継いた for 受け継いだ. Possible sentence breaks include 31883–31884, 32244–32245 and 32903–32904.
 
 The 1801–1900 audit covered 7,783 reading targets. All required readings were present.
 
