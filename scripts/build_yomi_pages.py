@@ -490,7 +490,7 @@ def mark_first_rendaku_reviews(doc, reviewed, seen):
                     right["surface"] != old_right["surface"] or right["reading"] != old_right["rendaku"]["reading"]):
                 continue
             signature = [width_key(left["surface"]), width_key(right["surface"]), right["reading"]]
-            if suffix := following_compound_kanji(right["surface"], row["text"][right["end"]:]):
+            if suffix := following_compound_kanji(left["surface"], right["surface"], row["text"][right["end"]:]):
                 signature.append(suffix)
             key = sha256(json_bytes(signature)).hexdigest()
             changes = [reason for reason in right["changes"] if reason != "Rendaku checked by Astra"]

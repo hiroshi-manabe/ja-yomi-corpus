@@ -347,6 +347,14 @@ class RendakuReviewTest(unittest.TestCase):
         self.assertEqual([p["voicing"]["accepted_reading"] for p in (extended, repeat, spaced)],
                          ["カイシャ", "カイシャ", "ガイシャ"])
 
+    def test_company_names_share_kabushiki_gaisha_key(self):
+        rows = [draft(n, "株式", "会社", "カイシャ") for n in range(1, 4)]
+        for row, tail in zip(rows, ("で", "三協に", "東京會舘の"), strict=True):
+            row["text"] += tail
+        pairs = candidate_pairs(rows, lambda _: ["カイシャ", "ガイシャ"])
+        self.assertEqual(len(pairs), 3)
+        self.assertEqual(len({cache_key(p, READING_PROMPT) for p in pairs}), 1)
+
     def test_counter_cache_keys_use_the_last_digit_or_spoken_place(self):
         groups = [
             ("0", "０"), ("1", "3万1", "3万21", "30,021"), ("3", "３万２３"),

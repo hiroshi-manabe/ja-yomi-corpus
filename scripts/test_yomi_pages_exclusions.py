@@ -1424,6 +1424,19 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual(len(seen), 3)
         self.assertFalse(mark_first_rendaku_reviews(doc, report, seen))
 
+    def test_kabushiki_gaisha_first_review_ignores_company_name(self):
+        rows, receipts = [], []
+        for n, tail in enumerate(("で", "三協に", "東京會舘の"), 1):
+            text = "株式会社" + tail
+            rows.append(dict(number=n, text=text, status="draft", units=[
+                dict(start=0, end=2, surface="株式"),
+                dict(start=2, end=4, surface="会社", reading="ガイシャ", changes=[])]))
+            receipts.append(dict(number=n, text=text, units=[
+                dict(span=[0, 2], surface="株式"),
+                dict(span=[2, 4], surface="会社", rendaku=dict(reading="ガイシャ"))]))
+        mark_first_rendaku_reviews(dict(sentences=rows), dict(rows=receipts), set())
+        self.assertEqual([r["units"][1]["changes"] for r in rows], [[FIRST_RENDAKU_REVIEW], [], []])
+
     def test_first_kanji_counter_review_uses_both_readings_and_leaves_shina_exempt(self):
         def example(number, counter, left, right, origin, status="draft"):
             text = "十" + counter

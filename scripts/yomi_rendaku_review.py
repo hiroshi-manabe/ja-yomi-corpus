@@ -328,7 +328,12 @@ def counter_number_key(numeral):
     return LARGE_NUMBER_UNITS[group - 1] if group <= len(LARGE_NUMBER_UNITS) else numeral
 
 
-def following_compound_kanji(surface, following):
+CONTEXT_INDEPENDENT_COMPOUNDS = {("株式", "会社")}
+
+
+def following_compound_kanji(previous, surface, following):
+    if (width_key(previous), width_key(surface)) in CONTEXT_INDEPENDENT_COMPOUNDS:
+        return None
     if KANJI_RUN.fullmatch(width_key(surface)) and (run := KANJI_RUN.match(following)):
         return width_key(run[0])
     return None
@@ -346,7 +351,7 @@ def cache_key(pair, instruction):
                 previous = f"ending:{previous}"
     elif instruction == READING_PROMPT:
         # The marked sentence inserts ⟦, ｜ and ⟧ before the following text.
-        context = following_compound_kanji(surface, pair["marked"][pair["span"][1] + 3:])
+        context = following_compound_kanji(previous, surface, pair["marked"][pair["span"][1] + 3:])
     return sha256(json_bytes([ASTRA, instruction, previous,
                              surface, voicing_candidates(pair), *([context] if context else [])])).digest()
 
