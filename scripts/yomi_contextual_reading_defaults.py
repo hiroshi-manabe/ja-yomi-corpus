@@ -17,7 +17,9 @@ def _contexts(units, position):
 
 
 def _has_separate_review(unit, names, key, first_readings, omissions):
-    if any(unit.get(reason) for reason in ("review", "web_evidence", "split_suggestions",
+    if any(option.get("kind") != "dictionary_decomposition" for option in unit.get("split_suggestions", ())):
+        return True
+    if any(unit.get(reason) for reason in ("review", "web_evidence",
                                            "dictionary_mismatch", "context_reading")):
         return True
     surface = unit["surface"]

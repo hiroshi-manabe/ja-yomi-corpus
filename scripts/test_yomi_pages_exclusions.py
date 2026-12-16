@@ -1149,16 +1149,16 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual((form["surface"], form["reading"], form["sudachi"]["pos"][0]),
                              (text, reading, {"普通名詞": "名詞"}.get(pos, pos)))
 
-    def test_reading_split_suggestions_require_dictionary_readings_and_a_boundary_or_suffix(self):
+    def test_reading_split_suggestions_require_exact_dictionary_parts(self):
         dictionary = annotation_dictionary()
         lookup = lambda surface: dictionary_readings(surface, dictionary)
-        for surface, kana, parts, sudachi_a in (
-            ("年生", "ネンウマレ", [("年", "ネン"), ("生", "ウマレ")], True),
-            ("間中", "アイダジュウ", [("間", "アイダ"), ("中", "ジュウ")], False),
+        for surface, kana, parts in (
+            ("年生", "ネンウマレ", [("年", "ネン"), ("生", "ウマレ")]),
+            ("間中", "アイダジュウ", [("間", "アイダ"), ("中", "ジュウ")]),
+            ("分位", "フンクライ", [("分", "フン"), ("位", "クライ")]),
         ):
             with self.subTest(surface=surface):
                 suggestion, = reading_split_suggestions(surface, kana, lookup, dictionary)
-                self.assertEqual(suggestion["sudachi_a"], sudachi_a)
                 self.assertEqual([(u["surface"], u["reading"]) for u in suggestion["units"]], parts)
                 for unit in suggestion["units"]:
                     self.assertEqual(unit["choices"][0],
@@ -1166,7 +1166,18 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertFalse(reading_split_suggestions("年生", "ネンセイ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("間中", "アイダジュウマ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("施術", "セジュツ", lookup, dictionary))
-        self.assertFalse(reading_split_suggestions("櫻坂", "サクラザカ", lookup, dictionary))
+        self.assertTrue(reading_split_suggestions("櫻坂", "サクラザカ", lookup, dictionary))
+        self.assertFalse(reading_split_suggestions("分位", "ブンイ", lookup, dictionary))
+
+    def test_dictionary_paths_cover_all_supported_cuts(self):
+        dictionary = annotation_dictionary()
+        terms = {"甲": ["コウ"], "乙": ["オツ"], "丙": ["ヘイ"], "甲乙": ["コウオツ"], "乙丙": ["オツヘイ"]}
+        def paths():
+            return [[part["surface"] for part in option["units"]] for option in
+                    reading_split_suggestions("甲乙丙", "コウオツヘイ", lambda s: terms.get(s, []), dictionary)]
+        self.assertEqual(paths(), [["甲", "乙", "丙"]])
+        del terms["乙"]
+        self.assertCountEqual(paths(), [["甲乙", "丙"], ["甲", "乙丙"]])
 
     def test_explicit_reading_split_applies_only_to_its_selected_occurrence(self):
         text = "読んでいる間中、考えている間中。"

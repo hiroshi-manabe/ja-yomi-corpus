@@ -771,50 +771,84 @@ def accepted_voicing_change(unit, before, after):
 
 
 def reading_split_suggestions(surface, reading, lookup, dictionary):
-    """Find reading matches supported by a Sudachi A split or a suffix entry."""
-    if not reading or not READING_KANA.fullmatch(reading) or not 2 <= len(surface) <= 16 or reading in lookup(surface):
+    """Cover every supported cut with complete, exact dictionary paths."""
+    if not reading or len(surface) < 2 or not READING_KANA.fullmatch(reading) or reading in lookup(surface):
         return []
-    normalized = width_key(surface)
-    a_cuts = set()
-    if len(normalized) == len(surface):
-        for form in {surface, normalized}:
-            for entry in dictionary.lookup(form):
-                parts = [width_key(part.surface()) for part in entry.split(SplitMode.A)]
-                if "".join(parts) == normalized:
-                    a_cuts.update(len("".join(parts[:i])) for i in range(1, len(parts)))
-    suggestions = []
-    for cut in range(1, len(surface)):
-        left, right = surface[:cut], surface[cut:]
-        right_readings = lookup(right)
-        if cut not in a_cuts and right_readings:
-            right_readings = {
-                corrected_reading(right, katakana(entry.reading_form()))
-                for form in {right, width_key(right)} for entry in dictionary.lookup(form)
-                if entry.part_of_speech()[0] == "接尾辞"
-            }
-        for before in lookup(left):
-            if not reading.startswith(before):
+    # One longest prefix and suffix per (surface, reading) offset suffice to
+    # witness each boundary, even when different cuts are mutually exclusive.
+    prefixes = [{0: ()}] + [{} for _ in surface]
+    edges = defaultdict(list)
+    for i in range(len(surface)):
+        if not prefixes[i]:
+            continue
+        for j in range(i + 1, len(surface) + 1):
+            word = surface[i:j]
+            for kana in lookup(word):
+                for k, prefix in prefixes[i].items():
+                    if not kana or not reading.startswith(kana, k):
+                        continue
+                    if not (alignments(word, kana) if reading_target(word) else kana_view(word) == kana):
+                        continue
+                    end = k + len(kana)
+                    part = (word, kana)
+                    edges[i, k].append((part, j, end))
+                    if len(prefix) + 1 > len(prefixes[j].get(end, ())):
+                        prefixes[j][end] = prefix + (part,)
+    if len(reading) not in prefixes[-1]:
+        return []
+    suffixes = {(len(surface), len(reading)): ()}
+    paths = []
+    for i in range(len(surface) - 1, 0, -1):
+        for k, prefix in prefixes[i].items():
+            tails = [(part,) + suffixes[j, end] for part, j, end in edges[i, k] if (j, end) in suffixes]
+            if tails:
+                suffixes[i, k] = max(tails, key=len)
+                paths.append(prefix + suffixes[i, k])
+
+    covered, suggestions = set(), []
+    for path in sorted(paths, key=len, reverse=True):
+        cuts, offset = set(), 0
+        for word, _ in path[:-1]:
+            offset += len(word)
+            cuts.add(offset)
+        if cuts <= covered:
+            continue
+        evidence = collect_dictionary_evidence([word for word, _ in path], dictionary)
+        parts = []
+        for word, kana in path:
+            ruby = project(word, kana, evidence)[1]
+            choices = []
+            if ruby:
+                for option in ranked(lookup(word), kana, Counter()):
+                    if bases := project(word, option, evidence)[1]:
+                        choices.append(dict(reading=option, ruby=bases))
+            parts.append(dict(surface=word, reading=kana, ruby=ruby, choices=choices))
+        suggestions.append(dict(kind="dictionary_decomposition", units=parts))
+        covered.update(cuts)
+    return suggestions
+
+
+def add_dictionary_decompositions(doc, suggest):
+    """Preserve existing choice indices and specialized review controls."""
+    added = 0
+    for row in doc["sentences"]:
+        for unit in row.get("restorable", row).get("units", ()):
+            options = unit.get("split_suggestions", [])
+            if (not unit.get("target") or unit.get("provisional_b")
+                    or any(option.get("kind") for option in options)):
                 continue
-            after = reading[len(before):]
-            if after in right_readings and alignments(left, before) and alignments(right, after):
-                evidence = collect_dictionary_evidence((left, right), dictionary)
-                parts = [dict(surface=part, reading=kana, ruby=project(part, kana, evidence)[1])
-                         for part, kana in ((left, before), (right, after))]
-                if all(part["ruby"] or katakana(part["surface"]) == part["reading"] for part in parts):
-                    for part in parts:
-                        part["choices"] = []
-                        if part["ruby"]:
-                            for kana in ranked(lookup(part["surface"]), part["reading"], Counter()):
-                                if bases := project(part["surface"], kana, evidence)[1]:
-                                    part["choices"].append(dict(reading=kana, ruby=bases))
-                    suggestions.append(dict(sudachi_a=cut in a_cuts, units=parts))
-    return sorted(suggestions, key=lambda s: not s["sudachi_a"])
-
-
-def split_candidate_units(baseline, readings):
-    """Index comparable original B units so proposals do not undo intentional joins."""
-    return {(a, b, surface): readings[a, b] for a, b, surface in baseline.get("sudachi_b", ())
-            if (a, b) in readings}
+            covered = {len(option["units"][0]["surface"]) for option in options}
+            for option in suggest(unit["surface"], unit.get("reading")):
+                offset = 0
+                cuts = set()
+                for part in option["units"][:-1]:
+                    offset += len(part["surface"])
+                    cuts.add(offset)
+                if cuts - covered:
+                    unit.setdefault("split_suggestions", []).append(option)
+                    covered.update(cuts)
+                    added += 1
+    return added
 
 
 def add_range_readings(doc, surface, lookup, *, limit=12):
@@ -1131,7 +1165,6 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
             joined_readings = prepared_join_readings(baseline, baseline_readings)
-            split_baseline = split_candidate_units(baseline, baseline_readings)
             provisional = {(a, b, surface, kana) for (a, b, surface), meta in
                            zip(baseline.get("sudachi_b", ()), baseline.get("sudachi_meta", ()))
                            if (kana := katakana(meta["reading"])) and provisional_b_parts(surface, kana)
@@ -1231,9 +1264,6 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 elif not target and (suggestions := kana_boundary_suggestions(
                         surface, reading, required=unit.get("kana_boundary_unsure", False))):
                     line["units"][-1]["split_suggestions"] = suggestions
-                elif (target and (original := split_baseline.get((start, end, surface))) and original != reading
-                        and (suggestions := split_suggestions(surface, reading))):
-                    line["units"][-1]["split_suggestions"] = suggestions
                 if target and not unit.get("review"):
                     note = search_evidence.get((number, span, surface, reading))
                     if not note and (name_evidence := unit.get("name_evidence")):
@@ -1267,6 +1297,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
         refresh_numeric_boundary_choices(public, lookup, is_counter)
+        add_dictionary_decompositions(public, split_suggestions)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
