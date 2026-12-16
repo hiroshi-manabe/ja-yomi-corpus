@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
-  isDictionaryCandidateUnit, learnedBoundaryGroup, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
+  isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
@@ -819,4 +819,37 @@ test("a declined adjective supplies its lemma only when explicitly enabled", () 
   assert.deepEqual(submit(), {[key]: proposal});
   documents[0].sentences[0].dictionary = [{...entry, decision: {proposal}}];
   assert.equal(dictionaryVotes(documents).get(key).enabled, false);
+});
+
+test("linked boundaries can be merged independently without a dictionary layout", () => {
+  const parts = [unit("分光", "ブンコウ"), {...unit("エリプソ", "エリプソ", null, 2), target: false},
+    {...unit("メーター", "メーター", null, 6), target: false}];
+  const entry = {surface: "分光エリプソメーター", occurrences: [[10, 0, 10], [11, 0, 10]]};
+  const current = {...doc("now", sentence(10, ...parts), sentence(11, ...parts)), state: "bulk",
+    repeated_expressions: [entry]};
+  const edits = new Map();
+  const review = () => repeatedGroup(current, entry, edits);
+  function change(cuts, individual = false) {
+    const group = review(), member = group.members[0];
+    const next = linkedLayoutAtCuts(repeatedUnits(group, member), group.layouts, cuts, member.edit?.linkedHistory);
+    for (const [key, op] of repeatedChanges(current, group, member, next, individual)) edits.set(key, op);
+    return next;
+  }
+  assert.deepEqual(change([2]).map(p => p.surface), ["分光", "エリプソメーター"]);
+  assert.deepEqual(change([]), [{surface: entry.surface, reading: "ブンコウエリプソメーター"}]);
+  assert.deepEqual(change([6]).map(p => p.reading), ["ブンコウエリプソ", "メーター"]);
+  assert.deepEqual([...edits.values()].map(op => op.units.length), [2, 2]);
+  assert.deepEqual(change([2, 6], true).map(p => p.reading), parts.map(p => p.reading));
+  assert.deepEqual([...edits.values()].map(op => op.units.length), [3, 2]);
+  const {payload} = prepareSubmission({mode: "in-progress", queue: "bulk", docs: [current]},
+    new Set([1]), [...edits.values()]);
+  assert.ok(payload.operations.every(op => !("linkedHistory" in op)));
+});
+
+test("splitting a linked merge restores edited readings after session serialization", () => {
+  const original = [unit("白", "ビャク"), unit("夜", "ヤ", null, 1)];
+  const edited = [unit("白", "シロ"), unit("夜", "ヨル", null, 1)];
+  const merged = linkedLayoutAtCuts(edited, [original], []);
+  const history = JSON.parse(JSON.stringify(rememberRangeReadings(edited)));
+  assert.deepEqual(linkedLayoutAtCuts(merged, [original], [1], history).map(p => p.reading), ["シロ", "ヨル"]);
 });
