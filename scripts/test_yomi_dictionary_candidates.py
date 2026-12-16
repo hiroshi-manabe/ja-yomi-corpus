@@ -15,6 +15,55 @@ from yomi_segmentation import regular_verb_readings, sudachi_b
 
 
 class DictionaryCandidateTests(unittest.TestCase):
+    @patch("yomi_dictionary_candidates.classify")
+    def test_stem_only_entry_goes_to_pos_classification(self, classify):
+        row = dict(number=1, text="拙ブログ", status="draft", units=[
+            dict(span=[0, 1], surface="拙", reading="セツ", method="api", review=[])])
+        rows = dict(rows=[row])
+        docs = dict(documents=[dict(text=row["text"], sentences=[dict(number=1, start=0, end=4)])])
+        classify.return_value = ({"1": dict(register=True, pos="接頭辞", lemma="拙", reading="セツ", reason="謙称")}, {})
+        with patch("yomi_dictionary_candidates.annotation_dictionary", return_value=fixed_sudachi_dictionary()):
+            report = run(rows, rows, dict(rows=[]), docs)
+        self.assertEqual(report["candidates"]["1"]["sudachi_pos"][0], "接頭辞")
+        self.assertNotIn("reading_addition", report["candidates"]["1"])
+
+    @patch("apply_yomi_review_issue.classify_dictionary_candidates")
+    def test_alternate_pos_waits_for_explicit_confirmation(self, classify):
+        from uuid import uuid4
+        from apply_yomi_review_issue import apply
+        classify.return_value = ({"1": dict(register=True, pos="固有名詞", lemma="新開", reading="シンガイ", reason="地名")}, {})
+        unit = dict(surface="新開", reading="シンガイ", start=0, end=2, target=True, choices=[], ruby=[], review=[], changes=[])
+        badge = dict(kind="candidate", surface="新開", reading="シンガイ", span=[0, 2],
+                     decision=dict(proposal=dict(lemma="新開", reading="シンガイ", pos=["名詞", "普通名詞"])),
+                     reading_addition=dict(existing=[], origin="assigned"))
+        row = dict(number=1, text="新開", status="draft", units=[unit], dictionary=[badge])
+        doc = dict(number=1, revision="a", state="bulk", sentences=[row])
+        with TemporaryDirectory() as directory, patch("apply_yomi_review_issue.annotation_dictionary",
+                                                       return_value=fixed_sudachi_dictionary()):
+            bundle = Path(directory)
+            (bundle / "documents").mkdir()
+            def submit(doc, op, **options):
+                (bundle / "documents/1.json").write_text(json.dumps(doc))
+                (bundle / "index.json").write_text(json.dumps(dict(documents=[
+                    dict(number=1, state=doc["state"], revision=doc["revision"])])))
+                issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": doc["revision"]},
+                             operations=[dict(doc=1, **op)], **options)
+                state = {}
+                _, updated = apply(bundle, issue, {}, state, defer_dictionary=True)
+                return updated[1], state["submissions"][issue["submission"]].get("dictionary_entries", [])
+            detail, forms = submit(doc, dict(op="approve_bulk", reclassify=[candidate_vote_key(badge)]),
+                                   dictionary_review=dict(disabled=[], enabled={}))
+            self.assertFalse(forms)
+            self.assertEqual(detail["state"], "detail")
+            note, = detail["sentences"][0]["detail"]
+            self.assertEqual(note["proposal"]["pos"][1], "固有名詞")
+            self.assertFalse(submit(detail, dict(op="approve_details"))[1])
+            final, forms = submit(detail, dict(op="approve_details", accept_pos=[note["approval_id"]]))
+            self.assertEqual(final["state"], "completed")
+            self.assertEqual(final["sentences"][0]["units"][0]["reading"], "シンガイ")
+            self.assertEqual(forms[0]["sudachi"]["pos"][1], "固有名詞")
+            classify.assert_called_once()
+
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.chat_query")
     def test_declined_adjective_retains_a_validated_form_for_manual_registration(self, query, _):

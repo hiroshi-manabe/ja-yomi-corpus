@@ -738,6 +738,77 @@ def requested_forms(selected, answer, dictionary, blocked, templates):
     return proposal, added
 
 
+def request_alternate_pos(docs, operations, dictionary, blocked):
+    """Only resolve surviving reading additions, after all corpus edits."""
+    pending = {}
+    for op in operations:
+        if op["op"] != "approve_bulk" or not op.get("reclassify"):
+            continue
+        number = op["doc"]
+        wanted = set(op["reclassify"])
+        for _, row, entry in eligible_votes(docs, [number]):
+            key = candidate_vote_key(entry)
+            if key not in wanted or not entry.get("reading_addition") or key in blocked:
+                continue
+            surface, reading = entry["surface"], entry["reading"]
+            start, end = entry["span"]
+            if not any((u["start"], u["end"], u["surface"], u["reading"]) == (start, end, surface, reading)
+                       for u in row["units"]):
+                continue
+            if any(m.reading_form() == reading for m in dictionary.lookup(surface)):
+                continue
+            wanted.remove(key)
+            pending[str(len(pending)+1)] = (docs[number], row, entry)
+    if not pending:
+        return
+    api_cache = APIQueryCache()
+    templates = load(TEMPLATES)
+    ids = list(pending)
+    for i in range(0, len(ids), 10):
+        batch = {}
+        for key in ids[i:i+10]:
+            _, row, entry = pending[key]
+            batch[key] = dict(surface=entry["surface"], proposed_reading=entry["reading"],
+                              examples=[marked(row["text"], *entry["span"])],
+                              existing=entry["reading_addition"]["existing"])
+        answers, _ = classify_dictionary_candidates(batch, api_cache, instruction=REQUESTED_DICTIONARY_PROMPT +
+            "\nThe existing POS may not fit. Infer POS and lemma independently from context. Keep the approved surface reading.")
+        for key, answer in answers.items():
+            doc, row, entry = pending[key]
+            selected = entry["surface"], entry["reading"]
+            note = dict(span=entry["span"], pos_review=True)
+            try:
+                proposal, forms = requested_forms(selected, answer, dictionary, blocked, templates)
+                if not forms:
+                    continue
+                proposal["pos"] = list(sudachi_pos(answer))
+                label = "・".join(part for part in proposal["pos"] if part != "*")
+                note.update(proposal=proposal, surface=selected[0], reading=selected[1],
+                            note_ja=f"別品詞で登録 · {label} · 原形 {proposal['lemma']}（{proposal['reading']}） · {answer['reason']}")
+                note["approval_id"] = sha256(json_bytes([doc["number"], row["number"], note])).hexdigest()[:24]
+            except DictionaryProposalRejected as error:
+                note["note_ja"] = f"別品詞で登録できませんでした。{error}"
+            row.setdefault("detail", []).append(note)
+            doc["state"] = "detail"
+
+
+def confirm_alternate_pos(doc, op, snapshots):
+    accepted = set(op.get("accept_pos", ()))
+    for row in doc["sentences"]:
+        for note in row.get("detail", ()):
+            if not note.get("proposal") or note.get("approval_id") not in accepted:
+                continue
+            accepted.remove(note["approval_id"])
+            proposal = note["proposal"]
+            badge = dict(kind="candidate", surface=note["surface"], reading=note["reading"], span=note["span"],
+                         approved_proposal=proposal, decision=dict(proposal=proposal, label=proposal["pos"][0],
+                                                                  reason=note["note_ja"]))
+            row.setdefault("dictionary", []).append(badge)
+            snapshots[doc["number"], row["number"], (*note["span"], note["surface"]), candidate_vote_key(badge)] = note["reading"]
+    if accepted:
+        raise ValueError("Unknown POS review proposal")
+
+
 def register_requested(docs, requests, dictionary, blocked, registration, *, declines=None):
     """Turn the reviewer-selected spans into ordinary dictionary registration forms."""
     groups = {}
@@ -1201,6 +1272,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     for key, value in enabled.items())):
                 raise ValueError("Enabled dictionary candidate is unsupported by the submitted documents")
     for op in operations:
+        for field, action in (("reclassify", "approve_bulk"), ("accept_pos", "approve_details")):
+            if field in op and (op["op"] != action or not isinstance(op[field], list)
+                                or any(not isinstance(k, str) for k in op[field])
+                                or field == "reclassify" and (enabled is None or set(op[field]).intersection(enabled))):
+                raise ValueError("Invalid POS review selection")
         if op["op"] not in ACTIONS:
             raise ValueError("Unknown operation")
         number, sid = op["doc"], op.get("sentence")
@@ -1482,7 +1558,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                         raise ValueError("Replacement has an unavailable boundary layout")
                 row["learned_boundaries"].remove(choice)
             elif doc["state"] != "detail" or row is None or not any(
-                    note["span"] == op.get("span") for note in row.get("detail", ())):
+                    not note.get("pos_review") and note["span"] == op.get("span") for note in row.get("detail", ())):
                 raise ValueError("Replacement is outside detailed review")
             replacements = replace_review_range(row, op["span"], op["units"], dictionary, lookup)
             if "register" in op:
@@ -1505,7 +1581,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if (doc["state"] != "detail" or row is None or not row.get("detail")
                     or not isinstance(note, str) or not note.strip() or len(note) > 2000):
                 raise ValueError("A detailed-review comment requires 1–2000 characters of text")
-            comments[number, sid] = (note.strip(), [item["span"] for item in row["detail"]])
+            comments[number, sid] = (note.strip(), [item["span"] for item in row["detail"] if not item.get("pos_review")])
         elif action == "replace_units":
             if row and unresolved_kana_boundary(row):
                 raise ValueError("Choose each unresolved kana boundary before replacing the sentence")
@@ -1541,7 +1617,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if direct:
                 row["direct_edits"] = row.get("direct_edits", 0) + 1
             if op.get("private_comment"):
-                comments[number, sid] = (note["comment"], [item["span"] for item in old_details])
+                comments[number, sid] = (note["comment"], [item["span"] for item in old_details if not item.get("pos_review")])
         elif action == "revert":
             if row is None or key not in originals:
                 raise ValueError("No saved original for revert")
@@ -1554,6 +1630,9 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if number in document_skips:
                 continue
             if expected == "detail":
+                if op.get("accept_pos"):
+                    confirm_alternate_pos(doc, op, snapshots)
+                    has_carried_proposals = True
                 for item in doc["sentences"]:
                     item.pop("detail", None)
             doc["state"] = "completed"
@@ -1665,6 +1744,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         registration["boundary_joins"] = sorted(rule for rule, join in boundary_choices.items() if join)
     if dictionary_boundary_joins:
         registration["dictionary_boundary_joins"] = dictionary_boundary_joins
+    if any(op.get("reclassify") for op in operations):
+        request_alternate_pos(docs, operations, dictionary, disabled_pairs(load(lexicon)))
     if dictionary_review is not None or has_carried_proposals:
         origins = {}
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,

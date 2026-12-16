@@ -11,6 +11,7 @@ from bccwj_benchmark_alignment import KANJI
 from bccwj_ruby import dictionary_readings, katakana, latin, width_key
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
+from yomi_dictionary_reading_cues import reading_addition_pos
 from yomi_dictionary_registration import (TEMPLATES, disabled_pairs, matches_selected_form,
                                           proposal_key, template_rows)
 from yomi_sudachi_core import excluded_headwords
@@ -81,7 +82,7 @@ def independently_cleared_joins(repair):
             and not any(a < hi and lo < b for lo, hi in protected)}
 
 
-def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=False):
+def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=False, fallback=None):
     rows = indexed(reviewed)
     original = indexed(drafts)
     repairs = indexed(correction)
@@ -119,7 +120,7 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
             document = context[number][0]
             gloss = (source_gloss(document.get("text") or row["text"], surface, reading)
                      if not joins_only and KANJI.search(surface) else None)
-            if not (boundary_change or reading_change or formula_one or gloss):
+            if not (boundary_change or reading_change or formula_one or gloss or fallback and fallback(surface, reading)):
                 continue
             if row["text"][start:end] != surface:
                 raise ValueError(f"Candidate source differs for sentence {number}")
@@ -210,10 +211,26 @@ def classify(batch, api_cache, *, instruction=None):
 
 
 def run(drafts, reviewed, correction, documents, *, joins_only=False):
-    groups = candidate_groups(drafts, reviewed, correction, documents, joins_only=joins_only)
+    get_dictionary = cache(annotation_dictionary)
+
+    @cache
+    def needs_pos(surface, reading):
+        if len(surface) > 16 or not KANJI.search(surface):
+            return False
+        dictionary = get_dictionary()
+        known = dictionary_readings(surface, dictionary)
+        if not known or reading in known:
+            return False
+        entries = (m for form in {surface, width_key(surface)} for m in dictionary.lookup(form))
+        ordinary, pos = reading_addition_pos(surface, entries, templates)
+        return bool(ordinary) and not pos
+
+    templates = cache(lambda: json.loads(TEMPLATES.read_bytes())["templates"])
+    groups = candidate_groups(drafts, reviewed, correction, documents, joins_only=joins_only,
+                              fallback=None if joins_only else needs_pos)
     if joins_only and not groups:
         return {"candidates": {}, "calls": []}
-    dictionary = annotation_dictionary()
+    dictionary = get_dictionary()
     tokenizer = dictionary.create()
     return classify_groups(groups, indexed(reviewed), cache(dictionary.lookup),
                            tokenize=lambda text: tokenizer.tokenize(text, SplitMode.B),

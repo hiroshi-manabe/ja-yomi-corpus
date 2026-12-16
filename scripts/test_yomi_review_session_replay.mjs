@@ -867,3 +867,22 @@ test("splitting a linked merge restores edited readings after session serializat
   const history = JSON.parse(JSON.stringify(rememberRangeReadings(edited)));
   assert.deepEqual(linkedLayoutAtCuts(merged, [original], [1], history).map(p => p.reading), ["シロ", "ヨル"]);
 });
+
+test("alternate POS replaces the inherited vote and requires explicit detail approval", () => {
+  const row = sentence(10, unit("新開", "シンガイ"));
+  const proposal = {lemma: "新開", reading: "シンガイ", pos: ["名詞", "普通名詞"]};
+  row.dictionary = [{kind: "candidate", surface: "新開", reading: "シンガイ", span: [0,2],
+    reading_addition: {existing: []}, decision: {proposal}}];
+  const docs = [{number: 1, revision: "a", state: "bulk", sentences: [row]}];
+  const votes = dictionaryVotes(docs), key = [...votes.keys()][0];
+  const session = {mode: "in-progress", queue: "bulk", docs, reclassify: [key]};
+  const submit = () => prepareSubmission(session, new Set([1]), [], new Set(), votes).payload;
+  assert.deepEqual(submit().dictionary_review.enabled, {});
+  assert.deepEqual(submit().operations[0].reclassify, [key]);
+  session.dictionaryOverrides = {[key]: false};
+  assert.equal(submit().operations[0].reclassify, undefined);
+  session.queue = "detail";
+  assert.equal(submit().operations[0].accept_pos, undefined);
+  session.acceptPos = {1: ["id"]};
+  assert.deepEqual(submit().operations[0].accept_pos, ["id"]);
+});

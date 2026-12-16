@@ -122,6 +122,15 @@ def composes_reading(surface, reading, lookup):
     return match(0, 0)
 
 
+def reading_addition_pos(surface, entries, templates):
+    """Only inherit POS from a reusable headword, never from a stem."""
+    ordinary = [entry for entry in entries if entry.part_of_speech()[:2] != ("名詞", "固有名詞")]
+    pos = next((entry.part_of_speech() for entry in ordinary
+                if width_key(entry.dictionary_form()) == width_key(surface)
+                and "/".join(entry.part_of_speech()) in templates()), None)
+    return ordinary, pos
+
+
 def dictionary_reading_annotations(dictionary, *, blocked=()):
     """Build an annotator shared by bundle creation, issue import and publication."""
     tokenizer = dictionary.create()
@@ -155,13 +164,9 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                    and width_key(entry.dictionary_form()) == width_key(surface) for entry in entries(surface)):
                 return known_readings, True, SURNAME_POS
             return None
-        ordinary = [entry for entry in entries(surface)
-                    if entry.part_of_speech()[:2] != ("名詞", "固有名詞")]
+        ordinary, pos = reading_addition_pos(surface, entries(surface), templates)
         if not ordinary:
             return None
-        pos = next((entry.part_of_speech() for entry in ordinary
-                    if width_key(entry.dictionary_form()) == width_key(surface)
-                    and "/".join(entry.part_of_speech()) in templates()), None)
         return known_readings, composes_reading(surface, reading, ordinary_part), pos
 
     def refresh(doc):
