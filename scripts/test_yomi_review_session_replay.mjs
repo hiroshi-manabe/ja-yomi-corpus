@@ -802,3 +802,21 @@ test("provisional B edits use the pair, respect exceptions and replay only again
   delete newer.sentences[1].units[0].provisional_b;
   assert.equal(replay().edits.length, 0);
 });
+
+test("a declined adjective supplies its lemma only when explicitly enabled", () => {
+  const proposal = {lemma: "取れ辛い", reading: "トレヅライ", pos: ["形容詞", "一般", "*", "*", "形容詞", "終止形-一般"]};
+  const entry = {kind: "candidate", surface: "取れ辛く", reading: "トレヅラク", decision: {register: false, proposal}};
+  const documents = [1, 2].map(number => ({number, revision: "a", state: "bulk",
+    sentences: [{status: "draft", dictionary: [entry]}]}));
+  const votes = dictionaryVotes(documents);
+  const [key, vote] = votes.entries().next().value;
+  assert.equal(vote.enabled, false);
+  assert.deepEqual(vote.proposal, proposal);
+  const session = {mode: "in-progress", queue: "bulk", docs: documents, dictionaryDecisions: freezeDictionaryVotes(votes, documents)};
+  const submit = () => prepareSubmission(session, new Set([1, 2]), [], new Set(), votes).payload.dictionary_review.enabled;
+  assert.deepEqual(submit(), {});
+  session.dictionaryOverrides = {[key]: true};
+  assert.deepEqual(submit(), {[key]: proposal});
+  documents[0].sentences[0].dictionary = [{...entry, decision: {proposal}}];
+  assert.equal(dictionaryVotes(documents).get(key).enabled, false);
+});

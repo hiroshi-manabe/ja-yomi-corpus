@@ -15,6 +15,31 @@ from yomi_segmentation import regular_verb_readings, sudachi_b
 
 
 class DictionaryCandidateTests(unittest.TestCase):
+    @patch("yomi_dictionary_candidates.APIQueryCache")
+    @patch("yomi_dictionary_candidates.chat_query")
+    def test_declined_adjective_retains_a_validated_form_for_manual_registration(self, query, _):
+        def respond(api_cache, body, parse):
+            answer = dict(register=False, pos="形容詞", lemma="お忙しい", reading="オイソガシイ", reason="分割できる")
+            message = dict(content=json.dumps({"1": answer}))
+            return parse(dict(choices=[dict(finish_reason="stop", message=message)], usage={})), False
+
+        query.side_effect = respond
+        groups = {("お忙しく", "オイソガシク"): [dict(number=1, document=1, span=[0, 4])]}
+        result = classify_groups(groups, {1: dict(text="お忙しく")}, lambda _: [])
+        self.assertEqual(result["candidates"]["1"]["status"], "skip")
+        badge, = registration_proposals(result)[1].values()
+        self.assertFalse(badge["decision"]["register"])
+        proposal = badge["decision"]["proposal"]
+        self.assertEqual((proposal["lemma"], proposal["reading"]), ("お忙しい", "オイソガシイ"))
+        row = dict(number=1, status="draft", text="お忙しく", dictionary=[badge],
+                   units=[dict(start=0, end=4, surface="お忙しく", reading="オイソガシク")])
+        docs = {1: dict(state="completed", sentences=[row])}
+        enabled = {candidate_vote_key(badge): proposal}
+        forms, deferred = register_proposals(docs, {1}, proposal_occurrences(docs), set(), {},
+                                             fixed_sudachi_dictionary(), enabled)
+        self.assertFalse(deferred)
+        self.assertIn(("お忙しく", "オイソガシク"), [(f["surface"], f["reading"]) for f in forms])
+
     def test_confirmed_search_can_propose_an_extra_reading_without_losing_evidence(self):
         evidence = dict(reading="イナ", note_ja="検索で確認", sources=[dict(url="https://example.org/")])
         unit = dict(start=0, end=1, surface="稲", reading="イナ", target=True,
@@ -305,7 +330,7 @@ class DictionaryCandidateTests(unittest.TestCase):
             item, = payload.values()
             self.assertEqual((item["surface"], item["proposed_reading"], item["occurrences"]), ("宙港", "チュウコウ", 7))
             self.assertIn("スペースポート（⟦宙港⟧）", item["examples"][0]["sentence"])
-            answer = dict(pos="普通名詞", reason="Reusable term.")
+            answer = dict(register=True, pos="普通名詞", reason="Reusable term.")
             if lemma:
                 answer.update(lemma=lemma, reading="スペースポート")
             message = dict(content=json.dumps({"1": answer}))

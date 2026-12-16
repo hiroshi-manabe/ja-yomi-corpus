@@ -974,7 +974,9 @@ def registration_proposals(report):
                 continue
             answer = candidate["answer"]
             decision = dict(reason=answer["reason"], label=answer["pos"])
-            if status == "proposed":
+            if status == "skip":
+                decision["register"] = False
+            if status == "proposed" or (status == "skip" and candidate.get("sudachi_pos")):
                 # Older receipts may contain a model-supplied translation or alias.
                 pos = candidate["sudachi_pos"]
                 if pos[-1] == "終止形-一般":
