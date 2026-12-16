@@ -654,7 +654,54 @@ def repeated_reading_layout(units, start, kana, offsets, lookup):
     return allocate(0, 0)
 
 
-def apply_repeated_readings(rows, plans, *, lookup=None):
+def resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache):
+    """Prefer a unique local allocation. Sol may supply missing readings, never change the total."""
+    layouts = repeated_reading_layout(units, start, kana, offsets, lookup)
+
+    def valid(parts):
+        if len(parts) != len(units) or "".join(parts) != kana:
+            return False
+        cursor = 0
+        for unit, part in zip(units, parts, strict=True):
+            cursor += len(part)
+            if offsets.get(unit["span"][1] - start, cursor) != cursor:
+                return False
+            if "number" not in unit:
+                if part != (unit.get("reading") or ""):
+                    return False
+            else:
+                candidate = unit.copy()
+                attach_reading(candidate, part)
+                if candidate["reading"] != part or READING_VALIDATION_FLAGS.intersection(candidate["review"]):
+                    return False
+        return True
+
+    if len(layouts) == 1 and valid(layouts[0]):
+        return layouts
+    if not kana or api_cache is None:
+        return []
+    segments = [[u["surface"], None if "number" in u else u.get("reading") or "",
+                 offsets.get(u["span"][1] - start)] for u in units]
+    body = dict(model=MODEL, reasoning_effort="low", store=False, max_completion_tokens=512,
+                messages=[dict(role="system", content=(
+                    "Split the exact katakana reading across Japanese segments. Each segment is "
+                    "[text, fixed reading or null, cumulative kana count or null]. Return only "
+                    "one space-separated reading per segment (- for empty), or ? if impossible.")),
+                    dict(role="user", content=json.dumps([kana, segments], ensure_ascii=False))])
+
+    def parse(response):
+        choice, = response["choices"]
+        raw = (choice["message"]["content"] or "").strip()
+        parts = tuple("" if x == "-" else x for x in raw.split())
+        return [parts] if choice["finish_reason"] == "stop" and valid(parts) else []
+
+    try:
+        return chat_query(api_cache, body, parse)[0]
+    except (ValueError, OSError, KeyError, TypeError):
+        return []
+
+
+def apply_repeated_readings(rows, plans, *, lookup=None, api_cache=None):
     """Copy an owner's reading onto its peers without changing their boundaries."""
     if not plans:
         return set()
@@ -687,7 +734,7 @@ def apply_repeated_readings(rows, plans, *, lookup=None):
             if not units:
                 continue
 
-            layouts = repeated_reading_layout(units, peer[1], kana, offsets, lookup) if complete else []
+            layouts = resolve_repeated_layout(units, peer[1], kana, offsets, lookup, api_cache) if complete else []
             valid = []
             if len(layouts) == 1:
                 for unit, part in zip(units, layouts[0], strict=True):
@@ -733,7 +780,7 @@ def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]
-    apply_repeated_readings({row["number"]: row for row in rows}, plans)
+    apply_repeated_readings({row["number"]: row for row in rows}, plans, api_cache=cache)
     project_drafts(rows)
     return dict(model=MODEL, instruction=INSTRUCTION, masking=masking, calls=calls,
                 name_readings=name_receipts, repeated_reading_plans=plans, rows=rows)

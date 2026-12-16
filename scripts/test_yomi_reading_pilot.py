@@ -818,3 +818,30 @@ class ReadingPilotTest(unittest.TestCase):
                 unit = dict(surface=surface, reading=None)
                 attach_reading(unit, answer)
                 self.assertEqual((unit["reading"], unit["review"]), (reading, flags))
+
+
+class LinkedAllocationTest(unittest.TestCase):
+    def test_local_first_and_sol_validation(self):
+        from unittest.mock import patch
+        from yomi_reading_pilot import apply_repeated_readings
+
+        for reply, expected in [(None, "ケンギョウ"), ("キショウ ケンギョウ", "ケンギョウ"),
+                                ("?", None), ("キショウケンギョウ", None), ("キショウ ギョウ", None)]:
+            with self.subTest(reply=reply), patch("yomi_reading_pilot.chat_query") as query:
+                def respond(cache, body, parse):
+                    self.assertEqual(body["model"], "gpt-6.2-sol")
+                    return parse(dict(choices=[dict(message=dict(content=reply), finish_reason="stop")])), False
+
+                query.side_effect = respond
+                owner = dict(surface="輝匠建業", span=[0, 4], reading="キショウケンギョウ", method="api")
+                parts = [dict(surface=word, number=i+1, span=[2*i, 2*i+2], reading=None,
+                              repeated_reading_peer=True) for i, word in enumerate(("輝匠", "建業"))]
+                readings = {"建業": ["ケンギョウ"]}
+                if reply is None:
+                    readings["輝匠"] = ["キショウ"]
+                apply_repeated_readings({1: dict(units=[owner]), 2: dict(units=parts)},
+                                        [dict(owner=[1, 0, 4], peers=[[2, 0, 4]])],
+                                        lookup=lambda s: readings.get(s, []), api_cache=object())
+                self.assertEqual(query.call_count, int(reply is not None))
+                self.assertEqual(parts[1]["reading"], expected)
+                self.assertEqual(parts[0].get("repeated_reading"), None if expected else owner["reading"])
