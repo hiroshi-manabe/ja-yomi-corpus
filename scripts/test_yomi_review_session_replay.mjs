@@ -667,11 +667,25 @@ test("undoing group review restores edited readings and leaves independent candi
   assert.deepEqual(edits, before);
 });
 
-test("crossing repeated boundaries and conflicting readings have no automatic default", () => {
-  const group = {surface: "いろは", occurrences: [[10, 0, 3], [11, 0, 3]]};
-  const current = {...doc("now", sentence(10, unit("いろ", "イロ"), unit("は", "ハ", null, 2)),
-    sentence(11, unit("い", "イ"), unit("ろは", "ロハ", null, 1))), state: "bulk"};
-  assert.equal(repeatedGroup(current, group, new Map()).defaultUnits, null);
+test("crossing linked cuts use the first occurrence when the whole readings agree", () => {
+  const group = {surface: "御朱印帳", occurrences: [[10, 0, 4], [11, 0, 4]]};
+  const current = {...doc("now", sentence(10, unit("御朱印", "ゴシュイン"), unit("帳", "チョウ", null, 3)),
+    sentence(11, unit("御", "ゴ"), unit("朱印帳", "シュインチョウ", null, 1))), state: "bulk"};
+  const review = repeatedGroup(current, group, new Map());
+  assert.deepEqual(review.defaultUnits, current.sentences[0].units);
+  const defaults = repeatedDefaults(current, review);
+  assert.deepEqual(defaults.map(op => op.sentence), [11]);
+  assert.deepEqual(defaults[0].units.map(u => u.surface), ["御朱印", "帳"]);
+  let parts = review.defaultUnits;
+  for (const [cuts, readings] of [[[1, 3], ["ゴ", "シュイン", "チョウ"]], [[1], ["ゴ", "シュインチョウ"]],
+    [[], ["ゴシュインチョウ"]], [[3], ["ゴシュイン", "チョウ"]]]) {
+    parts = linkedLayoutAtCuts(parts, review.layouts, cuts);
+    assert.deepEqual(parts.map(u => u.reading), readings);
+  }
+  current.sentences[1].units[0].reading = "オ";
+  const conflict = repeatedGroup(current, group, new Map());
+  assert.equal(conflict.defaultUnits, null);
+  assert.deepEqual(repeatedDefaults(current, conflict), []);
   const sameLayout = {...current, sentences: [sentence(10, unit("白夜", "ビャクヤ")), sentence(11, unit("白夜", "ハクヤ"))]};
   const reading = {surface: "白夜", occurrences: [[10, 0, 2], [11, 0, 2]]};
   assert.equal(repeatedGroup(sameLayout, reading, new Map()).defaultUnits, null);
