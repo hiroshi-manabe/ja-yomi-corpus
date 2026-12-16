@@ -1433,11 +1433,12 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([highlights[s] for s in ("M", "t", "m")], [[], [], []])
         self.assertEqual(highlights["V"], ["Reading differs from prepared Sudachi"])
 
-    def test_only_fresh_astra_checks_add_rendaku_highlights(self):
+    def test_counter_review_tracks_distinct_readings_even_on_cache_hits(self):
+        from yomi_arabic_counter_review import FIRST_ARABIC_COUNTER
         tokenizer = annotation_dictionary().create()
         for text, surface, draft, cached, kind, label in (
             ("会社。", "会社", "カイシャ", "ガイシャ", "COMPOUND", "Rendaku checked by Astra"),
-            ("７，０５０万本。", "本", "ボン", "ポン", "COUNTER", "Counter checked by Astra"),
+            ("７，０５０万本。", "本", "ボン", "ポン", "COUNTER", FIRST_ARABIC_COUNTER),
         ):
             with self.subTest(kind=kind), TemporaryDirectory() as temp:
                 tokens = tokenizer.tokenize(text, SplitMode.B)
@@ -1463,7 +1464,7 @@ class PagesExclusionTests(unittest.TestCase):
                                  for row in json.loads((output / "documents/1.json").read_bytes())["sentences"]]
                 self.assertIn(label, first["changes"])
                 self.assertEqual(second["reading"], cached)
-                self.assertEqual(second["changes"], [])
+                self.assertEqual(second["changes"], [label] if kind == "COUNTER" else [])
 
     def test_first_published_rendaku_ignores_cache_origin_and_skipped_rows(self):
         def example(number, reading, origin, status="draft", *, counter=False, changes=(), tail="。"):

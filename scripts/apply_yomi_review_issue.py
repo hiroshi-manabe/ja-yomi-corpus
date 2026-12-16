@@ -25,6 +25,7 @@ from build_yomi_pages import (add_range_readings, build, complete_first_dictiona
                               refresh_reading_requirements,
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_repeated_expressions import editable_span, prune_groups
+from yomi_arabic_counter_review import reconcile_arabic_counters
 from yomi_api_cache import APIQueryCache, chat_query, json_bytes
 from yomi_b_candidates import b_decision, b_decisions, b_partition, provisional_b_parts
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
@@ -1830,6 +1831,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         refresh_queued_rendaku(bundle, index, docs, state.get("rendaku_overrides", {}), dictionary, lookup)
     if refresh_b or voicing_updated:
         refresh_queued_provisional_b(bundle, index, docs, decisions | accepted, dictionary, lookup)
+    reconcile_arabic_counters(index, docs, lambda n: load(bundle / "documents" / f"{n}.json"), revision)
     if evidence_history:
         state["search_evidence_history"] = evidence_history
     if vote_proofs:

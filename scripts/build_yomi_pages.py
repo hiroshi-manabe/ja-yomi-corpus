@@ -32,6 +32,7 @@ from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
+from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import (ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
                                  kanji_counter_review_key)
@@ -1192,6 +1193,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         return project(surface, reading, evidence, ruby_dictionary=ruby_dictionary)[1]
 
     index, published_proposals, visible_sources = [], set(), set()
+    arabic_reviews = {}
     kanji_seen = {}
     provisional_seen, decisions = set(), b_decisions()
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -1364,7 +1366,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         elif reason := next((rows[n]["word_salad_reason"] for n in doc["sentences"]
                              if rows[n].get("word_salad_reason")), None):
             public.update(skipped=True, word_salad_reason=reason)
-        mark_first_kanji_counter_reviews(public, kanji_seen, dict(rows=[rows[line["number"]] for line in lines]))
+        receipt = dict(rows=[rows[line["number"]] for line in lines])
+        mark_first_kanji_counter_reviews(public, kanji_seen, receipt)
+        mark_arabic_counters(public, arabic_reviews, receipt)
         refresh_provisional_b(public, provisional_seen, decisions)
         refresh_dictionary_readings(public)
         refresh_candidate_splits(public)
@@ -1391,6 +1395,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     copy_review_app(destination)
     (destination / ".nojekyll").touch()
     manifest = dict(documents=index, issue_url=ISSUE_URL, dataset_revision=REVISION, format="ja-yomi-review-v1")
+    if arabic_reviews:
+        manifest["arabic_counter_reviews"] = arabic_reviews
     if kanji_seen:
         manifest["kanji_counter_review_seen"] = kanji_seen
     manifest["reading_omission_cues"] = reading_omission_cues(destination, manifest, dictionary)

@@ -361,16 +361,19 @@ def following_compound_kanji(previous, surface, following):
     return None
 
 
+def counter_cache_number(previous, surface):
+    if numeric_form_key(previous.replace(",", "") + surface) in LEXICAL_COUNTER_FORMS:
+        return previous
+    number = counter_number_key(previous)
+    return f"ending:{number}" if numeric_form_key(number + surface) in LEXICAL_COUNTER_FORMS else number
+
+
 def cache_key(pair, instruction):
     surface = width_key(pair["surface"])
     previous = width_key(pair["previous"])
     context = width_key(pair["marked"]) if instruction == COUNTER_PROMPT and surface in CONTEXTUAL_COUNTERS else None
     if instruction == COUNTER_PROMPT and not context:
-        exact = previous.replace(",", "")
-        if numeric_form_key(exact + surface) not in LEXICAL_COUNTER_FORMS:
-            previous = counter_number_key(previous)
-            if numeric_form_key(previous + surface) in LEXICAL_COUNTER_FORMS:
-                previous = f"ending:{previous}"
+        previous = counter_cache_number(previous, surface)
     elif instruction == READING_PROMPT:
         # The marked sentence inserts ⟦, ｜ and ⟧ before the following text.
         context = following_compound_kanji(previous, surface, pair["marked"][pair["span"][1] + 3:])

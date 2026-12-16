@@ -38,6 +38,7 @@ from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
 from yomi_rendaku_overrides import refresh_overrides
+from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import load_overrides
 from yomi_source_skips import mark_kangxi_radical_skips
 
@@ -183,6 +184,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             ledger = REVIEW_IMPORT / "state.json"
             if ledger.exists() and load(ledger).get("exclusions"):
                 raise ValueError("Map previous review exclusions before switching the queue")
+            index.pop("arabic_counter_reviews", None)
             index.update(documents=[], annotation_queue=generation)
             index.pop("dictionary_proposals", None)
             index.pop("unconfirmed_reading_searches", None)
@@ -246,7 +248,8 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             drafts = load(receipts / "04-reading.json")
             names_marked = refresh_known_name_notes(doc, known_name_notes(drafts))
             human_rendaku = refresh_overrides(doc, overrides, dictionary, lookup)
-            kanji_counter_marked = mark_first_kanji_counter_reviews(doc, kanji_seen, reviewed)
+            counter_marked = mark_first_kanji_counter_reviews(doc, kanji_seen, reviewed)
+            counter_marked |= mark_arabic_counters(doc, index.setdefault("arabic_counter_reviews", {}), reviewed)
             record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
             provisional_changed |= refresh_provisional_b(doc, provisional_seen, decisions)
             reading_badges = refresh_dictionary_readings(doc)
@@ -258,7 +261,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             numeric_choices = refresh_numeric_boundary_choices(doc, lookup, is_counter)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
-                    or human_rendaku or kanji_counter_marked or provisional_changed
+                    or human_rendaku or counter_marked or provisional_changed
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices
                     or names_marked or search_notes or boundary_defaults or numeric_choices):
                 revision(doc)
