@@ -15,6 +15,24 @@ from yomi_segmentation import regular_verb_readings, sudachi_b
 
 
 class DictionaryCandidateTests(unittest.TestCase):
+    def test_confirmed_search_can_propose_an_extra_reading_without_losing_evidence(self):
+        evidence = dict(reading="イナ", note_ja="検索で確認", sources=[dict(url="https://example.org/")])
+        unit = dict(start=0, end=1, surface="稲", reading="イナ", target=True,
+                    web_evidence=evidence, review=["uncertain_reading"])
+        row = dict(number=1, text="稲", status="draft", units=[unit])
+        doc = dict(state="bulk", sentences=[row])
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
+        refresh(doc)
+        self.assertNotIn("dictionary", row)
+        unit["review"] = []
+        self.assertTrue(refresh(doc))
+        badge, = row["dictionary"]
+        self.assertEqual(badge["reading_addition"]["origin"], "assigned")
+        self.assertEqual(badge["decision"]["proposal"]["reading"], "イナ")
+        self.assertEqual(unit["web_evidence"], evidence)
+        self.assertNotIn("dictionary_mismatch", unit)
+        self.assertFalse(refresh(doc))
+
     def test_automatic_reading_additions_exclude_inflections_even_with_a_homograph(self):
         text, surface, reading = "難しい熟語を何個も並べて、言葉遊びのように歌詞を聴く。", "並べて", "ナラベテ"
         start = text.index(surface)
