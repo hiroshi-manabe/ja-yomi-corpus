@@ -14,7 +14,7 @@ from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_numeric_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
-                              mark_first_rendaku_reviews, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
+                              mark_first_rendaku_reviews, add_api_merge_splits, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_reading_requirements,
                               refresh_review_reading_choices)
 from yomi_kana_boundary import run as resolve_kana_boundaries
@@ -239,6 +239,44 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual(updated["text"], "ポリ２")
             self.assertEqual([(u["surface"], u["reading"], u["ruby"], u["review"]) for u in updated["units"]],
                              [("ポリ", "ポリ", (), []), ("２", None, (), [])])
+
+    def test_api_merge_split_uses_the_saved_context_and_is_optional_on_import(self):
+        dictionary = annotation_dictionary()
+        lookup = lambda s: dictionary_readings(s, dictionary)
+        parts = [[0, 2, "80"], [2, 3, "年"], [3, 4, "代"]]
+        baseline = dict(units=parts, sudachi_b=parts,
+                        sudachi_meta=[dict(reading=r) for r in ("ハチジュウ", "ネン", "ダイ")])
+        draft = dict(text="80年代", boundary_corrected=True, units=[dict(span=[2, 4])], sudachi_baseline=baseline)
+        merged = updated_unit("年代", "ネンダイ", 2, lookup, {})
+        merged["changes"] = ["Boundary correction"]
+        row = dict(number=1, text=draft["text"], status="draft", units=[updated_unit("80", None, 0, lookup, {}), merged])
+        doc = dict(number=1, state="bulk", revision="old", sentences=[row], split_readings={})
+
+        def offer(names=None):
+            return add_api_merge_splits(doc, {1: draft}, dictionary, lookup, names or {})
+
+        self.assertEqual(offer({1: {(2, 4)}}), 0)
+        draft["boundary_corrected"] = False
+        self.assertEqual(offer(), 0)
+        draft["boundary_corrected"] = True
+        merged["reading"] = "ナゾ"
+        self.assertEqual(offer(), 0)
+        merged["reading"] = "ネンダイ"
+        self.assertEqual(offer(), 1)
+        self.assertEqual(offer(), 0)
+        self.assertEqual(merged["split_suggestions"][0]["kind"], "api_merge")
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            split = dict(op="split_reading", doc=1, sentence=1, span=[2, 4], choice=0)
+            for edits, expected in [([], [("年代", "ネンダイ")]), ([split], [("年", "ネン"), ("代", "ダイ")])]:
+                issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "old"},
+                             operations=[*edits, dict(op="approve_bulk", doc=1)])
+                _, docs = apply(bundle, issue, {}, {})
+                units = docs[1]["sentences"][0]["units"]
+                self.assertEqual([(u["surface"], u["reading"]) for u in units[1:]], expected)
 
     def test_bulk_candidate_split_applies_only_selected_offsets(self):
         surface, reading = "南めぐりん", "ミナミメグリン"

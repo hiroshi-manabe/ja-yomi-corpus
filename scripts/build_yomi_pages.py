@@ -850,6 +850,16 @@ def decomposition_exclusion(unit, names, joins):
     return None
 
 
+def suggestion_cuts(options):
+    cuts = set()
+    for option in options:
+        offset = 0
+        for part in option["units"][:-1]:
+            offset += len(part["surface"])
+            cuts.add(offset)
+    return cuts
+
+
 def add_dictionary_decompositions(doc, suggest, names, joins):
     """Preserve existing choice indices and specialized review controls."""
     added = 0
@@ -860,13 +870,9 @@ def add_dictionary_decompositions(doc, suggest, names, joins):
                     or any(option.get("kind") for option in options)
                     or decomposition_exclusion(unit, names.get(row["number"], ()), joins.get(row["number"], {}))):
                 continue
-            covered = {len(option["units"][0]["surface"]) for option in options}
+            covered = suggestion_cuts(options)
             for option in suggest(unit["surface"], unit.get("reading")):
-                offset = 0
-                cuts = set()
-                for part in option["units"][:-1]:
-                    offset += len(part["surface"])
-                    cuts.add(offset)
+                cuts = suggestion_cuts([option])
                 if cuts - covered:
                     unit.setdefault("split_suggestions", []).append(option)
                     covered.update(cuts)
@@ -886,6 +892,80 @@ def add_range_readings(doc, surface, lookup, *, limit=12):
     return changed
 
 
+def allocate_prepared_split(units, baseline, reading, dictionary, lookup):
+    """Prefer the original readings, then try dictionary and voicing alternatives."""
+    evidence = collect_dictionary_evidence({part for _, _, part in units}, dictionary)
+    readings = []
+    for start, end, part in units:
+        if not reading_target(part):
+            kana = kana_view(part)
+            readings.append({kana: dict(surface=part, reading=kana, ruby=[], choices=[])}
+                            if READING_KANA.fullmatch(kana) and kana.strip("ー〜") else {})
+            continue
+        known = ranked((*lookup(part), *inflected_review_readings(part, lookup)),
+                       baseline.get((start, end)), Counter())
+        choices = {kana: bases for kana in known if (bases := project(part, kana, evidence)[1])}
+        alternatives = [dict(reading=kana, ruby=bases) for kana, bases in choices.items()]
+        for kana in known if start != units[0][0] else ():
+            for first in sorted(VOICING_ALTERNATIVES.get(kana[0], ())):
+                variant = first + kana[1:]
+                if variant not in choices and (bases := project(part, variant, evidence)[1]):
+                    choices[variant] = bases
+        readings.append({kana: dict(surface=part, reading=kana, ruby=bases,
+                                     choices=[dict(reading=kana, ruby=bases),
+                                              *(item for item in alternatives if item["reading"] != kana)])
+                         for kana, bases in choices.items()})
+
+    @cache
+    def match(i, offset):
+        if i == len(readings):
+            return () if offset == len(reading) else None
+        for kana, part in readings[i].items():
+            if reading.startswith(kana, offset) and (tail := match(i + 1, offset + len(kana))) is not None:
+                return (part, *tail)
+        return None
+
+    return match(0, 0)
+
+
+def add_api_merge_splits(doc, drafts, dictionary, lookup, name_spans):
+    """Offer the exact prepared boundaries of a merged API span, without retokenizing."""
+    added = 0
+    for row in doc["sentences"]:
+        draft = drafts.get(row["number"], {})
+        baseline = draft.get("sudachi_baseline")
+        if not baseline or not draft.get("boundary_corrected") or draft["text"] != row["text"]:
+            continue
+        annotation = row.get("restorable", row)
+        candidates = {tuple(entry["span"]) for entry in annotation.get("dictionary", ())
+                      if entry["kind"] in {"candidate", "proposed"}}
+        names = name_spans.get(row["number"], ())
+        api_spans = {tuple(u["span"]) for u in draft.get("units", ())}
+        readings = prepared_readings(baseline, lookup)
+        for unit in annotation.get("units", ()):
+            span = start, end = unit["start"], unit["end"]
+            reading = unit.get("reading")
+            options = unit.get("split_suggestions", ())
+            if (span not in api_spans or span in candidates or unit.get("provisional_b")
+                    or any(a <= start and end <= b for a, b in names)
+                    or "Boundary correction" not in unit.get("changes", ())
+                    or any(o.get("kind") not in (None, "dictionary_decomposition") for o in options)
+                    or not reading or not READING_KANA.fullmatch(reading)):
+                continue
+            parts = [(a, b, word) for a, b, word in baseline["units"] if start <= a and b <= end]
+            if (len(parts) < 2 or parts[0][0] != start or parts[-1][1] != end
+                    or any(x[1] != y[0] for x, y in zip(parts, parts[1:]))
+                    or "".join(word for _, _, word in parts) != unit["surface"]):
+                continue
+            cuts = {b - start for _, b, _ in parts[:-1]}
+            if cuts <= suggestion_cuts(options):
+                continue
+            if layout := allocate_prepared_split(parts, readings, reading, dictionary, lookup):
+                unit.setdefault("split_suggestions", []).append(dict(kind="api_merge", units=layout))
+                added += 1
+    return added
+
+
 def dictionary_candidate_splits(dictionary, lookup):
     """Offer the prepared Sudachi B split when its parts support the full reading."""
     tokenizer = dictionary.create()
@@ -901,38 +981,7 @@ def dictionary_candidate_splits(dictionary, lookup):
             return None
         prepared["sudachi_meta"] = sudachi_baseline_metadata(surface, tokens, tokenizer)
         baseline = prepared_readings(prepared, lookup)
-        evidence = collect_dictionary_evidence({part for _, _, part in units}, dictionary)
-        readings = []
-        for start, end, part in units:
-            if not reading_target(part):
-                kana = kana_view(part)
-                readings.append({kana: dict(surface=part, reading=kana, ruby=[], choices=[])}
-                                if READING_KANA.fullmatch(kana) and kana.strip("ー〜") else {})
-                continue
-            known = ranked((*lookup(part), *inflected_review_readings(part, lookup)),
-                           baseline.get((start, end)), Counter())
-            choices = {kana: bases for kana in known if (bases := project(part, kana, evidence)[1])}
-            alternatives = [dict(reading=kana, ruby=bases) for kana, bases in choices.items()]
-            for kana in known if start else ():
-                for first in sorted(VOICING_ALTERNATIVES.get(kana[0], ())):
-                    variant = first + kana[1:]
-                    if variant not in choices and (bases := project(part, variant, evidence)[1]):
-                        choices[variant] = bases
-            readings.append({kana: dict(surface=part, reading=kana, ruby=bases,
-                                         choices=[dict(reading=kana, ruby=bases),
-                                                  *(item for item in alternatives if item["reading"] != kana)])
-                             for kana, bases in choices.items()})
-
-        @cache
-        def match(i, offset):
-            if i == len(readings):
-                return () if offset == len(reading) else None
-            for kana, part in readings[i].items():
-                if reading.startswith(kana, offset) and (tail := match(i + 1, offset + len(kana))) is not None:
-                    return (part, *tail)
-            return None
-
-        parts = match(0, 0)
+        parts = allocate_prepared_split(units, baseline, reading, dictionary, lookup)
         return dict(kind="dictionary_candidate", units=parts) if parts else None
 
     def refresh(doc):
@@ -1148,7 +1197,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (destination / "documents").mkdir()
     for doc in numbering:
-        lines, split_readings, joins = [], {}, {}
+        lines, split_readings, joins, draft_rows = [], {}, {}, {}
         for number in doc["sentences"]:
             row = rows[number]
             if row["status"] == "excluded":
@@ -1187,6 +1236,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 line["dictionary_joins"] = choices
             if original_draft is None:
                 original_draft = initial[number]
+            draft_rows[number] = original_draft
             baseline = original_draft.get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
@@ -1326,6 +1376,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             public["repeated_expressions"] = groups
         refresh_numeric_boundary_choices(public, lookup, is_counter)
         add_dictionary_decompositions(public, split_suggestions, name_spans, joins)
+        add_api_merge_splits(public, draft_rows, dictionary, lookup, name_spans)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
