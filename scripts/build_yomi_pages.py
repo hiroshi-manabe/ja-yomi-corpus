@@ -828,14 +828,37 @@ def reading_split_suggestions(surface, reading, lookup, dictionary):
     return suggestions
 
 
-def add_dictionary_decompositions(doc, suggest):
+def processed_name_spans(drafts):
+    """Include all identified names, even when the search returned no reading."""
+    rows = indexed(drafts)
+    spans = defaultdict(set)
+    for receipt in drafts.get("name_readings", ()):
+        for line in receipt["numbers"]:
+            number = int(line)
+            if text := rows.get(number, {}).get("text"):
+                spans[number].update(span for _, _, span, _ in
+                                     name_parts(text, receipt["names"], line, include_unread=True))
+    return spans
+
+
+def decomposition_exclusion(unit, names, joins):
+    start, end = unit["start"], unit["end"]
+    if any(a <= start and end <= b for a, b in names):
+        return "name"
+    if unit.get("reading") and joins.get((start, end, unit["surface"])) == unit["reading"]:
+        return "join"
+    return None
+
+
+def add_dictionary_decompositions(doc, suggest, names, joins):
     """Preserve existing choice indices and specialized review controls."""
     added = 0
     for row in doc["sentences"]:
         for unit in row.get("restorable", row).get("units", ()):
             options = unit.get("split_suggestions", [])
             if (not unit.get("target") or unit.get("provisional_b")
-                    or any(option.get("kind") for option in options)):
+                    or any(option.get("kind") for option in options)
+                    or decomposition_exclusion(unit, names.get(row["number"], ()), joins.get(row["number"], {}))):
                 continue
             covered = {len(option["units"][0]["surface"]) for option in options}
             for option in suggest(unit["surface"], unit.get("reading")):
@@ -1109,6 +1132,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     span_evidence = span_evidence_index(reviewed)
     unconfirmed_searches = {}
     known_names = known_name_notes(drafts)
+    name_spans = processed_name_spans(drafts)
     unverified_names = unverified_name_occurrences(drafts)
     unverified_searches = {}
 
@@ -1122,7 +1146,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (destination / "documents").mkdir()
     for doc in numbering:
-        lines, split_readings = [], {}
+        lines, split_readings, joins = [], {}, {}
         for number in doc["sentences"]:
             row = rows[number]
             if row["status"] == "excluded":
@@ -1165,6 +1189,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
             baseline_readings = prepared_readings(baseline, lookup)
             joined_readings = prepared_join_readings(baseline, baseline_readings)
+            joins[number] = {(a, b, word): joined_readings[a, b] for a, b, word in baseline["units"]
+                             if (a, b) in joined_readings}
             provisional = {(a, b, surface, kana) for (a, b, surface), meta in
                            zip(baseline.get("sudachi_b", ()), baseline.get("sudachi_meta", ()))
                            if (kana := katakana(meta["reading"])) and provisional_b_parts(surface, kana)
@@ -1297,7 +1323,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
         refresh_numeric_boundary_choices(public, lookup, is_counter)
-        add_dictionary_decompositions(public, split_suggestions)
+        add_dictionary_decompositions(public, split_suggestions, name_spans, joins)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
         record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]

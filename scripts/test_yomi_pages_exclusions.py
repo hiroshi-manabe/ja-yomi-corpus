@@ -14,7 +14,7 @@ from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_numeric_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
-                              mark_first_rendaku_reviews, reading_split_suggestions,
+                              mark_first_rendaku_reviews, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_reading_requirements,
                               refresh_review_reading_choices)
 from yomi_kana_boundary import run as resolve_kana_boundaries
@@ -1168,6 +1168,23 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertFalse(reading_split_suggestions("施術", "セジュツ", lookup, dictionary))
         self.assertTrue(reading_split_suggestions("櫻坂", "サクラザカ", lookup, dictionary))
         self.assertFalse(reading_split_suggestions("分位", "ブンイ", lookup, dictionary))
+
+    def test_decompositions_skip_processed_names_and_only_unchanged_joins(self):
+        names = processed_name_spans(dict(rows=[dict(number=1, text="鮫島和也")], name_readings=[
+            dict(numbers=["1"], names={"鮫島和也": dict(lines=["1"], parts=["鮫島", "和也"],
+                                                     readings=["サメジマ", ""], lookup={})})]))
+        def unit(start, word, kana):
+            return dict(start=start, end=start + len(word), surface=word, reading=kana, target=True)
+
+        units = [unit(0, "鮫島", "サメジマ"), unit(2, "和也", "カズヤ"), unit(4, "見て", "ミテ"),
+                 unit(6, "行って", "イッテ"), unit(9, "分位", "フンクライ")]
+        units[0]["split_suggestions"] = [dict(kind="dictionary_candidate")]
+        doc = dict(sentences=[dict(number=1, restorable=dict(units=units))])
+        queries = []
+        add_dictionary_decompositions(doc, lambda word, kana: queries.append(word) or [], names,
+                                      {1: {(4, 6, "見て"): "ミテ", (6, 9, "行って"): "オコナッテ"}})
+        self.assertEqual(queries, ["行って", "分位"])
+        self.assertEqual(units[0]["split_suggestions"], [dict(kind="dictionary_candidate")])
 
     def test_dictionary_paths_cover_all_supported_cuts(self):
         dictionary = annotation_dictionary()
