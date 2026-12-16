@@ -19,7 +19,11 @@ class RubyAlignmentTest(unittest.TestCase):
 
         dictionary = annotation_dictionary()
         tokenizer = dictionary.create()
+        prefix = tokenizer.tokenize("拙ブログで", SplitMode.B)[0]
+        self.assertEqual((prefix.surface(), prefix.reading_form(), prefix.part_of_speech()[0]),
+                         ("拙", "セツ", "接頭辞"))
         for surface, reading in (
+            ("拙い", "ツタナイ"), ("拙著", "セッチョ"),
             ("頬かむり", "ホオカムリ"), ("頰かむり", "ホオカムリ"),
             ("つっかえ棒", "ツッカエボウ"), ("アテンダンス", "アテンダンス"),
             ("或いは", "アルイハ"), ("若しくは", "モシクハ"), ("若くは", "モシクハ"),
