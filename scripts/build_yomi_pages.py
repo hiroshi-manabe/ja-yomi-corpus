@@ -113,6 +113,24 @@ def record_unconfirmed_reading_searches(doc, reviewed, notes):
             notes[str(row["number"])] = spans
 
 
+def record_name_search_ranges(doc, drafts, ranges):
+    """Publish only source offsets and verification status for actual name searches."""
+    texts = {str(row["number"]): row["text"] for row in doc["sentences"] if row.get("text")}
+    originals = {str(row["number"]): row.get("text") for row in drafts["rows"]}
+    for receipt in drafts.get("name_readings", ()):
+        for line in receipt["numbers"]:
+            text = texts.get(line)
+            if not text or text != originals.get(line):
+                continue
+            spans = {}
+            for _, kana, span, lookup in name_parts(text, receipt["names"], line, include_unread=True):
+                if lookup and lookup.get("search_count"):
+                    verified = lookup.get("identity") == "MATCHED" and bool(kana)
+                    spans[span] = spans.get(span, True) and verified
+            if spans:
+                ranges[line] = [[*span, ok] for span, ok in sorted(spans.items())]
+
+
 def record_unverified_name_searches(doc, occurrences, notes):
     """Publish full-name offsets for the still-unverified reading units."""
     for row in doc["sentences"]:
@@ -1187,6 +1205,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     name_spans = processed_name_spans(drafts)
     unverified_names = unverified_name_occurrences(drafts)
     unverified_searches = {}
+    name_search_ranges = {}
 
     @cache
     def projection(surface, reading):
@@ -1382,6 +1401,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
         add_dictionary_decompositions(public, split_suggestions, name_spans, joins)
         add_api_merge_splits(public, draft_rows, dictionary, lookup, name_spans)
         record_unconfirmed_reading_searches(public, reviewed, unconfirmed_searches)
+        record_name_search_ranges(public, drafts, name_search_ranges)
         record_unverified_name_searches(public, unverified_names, unverified_searches)
         public["revision"] = sha256(json_bytes(public)).hexdigest()[:20]
         (destination / "documents" / f'{public["number"]}.json').write_bytes(json_bytes(public))
@@ -1402,6 +1422,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     manifest["reading_omission_cues"] = reading_omission_cues(destination, manifest, dictionary)
     if unconfirmed_searches:
         manifest["unconfirmed_reading_searches"] = unconfirmed_searches
+    if name_search_ranges:
+        manifest["name_search_ranges"] = name_search_ranges
     if unverified_searches:
         manifest["unverified_name_searches"] = unverified_searches
     manifest["dictionary_history"] = dictionary_history(

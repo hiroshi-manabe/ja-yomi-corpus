@@ -20,7 +20,7 @@ from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, copy_review_app, dictionary_boundary_matches, dictionary_candidate_splits,
                               known_name_notes, mark_first_dictionary_uses,
                               mark_first_kanji_counter_reviews, mark_first_rendaku_reviews, record_unconfirmed_reading_searches,
-                              record_unverified_name_searches,
+                              record_name_search_ranges, record_unverified_name_searches,
                               refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
                               refresh_dictionary_boundary_matches, refresh_kaomoji, refresh_numeric_boundary_choices,
                               refresh_document_candidate_joins, refresh_known_name_notes, refresh_provisional_b,
@@ -189,6 +189,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             index.pop("dictionary_proposals", None)
             index.pop("unconfirmed_reading_searches", None)
             index.pop("unverified_name_searches", None)
+            index.pop("name_search_ranges", None)
             index.pop("reading_frequencies", None)
             index["dictionary_first_uses"] = {key: True for key, status in
                                               index.get("dictionary_first_uses", {}).items() if status is True}
@@ -250,6 +251,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             human_rendaku = refresh_overrides(doc, overrides, dictionary, lookup)
             counter_marked = mark_first_kanji_counter_reviews(doc, kanji_seen, reviewed)
             counter_marked |= mark_arabic_counters(doc, index.setdefault("arabic_counter_reviews", {}), reviewed)
+            record_name_search_ranges(doc, drafts, index.setdefault("name_search_ranges", {}))
             record_unverified_name_searches(doc, unverified_name_occurrences(drafts), unverified)
             provisional_changed |= refresh_provisional_b(doc, provisional_seen, decisions)
             reading_badges = refresh_dictionary_readings(doc)

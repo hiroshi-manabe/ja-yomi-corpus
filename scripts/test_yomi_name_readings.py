@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from build_yomi_pages import (build, known_name_notes, record_unverified_name_searches, refresh_known_name_notes,
+from build_yomi_pages import (build, known_name_notes, record_name_search_ranges, record_unverified_name_searches, refresh_known_name_notes,
                               restore_confirmed_reading_searches)
 from yomi_name_readings import (NAME_SEARCH_UNVERIFIED, document_names, name_parts, unverified_name_occurrences,
                                unverified_name_spans)
@@ -23,6 +23,19 @@ def draft(number, surfaces):
 
 
 class NameReadingTest(unittest.TestCase):
+    def test_brackets_track_actual_searches_across_parts_and_repeated_mentions(self):
+        row = dict(number=1, text="山田太郎と山田太郎、田中と鈴木")
+        names = {
+            "山田太郎": dict(lines=["1"], parts=["山田", "太郎"], readings=["ヤマダ", "タロウ"],
+                           lookup=dict(identity="MATCHED", search_count=2)),
+            "田中": dict(lines=["1"], parts=["田中"], readings=[""], lookup=dict(identity="UNVERIFIED", search_count=1)),
+            "鈴木": dict(lines=["1"], parts=["鈴木"], readings=["スズキ"], decision="KNOWN"),
+        }
+        drafts = dict(rows=[row], name_readings=[dict(numbers=["1"], names=names)])
+        result = {}
+        record_name_search_ranges(dict(sentences=[row]), drafts, result)
+        self.assertEqual(result, {"1": [[0, 4, True], [5, 9, True], [10, 12, False]]})
+
     @patch("yomi_reading_pilot.assign_isolated")
     @patch("yomi_name_readings.lookup")
     @patch("yomi_name_readings.chat_query")
