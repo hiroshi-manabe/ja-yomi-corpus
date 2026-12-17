@@ -14,6 +14,22 @@ from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotatio
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_repeated_hitori(self):
+        from yomi_segmentation import HITORI, numeric_postprocess
+        tokenize = annotation_dictionary().create(SplitMode.B).tokenize
+        for left in HITORI:
+            for right in HITORI:
+                word = left + right
+                with self.subTest(word=word):
+                    p = prepare_annotation("お客様" + word + "に", tokenize)
+                    _, units = reading_view(p, p["units"])
+                    unit, = [u for u in units if u["surface"] == word]
+                    self.assertEqual(unit["reading"], "ヒトリヒトリ")
+                    self.assertNotIn("number", unit)
+                    self.assertEqual(numeric_postprocess(p["text"], p["units"])[0], p["units"])
+        for text in ("11人1人", "1人1人前", "1人1日"):
+            self.assertNotIn("1人1人", [u[2] for u in prepare_annotation(text, tokenize)["units"]])
+
     def test_circle_only_units_are_symbols(self):
         from yomi_optional_readings import optional_reading_choices
         from yomi_segmentation import kanji_digit_runs

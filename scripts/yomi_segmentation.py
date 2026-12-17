@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 45
+ANNOTATION_POSTPROCESS_VERSION = 46
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -174,6 +174,8 @@ CONNECTIVES = re.compile(
 INITIAL_DEWA = re.compile(r'^[\s「『（(【〈《“"｢]*(?P<connective>(?:では)+)')
 DEWA_PREDICATES = {"ない", "無い", "ある", "有る", "在る", "ござる", "御座る"}
 DEWA_NEGATIVE_ENDINGS = re.compile(r"\s*(?:いけ(?:な|ませ)|ならな|なりませ)")
+HITORI = ("一人", "1人", "１人", "ひとり", "ヒトリ", "ﾋﾄﾘ", "独り", "壱人", "壹人")
+HITORI_PAIR = re.compile(r"(?:" + "|".join(HITORI) + r"){2}")
 FIXED_EXPRESSION_READINGS = {
     "皆様": "ミナサマ", "皆さま": "ミナサマ", "みな様": "ミナサマ", "みなさま": "ミナサマ",
     "皆さん": "ミナサン", "みなさん": "ミナサン",
@@ -201,6 +203,7 @@ FIXED_EXPRESSION_READINGS = {
     "そっくりさん": "ソックリサン",
 }
 FIXED_EXPRESSIONS = re.compile("|".join(map(re.escape, FIXED_EXPRESSION_READINGS)))
+FIXED_EXPRESSION_READINGS.update({a + b: "ヒトリヒトリ" for a in HITORI for b in HITORI})
 ELONGATED_GREETINGS = re.compile(r"(?:ひさしぶり|ありがとう|おつかれ)" + STRETCH.pattern)
 VARIATION_SELECTOR = r"[\ufe00-\ufe0f\U000e0100-\U000e01ef]"
 VARIATION_SELECTORS = re.compile(fr"{VARIATION_SELECTOR}+")
@@ -683,6 +686,19 @@ def numeric_postprocess(text, units, morphemes=()):
         if char in COMPATIBILITY_SYMBOL_READINGS or (pos, pos + 1) in weekdays:
             cuts.update((pos, pos + 1))
             protected.update(((pos, pos), (pos + 1, pos + 1)))
+    # Apply after the ordinary digit/counter rules, including on boundary rechecks.
+    for match in HITORI_PAIR.finditer(text):
+        a, b = match.span()
+        if a not in cuts or (a and NUMBER_CHARACTER.fullmatch(text[a - 1])):
+            continue
+        if match[0].endswith("人") and text.startswith(("前", "分"), b):
+            # One serving per person, e.g. 1人1人前.
+            if match[0][-2:] in HITORI:
+                cuts.add(b - 2)
+            continue
+        if b in cuts:
+            cuts.difference_update(range(a + 1, b))
+            protected.add((a + 1, b - 1))
     return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))], protected
 
 

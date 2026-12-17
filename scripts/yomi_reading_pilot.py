@@ -28,7 +28,7 @@ from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
 from yomi_optional_readings import CIRCLE_RUN, W_RUN, laughter_spans, model_laughter, optional_reading_choices
 from yomi_repeated_expressions import reading_groups
-from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
+from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HITORI_PAIR, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
                                contextual_reading_defaults, dated_weekday_symbols, few_days_readings, hyphenated_designations,
                                prepare_annotation, range_day_readings, weekend_day_readings)
 
@@ -150,6 +150,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
+        elif HITORI_PAIR.fullmatch(surface) and reading_target(surface):
+            record.update(reading="ヒトリヒトリ", method="fixed_lexical_reading", review=[])
         elif HUNDRED_YEN_SHOP.fullmatch(surface):
             record.update(reading="ヒャッキン", method="fixed_lexical_reading", review=[])
         elif span in duration_readings:
