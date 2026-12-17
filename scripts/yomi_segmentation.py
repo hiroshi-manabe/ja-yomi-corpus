@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 42
+ANNOTATION_POSTPROCESS_VERSION = 43
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -488,7 +488,9 @@ def contextual_reading_defaults(text, units):
     defaults = {match.span(1): WEEKDAY_READINGS[match[1]] for match in DATE_WEEKDAY.finditer(text)}
     defaults.update((match.span(), PLAYSTATION_READINGS[width_key(match[0])]) for match in PLAYSTATION.finditer(text))
     for i, (start, end, surface) in enumerate(units):
-        if surface == "日" and i:
+        if surface in NOUN_TAILS:
+            defaults[start, end] = NOUN_TAILS[surface]
+        elif surface == "日" and i:
             _, previous_end, numeral = units[i - 1]
             if (previous_end == start and ARABIC_NUMERAL.fullmatch(numeral)
                     and numeric_form_key(numeral + surface) not in EXCEPTIONS):
@@ -822,6 +824,25 @@ def initial_dewa_spans(text, tokens):
         yield offset, offset + 2
 
 
+NOUN_TAILS = {"業者": "ギョウシャ", "業界": "ギョウカイ", "学部": "ガクブ", "学科": "ガッカ"}
+
+
+@cache
+def _noun_entries():
+    return sudachi_b_entries()
+
+
+def shifted_noun_pair(left, right):
+    """Prefer 建設｜業者 over 建設業｜者 when the remaining stem is a B noun."""
+    tail = left[-1:] + right
+    if len(right) != 1 or tail not in NOUN_TAILS or not re.fullmatch(r"[一-龥々]{3,}", left):
+        return None
+    stem = left[:-1]
+    if any(pos[:2] in LEXICAL_NOUNS for pos, _ in _noun_entries()(stem)):
+        return stem, tail
+    return None
+
+
 def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
@@ -861,6 +882,9 @@ def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
         if start in cuts and end in cuts:
             cuts.discard(start + 1)
     result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+    for i, ((start, cut, left), (_, end, right)) in enumerate(pairwise(result)):
+        if pair := shifted_noun_pair(left, right):
+            result[i:i+2] = [(start, cut - 1, pair[0]), (cut - 1, end, pair[1])]
     for rule in approved_boundary_joins():
         result = join_units(text, result, rule)
     return apply_dictionary_joins(text, result, raw)

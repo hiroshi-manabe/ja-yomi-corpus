@@ -8,7 +8,7 @@ from build_yomi_pages import prepared_readings, refresh_compatibility_symbol_rea
 from yomi_alphabet_intake import alphabet_targets
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
-from yomi_segmentation import MIDDLE_DOT_WORDS, prepare_annotation, sudachi_b
+from yomi_segmentation import MIDDLE_DOT_WORDS, annotation_postprocess, prepare_annotation, sudachi_b
 from yomi_sudachi_core import excluded_headwords, system_reading_corrections
 from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotation
 
@@ -68,6 +68,16 @@ class ReadingPilotTest(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertIn(expected, [(m.surface(), m.reading_form())
                                          for m in tokenize(sentence, SplitMode.B)])
+
+    def test_shift_productive_noun_tails(self):
+        for stem, tail in (("建設", "業者"), ("広告", "業界"), ("経済", "学部"), ("国文", "学科")):
+            text = stem + tail
+            self.assertEqual(annotation_postprocess(text, [(0, 3, text[:3]), (3, 4, text[3:])]),
+                             [(0, 2, stem), (2, 4, tail)])
+        self.assertEqual(prepared_readings({"units": [(0, 2, "国文"), (2, 4, "学科")]})[2, 4], "ガッカ")
+        for text in ("物理学者", "建設業法", "吹奏楽部", "鱻鱻学科"):
+            units = [(0, 3, text[:3]), (3, 4, text[3:])]
+            self.assertEqual(annotation_postprocess(text, units), units)
 
     def test_productive_kaku_prefix_uses_a_components_in_b_only(self):
         tokenize = annotation_dictionary().create().tokenize
