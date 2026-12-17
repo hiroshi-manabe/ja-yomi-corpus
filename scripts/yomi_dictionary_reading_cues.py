@@ -6,8 +6,8 @@ import json
 
 from sudachipy import SplitMode
 
-from bccwj_ruby import KANA, KANJI, dictionary_readings, katakana, width_key
-from yomi_contextual_reading_defaults import contextual_reading_defaults
+from bccwj_ruby import LATIN_LETTER_READINGS, KANA, KANJI, dictionary_readings, katakana, width_key
+from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE, contextual_reading_defaults
 from yomi_dictionary_registration import TEMPLATES, proposal_key
 from yomi_segmentation import regular_verb_matcher
 
@@ -131,6 +131,33 @@ def reading_addition_pos(surface, entries, templates):
     return ordinary, pos
 
 
+ALPHABET_REVIEW = "辞書にない英字の読み"
+
+
+def refresh_alphabet_review(unit, lookup):
+    """Flag nonliteral letter runs separately from the analyzer comparison."""
+    reading = unit.get("reading")
+    if not reading or not unit.get("target"):
+        return False
+    letters = width_key(unit["surface"])
+    if not (letters.isascii() and letters.isalpha()):
+        return False
+    spelled = "".join(LATIN_LETTER_READINGS[c] for c in letters.upper())
+    literal = reading.replace("ジェイ", "ジェー") == spelled
+    previous = unit.get("changes", [])
+    changes = [reason for reason in previous if reason != ALPHABET_REVIEW]
+    # Sudachi normalizes ASCII case before tokenization. Direct lookup does not.
+    forms = dict.fromkeys((unit["surface"], letters, letters.lower()))
+    if literal or not any(reading in lookup(form) for form in forms):
+        changes = [reason for reason in changes if reason != SUDACHI_READING_CHANGE]
+        if not literal:
+            changes.append(ALPHABET_REVIEW)
+    if changes == previous:
+        return False
+    unit["changes"] = changes
+    return True
+
+
 def dictionary_reading_annotations(dictionary, *, blocked=()):
     """Build an annotator shared by bundle creation, issue import and publication."""
     tokenizer = dictionary.create()
@@ -186,6 +213,8 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                             for name in known_names if len(name.get("parts", ())) >= 2
                             and name["parts"][0][0] == name["span"][0]}
                 for unit in annotation.get("units", ()):
+                    if doc.get("state") == "bulk" and refresh_alphabet_review(unit, known):
+                        changed = True
                     reading, surface = unit.get("reading"), unit["surface"]
                     span = (unit["start"], unit["end"])
                     key = (span, surface, reading)

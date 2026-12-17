@@ -50,3 +50,34 @@ class LocalDefaultsTest(unittest.TestCase):
                 self.assertEqual(lexical_boundaries(original.replace(" ", ""), units(original)), units(expected))
         self.assertEqual(baseline("川内 原発"), ["センダイ", "ゲンパツ"])
         self.assertIsNone(baseline("川内 さん")[0])
+
+
+class AlphabetReviewTest(unittest.TestCase):
+    def test_dictionary_and_literal_readings(self):
+        from yomi_dictionary_reading_cues import refresh_alphabet_review, ALPHABET_REVIEW
+        from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE
+        dictionary = {"google": ["グーグル"], "TV": ["テレビ"]}
+        lookup = lambda word: dictionary.get(word, ())
+        for surface, reading in [("JBA", "ジェービーエー"), ("ＪＢＡ", "ジェイビーエー"),
+                                 ("abc", "エービーシー"), ("Google", "グーグル"), ("TV", "テレビ")]:
+            unit = dict(surface=surface, reading=reading, target=True, changes=["Boundary correction"])
+            refresh_alphabet_review(unit, lookup)
+            self.assertEqual(unit["changes"], ["Boundary correction"])
+        unit = dict(surface="JBA", reading="ジェービーエー", target=True,
+                    changes=[SUDACHI_READING_CHANGE, "Reading review"])
+        self.assertTrue(refresh_alphabet_review(unit, lookup))
+        self.assertEqual(unit["changes"], ["Reading review"])
+        for surface, reading in [("GANTZ", "ガンツ"), ("MERY", "メリー"), ("AKIRA", "アキラ")]:
+            unit = dict(surface=surface, reading=reading, target=True, changes=["Reading review"])
+            self.assertTrue(refresh_alphabet_review(unit, lookup))
+            self.assertEqual(unit["changes"], ["Reading review", ALPHABET_REVIEW])
+            self.assertFalse(refresh_alphabet_review(unit, lookup))
+            dictionary[surface] = [reading]
+            self.assertTrue(refresh_alphabet_review(unit, lookup))
+            self.assertEqual(unit["changes"], ["Reading review"])
+
+    def test_only_latin_letters(self):
+        from yomi_dictionary_reading_cues import refresh_alphabet_review
+        for surface, reading in [("w", None), ("A320", "エー"), ("Ｍ氏", "エムシ")]:
+            unit = dict(surface=surface, reading=reading, target=True, changes=[])
+            self.assertFalse(refresh_alphabet_review(unit, lambda _: ()))

@@ -1449,7 +1449,7 @@ class PagesExclusionTests(unittest.TestCase):
             visible, = json.loads((output / "documents/1.json").read_bytes())["sentences"]
         highlights = {u["surface"]: u["changes"] for u in visible["units"]}
         self.assertEqual([highlights[s] for s in ("M", "t", "m")], [[], [], []])
-        self.assertEqual(highlights["V"], ["Reading differs from prepared Sudachi"])
+        self.assertEqual(highlights["V"], ["辞書にない英字の読み"])
 
     def test_counter_review_tracks_distinct_readings_even_on_cache_hits(self):
         from yomi_arabic_counter_review import FIRST_ARABIC_COUNTER

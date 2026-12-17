@@ -713,7 +713,7 @@ def refresh_numeric_boundary_choices(doc, lookup, is_counter=None):
     return changed
 
 
-def prepared_readings(source_row, lookup=lambda _: ()):
+def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True):
     """Read the deterministic units using Sudachi and the numeric rules."""
     raw = {start: (end, corrected_reading(surface, katakana(meta.get("prepared_reading", meta["reading"]))))
            for (start, end, surface), meta in zip(source_row.get("sudachi_b", ()), source_row.get("sudachi_meta", ()))}
@@ -771,9 +771,11 @@ def prepared_readings(source_row, lookup=lambda _: ()):
                 result[span] = compatible[0]
             elif len(candidates) == 1:
                 result[span] = candidates[0]
-    for a, b, word in units:
-        if (a, b) not in result and (fallback := alphabet_fallback(word)):
-            result[a, b] = fallback
+    # An estimated spelling is not evidence against a known dictionary reading.
+    if spell_unknown:
+        for a, b, word in units:
+            if (a, b) not in result and (fallback := alphabet_fallback(word)):
+                result[a, b] = fallback
     return result
 
 
@@ -1265,7 +1267,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             draft_rows[number] = original_draft
             baseline = original_draft.get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
-            baseline_readings = prepared_readings(baseline, lookup)
+            baseline_readings = prepared_readings(baseline, lookup, spell_unknown=False)
             joined_readings = prepared_join_readings(baseline, baseline_readings)
             joins[number] = {(a, b, word): joined_readings[a, b] for a, b, word in baseline["units"]
                              if (a, b) in joined_readings}
