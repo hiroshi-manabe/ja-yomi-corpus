@@ -82,7 +82,13 @@ def patch_b_splits(data, dictionary, params_start, overrides):
             data[b_start:end] = b"\0" + data[b_start + 1 + split_size:end] + bytes(split_size)
 
 
-def patch_readings(data, dictionary, params_start):
+# Use the core A components in B as well. Leave C and the original costs intact.
+B_USE_A = ("各会社", "各企業", "各方面", "各期間", "各球団")
+
+
+def patch_word_info(data, dictionary, params_start):
+    from sudachipy import SplitMode
+
     count, = unpack_from("<I", data, params_start - 4)
     info_table = params_start + 6 * count
     replacements = {}
@@ -107,6 +113,24 @@ def patch_readings(data, dictionary, params_start):
             prefix = (bytes((length,)) if length < 128 else
                       bytes((0x80 | length >> 8, length & 0xFF)))
             replacements[slot] = data[offset:length_at] + prefix + after + data[stop:end]
+    # A second split array grows the record, so relocate it just as for a longer reading.
+    for surface in B_USE_A:
+        for entry in dictionary.lookup(surface):
+            parts = entry.split(SplitMode.A)
+            if (entry.surface() != surface or entry.split(SplitMode.B)
+                    or [m.surface() for m in parts] != ["各", surface[1:]]
+                    or "".join(m.reading_form() for m in parts) != entry.reading_form()):
+                continue
+            slot = info_table + 4 * entry.word_id()
+            offset, = unpack_from("<I", data, slot)
+            end = unpack_from("<I", data, slot + 4)[0] if entry.word_id() + 1 < count else len(data)
+            record = replacements.get(slot) or data[offset:end]
+            _, a = utf16_span(record, reading_offset(record, 0))
+            b = a + 1 + 4 * len(parts)
+            if (record[a] != len(parts) or record[b] or
+                    unpack_from(f"<{len(parts)}I", record, a + 1) != tuple(m.word_id() for m in parts)):
+                raise ValueError(f"Unexpected Sudachi split fields for {surface}")
+            replacements[slot] = record[:b] + record[a:b] + record[b + 1:]
     cursor = len(data)
     for slot, word_info in replacements.items():
         pack_into("<I", data, slot, cursor)
@@ -202,7 +226,7 @@ def annotation_system_dictionary(directory):
                 if line.strip() and not line.startswith("#")
             }
             patch_b_splits(data, dictionary, params_start, b_overrides)
-            appended = patch_readings(data, dictionary, params_start)
+            appended = patch_word_info(data, dictionary, params_start)
             for surface in RECOMMENDATION_FORMS:
                 for entry in dictionary.lookup(surface):
                     if entry.part_of_speech()[0] == "名詞" and entry.reading_form() == "オススメ":

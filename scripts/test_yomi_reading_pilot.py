@@ -69,6 +69,20 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertIn(expected, [(m.surface(), m.reading_form())
                                          for m in tokenize(sentence, SplitMode.B)])
 
+    def test_productive_kaku_prefix_uses_a_components_in_b_only(self):
+        tokenize = annotation_dictionary().create().tokenize
+        for noun, reading in [("会社", "カイシャ"), ("企業", "キギョウ"), ("方面", "ホウメン"),
+                              ("期間", "キカン"), ("球団", "キュウダン")]:
+            text = "各" + noun + "の"
+            for mode in (SplitMode.A, SplitMode.B, SplitMode.C):
+                with self.subTest(text=text, mode=mode):
+                    expected = ([("各" + noun, "カク" + reading)] if mode == SplitMode.C
+                                else [("各", "カク"), (noun, reading)])
+                    self.assertEqual([(m.surface(), m.reading_form()) for m in tokenize(text, mode)],
+                                     expected + [("の", "ノ")])
+        for surface in ("各社", "各務原市"):
+            self.assertEqual([m.surface() for m in tokenize(surface, SplitMode.B)], [surface])
+
     def test_sudachi_compound_overrides_keep_a_splits(self):
         dictionary = annotation_dictionary()
         tokenize = dictionary.create().tokenize
