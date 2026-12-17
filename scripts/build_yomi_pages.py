@@ -10,6 +10,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from sudachipy import SplitMode
+from yomi_local_defaults import alphabet_fallback, local_defaults
 
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, add_distinct_reading_choices, add_review_reading_choices,
@@ -726,7 +727,8 @@ def prepared_readings(source_row, lookup=lambda _: ()):
             numeric_suffixes[end - 1, end] = raw[start][1]
     units = source_row["units"]
     text = "".join(surface for _, _, surface in units)
-    prepared_defaults = prepared_alphabet_readings(text)
+    prepared_defaults = local_defaults(text, units)
+    prepared_defaults.update(prepared_alphabet_readings(text))
     prepared_defaults.update(contextual_reading_defaults(text, units))
     prepared_defaults.update(weekend_day_readings(text))
     prepared_defaults.update(dated_weekday_symbols(text))
@@ -769,6 +771,9 @@ def prepared_readings(source_row, lookup=lambda _: ()):
                 result[span] = compatible[0]
             elif len(candidates) == 1:
                 result[span] = candidates[0]
+    for a, b, word in units:
+        if (a, b) not in result and (fallback := alphabet_fallback(word)):
+            result[a, b] = fallback
     return result
 
 

@@ -15,7 +15,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 43
+ANNOTATION_POSTPROCESS_VERSION = 44
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -885,9 +885,29 @@ def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
     for i, ((start, cut, left), (_, end, right)) in enumerate(pairwise(result)):
         if pair := shifted_noun_pair(left, right):
             result[i:i+2] = [(start, cut - 1, pair[0]), (cut - 1, end, pair[1])]
+    result = lexical_boundaries(text, result)
     for rule in approved_boundary_joins():
         result = join_units(text, result, rule)
     return apply_dictionary_joins(text, result, raw)
+
+
+LEXICAL_SPANS = re.compile(r"川内原発|(?:紅|薔薇)石英|精一杯|上半期|下半期|業界|発着|白粉|(?<=[0-9０-９])回しました")
+LEXICAL_SPLITS = {"川内原発": 2, "紅石英": 1, "薔薇石英": 2, "回しました": 1}
+
+
+def lexical_boundaries(text, units):
+    """Only rewrite exact spans, never a substring of a larger Sudachi unit."""
+    if not LEXICAL_SPANS.search(text):
+        return units
+    cuts = {0, *(b for _, b, _ in units)}
+    for match in LEXICAL_SPANS.finditer(text):
+        a, b = match.span()
+        if a not in cuts or b not in cuts:
+            continue
+        cuts.difference_update(range(a + 1, b))
+        if split := LEXICAL_SPLITS.get(match[0]):
+            cuts.add(a + split)
+    return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))]
 
 
 def particle_toka_spans(tokens):
