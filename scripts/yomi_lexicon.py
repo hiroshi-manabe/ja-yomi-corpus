@@ -51,7 +51,8 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
         surface, reading, *options = line.split("\t")
         template = options[0] if options else ""
         cost = int(options[1]) if len(options) > 1 else 5500
-        if template:
+        numeral = template == "名詞/数詞/*/*/*/*"
+        if template and not numeral:
             forms = registration.registration_rows(
                 {"lemma": surface, "reading": reading}, template.split("/"),
                 Dictionary(dict=str(system)), json.loads(potentials.TEMPLATES.read_bytes()),
@@ -62,8 +63,8 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
             continue
         if (surface, reading) not in existing and surface not in excluded_headwords():
             entries.append({"surface": surface, "reading": reading, "sudachi": {
-                "pos": ["名詞", "普通名詞", "一般", "*", "*", "*"],
-                "connection": 5146, "cost": cost,
+                "pos": template.split("/") if numeral else ["名詞", "普通名詞", "一般", "*", "*", "*"],
+                "connection": 5037 if numeral else 5146, "cost": cost,
             }})
     splits = {key: parts for key, parts in reviewed_b.b_decisions().items() if len(parts) > 1}
     revision = sha256(lexical_source + supplement + Path(__file__).read_bytes() + system.name.encode()

@@ -37,3 +37,5 @@
 三日月	ミカヅキ		4300
 曲目	キョクモク
 拙	セツ	接頭辞/*/*/*/*/*
+# Voiced numeral variant for lookup. Keep the core セン (cost 6568) preferred.
+千	ゼン	名詞/数詞/*/*/*/*	12000
