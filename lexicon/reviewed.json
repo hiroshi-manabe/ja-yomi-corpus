@@ -1695,5 +1695,38 @@
         "*"
       ]
     }
+  },
+  {
+    "reading": "イチブシジュウ",
+    "sudachi": {
+      "connection": 5146,
+      "cost": 8161,
+      "pos": [
+        "名詞",
+        "普通名詞",
+        "一般",
+        "*",
+        "*",
+        "*"
+      ],
+      "right_connection": 5146
+    },
+    "surface": "一部始終",
+    "registration_history": [
+      {
+        "date": "2026-12-17T09:36:54+00:00",
+        "issue": 85,
+        "submission": "4e0ea216-3822-497b-95ab-90bf05d48634",
+        "action": "registered",
+        "sources": [
+          {
+            "document": 2419,
+            "label": "普通名詞",
+            "reason": "物事の初めから終わりまでの経過全体を表す、定着した名詞。",
+            "sentence": 34554
+          }
+        ]
+      }
+    ]
   }
 ]

@@ -110,6 +110,7 @@ class ReadingPilotTest(unittest.TestCase):
     def test_model_reading_corrections_match_the_exact_unit_and_reading(self):
         for surface, raw, expected, flags in (
             ("一部", "イブ", "イチブ", []),
+            ("一部始終", "イブシジュウ", "イチブシジュウ", []),
             ("一部", "イブ?", "イチブ", ["uncertain_reading"]),
             ("一部", "イチブ", "イチブ", []),
             ("一部", "イップ", "イップ", []),
