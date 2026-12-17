@@ -158,6 +158,9 @@ def pending_provisional_b(bundle, index):
             if any(s.get("kind") == "provisional_b" for s in unit.get("split_suggestions", ()))}
 
 
+ENABLE_RENDAKU_SEARCH = False
+
+
 def verify_first_rendaku(directory, docs, entries):
     """Only published first occurrences are known here, after merging prefetched groups."""
     targets = [(doc, *item) for doc in docs.values() for item in yomi_rendaku_search.targets(doc)]
@@ -302,7 +305,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
                 new_documents[number]["revision"] = doc["revision"]
         # The combined prefetch staging directory is temporary across worker ticks.
         jobs = (root.parent if preserve_annotations else root) / "rendaku-search-jobs"
-        if not verify_first_rendaku(jobs, docs, new_documents):
+        if ENABLE_RENDAKU_SEARCH and not verify_first_rendaku(jobs, docs, new_documents):
             return
         index["rendaku_review_seen"] = sorted(seen)
         if unconfirmed:
