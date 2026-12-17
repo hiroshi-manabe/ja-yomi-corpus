@@ -583,6 +583,14 @@ class ReadingPilotTest(unittest.TestCase):
             ("それは無理w", "w", None),
             ("笑ったｗ。", "ｗ", None),
             ("これは無理www。", "www", None),
+            ("だなｗでも、次はどうかな。", "ｗ", None),
+            ("ちゃったw 客の心を掴む。", "w", None),
+            ("運転しましょうｗｗｗ（補足）", "ｗｗｗ", None),
+            ("感想ですｗｗ Ｖさんも。", "ｗｗ", None),
+            ("ｗ これぞクラン対戦だー", "ｗ", None),
+            ("もう皆さんおなじみのｗさもえどんさん", "ｗ", None),
+            ("配牌（ｗ）でも", "ｗ", None),
+            ("コマンドキーとｗキー", "ｗ", "ダブリュー"),
             ("幅w。", "w", "ダブリュー"),
             ("w=10。", "w", "ダブリュー"),
         ):
@@ -600,6 +608,13 @@ class ReadingPilotTest(unittest.TestCase):
         _, units = reading_view(prepared, prepared["units"])
         self.assertIn("www.example.com", alphabet_targets(url))
         self.assertFalse(any(unit.get("allow_no_reading") for unit in units))
+
+    def test_literal_w_not_laughter(self):
+        from yomi_optional_readings import laughter_spans
+        for text in ("600wで加熱", "11000ｗでした", "8w4d", "重みwを指定", "変数（w）",
+                     "関数f(w)", "「ｗ」のキー", "これはwww.example.comです", "幅Ｗ", "w=10", "３６ｗの蛍光管"):
+            with self.subTest(text=text):
+                self.assertFalse(list(laughter_spans(text)))
 
     def test_kanji_digits_separate_an_explicit_omission_from_an_unknown_reading(self):
         text = "二〇二六年の七五三に加藤一二三が来た。"
