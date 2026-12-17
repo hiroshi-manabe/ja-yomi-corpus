@@ -64,6 +64,10 @@ def update_reading(unit, raw):
     """Apply a reading with the existing kana checks and preserve the original API reply."""
     candidate = dict(surface=unit["surface"], reading=None)
     attach_reading(candidate, raw)
+    if candidate.get("allow_no_reading"):
+        unit.pop("alignment", None)
+        unit.update(reading=None, allow_no_reading=True, review=[])
+        return True
     if candidate["reading"] is None or "visible_kana_mismatch" in candidate["review"]:
         return False
     unit.pop("alignment", None)

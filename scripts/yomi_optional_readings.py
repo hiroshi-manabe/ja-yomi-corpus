@@ -14,6 +14,12 @@ LETTER_USE = re.compile(r"(?:キー|ボタン|サイズ|掛け|軸|型|内|[が�
 PAREN_LAUGH = re.compile(r"[（(]\s*$")
 
 
+def model_laughter(surface, reading):
+    """Only a standalone lowercase w run may silently omit an API laughter gloss."""
+    return (isinstance(reading, str) and isinstance(surface, str) and W_RUN.fullmatch(surface)
+            and re.fullmatch(r"(?:[わワ][らラ][いイ]?)+[?？]?", reading))
+
+
 def optional_reading_choices(surface):
     """Return additional readings, or None when omission is not supported."""
     if W_RUN.fullmatch(surface):

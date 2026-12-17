@@ -41,7 +41,7 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_
                                           history_changes, matches_selected_form, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
-from yomi_optional_readings import optional_reading_choices
+from yomi_optional_readings import model_laughter, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
                                 sudachi_baseline_metadata)
@@ -94,12 +94,13 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
-def check_range_units(units, surface):
+def check_range_units(units, surface, *, model=False):
     if (not isinstance(units, list) or not units or any(
             not isinstance(unit, dict) or unit.keys() != {"surface", "reading"}
             or not isinstance(unit["surface"], str) or not unit["surface"]
             or (unit["reading"] is not None and (not isinstance(unit["reading"], str)
-                                                  or not READING_KANA.fullmatch(unit["reading"])))
+                                                  or not (READING_KANA.fullmatch(unit["reading"])
+                                                          or model and model_laughter(unit["surface"], unit["reading"]))))
             for unit in units) or "".join(unit["surface"] for unit in units) != surface):
         raise ValueError("Range units must cover the exact source and use katakana readings")
 
@@ -126,7 +127,7 @@ def request_reviews(cases):
                     or len(item["note_ja"]) > 500 or (item["search_lead"] is not None
                         and (not isinstance(item["search_lead"], str) or not item["search_lead"].strip()))):
                 raise ValueError("Invalid escalation response")
-            check_range_units(item["units"], cases[key]["surface"])
+            check_range_units(item["units"], cases[key]["surface"], model=True)
         return items
 
     api_cache = APIQueryCache()
@@ -182,7 +183,7 @@ def parse_result_units(response, key, surface):
     if not isinstance(items, dict) or not isinstance(items.get(key), dict):
         raise ValueError("Missing range reading")
     units = items[key].get("units")
-    check_range_units(units, surface)
+    check_range_units(units, surface, model=True)
     return units
 
 
@@ -451,12 +452,14 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False, p
     original = row["units"][first:last]
     if [original[0]["start"], original[-1]["end"]] != span:
         raise ValueError("Review range cuts through an existing unit")
-    check_range_units(units, row["text"][span[0]:span[1]])
+    check_range_units(units, row["text"][span[0]:span[1]], model=model)
     old = {(unit["start"], unit["end"], unit["reading"]): unit for unit in original}
     evidence = collect_dictionary_evidence({unit["surface"] for unit in units}, dictionary)
     replacements, start = [], span[0]
     for unit in units:
         surface, reading = unit["surface"], unit["reading"]
+        if model and model_laughter(surface, reading):
+            reading = None
         end = start + len(surface)
         replacement = old.get((start, end, reading))
         if replacement is None or (model and reading is None and replacement["review"]
@@ -489,7 +492,9 @@ def apply_review_answer(row, span, case, answer, dictionary, lookup):
     else:
         evidence = deepcopy(answer.get("web_evidence"))
         note = dict(span=span, note_ja=evidence["note_ja"] if evidence else explanation)
-        if answer.get("provisional_reading"):
+        if len(units) == 1 and units[0]["reading"] is None and model_laughter(units[0]["surface"], answer["units"][0]["reading"]):
+            evidence = None
+        elif answer.get("provisional_reading"):
             units[0]["review"] = list(dict.fromkeys([*units[0]["review"], "uncertain_reading"]))
         if evidence:
             if len(units) == 1 and units[0]["reading"] == evidence["reading"]:

@@ -609,6 +609,26 @@ class ReadingPilotTest(unittest.TestCase):
         self.assertIn("www.example.com", alphabet_targets(url))
         self.assertFalse(any(unit.get("allow_no_reading") for unit in units))
 
+    def test_api_laughter_is_an_explicit_omission(self):
+        from yomi_reading_review import update_reading
+        from apply_yomi_review_issue import replace_review_range
+        for surface, raw in (("w", "ワラ"), ("ｗ", "わらい"), ("www", "ワラワラワラ?"), ("ｗw", "ワライワライ")):
+            unit = dict(surface=surface, reading="ダブリュー", review=["uncertain_reading"])
+            attach_reading(unit, raw)
+            self.assertEqual((unit["api_reading"], unit["reading"], unit["review"]), (raw, None, []))
+            self.assertTrue(unit["allow_no_reading"])
+            self.assertTrue(update_reading(unit, raw))
+            self.assertIsNone(unit["reading"])
+        for surface, raw in (("笑い", "ワライ"), ("W", "ワラ"), ("w", "ワット"), ("ｗ", "ダブリュー")):
+            unit = dict(surface=surface)
+            attach_reading(unit, raw)
+            self.assertEqual(unit["reading"], raw)
+        row = dict(text="w", units=[dict(start=0, end=1, surface="w", reading="ダブリュー", review=[])])
+        for model, expected in ((True, None), (False, "ワラ")):
+            result, = replace_review_range(row, [0, 1], [dict(surface="w", reading="ワラ")],
+                                           fixed_sudachi_dictionary(), lambda _: (), model=model)
+            self.assertEqual((result["reading"], result["review"]), (expected, []))
+
     def test_literal_w_not_laughter(self):
         from yomi_optional_readings import laughter_spans
         for text in ("600wで加熱", "11000ｗでした", "8w4d", "重みwを指定", "変数（w）",
