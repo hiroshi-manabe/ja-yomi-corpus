@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 2000.** The next general reading audit starts at **2001**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 2200.** The next general reading audit starts at **2201**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -106,6 +106,13 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-11 | Completed documents 1601–1800. Screened 2,723 annotated sentences, including 95 whose saved status or annotation changed since the pre-review snapshot, and checked flagged cases in context. | `668279e8` | Corrected 28300 and skipped 27561, 29901, and 29912 in `13142fd`. |
 | 2026-12-14 | Documents 1801–1900 after issues #73–77. 99 completed documents, 1811 excluded at screening. Checked 1,349 retained sentences, including 41 with changed status, boundaries or readings since `5bab03b`. | `cc23487` | Updated 31340 and 30731, skipped document 1828 and six individual sentences in `355c1bb`. Sentence boundaries stayed unchanged. |
 | 2026-12-15 | Documents 1901–2000 after issues #78–81. Screened 1,388 retained sentences, 45 changed and 1,343 unchanged since `e5fb8f5`. | `9d53efd` | Findings recorded below. |
+| 2026-12-17 | Documents 2001–2200 after issues #82–87. Document 2024 was excluded at screening. Screened 2,727 retained sentences in 199 completed documents, 82 changed and 2,645 unchanged since `4c250f4`. | `8bcff90` | Two reading issues and one source typo reported below. |
+
+The 2001–2200 audit compared 16,381 target units with the local analysis and checked suspicious readings in context. The two empty readings were laughter ｗ (34312) and masking ○○ (34523). Both reading errors below were already flagged before review and both produced active dictionary entries.
+
+- 33506 (2039): 女男｜白浪 reads メオ｜シラナミ. [Shochiku](https://www.kabuki-bito.jp/special/more/kabukinokuni/post-kabukinokuni-01/) gives めおのしらなみ for the title. The missing ノ belongs to the title, not a general replacement for 女男 (issue #82).
+- 34554 (2112): 一部始終 is イブシジュウ in the sentence and the issue #85 registration. [Dictionary reading](https://kotobank.jp/word/一部始終-433641) is イチブシジュウ.
+- 35615 (2188): the source has 可愛いかった. Consider skipping the sentence.
 
 The 1901–2000 scan covered 8,488 reading targets. No required readings were missing. Context checks found the following issues.
 
