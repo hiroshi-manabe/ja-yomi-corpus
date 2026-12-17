@@ -222,7 +222,7 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                     in_known_name = any(a <= span[0] and span[1] <= b for a, b in
                                         (name["span"] for name in known_names))
                     inspected = (inspect(surface, reading, bool(full_name)) if reading and unit.get("target")
-                                 and key not in evidence
+                                 and not unit.get("linking_no") and key not in evidence
                                  and not unit.get("kanji_counter_review_key")
                                  and (full_name or not in_known_name) else None)
                     cue = None

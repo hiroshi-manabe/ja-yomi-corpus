@@ -106,7 +106,7 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
                           for u in original[number].get("units", ())}
         for unit in row["units"]:
             surface, reading = unit["surface"], unit["reading"]
-            if (not reading or not READING_KANA.fullmatch(reading) or unit.get("review")
+            if (unit.get("linking_no") or not reading or not READING_KANA.fullmatch(reading) or unit.get("review")
                     or unit["method"] not in {"api", "visible_kana", "verified_name"} or surface in excluded_headwords()):
                 continue
             span = tuple(unit["span"])

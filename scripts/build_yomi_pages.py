@@ -1355,6 +1355,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                                           changes=changes, review=unit.get("review", [])))
                 if unit.get("repeated_reading") and "repeated_boundary_alignment" in unit.get("review", ()):
                     line["units"][-1]["repeated_reading"] = unit["repeated_reading"]
+                if unit.get("linking_no"):
+                    line["units"][-1]["linking_no"] = True
                 if unit.get("rendaku_separate"):
                     line["units"][-1]["rendaku_separate"] = True
                 decision = unit.get("rendaku", {})

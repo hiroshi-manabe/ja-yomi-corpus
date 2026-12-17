@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from build_yomi_pages import restore_confirmed_reading_searches
-from yomi_reading_review import confirmed_search_evidence, finalize_numeric_units, parse_search, run, web_evidence_index
+from yomi_reading_review import move_linking_no, confirmed_search_evidence, finalize_numeric_units, parse_search, run, web_evidence_index
 
 
 def draft(number, surface, reading):
@@ -13,6 +13,27 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    def test_linking_no(self):
+        known = {"周防": ["スオウノ"], "国": ["クニ"], "大隅": ["オオスミノ"],
+                 "典子": ["ノリコ"], "命": ["ミコト"]}
+        for x, a, y, b, move in [
+            ("周防", "スオウ", "国", "ノクニ", True),
+            ("玉依姫", "タマヨリヒメ", "命", "ノミコト", True),
+            ("大隅", "オオスミ", "典子", "ノリコ", False),
+            ("山", "ヤマ", "国", "ノクニ", False),
+            ("の", "ノ", "命", "ノミコト", False),
+        ]:
+            left = dict(surface=x, reading=a, span=[0, len(x)])
+            right = dict(surface=y, reading=b, span=[len(x), len(x)+len(y)])
+            lookup = lambda surface: known.get(surface, ())
+            self.assertEqual(move_linking_no([left, right], lookup), move)
+            self.assertEqual(left["reading"], a + "ノ" if move else a)
+            self.assertEqual(left["reading"] + right["reading"], a + b)
+            self.assertFalse(move_linking_no([left, right], lookup))
+        known["国"].append("ノクニ")
+        self.assertFalse(move_linking_no([dict(surface="周防", reading="スオウ", span=[0, 2]),
+                                          dict(surface="国", reading="ノクニ", span=[2, 3])], lookup))
+
     def test_numeric_homographs_follow_the_resolved_reading_only(self):
         for surface, quantity, lexical in (
             ("一行", ("イチ", "ギョウ"), ("イッ", "コウ")),

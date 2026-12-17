@@ -16,7 +16,7 @@ from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
 from yomi_numeric_readings import lexical_number_reading, quantity_readings
-from yomi_reading_pilot import (READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
+from yomi_reading_pilot import (reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
                                 apply_repeated_readings, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 resolve_repeated_layout)
 from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, SOL, kanji_counter_forms, load_overrides, whole_override_values
@@ -73,6 +73,29 @@ def update_reading(unit, raw):
     unit.pop("alignment", None)
     unit.update(reading=candidate["reading"], review=candidate["review"])
     return True
+
+
+def move_linking_no(units, lookup):
+    """Reassign an unwritten ノ without changing the pronunciation or boundaries."""
+    changed = False
+    for left, right in zip(units, units[1:]):
+        a, b = left.get("reading"), right.get("reading")
+        if not a or not b or not b.startswith("ノ") or len(b) == 1:
+            continue
+        x, y = left["surface"], right["surface"]
+        if (left["span"][1] != right["span"][0] or y.startswith(("の", "ノ", "ﾉ"))
+                or not reading_target(x) or not reading_target(y)):
+            continue
+        if (y, b) != ("命", "ノミコト"):
+            known = lookup(y)
+            if b in known or b[1:] not in known or a + "ノ" not in lookup(x):
+                continue
+        left.update(reading=a + "ノ", linking_no=True)
+        right["reading"] = b[1:]
+        for unit in (left, right):
+            unit.pop("alignment", None)
+        changed = True
+    return changed
 
 
 def apply_rendaku(rows, report):
@@ -493,6 +516,9 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
                 if unit["reading"] == reading:
                     unit["context_reading"] = reading
     changed.update(apply_repeated_readings(rows, plans, lookup=lookup, api_cache=api_cache))
+    for number, row in rows.items():
+        if row["status"] == "draft" and move_linking_no(row.get("units", ()), lookup):
+            changed.add(number)
     if changed:
         project_drafts([rows[number] for number in sorted(changed)], evidence_rows=rows.values())
     for number in changed:
