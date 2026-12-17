@@ -119,6 +119,24 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([note["span"] for note in result["detail"]], [[2, 4]])
         self.assertFalse(remembered_layouts(state["boundary_history"]))
 
+    def test_remembered_dictionary_join_is_reversible_and_reading_specific(self):
+        dictionary = annotation_dictionary()
+        lookup = lambda word: dictionary_readings(word, dictionary)
+        remembered = {("盛りだくさん", "モリダクサン"): {(("盛りだくさん", "モリダクサン"),)}}
+        offered = dict(start=0, cut=2, end=6)
+        rows = [dict(number=i, status="draft", text="盛りだくさん", dictionary_joins=[offered],
+                     units=[dict(surface="盛り", reading=kana, start=0, end=2),
+                            dict(surface="だくさん", reading="ダクサン", start=2, end=6)])
+                for i, kana in enumerate(("モリ", "サカリ"), 1)]
+        doc = dict(state="bulk", sentences=rows)
+        original = rows[0]["units"][:]
+        self.assertEqual(len(apply_learned_boundary_defaults(doc, remembered, dictionary, lookup)), 1)
+        self.assertNotIn("dictionary_joins", rows[0])
+        self.assertEqual(rows[0]["units"][0]["surface"], "盛りだくさん")
+        self.assertEqual(rows[0]["learned_boundaries"][0]["alternatives"], [original])
+        self.assertEqual(rows[1]["dictionary_joins"], [offered])
+        self.assertEqual(apply_learned_boundary_defaults(doc, remembered, dictionary, lookup), [])
+
     def test_human_boundary_default_matches_whole_reading_and_can_be_undone(self):
         dictionary = annotation_dictionary()
         lookup = lambda word: dictionary_readings(word, dictionary)

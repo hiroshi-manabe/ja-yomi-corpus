@@ -110,8 +110,8 @@ def refresh_boundary_defaults(doc, remembered, dictionary, lookup, make_unit):
     reports = []
     for row in doc["sentences"]:
         choices = row.get("learned_boundaries", ())
-        if (row["status"] != "draft" or row.get("dictionary_joins")
-                or any(not choice.get("contextual") for choice in choices)):
+        protected = row.get("dictionary_joins", ())
+        if row["status"] != "draft" or (not protected and any(not choice.get("contextual") for choice in choices)):
             continue
         linked[row["number"]].extend(choice["span"] for choice in choices)
         units = row.get("units", [])
@@ -140,6 +140,14 @@ def refresh_boundary_defaults(doc, remembered, dictionary, lookup, make_unit):
                     continue
                 variants = remembered[key]
                 preferred = next(iter(variants)) if len(variants) == 1 else current
+                if protected:
+                    # Replace only the exact offered join. Preserve all other controls,
+                    # including ambiguous history and overlapping multi-cut rules.
+                    overlaps = [join for join in protected if join["start"] < end and start < join["end"]]
+                    if (len(overlaps) != 1 or len(original) != 2 or len(preferred) != 1
+                            or (overlaps[0]["start"], overlaps[0]["cut"], overlaps[0]["end"])
+                            != (start, original[0]["end"], end)):
+                        continue
                 if variants == {current}:
                     continue
                 options = {current: original}
@@ -159,6 +167,12 @@ def refresh_boundary_defaults(doc, remembered, dictionary, lookup, make_unit):
                         options[variant] = mapped
                 if preferred not in options or len(options) < 2:
                     continue
+                if protected:
+                    remaining = [join for join in row["dictionary_joins"] if join not in overlaps]
+                    if remaining:
+                        row["dictionary_joins"] = remaining
+                    else:
+                        del row["dictionary_joins"]
                 units[i:j] = options[preferred]
                 consumed = start
                 choice = dict(span=[start, end], alternatives=[v for k, v in options.items() if k != preferred])
