@@ -28,6 +28,7 @@ from build_yomi_pages import (build, copy_review_app, dictionary_boundary_matche
                               reviewed_dictionary_forms)
 import yomi_api_cache
 import yomi_b_candidates
+import yomi_rendaku_search
 from yomi_annotation_pipeline import run
 from yomi_b_candidates import b_decisions, b_key
 from yomi_batch_requests import BatchPending, BatchRequests, save
@@ -157,6 +158,37 @@ def pending_provisional_b(bundle, index):
             if any(s.get("kind") == "provisional_b" for s in unit.get("split_suggestions", ()))}
 
 
+def verify_first_rendaku(directory, docs, entries):
+    """Only published first occurrences are known here, after merging prefetched groups."""
+    targets = [(doc, *item) for doc in docs.values() for item in yomi_rendaku_search.targets(doc)]
+    if not targets:
+        return True
+    transport = BatchRequests(directory)
+    if transport.collect():
+        return False
+    cache = yomi_api_cache.APIQueryCache()
+    changed = set()
+    with transport_for_tick(transport):
+        for doc, row, unit, payload in targets:
+            try:
+                response = yomi_rendaku_search.search(payload, cache)
+            except BatchPending:
+                continue
+            except RuntimeError as error:
+                # An exhausted optional lookup leaves the human check in place.
+                print(f"Rendaku search for sentence {row['number']}: {error}", flush=True)
+                continue
+            if yomi_rendaku_search.apply_result(row, unit, response):
+                changed.add(doc["number"])
+    if transport.pending:
+        transport.submit_pending()
+        return False
+    for number in changed:
+        revision(docs[number])
+        entries[number]["revision"] = docs[number]["revision"]
+    return True
+
+
 def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, sync_pages=False, generation=None,
             preserve_annotations=False):
     attempted = root / "publish-commit.txt"
@@ -268,6 +300,10 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
                     or names_marked or search_notes or boundary_defaults or numeric_choices):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
+        # The combined prefetch staging directory is temporary across worker ticks.
+        jobs = (root.parent if preserve_annotations else root) / "rendaku-search-jobs"
+        if not verify_first_rendaku(jobs, docs, new_documents):
+            return
         index["rendaku_review_seen"] = sorted(seen)
         if unconfirmed:
             index.setdefault("unconfirmed_reading_searches", {}).update(unconfirmed)
