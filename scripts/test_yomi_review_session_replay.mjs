@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+import {insideNamePart, nameDisplay, allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
@@ -905,3 +905,17 @@ test("ambiguous 表す forms and both layouts of 何か always get a review poin
     assert(!alwaysHighlightReading(confirmed));
     assert(alwaysHighlightReading({...confirmed, reading: "オコナッテ"}));
 }
+
+test("name brackets preserve component boundaries and distinguish web searches", () => {
+  const row = {known_names: [{span: [28, 32], parts: [[28, 30, "ウズイ"], [30, 32, "テンゲン"]]}],
+    units: [{start: 28, end: 30}, {start: 30, end: 32}]};
+  const known = nameDisplay(row);
+  assert.deepEqual(known.nameRanges, [[28, 32, "known"]]);
+  assert(insideNamePart(known, 29));
+  assert(!insideNamePart(known, 30));
+  assert(insideNamePart(known, 31));
+  const searched = nameDisplay(row, [[28, 32, false]]);
+  assert.deepEqual(searched.nameRanges, [[28, 32, false]]);
+  assert(insideNamePart(searched, 29));
+  assert(!insideNamePart(searched, 30));
+});
