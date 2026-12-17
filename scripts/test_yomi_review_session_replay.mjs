@@ -4,7 +4,7 @@ import {allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRub
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
-import {indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
+import {alwaysHighlightReading, indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,
@@ -885,4 +885,17 @@ test("alternate POS replaces the inherited vote and requires explicit detail app
   assert.equal(submit().operations[0].accept_pos, undefined);
   session.acceptPos = {1: ["id"]};
   assert.deepEqual(submit().operations[0].accept_pos, ["id"]);
+});
+
+test("ambiguous 表す forms and both layouts of 何か always get a review point", () => {
+  for (const surface of ["表す", "表し", "表したい", "表さない", "表せば", "表そう", "何か"])
+    assert(alwaysHighlightReading({surface}), surface);
+  for (const surface of ["発表した", "表紙", "表", "何かしら"])
+    assert(!alwaysHighlightReading({surface}), surface);
+  for (const reading of ["ナニ", "ナン"]) {
+    const first = unit("何", reading);
+    assert(alwaysHighlightReading(first, [first, unit("か", null, null, 1)]));
+    assert(!alwaysHighlightReading(first, [first, unit("から", null, null, 1)]));
+    assert(!alwaysHighlightReading(first, [first, unit("か", null, null, 2)]));
+  }
 });
