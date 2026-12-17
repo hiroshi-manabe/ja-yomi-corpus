@@ -41,7 +41,7 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_
                                           history_changes, matches_selected_form, proposal_key, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
-from yomi_optional_readings import model_laughter, optional_reading_choices
+from yomi_optional_readings import CIRCLE_RUN, model_laughter, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
                                 sudachi_baseline_metadata)
@@ -255,7 +255,7 @@ def preserve_search_evidence(row, previous):
 
 def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     end = start + len(surface)
-    if surface == "〇":
+    if CIRCLE_RUN.fullmatch(surface):
         reading = None
     optional = optional_reading_choices(surface)
     target = optional is not None or reading_target(surface) or (reading is not None and surface in WEEKDAY_SYMBOLS)
@@ -332,7 +332,7 @@ def provisional_b_members(row):
 
 def b_annotation_reading(surface, reading):
     # The dictionary needs the complete reading even for parts left blank in the corpus.
-    return None if surface == "〇" or ARABIC_NUMERAL.fullmatch(surface) else reading
+    return None if CIRCLE_RUN.fullmatch(surface) or ARABIC_NUMERAL.fullmatch(surface) else reading
 
 
 def provisional_b_edit(op, members):
@@ -413,6 +413,8 @@ def span_edit_matches(unit, action):
     if action == "mark_number":
         return not unit["target"] and not unit["reading"] and ARABIC_NUMERAL.fullmatch(unit["surface"])
     if action == "mark_symbol":
+        if unit["surface"] != "〇" and CIRCLE_RUN.fullmatch(unit["surface"]):
+            return not unit["target"] and not unit["reading"]
         categories = {category(character)[0] for character in unit["surface"]}
         return (not unit["target"] and not unit["reading"] and categories <= {"P", "S", "M"}
                 and bool(categories & {"P", "S"}))

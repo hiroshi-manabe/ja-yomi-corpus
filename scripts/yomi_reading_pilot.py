@@ -26,7 +26,7 @@ from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_name_readings import run as name_reading_prefills
 from yomi_numeric_readings import mixed_arabic_numeral
-from yomi_optional_readings import W_RUN, laughter_spans, model_laughter, optional_reading_choices
+from yomi_optional_readings import CIRCLE_RUN, W_RUN, laughter_spans, model_laughter, optional_reading_choices
 from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
                                contextual_reading_defaults, dated_weekday_symbols, few_days_readings, hyphenated_designations,
@@ -115,7 +115,7 @@ def kilogram_reading(surface):
 
 
 def reading_target(surface):
-    return surface != "〇" and (surface == KILOGRAM_SIGN or bool(
+    return not CIRCLE_RUN.fullmatch(surface) and (surface == KILOGRAM_SIGN or bool(
         KANJI.search(surface) or any(c in COMPATIBILITY_SYMBOL_READINGS or alphabet_letter(c) for c in surface)
         or mixed_arabic_numeral(surface)
         or numeric_form_key(surface) in EXCEPTIONS))

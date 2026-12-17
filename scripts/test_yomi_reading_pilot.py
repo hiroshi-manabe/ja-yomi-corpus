@@ -14,6 +14,24 @@ from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotatio
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_circle_only_units_are_symbols(self):
+        from yomi_optional_readings import optional_reading_choices
+        from yomi_segmentation import kanji_digit_runs
+        from yomi_masking_intake import masking_candidate
+        from apply_yomi_review_issue import span_edit_matches
+        for surface in ("〇〇", "○○", "◯◯", "○〇◯", "〇️○"):
+            self.assertFalse(list(kanji_digit_runs(surface)))
+            self.assertIsNone(optional_reading_choices(surface))
+            _, (unit,) = reading_view(dict(text=surface, kaomoji_spans=[], kanji_digit_runs=[]),
+                                      [(0, len(surface), surface)])
+            self.assertEqual(unit["method"], "no_reading_target")
+            self.assertFalse(masking_candidate(unit))
+            self.assertTrue(span_edit_matches(dict(unit, target=False), "mark_symbol"))
+        self.assertTrue(masking_candidate(dict(surface="〇〇糖", method="api")))
+        for surface in ("二〇二六", "一○八", "○〇三", "零零"):
+            self.assertTrue(list(kanji_digit_runs(surface)))
+            self.assertEqual(optional_reading_choices(surface), ())
+
     def test_fixed_boundaries_keep_dates_names_and_particles_separate(self):
         for text, expected in (
             ("教育における課題。", ["教育", "に", "おける", "課題", "。"]),

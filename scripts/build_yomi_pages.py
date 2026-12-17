@@ -28,7 +28,7 @@ from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
 from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
-from yomi_optional_readings import optional_reading_choices
+from yomi_optional_readings import CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
@@ -407,7 +407,7 @@ def refresh_reading_requirements(doc):
                     "numeric_reading_unverified", "missing_required_ruby"}]
                 if not unit.get("reading"):
                     surface = unit["surface"]
-                    if surface == "〇" or ARABIC_NUMERAL.fullmatch(surface):
+                    if CIRCLE_RUN.fullmatch(surface) or ARABIC_NUMERAL.fullmatch(surface):
                         if before[0]:
                             unit["target"] = False
                     elif reading_target(surface) or (unit.get("start"), unit.get("end")) in dated_symbols:
@@ -578,7 +578,7 @@ def mark_first_kanji_counter_reviews(doc, seen, reviewed=None):
 
 def strip_standalone_zero_ruby(row):
     for unit in row.get("units", ()):
-        if unit["surface"] == "〇":
+        if CIRCLE_RUN.fullmatch(unit["surface"]):
             unit.update(reading=None, target=False, ruby=[], choices=[], review=[])
             unit["changes"] = [reason for reason in unit.get("changes", ()) if reason == "Boundary correction"]
             for field in ("context_reading", "split_suggestions", "web_evidence"):

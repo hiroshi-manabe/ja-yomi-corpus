@@ -3,8 +3,11 @@
 import re
 
 ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
-KANJI_DIGITS = "〇○◯零一二三四五六七八九壱弐参壹貳參"
-DIGIT_RUN = re.compile(rf"(?:[{KANJI_DIGITS}][\ufe00-\ufe0f\U000e0100-\U000e01ef]*){{2,}}")
+CIRCLES = "〇○◯"
+NONCIRCLE_DIGITS = "零一二三四五六七八九壱弐参壹貳參"
+KANJI_DIGITS = CIRCLES + NONCIRCLE_DIGITS
+CIRCLE_RUN = re.compile(rf"(?:[{CIRCLES}][\ufe00-\ufe0f\U000e0100-\U000e01ef]*)+")
+DIGIT_RUN = re.compile(rf"(?!{CIRCLE_RUN.pattern}\Z)(?:[{KANJI_DIGITS}][\ufe00-\ufe0f\U000e0100-\U000e01ef]*){{2,}}")
 W_RUN = re.compile(r"[wｗ]+")
 JAPANESE_BEFORE = re.compile(r"[ぁ-ゖァ-ヺ一-龯々ー][\s!?！？、。…・」』）←]*$")
 VARIABLE_BEFORE = re.compile(r"(?:幅|高さ|長さ|変数|記号|文字|重み|係数|座標|電力|単位|キー|アルファベット)\s*$")

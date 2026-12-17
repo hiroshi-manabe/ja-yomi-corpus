@@ -4,7 +4,16 @@ import {insideNamePart, nameDisplay, allocateCandidateSplit, dictionaryVotes, ed
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
-import {alwaysHighlightReading, indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
+import {allowsNoReading, alwaysHighlightReading, indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
+
+test("circle-only runs use symbol controls, mixed numerals retain optional readings", () => {
+  for (const surface of ["〇〇", "○○", "○〇◯", "〇️◯"]) {
+    assert.equal(requiresReading(surface), false);
+    assert.equal(allowsNoReading(surface), false);
+    assert.equal(reviewMarkOperation({surface, target: false, reading: null}), "mark_symbol");
+  }
+  for (const surface of ["二〇二六", "一○八"]) assert.equal(allowsNoReading(surface), true);
+});
 
 function unit(surface, reading, alternate, start = 0) {
   return {start, end: start + [...surface].length, surface, reading, target: true,

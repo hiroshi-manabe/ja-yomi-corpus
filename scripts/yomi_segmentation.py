@@ -12,10 +12,10 @@ from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeri
 from bccwj_manual_cleanup import faces
 from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
-from yomi_optional_readings import ARABIC_NUMERAL, KANJI_DIGITS, laughter_spans
+from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 44
+ANNOTATION_POSTPROCESS_VERSION = 45
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -774,7 +774,7 @@ def kanji_digit_runs(text):
     """Yield digit-by-digit numeral spans and their spelling without variation selectors."""
     for match in KANJI_NUMERAL_SEQUENCE.finditer(text):
         digits = VARIATION_SELECTORS.sub("", match[0])
-        if len(digits) >= 2 and all(char in KANJI_DIGITS for char in digits):
+        if DIGIT_RUN.fullmatch(digits):
             yield match.start(), match.end(), digits
 
 
