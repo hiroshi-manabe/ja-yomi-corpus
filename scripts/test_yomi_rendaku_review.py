@@ -22,6 +22,25 @@ def draft(number, left, target, reading):
 
 
 class RendakuReviewTest(unittest.TestCase):
+    def test_compound_exemptions_preserve_counters_and_chuu(self):
+        options = dict(台="ダイ タイ", 分="ブン フン プン", 大="ダイ タイ", 具="グ ク",
+                       辺="ヘン ペン", 様="サマ ザマ", 版="バン ハン", 風="フウ プウ", 中="チュウ ヂュウ")
+        rows = [draft(i, "例", word, readings.split()[0]) for i, (word, readings) in enumerate(options.items())]
+        rows.extend([draft(10, "18", "分", "プン"), draft(11, "十", "分", "プン")])
+        rows[-1]["units"][0].update(number="0", reading="ジュッ")
+        pairs = candidate_pairs(rows, lambda s: options[s].split(), is_counter=lambda s: s == "分")
+        self.assertEqual([p["surface"] for p in pairs], ["中", "分", "分"])
+        self.assertIn("number_span", pairs[-1])
+
+    def test_exempt_pending_review_keeps_unrelated_flags(self):
+        from build_yomi_pages import clear_exempt_rendaku, FIRST_RENDAKU_REVIEW
+        u = dict(surface="台", reading="ダイ", changes=[FIRST_RENDAKU_REVIEW, "Boundary correction"],
+                 rendaku_override_key="old")
+        self.assertTrue(clear_exempt_rendaku(u))
+        self.assertEqual(u, dict(surface="台", reading="ダイ", changes=["Boundary correction"], rendaku_separate=True))
+        self.assertFalse(clear_exempt_rendaku(u))
+        self.assertFalse(clear_exempt_rendaku(dict(surface="分", changes=["Counter checked by Astra"])))
+
     @patch("yomi_rendaku_review.APIQueryCache")
     @patch("yomi_rendaku_review.ask")
     def test_kana_counter_checks_the_kanji_side_and_reuses_only_the_ending(self, ask, _):

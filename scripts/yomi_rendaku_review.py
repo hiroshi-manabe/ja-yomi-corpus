@@ -32,6 +32,8 @@ MIXED_COUNTER_NUMBER = re.compile(
     rf"(?<![0-9０-９A-Za-zＡ-Ｚａ-ｚ,.，．]){ARABIC_NUMERAL.pattern}"
     rf"(?:[十百千万億兆京](?:{ARABIC_NUMERAL.pattern})?)+\Z"
 )
+# Leave these readings to the normal reading pass, except in counter pairs.
+COMPOUND_VOICING_EXEMPT = frozenset("台分大具辺様版風")
 CONTEXTUAL_COUNTERS = {"分", "日"}
 SUPPLEMENTAL_COUNTERS = frozenset("""
 敗 軒 拍 班 犯 包 筆 発 鉢 盃 波 章 項 冊 戦 作 曲 級 校 室 席 種類 世紀 世帯 試合 層 卓 択 冠 気筒 速 誌
@@ -256,7 +258,9 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                         pair["fixed_reading"] = fixed_reading
                     elif surface == "方" and adjacent and {"カタ", "ガタ"} <= set(options):
                         pair["kata_compound_candidates"] = ["カタ", "ガタ"]
-                    pairs.append(pair)
+                    if (surface not in COMPOUND_VOICING_EXEMPT or kanji_counter
+                            or (is_counter is not None and is_counter_pair(pair, is_counter))):
+                        pairs.append(pair)
             # A punctuation mark or kaomoji blocks a pair. Whitespace can separate written units.
             previous = (unit if unit.get("method") != "kaomoji"
                         and any(c.isalnum() for c in surface)

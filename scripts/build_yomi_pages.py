@@ -34,7 +34,7 @@ from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed,
                                 reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_arabic_counter_review import mark_arabic_counters
-from yomi_rendaku_review import (ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
+from yomi_rendaku_review import (COMPOUND_VOICING_EXEMPT, ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
                                  kanji_counter_review_key)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
@@ -484,6 +484,18 @@ def refresh_ruby_alignments(documents):
     return changed
 
 
+def clear_exempt_rendaku(unit):
+    """Drop only compound review metadata from previously prepared units."""
+    if unit["surface"] not in COMPOUND_VOICING_EXEMPT:
+        return False
+    changes = [c for c in unit["changes"] if c not in {FIRST_RENDAKU_REVIEW, "Rendaku checked by Astra"}]
+    if changes == unit["changes"] and "rendaku_override_key" not in unit:
+        return False
+    unit.pop("rendaku_override_key", None)
+    unit.update(changes=changes, rendaku_separate=True)
+    return True
+
+
 def mark_first_rendaku_reviews(doc, reviewed, seen):
     """Track published compound readings independently of the API cache."""
     if doc.get("skipped"):
@@ -503,6 +515,9 @@ def mark_first_rendaku_reviews(doc, reviewed, seen):
                  and right["rendaku"].get("source") != "human_override"}
         units = row.get("units", ())
         for left, right in zip(units, units[1:]):
+            if right["surface"] in COMPOUND_VOICING_EXEMPT:
+                changed |= clear_exempt_rendaku(right)
+                continue
             pair = pairs.get((right["start"], right["end"]))
             if not pair or left["end"] != right["start"]:
                 continue
@@ -1357,7 +1372,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     line["units"][-1]["repeated_reading"] = unit["repeated_reading"]
                 if unit.get("linking_no"):
                     line["units"][-1]["linking_no"] = True
-                if unit.get("rendaku_separate"):
+                if (unit.get("rendaku_separate") or (surface in COMPOUND_VOICING_EXEMPT
+                        and not unit.get("rendaku", {}).get("counter"))):
                     line["units"][-1]["rendaku_separate"] = True
                 decision = unit.get("rendaku", {})
                 if decision.get("counter") and decision.get("source") == "human_override":
