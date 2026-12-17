@@ -7,6 +7,7 @@ from pathlib import Path
 import yomi_alphabet_intake as alphabet
 import yomi_boundary_correction as correction
 import yomi_boundary_pilot as boundary
+import yomi_blind_reading
 import yomi_content_intake as content
 import yomi_dictionary_candidates as dictionary_candidates
 import yomi_kana_boundary as kana_boundary
@@ -188,6 +189,7 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     candidates = dictionary_candidates.run(drafts, reviewed, repairs, documents)
     apply_dictionary_join_decisions(reviewed, candidates)
     kana_report = kana_boundary.run(reviewed)
+    record("10-blind-reading", yomi_blind_reading.run(reviewed["rows"]))
     restore = apply_reversible_skips(reviewed, drafts, skips)
     # Anchor the document verdict on one retained sentence for multi-document builds.
     reviewed_rows = reading.indexed(reviewed)

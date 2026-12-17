@@ -35,3 +35,18 @@ Run the current Pages and issue-intake regression tests from the repository root
 PYTHONPATH=scripts python -m unittest test_yomi_pages_exclusions
 node --check review-app/review.js
 ```
+
+### Blind confirmation after kana boundaries
+
+The annotation pipeline records Sol's independent judgments in `10-blind-reading.json`.
+It sends just numbered sentences with a bracketed target, grouped by ambiguity family
+(方, 行って/行った, 通って/通った, 表す, 何か, 開く, 入れる, 辛い and はいる, including inflections).
+For はいる only a confident JOIN can confirm a retained whole form. A mandatory
+boundary choice stays mandatory. For 何｜か the bracket covers both units and the
+confirmation belongs to 何.
+
+An exact match records `blind_confirmation` on the unit. Bulk review hides the
+automatic ambiguity cue and ordinary Sudachi reading difference for that reading.
+Other reasons remain intact. Disagreement, abstention and invalid responses after
+retries leave the usual review behavior in place. This step never changes the
+reading or segmentation.

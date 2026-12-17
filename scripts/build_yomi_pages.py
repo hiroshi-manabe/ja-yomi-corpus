@@ -1356,6 +1356,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if ((key := decision.get("override_key"))
                         and (decision.get("reading") == reading or decision.get("source") == "human_conflict")):
                     line["units"][-1]["rendaku_override_key"] = key
+                if reading and unit.get("blind_confirmation") == reading:
+                    line["units"][-1]["blind_confirmation"] = reading
                 if use_context_baseline:
                     line["units"][-1]["context_reading"] = context_reading
                 if (start, end, surface, reading) in provisional:

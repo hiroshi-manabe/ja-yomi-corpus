@@ -899,3 +899,9 @@ test("ambiguous 表す forms and both layouts of 何か always get a review poin
     assert(!alwaysHighlightReading(first, [first, unit("か", null, null, 2)]));
   }
 });
+
+{
+    const confirmed = {surface: "行って", reading: "イッテ", blind_confirmation: "イッテ"};
+    assert(!alwaysHighlightReading(confirmed));
+    assert(alwaysHighlightReading({...confirmed, reading: "オコナッテ"}));
+}
