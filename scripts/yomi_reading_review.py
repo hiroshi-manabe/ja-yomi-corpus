@@ -321,7 +321,8 @@ def finalize_numeric_units(row, *, searched=()):
                               number=unit["number"], review=[], one_day_duration=True))
             ruby.append(dict(span=(start + 1, end), reading="ニチ"))
         elif (unit.get("method") == "api" and not unit.get("review") and not unit.get("name_evidence")
-              and (readings := quantity_readings(surface, unit["reading"]))):
+              and (readings := quantity_readings(surface, unit["reading"],
+                                                preceding=row.get("text", "")[max(0, start - 1):start]))):
             for a, b, part, kana in ((start, end - 1, surface[:-1], readings[0]),
                                      (end - 1, end, surface[-1], readings[1])):
                 units.append(dict(span=(a, b), surface=part, reading=kana, method="numeric_split", review=[]))

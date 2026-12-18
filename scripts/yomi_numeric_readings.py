@@ -60,7 +60,8 @@ def mixed_arabic_numeral(surface):
 
 def local_numeric_boundary(surface, reading):
     """Do not infer a global preference from an edit to a numeric convention."""
-    return (reading in LEXICAL_READINGS.get(surface, ())
+    return ((surface, reading) == ("年代", "ネンダイ")
+            or reading in LEXICAL_READINGS.get(surface, ())
             or any(reading == "".join(pair) for pair in QUANTITY_PARTS.get(surface, ()))
             or (surface in CONTEXTUAL_NUMBERS and reading == "".join(CONTEXTUAL_NUMBERS[surface])))
 
@@ -79,7 +80,10 @@ def lexical_number_reading(text, left, right):
     return kana if kana in accepted else None
 
 
-def quantity_readings(surface, reading):
+def quantity_readings(surface, reading, *, preceding=""):
+    if (surface == "年代" and reading == "ネンダイ"
+            and re.fullmatch(r"[0-9０-９〇零一二三四五六七八九十百千万億兆]", preceding)):
+        return "ネン", "ダイ"
     for parts in QUANTITY_PARTS.get(surface, ()):
         if reading == "".join(parts):
             return parts

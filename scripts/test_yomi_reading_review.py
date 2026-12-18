@@ -63,6 +63,18 @@ class ReadingReviewTest(unittest.TestCase):
                 self.assertEqual(row["tentative_boundary"]["units"], [(*u["span"], u["surface"]) for u in row["units"]])
                 self.assertFalse(finalize_numeric_units(row))
 
+    def test_decades_require_an_adjacent_number(self):
+        for prefix, split in (("70", True), ("昭和２０", True), ("一九八〇", True), ("七十", True),
+                              ("", False), ("どの", False), ("幅広い", False), ("70の", False)):
+            with self.subTest(prefix=prefix):
+                row = dict(number=1, text=prefix + "年代", units=[
+                    dict(span=(len(prefix), len(prefix) + 2), surface="年代", reading="ネンダイ", method="api")],
+                    ruby=[])
+                finalize_numeric_units(row)
+                expected = [("年", "ネン"), ("代", "ダイ")] if split else [("年代", "ネンダイ")]
+                self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]], expected)
+                self.assertFalse(finalize_numeric_units(row))
+
     def test_nan_counters_require_an_exact_quantity_reading(self):
         for word, kana in (("何回", "カイ"), ("何個", "コ"), ("何日", "ニチ")):
             row = dict(number=1, units=[dict(span=(0, 2), surface=word, reading="ナン" + kana, method="api")],
