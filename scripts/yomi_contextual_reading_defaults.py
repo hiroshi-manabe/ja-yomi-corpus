@@ -6,7 +6,7 @@ import re
 
 
 SUDACHI_READING_CHANGE = "Reading differs from prepared Sudachi"
-MIN_DOCUMENTS = 5
+MIN_DOCUMENTS = 2
 
 
 def _contexts(units, position):

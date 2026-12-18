@@ -32,23 +32,22 @@ class ContextualReadingDefaultsTest(unittest.TestCase):
         return contextual_reading_defaults(self.bundle, self.index)
 
     def test_unanimity_counts_documents_and_uses_only_accepted_readings(self):
-        for i in range(1, 5):
-            self.add(i, "completed", [sentence(n) for n in range(6)])
+        self.add(1, "completed", [sentence(n) for n in range(6)])
         self.add(20, "bulk", [sentence(left="別", right="語")])
         self.add(21, "detail", [sentence()])
         self.add(22, "completed", [sentence()], skipped=True)
         self.add(23, "completed", [dict(sentence(), status="skip_human"),
                                    dict(sentence(), status="boundary_review"), sentence(review=["unresolved"])])
         self.assertEqual(self.results(), {})
-        self.add(5, "completed", [sentence()])
+        self.add(2, "completed", [sentence()])
         self.assertEqual(self.results(), {"20:1:1:2": "ナカ"})
-        self.add(6, "completed", [sentence(), sentence(2, reading="チュウ")])
+        self.add(3, "completed", [sentence(), sentence(2, reading="チュウ")])
         self.assertEqual(self.results(), {})
 
     def test_one_neighbor_can_disambiguate_but_conflicting_neighbors_abstain(self):
-        for i in range(5):
+        for i in range(2):
             self.add(i, "completed", [sentence(left="", right="の")])
-            self.add(5 + i, "completed", [sentence(left="で", right="。", reading="チュウ")])
+            self.add(2 + i, "completed", [sentence(left="で", right="。", reading="チュウ")])
         self.add(20, "bulk", [sentence(1, left="", right="は"),  # sentence start supports ナカ
                               sentence(2, left="彼", right="。", reading="チュウ"),
                               sentence(3, left="", right="。"),  # left and right contradict
@@ -56,7 +55,7 @@ class ContextualReadingDefaultsTest(unittest.TestCase):
         self.assertEqual(self.results(), {"20:1:0:1": "ナカ", "20:2:1:2": "チュウ"})
 
     def test_other_review_reasons_and_skipped_rows_are_preserved(self):
-        for i in range(5):
+        for i in range(2):
             self.add(i, "completed", [sentence(), sentence(surface="方"), sentence(surface="行って"),
                                       sentence(surface="はいれば")])
         flags = dict(changes=[SUDACHI_READING_CHANGE, "First review of rendaku"])
