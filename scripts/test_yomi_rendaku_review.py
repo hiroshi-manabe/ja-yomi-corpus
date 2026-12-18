@@ -10,7 +10,7 @@ from yomi_reading_review import apply_rendaku
 from yomi_rendaku_overrides import record_overrides
 from yomi_rendaku_review import (HUMAN_RENDAKU_CONFLICT, confirmed_whole_key, kanji_counter_override,
                                  kanji_counter_review_key, whole_override_values)
-from yomi_reading_pilot import attach_reading, reading_view
+from yomi_reading_pilot import attach_reading, reading_view, split_counter_suffixes
 from yomi_segmentation import prepare_annotation, sudachi_b
 
 
@@ -22,6 +22,41 @@ def draft(number, left, target, reading):
 
 
 class RendakuReviewTest(unittest.TestCase):
+    def test_split_counter_before_voicing(self):
+        from yomi_numeric_readings import COUNTER_SUFFIX_PARTS
+
+        for word, variants in COUNTER_SUFFIX_PARTS.items():
+            if word == "年代":
+                continue
+            for parts in variants:
+                row = draft(1, "３", word, "".join(parts))
+                row["units"][1].update(method="api", review=[])
+                split_counter_suffixes(row)
+                split_counter_suffixes(row)
+                counter, suffix = row["units"][1:]
+                self.assertEqual((counter["reading"], suffix["reading"]), parts)
+                self.assertEqual(counter["number"], "1")
+                self.assertNotIn("number", suffix)
+        row = draft(2, "3", "分間", "フンカン")
+        row["units"][1].update(method="api", review=["uncertain_reading"])
+        row["tentative_boundary"] = dict(units=[(0, 1, "3"), (1, 3, "分間")])
+        split_counter_suffixes(row)
+        self.assertEqual(row["tentative_boundary"]["units"][-1], (2, 3, "間"))
+        self.assertEqual(row["units"][1]["review"], ["uncertain_reading"])
+        pair, = candidate_pairs([row], lambda w: ("フン", "プン") if w == "分" else (),
+                                is_counter=lambda w: w == "分")
+        self.assertTrue(is_counter_pair(pair, lambda w: w == "分"))
+        self.assertEqual(pair["marked"], "⟦3｜分⟧間")
+        self.assertEqual(tuple(pair["span"]), (1, 2))
+
+    def test_preserve_unrelated_and_unresolved_units(self):
+        for prefix, word, reading in (("3", "年代", "ネンダイ"), ("3", "週間", "シュウカン"),
+                                      ("の", "年間", "ネンカン"), ("3", "分間", None)):
+            row = draft(1, prefix, word, reading)
+            row["units"][1].update(method="api", review=[])
+            split_counter_suffixes(row)
+            self.assertEqual(row["units"][1]["surface"], word)
+
     def test_compound_exemptions_preserve_counters_and_chuu(self):
         options = dict(台="ダイ タイ", 分="ブン フン プン", 大="ダイ タイ", 具="グ ク",
                        辺="ヘン ペン", 様="サマ ザマ", 版="バン ハン", 風="フウ プウ", 中="チュウ ヂュウ")

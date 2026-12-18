@@ -26,7 +26,7 @@ from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_model_spelling import correct_model_spelling
 from yomi_name_readings import run as name_reading_prefills
-from yomi_numeric_readings import mixed_arabic_numeral
+from yomi_numeric_readings import COUNTER_SUFFIX_PARTS, mixed_arabic_numeral, quantity_readings
 from yomi_optional_readings import CIRCLE_RUN, W_RUN, laughter_spans, model_laughter, optional_reading_choices
 from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import (DESIGNATION_HYPHENS, FIXED_EXPRESSION_READINGS, HITORI_PAIR, HUNDRED_YEN_SHOP, MIDDLE_DOT_WORDS, checked_units,
@@ -766,6 +766,32 @@ def apply_repeated_readings(rows, plans, *, lookup=None, api_cache=None):
     return changed
 
 
+def split_counter_suffixes(row):
+    """Expose the counter to Astra and retain the suffix as a local reading."""
+    units = row.get("units", [])
+    splits = {}
+    for i in reversed(range(len(units))):
+        unit = units[i]
+        word = unit["surface"]
+        if (word not in COUNTER_SUFFIX_PARTS or word == "年代" or unit.get("method") != "api"
+                or "number" not in unit or unit.get("name_evidence") or unit.get("fixed_reading")
+                or set(unit.get("review", ())) - {"uncertain_reading"}):
+            continue
+        start, end = unit["span"]
+        pair = quantity_readings(word, unit["reading"], preceding=row["text"][max(0, start - 1):start])
+        if not pair:
+            continue
+        # Keep the original request ID on the counter. The suffix is never a second voicing target.
+        counter = dict(unit, surface=word[0], span=(start, start + 1), reading=pair[0])
+        counter.pop("prepared_reading", None)
+        suffix = dict(surface=word[1], span=(start + 1, end), reading=pair[1], method="numeric_split", review=[])
+        units[i:i + 1] = [counter, suffix]
+        splits[start, end] = [(*part["span"], part["surface"]) for part in (counter, suffix)]
+    if splits and (tentative := row.get("tentative_boundary")):
+        tentative["units"] = [part for a, b, word in tentative["units"]
+                              for part in splits.get((a, b), [(a, b, word)])]
+
+
 def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_inventory=None):
     masking = screen_masking(rows)
     if not retain_masked:
@@ -790,6 +816,9 @@ def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]
     apply_repeated_readings({row["number"]: row for row in rows}, plans, api_cache=cache)
+    for row in rows:
+        if row["status"] == "draft":
+            split_counter_suffixes(row)
     project_drafts(rows)
     return dict(model=MODEL, instruction=INSTRUCTION, masking=masking, calls=calls,
                 name_readings=name_receipts, repeated_reading_plans=plans, rows=rows)
