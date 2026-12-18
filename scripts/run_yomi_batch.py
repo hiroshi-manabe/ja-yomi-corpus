@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 from apply_yomi_review_issue import (apply_learned_boundary_defaults, apply_provisional_b_splits,
-                                     registered_merge_refresh, revision,
+                                     latin_choice_refresh, registered_merge_refresh, revision,
                                      update_public_dictionary_history)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (build, copy_review_app, dictionary_boundary_matches, dictionary_candidate_splits,
@@ -262,6 +262,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         refresh_registered_merges = registered_merge_refresh(dictionary, forms)
         overrides = load_overrides()
         learned = remembered_layouts(read_boundary_history()) if BOUNDARY_HISTORY_SEED.is_file() else {}
+        refresh_latin = latin_choice_refresh(index.get("reading_frequencies", {}), lookup)
         unconfirmed, unverified = {}, {}
         for number in sorted(docs, key=expected.__getitem__):
             receipts = root / "receipts" / str(number)
@@ -296,6 +297,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             reading_choices = refresh_review_reading_choices(doc, lookup)
             boundary_defaults = apply_learned_boundary_defaults(doc, learned, dictionary, lookup)
             numeric_choices = refresh_numeric_boundary_choices(doc, lookup, is_counter)
+            reading_choices |= refresh_latin(doc)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or human_rendaku or counter_marked or provisional_changed

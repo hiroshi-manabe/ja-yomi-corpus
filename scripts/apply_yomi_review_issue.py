@@ -1,6 +1,6 @@
 """Validate a GitHub correction issue and build the next local Pages bundle."""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from copy import deepcopy
 from datetime import datetime, timezone
 from fcntl import LOCK_EX, flock
@@ -1989,7 +1989,7 @@ def store_dictionary_boundary_joins(path, accepted):
 
 
 def published_reading_frequencies(bundle, index, docs):
-    """Count confirmed readings for surfaces with alternatives in completed documents."""
+    """Keep even singleton Latin readings for use across width and case variants."""
     counts, ambiguous = {}, set()
     for entry in index["documents"]:
         if entry["state"] != "completed":
@@ -2010,7 +2010,80 @@ def published_reading_frequencies(bundle, index, docs):
                 if any(choice["reading"] and choice["reading"] != reading for choice in unit.get("choices", ())):
                     ambiguous.add(surface)
     return {surface: readings for surface, readings in counts.items()
-            if surface in ambiguous or len(readings) > 1}
+            if surface in ambiguous or len(readings) > 1 or latin_key(surface)}
+
+
+def latin_key(surface):
+    folded = width_key(surface)
+    if re.search("[A-Za-z]", folded):
+        return re.sub("[A-Z]", lambda m: m[0].lower(), folded)
+
+
+def latin_choice_refresh(frequencies, lookup):
+    """Use reviewed readings and dictionary variants only as selectable alternatives."""
+    history = defaultdict(Counter)
+    for surface, counts in frequencies.items():
+        if key := latin_key(surface):
+            history[key].update(counts)
+
+    @cache
+    def candidates(surface):
+        key = latin_key(surface)
+        if not key:
+            return {}
+        exact = frequencies.get(surface, {})
+        known = set(lookup(surface))
+        upper = re.sub("[a-z]", lambda m: m[0].upper(), key)
+        readings = set(history[key]) | known | set(lookup(key)) | set(lookup(upper))
+        return {r: (-exact.get(r, 0), r not in known, -history[key][r]) for r in sorted(readings)}
+
+    @cache
+    def ruby(surface, reading):
+        return [list(base) for base in project(surface, reading, {})[1]]
+
+    def refresh(unit):
+        if not unit.get("target") or not (scores := candidates(unit["surface"])):
+            return False
+        choices = unit.get("choices", [])
+        current = unit.get("reading")
+        by_reading = {c["reading"]: c for c in choices}
+        for reading in scores:
+            if reading not in by_reading and (bases := ruby(unit["surface"], reading)):
+                by_reading[reading] = dict(reading=reading, ruby=bases)
+        def priority(r):
+            return (r != current, r is None, scores.get(r, (0, True, 0)))
+        ordered = [by_reading[r] for r in sorted(by_reading, key=priority)]
+        if ordered == choices:
+            return False
+        unit["choices"] = ordered
+        return True
+
+    def apply(doc):
+        changed = False
+        for row in doc["sentences"]:
+            for annotation in (row, row.get("restorable", {})):
+                for unit in annotation.get("units", ()):
+                    changed |= refresh(unit)
+                    for option in unit.get("split_suggestions", ()):
+                        for part in option["units"]:
+                            changed |= refresh(part)
+        return changed
+    return apply
+
+
+def refresh_pending_latin_choices(bundle, index, dictionary):
+    frequencies = published_reading_frequencies(bundle, index, {})
+    index["reading_frequencies"] = frequencies
+    refresh = latin_choice_refresh(frequencies, cache(lambda word: dictionary_readings(word, dictionary)))
+    for entry in index["documents"]:
+        if entry["state"] != "bulk" or entry.get("skipped"):
+            continue
+        path = bundle / "documents" / f'{entry["number"]}.json'
+        doc = load(path)
+        if refresh(doc):
+            revision(doc)
+            entry["revision"] = doc["revision"]
+            path.write_bytes(json_bytes(doc))
 
 
 def write_bundle(bundle, destination, index, docs, *, lexicon=REVIEWED):
@@ -2028,9 +2101,8 @@ def write_bundle(bundle, destination, index, docs, *, lexicon=REVIEWED):
                 path.write_bytes(json_bytes(docs[number]))
             else:
                 copyfile(bundle / "documents" / name, path)
-        if docs or "reading_frequencies" not in index:
-            index["reading_frequencies"] = published_reading_frequencies(bundle, index, docs)
         dictionary = annotation_dictionary(source=lexicon)
+        refresh_pending_latin_choices(staged, index, dictionary)
         refresh_published_reading_cues(staged, index, dictionary)
         build_search_index(staged, index)
         (staged / "index.json").write_bytes(json_bytes(index))

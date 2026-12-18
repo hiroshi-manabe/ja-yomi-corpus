@@ -31,6 +31,28 @@ from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_latin_readings_cross_case_and_width_without_replacing_current(self):
+        from apply_yomi_review_issue import latin_choice_refresh
+        def unit(surface):
+            return dict(surface=surface, target=True, reading="ダブルハイ",
+                        choices=[dict(reading="ダブルハイ", ruby=[]), dict(reading=None, ruby=[])])
+        variants = [unit(w) for w in ("W杯", "Ｗ杯", "w杯", "ｗ杯")]
+        refresh = latin_choice_refresh({"W杯": {"ダブリューハイ": 1}, "ｗ杯": {"ワールドカップ": 5}},
+                                       lambda w: ("ワールドカップ",) if w == "w杯" else ())
+        doc = dict(sentences=[dict(restorable=dict(units=variants))])
+        self.assertTrue(refresh(doc))
+        self.assertFalse(refresh(doc))
+        for u in variants:
+            choices = [c["reading"] for c in u["choices"]]
+            self.assertEqual(choices[0], u["reading"])
+            self.assertEqual(choices[1], "ダブリューハイ" if u["surface"] == "W杯" else "ワールドカップ")
+            self.assertEqual(set(choices), {"ダブルハイ", "ダブリューハイ", "ワールドカップ", None})
+            self.assertIsNone(choices[-1])
+        w = unit("Ｗ杯")
+        latin_choice_refresh({}, lambda s: ("ワールドカップ",) if s == "w杯" else ())(
+            dict(sentences=[dict(units=[w])]))
+        self.assertEqual(w["choices"][1]["ruby"], [[0, 2, "ワールドカップ"]])
+
     def test_edited_symbol_ruby_and_date_requirements(self):
         for glyph, reading in (("㍿", "カブシキガイシャ"), ("㈱", "カブ"), ("㊐", "ニチ"), ("〼", "マス")):
             unit = updated_unit(glyph, reading, 0, lambda _: (), {})
