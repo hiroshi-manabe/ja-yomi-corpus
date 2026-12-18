@@ -12,6 +12,26 @@ PLACE_ENDINGS = {"十": ("ジュウ", "ジュッ", "ジッ"), "百": ("ヒャク
                  "千": ("セン", "ゼン")}
 COUNTER_READINGS = {"年": ("ネン",), "本": ("ホン", "ボン", "ポン"), "里": ("リ",)}
 
+# These layouts are local to a preceding numeral. Keep standalone nouns intact.
+COUNTER_SUFFIX_PARTS = {
+    "年代": (("ネン", "ダイ"),),
+    "番手": (("バン", "テ"),),
+    "番目": (("バン", "メ"),),
+    "度目": (("ド", "メ"),),
+    "代目": (("ダイ", "メ"),),
+    "時半": (("ジ", "ハン"),),
+    "分間": (("フン", "カン"), ("プン", "カン")),
+    "歳児": (("サイ", "ジ"),),
+    "歳差": (("サイ", "サ"),),
+    "人組": (("ニン", "グミ"),),
+    "期生": (("キ", "セイ"),),
+    "号線": (("ゴウ", "セン"),),
+    "号館": (("ゴウ", "カン"),),
+    "号機": (("ゴウ", "キ"),),
+    "年版": (("ネン", "バン"),),
+    "年間": (("ネン", "カン"),),
+}
+
 # Only complete, resolved readings of these exact units determine a boundary.
 QUANTITY_PARTS = {
     "何時": (("ナン", "ジ"),),
@@ -60,7 +80,7 @@ def mixed_arabic_numeral(surface):
 
 def local_numeric_boundary(surface, reading):
     """Do not infer a global preference from an edit to a numeric convention."""
-    return ((surface, reading) == ("年代", "ネンダイ")
+    return (any(reading == "".join(pair) for pair in COUNTER_SUFFIX_PARTS.get(surface, ()))
             or reading in LEXICAL_READINGS.get(surface, ())
             or any(reading == "".join(pair) for pair in QUANTITY_PARTS.get(surface, ()))
             or (surface in CONTEXTUAL_NUMBERS and reading == "".join(CONTEXTUAL_NUMBERS[surface])))
@@ -81,9 +101,8 @@ def lexical_number_reading(text, left, right):
 
 
 def quantity_readings(surface, reading, *, preceding=""):
-    if (surface == "年代" and reading == "ネンダイ"
-            and re.fullmatch(r"[0-9０-９〇零一二三四五六七八九十百千万億兆]", preceding)):
-        return "ネン", "ダイ"
+    if surface in COUNTER_SUFFIX_PARTS and re.fullmatch(r"[0-9０-９〇零一二三四五六七八九十百千万億兆]", preceding):
+        return next((pair for pair in COUNTER_SUFFIX_PARTS[surface] if "".join(pair) == reading), None)
     for parts in QUANTITY_PARTS.get(surface, ()):
         if reading == "".join(parts):
             return parts

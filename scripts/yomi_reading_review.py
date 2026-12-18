@@ -326,6 +326,12 @@ def finalize_numeric_units(row, *, searched=()):
             for a, b, part, kana in ((start, end - 1, surface[:-1], readings[0]),
                                      (end - 1, end, surface[-1], readings[1])):
                 units.append(dict(span=(a, b), surface=part, reading=kana, method="numeric_split", review=[]))
+                # A counter check belongs to the counter, not the trailing suffix.
+                check = unit.get("rendaku", {})
+                if a == start and check.get("counter") and check.get("reading") == unit["reading"]:
+                    units[-1]["rendaku"] = dict(check, reading=kana)
+                    if unit.get("context_reading") == unit["reading"]:
+                        units[-1]["context_reading"] = kana
                 ruby.append(dict(span=(a, b), reading=kana))
         elif (following and (reading := lexical_number_reading(row.get("text", ""), unit, following))
               and not any((row["number"], tuple(u["span"])) in searched for u in (unit, following))):

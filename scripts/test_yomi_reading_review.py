@@ -75,6 +75,27 @@ class ReadingReviewTest(unittest.TestCase):
                 self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]], expected)
                 self.assertFalse(finalize_numeric_units(row))
 
+    def test_counter_suffix_after_numerals_preserves_counter_reading(self):
+        from yomi_numeric_readings import COUNTER_SUFFIX_PARTS, local_numeric_boundary, quantity_readings
+
+        for word, variants in COUNTER_SUFFIX_PARTS.items():
+            for pair in variants:
+                reading = "".join(pair)
+                self.assertEqual(quantity_readings(word, reading, preceding="２"), pair)
+                self.assertIsNone(quantity_readings(word, reading, preceding="の"))
+                self.assertTrue(local_numeric_boundary(word, reading))
+        for word, reading in (("週間", "シュウカン"), ("時間", "ジカン"), ("年度", "ネンド"),
+                              ("周年", "シュウネン"), ("番手前", "バンテマエ"), ("分間", "ブンカン")):
+            self.assertIsNone(quantity_readings(word, reading, preceding="3"))
+        row = dict(number=1, text="十分間", units=[
+            dict(span=(1, 3), surface="分間", reading="プンカン", method="api", context_reading="プンカン",
+                 rendaku=dict(counter=True, reading="プンカン", source="fresh"))])
+        finalize_numeric_units(row)
+        first, second = row["units"]
+        self.assertEqual((first["surface"], first["reading"], second["reading"]), ("分", "プン", "カン"))
+        self.assertEqual(first["rendaku"]["reading"], first["context_reading"])
+        self.assertNotIn("rendaku", second)
+
     def test_nan_counters_require_an_exact_quantity_reading(self):
         for word, kana in (("何回", "カイ"), ("何個", "コ"), ("何日", "ニチ")):
             row = dict(number=1, units=[dict(span=(0, 2), surface=word, reading="ナン" + kana, method="api")],
