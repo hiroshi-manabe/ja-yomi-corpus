@@ -156,6 +156,35 @@ class ReadingPilotTest(unittest.TestCase):
                 attach_reading(unit, raw)
                 self.assertEqual(unit, dict(surface=surface, reading=expected, api_reading=raw, review=flags))
 
+    def test_dictionary_backed_model_spelling(self):
+        for surface, raw, expected in (("手続き", "テツズキ", "テツヅキ"),
+                                       ("手続き", "ッテツズキ?", "テツヅキ"),
+                                       ("手続き", "ッテツヅキ", "テツヅキ"),
+                                       ("安曇野", "アズミノ", "アヅミノ")):
+            unit = dict(surface=surface)
+            attach_reading(unit, raw)
+            self.assertEqual(unit["api_reading"], raw)
+            self.assertEqual(unit["reading"], expected)
+            self.assertEqual(unit["review"], ["uncertain_reading"] if raw.endswith("?") else [])
+
+    @patch("yomi_reading_pilot._correction_dictionary")
+    @patch("yomi_reading_pilot.dictionary_readings")
+    def test_model_spelling_guardrails(self, lookup, _):
+        for raw, known, expected in (
+                ("ジズ", ("ヂズ",), "ヂズ"),
+                ("ジズ", ("ヂズ", "ジヅ"), "ジズ"),
+                ("ジズ", ("ジズ", "ヂヅ"), "ジズ"),
+                ("ヂヅ", ("ジズ",), "ヂヅ"),
+                ("ッカ", ("カ", "ッカ"), "ッカ"),
+                ("ッカ", (), "ッカ"),
+                ("カッタ", ("カタ",), "カッタ")):
+            lookup.return_value = known
+            unit = dict(surface="例")
+            attach_reading(unit, raw)
+            self.assertEqual(unit["reading"], expected)
+            attach_reading(unit, raw, model_spelling=False)
+            self.assertEqual(unit["reading"], raw)
+
     def test_hundred_yen_shop_has_a_local_whole_word_reading(self):
         for surface in ("100均", "１００均", "1０0均"):
             with self.subTest(surface=surface):

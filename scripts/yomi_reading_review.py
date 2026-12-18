@@ -60,10 +60,10 @@ def document_index(documents, rows):
     return result
 
 
-def update_reading(unit, raw):
+def update_reading(unit, raw, *, model_spelling=True):
     """Apply a reading with the existing kana checks and preserve the original API reply."""
     candidate = dict(surface=unit["surface"], reading=None)
-    attach_reading(candidate, raw)
+    attach_reading(candidate, raw, model_spelling=model_spelling)
     if candidate.get("allow_no_reading"):
         unit.pop("alignment", None)
         unit.update(reading=None, allow_no_reading=True, review=[])
@@ -126,7 +126,7 @@ def apply_rendaku(rows, report):
                     original = part["reading"]
                     flags = [flag for flag in part.get("review", ())
                              if flag not in READING_VALIDATION_FLAGS and flag != "uncertain_reading"]
-                    if not update_reading(part, reading):
+                    if not update_reading(part, reading, model_spelling=pair.get("astra_source") != "human_override"):
                         raise ValueError(f'Counter receipt has an invalid reading for {pair["id"]}')
                     part.update(review=flags, context_reading=reading,
                                 rendaku=dict(source=pair["astra_source"], reading=reading, counter=True))
@@ -156,7 +156,7 @@ def apply_rendaku(rows, report):
             if unit["reading"] != accepted:
                 # Voicing confirmation does not settle unrelated reading uncertainty.
                 review = unit.get("review", [])
-                if update_reading(unit, accepted):
+                if update_reading(unit, accepted, model_spelling=source != "human_override"):
                     unit["review"] = review
                     changed.add(row["number"])
             if pair.get("astra_source") == "human_override" or pair.get("fixed_reading") or (pair["compound"] == "COMPOUND"
@@ -426,7 +426,7 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
                     continue
                 record["web"] = found
                 reading = found["reading"]
-            if update_reading(unit, reading):
+            if update_reading(unit, reading, model_spelling="web" not in record):
                 changed.add(number)
             else:
                 record["reading_error"] = "invalid_reading_alignment"
@@ -455,7 +455,7 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
         layouts = resolve_repeated_layout(parts, start, kana, {0: 0, end - start: len(kana)}, lookup, api_cache)
         copies = [unit.copy() for unit in parts]
         suffix = "?" if found["reading"].endswith("?") else ""
-        if len(layouts) != 1 or not all("number" not in unit or update_reading(unit, part + suffix)
+        if len(layouts) != 1 or not all("number" not in unit or update_reading(unit, part + suffix, model_spelling=False)
                                         for unit, part in zip(copies, layouts[0], strict=True)):
             plan["unallocated_reading"] = kana
             for case in cases:
@@ -510,7 +510,7 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
                 reading, = values
                 if unit["reading"] != reading:
                     review_flags = unit.get("review", [])
-                    if update_reading(unit, reading):
+                    if update_reading(unit, reading, model_spelling=False):
                         unit["review"] = review_flags
                         changed.add(number)
                 if unit["reading"] == reading:

@@ -346,7 +346,27 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
     return rows
 
 
-def attach_reading(unit, raw):
+@cache
+def _correction_dictionary():
+    return annotation_dictionary()
+
+
+def correct_model_spelling(surface, reading):
+    """Only repair a unique attested spelling, leaving known readings intact."""
+    if not reading.startswith("ッ") and "ジ" not in reading and "ズ" not in reading:
+        return reading
+    known = dictionary_readings(surface, _correction_dictionary())
+    if not known or reading in known:
+        return reading
+    # Match against the dictionary instead of enumerating every subset of replacements.
+    pattern = reading.replace("ジ", "[ジヂ]").replace("ズ", "[ズヅ]")
+    if pattern.startswith("ッ"):
+        pattern = "ッ?" + pattern[1:]
+    matches = [kana for kana in known if re.fullmatch(pattern, kana)]
+    return matches[0] if len(matches) == 1 else reading
+
+
+def attach_reading(unit, raw, *, model_spelling=True):
     unit["api_reading"] = raw
     if fixed := unit.get("fixed_reading"):
         unit.update(reading=fixed, review=[])
@@ -372,6 +392,8 @@ def attach_reading(unit, raw):
     reading = MODEL_READING_CORRECTIONS.get((surface, reading), reading)
     if any(len(match.group()) > 1 for match in STRETCH.finditer(surface)):
         reading = STRETCH.sub("ー", reading)
+    if model_spelling:
+        reading = correct_model_spelling(surface, reading)
     anchors = READING_KANA.findall(kana_view(surface))
     if anchors and not reviewed_alignment(surface, reading):
         pattern = ".*".join(kana_anchor_pattern(anchor).pattern for anchor in anchors)
@@ -529,7 +551,7 @@ def split_name_unit(text, span, parts):
         surface = text[a:b]
         unit = dict(span=(a, b), surface=surface, name_boundary_split=True)
         if reading_target(surface):
-            attach_reading(unit, kana)
+            attach_reading(unit, kana, model_spelling=False)
             if unit["review"]:
                 return None
             unit.pop("api_reading")
@@ -580,7 +602,7 @@ def prefill_name_readings(rows, prefills):
                 continue
             kana, name_span, evidence = matches[span]
             candidate = unit.copy()
-            attach_reading(candidate, kana)
+            attach_reading(candidate, kana, model_spelling=False)
             if candidate["review"]:
                 continue
             unit.pop("number")
@@ -677,7 +699,7 @@ def resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache):
                     return False
             else:
                 candidate = unit.copy()
-                attach_reading(candidate, part)
+                attach_reading(candidate, part, model_spelling=False)
                 if candidate["reading"] != part or READING_VALIDATION_FLAGS.intersection(candidate["review"]):
                     return False
         return True
@@ -746,7 +768,7 @@ def apply_repeated_readings(rows, plans, *, lookup=None, api_cache=None):
                 for unit, part in zip(units, layouts[0], strict=True):
                     if unit.get("repeated_reading_peer"):
                         candidate = unit.copy()
-                        attach_reading(candidate, part)
+                        attach_reading(candidate, part, model_spelling=False)
                         if READING_VALIDATION_FLAGS.intersection(candidate["review"]):
                             break
                         valid.append((unit, candidate))

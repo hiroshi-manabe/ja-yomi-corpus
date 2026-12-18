@@ -387,7 +387,7 @@ def cache_key(pair, instruction):
 
 def record_astra(pair, answer, source):
     proposal = dict(surface=pair["surface"], reading=None)
-    attach_reading(proposal, answer)
+    attach_reading(proposal, answer, model_spelling=source != "human_override")
     basis = pair["draft"]
     if pair.get("compound") == "COMPOUND" and "kata_compound_candidates" in pair and basis not in ("カタ", "ガタ"):
         basis = "カタ"
