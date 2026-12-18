@@ -493,16 +493,19 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertNotIn("detail", second)
 
     @patch("apply_yomi_review_issue.APIQueryCache")
-    @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Kana-only ranges do not need search"))
+    @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Unexpected detail search"))
     @patch("apply_yomi_review_issue.chat_query")
-    def test_kana_with_length_marks_keeps_boundary_review_without_web_search(self, query, search, _):
+    def test_kana_and_punctuation_keep_boundary_review_without_web_search(self, query, search, _):
         cases = {str(i): dict(surface=surface, sentence=f"⟦{surface}⟧", comment=None)
-                 for i, surface in enumerate(("あま〜い", "あま～い", "ｱﾏｰｲ"))}
+                 for i, surface in enumerate(("あま〜い", "あま～い", "ｱﾏｰｲ", "、", "。", "「カナ・かな」", "☆", "〇〇", "♪️"))}
         query.return_value = ({
             key: dict(units=[dict(surface=case["surface"], reading="アマーイ")],
                       note_ja="ひとまとまりです。", search_lead="Search anyway")
             for key, case in cases.items()
         }, False)
+        from apply_yomi_review_issue import skip_detail_search
+        for surface in ("f外", "佐藤、", "Mt.", "100均", "㎜", "＋α"):
+            self.assertFalse(skip_detail_search(surface), surface)
         result = request_reviews(cases)
         self.assertEqual(result["0"]["units"], [dict(surface="あま〜い", reading="アマーイ")])
         search.assert_not_called()
