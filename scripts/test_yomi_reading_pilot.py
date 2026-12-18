@@ -156,10 +156,21 @@ class ReadingPilotTest(unittest.TestCase):
                 attach_reading(unit, raw)
                 self.assertEqual(unit, dict(surface=surface, reading=expected, api_reading=raw, review=flags))
 
+    def test_counter_initial_small_tsu(self):
+        from yomi_rendaku_review import record_astra
+        pair = dict(surface="分", draft="フン", compound="COUNTER")
+        record_astra(pair, "ップン", "fresh")
+        self.assertEqual(pair["voicing"]["accepted_reading"], "プン")
+        self.assertEqual(pair["astra"]["api_reading"], "ップン")
+
     def test_dictionary_backed_model_spelling(self):
         for surface, raw, expected in (("手続き", "テツズキ", "テツヅキ"),
                                        ("手続き", "ッテツズキ?", "テツヅキ"),
                                        ("手続き", "ッテツヅキ", "テツヅキ"),
+                                       ("分", "ップン", "プン"),
+                                       ("っ子", "ッコ", "ッコ"),
+                                       ("っ気", "ッケ", "ッケ"),
+                                       ("っ放し", "ッパナシ", "ッパナシ"),
                                        ("安曇野", "アズミノ", "アヅミノ")):
             unit = dict(surface=surface)
             attach_reading(unit, raw)
