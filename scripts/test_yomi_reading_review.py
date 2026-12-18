@@ -36,6 +36,11 @@ class ReadingReviewTest(unittest.TestCase):
 
     def test_numeric_homographs_follow_the_resolved_reading_only(self):
         for surface, quantity, lexical in (
+            ("何時", ("ナン", "ジ"), ("ナン", "ドキ")),
+            ("何人", ("ナン", "ニン"), ("ナン", "ピト")),
+            ("何分", ("ナン", "プン"), ("ナニ", "ブン")),
+            ("何本", ("ナン", "ボン"), ("ナニ", "モト")),
+            ("何色", ("ナン", "ショク"), ("ナニ", "イロ")),
             ("一行", ("イチ", "ギョウ"), ("イッ", "コウ")),
             ("一幕", ("イチ", "マク"), ("ヒト", "マク")),
             ("一足", ("イッ", "ソク"), ("ヒト", "アシ")),
@@ -57,6 +62,19 @@ class ReadingReviewTest(unittest.TestCase):
                 self.assertEqual([r["reading"] for r in row["ruby"]], [*quantity, "".join(lexical)])
                 self.assertEqual(row["tentative_boundary"]["units"], [(*u["span"], u["surface"]) for u in row["units"]])
                 self.assertFalse(finalize_numeric_units(row))
+
+    def test_nan_counters_require_an_exact_quantity_reading(self):
+        for word, kana in (("何回", "カイ"), ("何個", "コ"), ("何日", "ニチ")):
+            row = dict(number=1, units=[dict(span=(0, 2), surface=word, reading="ナン" + kana, method="api")],
+                       ruby=[])
+            finalize_numeric_units(row)
+            self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]],
+                             [("何", "ナン"), (word[1], kana)])
+        for word, kana in (("何度", "ナンド"), ("何時", "イツ"), ("何人", "ナニジン"),
+                           ("何人", "ナニビト"), ("何時間", "ナンジカン")):
+            row = dict(number=1, units=[dict(span=(0, len(word)), surface=word, reading=kana, method="api")],
+                       ruby=[])
+            self.assertFalse(finalize_numeric_units(row))
 
     def test_numeric_homographs_leave_unresolved_names_and_part_evidence_intact(self):
         for kana, extra in (("イチギョウ", {"review": ["uncertain_reading"]}),
