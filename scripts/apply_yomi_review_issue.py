@@ -93,6 +93,33 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
+def numeric_split_options(surface):
+    # Mirrors numericOptions in review-app/syntax.js.
+    forms = ("ゼロ レイ", "イチ イッ", "ニ", "サン", "ヨン ヨ シ", "ゴ",
+             "ロク ロッ", "ナナ シチ", "ハチ ハッ", "キュウ ク", "ジュウ ジュッ ジッ")
+    if not re.fullmatch("[0-9０-９]+", surface):
+        return ()
+    n = int(surface) if len(surface) <= 4 else -1
+    if str(n) != "".join(str(int(c)) for c in surface):
+        return ("",)
+    if 20 <= n <= 90 and n % 10 == 0:
+        head = forms[n // 10].split()[0]
+        return ("", head + "ジュウ", head + "ジュッ", head + "ジッ")
+    value = forms[n] if 0 <= n <= 10 else {100: "ヒャク ヒャッ", 1000: "セン"}.get(n, "")
+    return ("", *value.split())
+
+
+def preserves_split_reading(units, reading):
+    offsets = {0}
+    for part in units:
+        options = numeric_split_options(part["surface"])
+        if options and part["reading"]:
+            return False
+        offsets = {i + len(option) for i in offsets for option in options or (part["reading"] or "",)
+                   if reading.startswith(option, i)}
+    return len(reading) in offsets
+
+
 def check_range_units(units, surface, *, model=False):
     if (not isinstance(units, list) or not units or any(
             not isinstance(unit, dict) or unit.keys() != {"surface", "reading"}
@@ -1425,7 +1452,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if "units" in op:
                 check_range_units(op["units"], surface)
                 if ([part["surface"] for part in op["units"]] != parts
-                        or "".join(part["reading"] or "" for part in op["units"]) != reading):
+                        or not preserves_split_reading(op["units"], reading)):
                     raise ValueError("Dictionary candidate split changes the selected reading or offsets")
                 preview = {**row, "units": list(row["units"])}
                 try:

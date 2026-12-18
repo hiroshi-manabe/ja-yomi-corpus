@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from sudachipy import SplitMode
 
-from apply_yomi_review_issue import (StaleReviewIssue, apply, apply_learned_boundary_defaults, public_receipt, refresh_queued_registrations,
+from apply_yomi_review_issue import (StaleReviewIssue, preserves_split_reading, apply, apply_learned_boundary_defaults, public_receipt, refresh_queued_registrations,
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
@@ -387,6 +387,14 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertNotIn("dictionary", line)
             self.assertEqual([(p["surface"], p["reading"]) for p in line["units"]], expected)
             self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
+
+    def test_split_with_number_preserves_only_known_numeric_kana(self):
+        parts = [dict(surface="第", reading="ダイ"), dict(surface="２０", reading=None),
+                 dict(surface="回", reading="カイ")]
+        for reading in ("ダイニジュッカイ", "ダイニジッカイ", "ダイカイ"):
+            self.assertTrue(preserves_split_reading(parts, reading))
+        for reading in ("ダイサンカイ", "ダイニジュッガイ", "ニジュッダイカイ"):
+            self.assertFalse(preserves_split_reading(parts, reading))
 
     def test_free_candidate_split_saves_allocated_readings_or_escalates(self):
         surface, kana = "輝匠建業", "キショウケンギョウ"

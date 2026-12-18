@@ -928,3 +928,27 @@ test("name brackets preserve component boundaries and distinguish web searches",
   assert(insideNamePart(searched, 29));
   assert(!insideNamePart(searched, 30));
 });
+
+test("numeric kana are consumed only at the digit and restored on rejoining", () => {
+  const words = {分:["フン"], 間:["カン"], 風呂:["フロ"], 一:["イチ"], 期:["キ"], 生:["セイ"]};
+  for (const [input, split] of [
+    ["１LDK/イチエルディーケー", "１ LDK/エルディーケー"],
+    ["3分間/サンプンカン", "3 分/プン 間/カン"],
+    ["3分間/プンカン", "3 分/プン 間/カン"],
+    ["1杯/イッパイ", "1 杯/パイ"], ["6本/ロッポン", "6 本/ポン"],
+    ["100均/ヒャッキン", "100 均/キン"], ["第20回/ダイニジュッカイ", "第/ダイ 20 回/カイ"],
+    ["第一期生/ダイイッキセイ", "第/ダイ 一/イッ 期/キ 生/セイ"],
+    ["露天風呂/ロテンブロ", "露天/ロテン 風呂/ブロ"],
+  ]) {
+    const original = parseUnits(input), expected = parseUnits(split);
+    const surfaces = expected.map(u => u.surface);
+    const history = rememberRangeReadings(original);
+    const parts = repartitionDetail(surfaces, original, original, history, words);
+    assert.deepEqual(parts, {ambiguous:false, units:expected}, input);
+    const cuts = splitOffsets(expected);
+    assert.deepEqual(allocateCandidateSplit(original[0], cuts, original[0].reading, words), expected, input);
+    rememberRangeReadings(parts.units, history);
+    assert.deepEqual(repartitionDetail([original[0].surface], parts.units, original,
+      JSON.parse(JSON.stringify(history)), words).units, original, input);
+  }
+});
