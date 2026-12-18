@@ -4,7 +4,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-import yomi_alphabet_intake as alphabet
+import yomi_foreign_review as foreign_review
 import yomi_boundary_correction as correction
 import yomi_boundary_pilot as boundary
 import yomi_blind_reading
@@ -154,10 +154,7 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     if privacy_receipt is not None:
         record("00-privacy", privacy_receipt)
     record("00-content", content_receipt)
-    intake = alphabet.screen([row["text"] for row in eligible])
-    for row, original in zip(intake["rows"], eligible, strict=True):
-        row["number"] = original["number"]
-    record("01-alphabet", intake)
+    intake = dict(rows=[dict(number=r["number"], text=r["text"], skip=False) for r in eligible])
     # Only rows that survived the hard filters reach intake. A reversible skip
     # affects review eligibility, never the context or quality of annotation.
     numbers = [row["number"] for row in intake["rows"]]
@@ -190,6 +187,7 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     apply_dictionary_join_decisions(reviewed, candidates)
     kana_report = kana_boundary.run(reviewed)
     record("10-blind-reading", yomi_blind_reading.run(reviewed["rows"]))
+    record("11-foreign-review", foreign_review.screen(reviewed["rows"], skips))
     restore = apply_reversible_skips(reviewed, drafts, skips)
     # Anchor the document verdict on one retained sentence for multi-document builds.
     reviewed_rows = reading.indexed(reviewed)

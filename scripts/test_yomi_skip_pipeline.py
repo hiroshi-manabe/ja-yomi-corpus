@@ -14,12 +14,17 @@ class ReversibleSkipTest(unittest.TestCase):
         numbers = [11, 22, 33, 44]
         source = dict(rows=[dict(number=n, text="勝", status="ready_for_reading") for n in numbers])
         documents = dict(documents=[dict(text="勝", sentences=[dict(number=n, start=0, end=1)]) for n in numbers])
-        intake = dict(rows=[dict(number=i, text="勝", skip=i == 2) for i in range(1, 5)])
+        def foreign(rows, skips):
+            self.assertEqual(rows[1]["units"][0]["reading"], "マサル")
+            self.assertNotIn(22, skips)
+            skips[22] = dict(status="skip_alphabet")
+            return {}
+
         evidence = dict(before="勝", after="正", reason="表記の誤り")
 
         def labels(_cache, _model, views, prompt, *args, **kwargs):
             grammar = prompt == pipeline.boundary.SOURCE_SCREEN_INSTRUCTION
-            return ({key: "REVIEW" if grammar and key in ("2", "3") else "OK" for key in views}, [],
+            return ({key: "REVIEW" if grammar and key == "3" else "OK" for key in views}, [],
                     dict(numbers=list(map(int, views)), cached=True))
 
         def confirm(_cache, _model, rows):
@@ -39,11 +44,11 @@ class ReversibleSkipTest(unittest.TestCase):
 
         result = dict(reading="マサル", findings_ja="読みを確認。", search_count=1,
                       citations=[dict(url="https://example.test/ruby")])
-        masking = dict(rows=[dict(number=n, skip=True) for n in numbers[1:]])
+        masking = dict(rows=[dict(number=n, skip=True) for n in numbers[2:]])
         with (
             TemporaryDirectory() as tmp,
             patch.object(pipeline.content, "run", return_value=(source, documents, {})),
-            patch.object(pipeline.alphabet, "screen", return_value=intake),
+            patch.object(pipeline.foreign_review, "screen", side_effect=foreign),
             patch.object(pipeline.boundary, "screen_labels", side_effect=labels),
             patch.object(pipeline.boundary, "confirm_source", side_effect=confirm),
             patch.object(pipeline.repeated, "inventories", return_value={}) as inventories,
@@ -81,3 +86,18 @@ class ReversibleSkipTest(unittest.TestCase):
             self.assertEqual(row["units"][0]["review"], [])
             key = str(row["number"]) + ".1"
             self.assertEqual(reviewed["reading_review"]["decisions"][key]["web"], result)
+
+    def test_foreign_review_uses_final_readings_and_preserves_other_skips(self):
+        foreign = pipeline.foreign_review
+        rows = [dict(number=n, text="Messengerです。", units=[
+            dict(surface="Messenger", reading="メッセンジャー", review=["uncertain"])]) for n in range(3)]
+        skips = {1: dict(status="skip_source")}
+
+        def respond(cache, body, parse):
+            self.assertIn("Messenger/メッセンジャー?", json.dumps(body, ensure_ascii=False))
+            return parse(dict(choices=[dict(message=dict(content='{"1":"S","0":"K"}'))], usage={})), False
+
+        with patch.object(foreign, "chat_query", side_effect=respond), patch.object(foreign, "APIQueryCache"):
+            foreign.screen(rows, skips)
+        self.assertEqual(skips, {1: dict(status="skip_source"), 2: dict(status="skip_alphabet")})
+        self.assertEqual(rows[0]["units"][0]["review"], ["uncertain"])
