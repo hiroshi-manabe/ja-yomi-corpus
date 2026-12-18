@@ -127,6 +127,31 @@ class NameReadingTest(unittest.TestCase):
             dict(span=(0, 1), reading="スー"), dict(span=(1, 2), reading="チー"),
         ])
 
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.chat_query")
+    def test_name_spelling_repair_precedes_prefills_and_respects_evidence(self, classify, search):
+        item = dict(surface="猪塚健太", parts=["猪塚", "健太"], lines=["1"],
+                    decision="KNOWN", readings=["イズカ", "ケンタ"], clue="俳優")
+        classify.return_value = (([item], None), True)
+        receipt = document_names({"1": "猪塚健太、気合い十二分！"}, object())
+        names = receipt["names"]
+        self.assertEqual(names["猪塚健太"]["api_readings"], ["イズカ", "ケンタ"])
+        for parts in (["猪塚健太"], ["猪塚", "健太"]):
+            row = draft(1, parts)
+            matches = {span: data for span, *data in name_parts(row["text"], names, "1")}
+            prefill_name_readings([row], {"1": matches})
+            self.assertEqual([u["reading"] for u in row["units"]], ["イヅカ", "ケンタ"])
+            notes = known_name_notes(dict(rows=[row], name_readings=[dict(numbers=["1"], names=names)]))
+            self.assertEqual(notes[1][0]["parts"][0], [0, 2, "イヅカ"])
+        explicit = document_names({"1": "猪塚健太（いずかけんた）"}, object())
+        self.assertEqual(explicit["names"]["猪塚健太"]["readings"][0], "イズカ")
+        search.assert_not_called()
+        item["decision"] = "SEARCH"
+        search.return_value = dict(identity="MATCHED", readings=["イズカ", "ケンタ"],
+                                   findings_ja="本人表記", citations=[{}])
+        verified = document_names({"1": "猪塚健太"}, object())
+        self.assertEqual(verified["names"]["猪塚健太"]["readings"][0], "イズカ")
+
     def test_known_name_notes_keep_full_repeated_spans_and_require_matching_readings(self):
         row = draft(1, ["夏目", "漱石", "と", "夏目", "漱石", "。"])
         names = {"夏目漱石": dict(parts=["夏目", "漱石"], readings=["ナツメ", "ソウセキ"],

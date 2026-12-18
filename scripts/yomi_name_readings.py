@@ -9,6 +9,7 @@ from bccwj_ruby import katakana
 from yomi_api_cache import chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
+from yomi_model_spelling import correct_model_spelling
 
 MODEL = "gpt-6.2-sol"
 KATAKANA = re.compile(r"[ァ-ヺー]+")
@@ -88,6 +89,14 @@ def inventory(sentences, cache):
     full_name_surnames = {compact(entry["parts"][0]) for entry in names.values() if len(entry["parts"]) > 1}
     dictionary = None
     for surface, entry in names.items():
+        # Correct the inventory before deriving either annotation spans or footnotes.
+        # Search results arrive later and retain their attested spellings.
+        if entry["decision"] in {"KNOWN", "STANDARD_SURNAME"}:
+            raw = entry["readings"]
+            corrected = [correct_model_spelling(compact(part), kana)
+                         for part, kana in zip(entry["parts"], raw, strict=True)]
+            if corrected != raw and not source_name_gloss(surface, entry, raw, sentences):
+                entry.update(api_readings=raw, readings=corrected)
         if entry["decision"] != "STANDARD_SURNAME":
             continue
         if dictionary is None:

@@ -178,8 +178,8 @@ class ReadingPilotTest(unittest.TestCase):
             self.assertEqual(unit["reading"], expected)
             self.assertEqual(unit["review"], ["uncertain_reading"] if raw.endswith("?") else [])
 
-    @patch("yomi_reading_pilot._correction_dictionary")
-    @patch("yomi_reading_pilot.dictionary_readings")
+    @patch("yomi_model_spelling._correction_dictionary")
+    @patch("yomi_model_spelling.dictionary_readings")
     def test_model_spelling_guardrails(self, lookup, _):
         for raw, known, expected in (
                 ("ジズ", ("ヂズ",), "ヂズ"),
