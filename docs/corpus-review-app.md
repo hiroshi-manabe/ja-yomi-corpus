@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 2800.** The next general reading audit starts at **2801**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 3000.** The next general reading audit starts at **3001**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -110,6 +110,14 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-19 | Documents 2201–2600 after issues #88–100. Screened 5,207 retained sentences in 398 completed documents. Document 2542 was excluded and 2583 skipped as a whole. | `318a164` | Corrected 36200 and 37234, skipped 36169 and 40693, and archived document 2586 as skipped in `b9b8671`. Sentence boundaries and document 2443 remain unchanged. |
 | 2026-12-19 | Documents 2601–2800 after issues #101–106. Screened 2,703 retained sentences in 199 completed documents. Document 2607 was pre-screened out. | `360d2d0b` | Reported two name readings in 41332 and a digit allocation error in 41398. No corpus changes. |
 | 2026-12-19 | Follow-up for documents 2615 and 2620. | `dde5ad3a` | Corrected 大出（オオイデ）, 優希（ユウキ） and DV（ディーブイ）｜8. Disabled 大出（オオデ） from issue #101. |
+| 2026-12-20 | Documents 2801–3000 after issues #107–113. Screened 2,574 retained sentences in 197 completed documents. Documents 2897 and 2919 were excluded and 2973 skipped. | `322de59d` | Reported two AF1 allocation errors, a likely surname error and source issues. No corpus changes. |
+
+The 2801–3000 audit compared 14,869 reading targets against local analysis and inspected selected differences in context. Against the parent of `bcc8f4f5` (using `e3479bbe` for restored document 2883), 35 retained sentences changed and 2,539 were unchanged. No required reading was missing.
+
+- 2874, 44953 and 44958 (changed). AF carries エーエフワン despite the separate digit. Keep AF（エーエフ）｜1.
+- 2955, 45943 (unchanged). 藤兼己家 likely reads フジガネミケ given [the creator profile](https://www.c-c-c.or.jp/hub/archives/creator/805) linking to fujiganemike. Direct kana confirmation remains unavailable.
+- 2879, 45009. [Sophia University](https://redb.cc.sophia.ac.jp/cvclients/researchers/read0082952?frame_id=108) confirms 竹内修一（タケウチ オサム）.
+- Source typos worth skipping in 44612, 45166 and 45921. Fragments in 44573, 45902, 45938 and 46298.
 
 The 2601–2800 audit compared 14,709 reading targets against local analysis and inspected selected differences in context. Against `b9b86713`, 53 retained sentences changed status, boundaries or readings and 2,650 were unchanged. No target lacked a reading.
 
