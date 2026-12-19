@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 2600.** The next general reading audit starts at **2601**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 2800.** The next general reading audit starts at **2801**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -108,6 +108,12 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-15 | Documents 1901–2000 after issues #78–81. Screened 1,388 retained sentences, 45 changed and 1,343 unchanged since `e5fb8f5`. | `9d53efd` | Findings recorded below. |
 | 2026-12-17 | Documents 2001–2200 after issues #82–87. Document 2024 was excluded at screening. Screened 2,727 retained sentences in 199 completed documents, 82 changed and 2,645 unchanged since `4c250f4`. | `8bcff90` | Corrected 33506 and 34554, fixed the 一部始終 registration and skipped 35615 in `13538d6`. |
 | 2026-12-19 | Documents 2201–2600 after issues #88–100. Screened 5,207 retained sentences in 398 completed documents. Document 2542 was excluded and 2583 skipped as a whole. | `318a164` | Corrected 36200 and 37234, skipped 36169 and 40693, and archived document 2586 as skipped in `b9b8671`. Sentence boundaries and document 2443 remain unchanged. |
+| 2026-12-19 | Documents 2601–2800 after issues #101–106. Screened 2,703 retained sentences in 199 completed documents. Document 2607 was pre-screened out. | `360d2d0b` | Reported two name readings in 41332 and a digit allocation error in 41398. No corpus changes. |
+
+The 2601–2800 audit compared 14,709 reading targets against local analysis and inspected selected differences in context. Against `b9b86713`, 53 retained sentences changed status, boundaries or readings and 2,650 were unchanged. No target lacked a reading.
+
+- 41332 (2615, unchanged) has 大出（オオデ） and 優希（ユキ）. The JLPGA lists [大出瑞月](https://www.lpga.or.jp/members/search_alphabet/1011) as オオイデ ミヅキ and [一ノ瀬優希](https://www.lpga.or.jp/members/search/?search_birthday_month=01&search_place=%E7%86%8A%E6%9C%AC&search_terms=2) as イチノセ ユウキ.
+- 41398 (2620, changed) split DV8 but left ディーブイエイト on DV. Keep the split with ディーブイ on DV and no ruby on 8.
 
 The 2201–2600 audit compared 29,540 reading targets against local analysis and inspected flagged examples in context. Of the retained sentences, 195 had changed status, boundaries or readings since `8bcff90` and 5,012 were unchanged. The four empty target readings were laughter. The dictionary publication after `7676292` did not change the audited text, statuses, boundaries or readings.
 
