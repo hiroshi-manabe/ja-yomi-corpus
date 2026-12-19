@@ -11,11 +11,12 @@ import unicodedata
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
 from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key
+from yomi_learned_boundaries import apply_learned_boundaries
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 46
+ANNOTATION_POSTPROCESS_VERSION = 47
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -1048,7 +1049,7 @@ def kaomoji_extensions(text, spans):
     yield from (span for span in combined if span not in spans)
 
 
-def prepare_annotation(text, tokenize):
+def prepare_annotation(text, tokenize, *, tuned=True):
     """Return original Sudachi B units and the units sent for boundary review."""
     tokens = tokenize(text)
     raw, spans = [], []
@@ -1076,6 +1077,8 @@ def prepare_annotation(text, tokenize):
             kaomoji.append((start, end))
     prepared = join_connectives(text, prepare_units(text, lambda _: tokens), tokens)
     units = annotation_postprocess(text, prepared, kaomoji, raw=tokens)
+    if tuned:
+        units = apply_learned_boundaries(units, tokens, kaomoji)
     numeral_runs = (list(numeral_annotations(text, units, tokens, kaomoji))
                     if KANJI_NUMERAL_SEQUENCE.search(text) else [])
     if numeral_runs:

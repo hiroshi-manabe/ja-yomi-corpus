@@ -16,7 +16,7 @@ The [corpus reader and review app design](corpus-review-app.md) specifies the ge
 
 Retain the initial and revised spans, decisions and model versions so errors can be traced to the stage where they entered. The local preparation command implements the first two stages. The API and human stages describe the intended workflow.
 
-Keep the N-gram and dictionary-join trials available for research. Revisit the N-gram after the corpus has accumulated more corrected boundaries and readings.
+The [local tuning pass](#replaying-and-tuning-local-analysis) uses short N-grams from the reviewed corpus. The full statistical decoder and dictionary-join trials remain available for research.
 
 ## Sensitive disclosures at annotation time
 
@@ -584,6 +584,42 @@ Before boundary review, the [fixed-expression table](../scripts/yomi_segmentatio
 
 The same boundary checks keep `おける` together after `に`, as well as `ならでは`, `一昨日`, `一昨年`, `太平洋`, `日本海`, and the console names `PS2` through `PS5`. A date before a parenthesized weekday supplies its calendar reading. Regular numeric `日`, `気に入る`, `いつの間に`, `何を`, and `何より` get contextual defaults for comparison. The reading API still receives these targets. The annotation core lowers the cost of the existing recommendation nouns `おすすめ`, `お勧め`, `お薦め`, and `お奨め` by 2,500.
 
+
+### Replaying and tuning local analysis
+
+The local benchmark scores every surface span and its full kana reading, including deliberate omissions. It also counts boundary-only matches, joined reading matches and missing readings on aligned targets. It runs offline. Exclude skipped and excluded documents, individual skips and unresolved rows. The export uses the untuned pass so retraining does not use the model's own predictions as input.
+
+- Before boundary review, a [local N-gram table](../scripts/yomi_learned_boundaries.py) checks adjacent pairs and their immediate neighbors. Require support in at least three documents and count competing layouts, including cases the old analyzer already handled. Split an unknown katakana run of six or more characters only when it has a unique two-part analysis with both parts attested in at least four documents. Preserve known whole words, approved joins and kaomoji.
+- For reading comparison, use unambiguous dictionary fallbacks, [explicit defaults and unanimous context rules](../scripts/yomi_reading_rules.py). Require at least three documents for an exact neighbor and four for a broader pattern. A contrary example vetoes the rule. A [small classifier](../scripts/yomi_reading_classifier.py) handles 方, 行って, 良い and 身体 using fixed pairs of readings and an absolute logit margin of at least 2. Runtime scoring uses integer weights. Reading defaults do not prefill API answers.
+- Replay the numeric postprocessing on local predictions independently. Clear a boundary comparison only when the full replacement agrees in both layout and reading. For existing bulk drafts and restorable skips, `refresh_comparison_baseline` only removes superseded comparison flags. It retains unrelated review reasons and protects known names and searched spans.
+
+Run the following commands from the code repository with the annotation Python environment. Keep the export private. Use a fresh temporary directory for each trial.
+
+```sh
+trial=$(mktemp -d)
+pages=local-data/ja-yomi-corpus-data/docs
+python scripts/benchmark_yomi_local.py "$pages" --through-document 3000 --export "$trial/rows.jsonl"
+fit_yomi_tables() {
+    python scripts/train_yomi_learned_boundaries.py "$trial/rows.jsonl" --through "$1" --output "$2/learned-boundaries.json"
+    python scripts/train_yomi_reading_rules.py "$trial/rows.jsonl" --through "$1" --output "$2/contextual-readings.json"
+    python scripts/train_yomi_reading_classifier.py "$trial/rows.jsonl" "$2/reading-classifier.json" --train-through "$1" --cross-validate
+}
+fit_yomi_tables 2000 "$trial"
+python scripts/benchmark_yomi_local.py "$pages" --compare --model-directory "$trial" --from-document 2001 --through-document 2500
+python scripts/benchmark_yomi_local.py "$pages" --compare --model-directory "$trial" --from-document 2501 --through-document 3000
+```
+
+After validating the method, run `fit_yomi_tables 3000 lexicon` and replay with `--compare --through-document 3000` to measure the refit. Bump the annotation postprocessing version when changing boundary rules or their table. Previously started groups use their pinned pipeline.
+
+The first trial used corpus revision `588012bd` with the local reviewed lexicon. Only the new fitted tables were held out. Earlier dictionary and policy work had already used the corpus. The final row measures reproduction on training data.
+
+| Documents | Sentences | Exact before | Exact after | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2,001–2,500 | 6,621 | 5,609 | 5,707 | 100 | 2 |
+| 2,501–3,000 | 6,551 | 5,589 | 5,658 | 71 | 2 |
+| 1–3,000 after refitting | 39,804 | 33,866 | 34,452 | 593 | 7 |
+
+The four losses on development and test data involved プロケーブル, 業者, なんて and かも. All four retained the combined reading. Broad dictionary cost changes were left out. For example, reducing the cost of 方（カタ） by 1,500 gained 63 exact training sentences and lost 127. Replaying 601 retained rows with issue edits or escalations found no newly predicted match to a superseded reading on the same span or a reversed boundary decision. This check covers recorded decisions only.
 
 ### Candidate ranking
 

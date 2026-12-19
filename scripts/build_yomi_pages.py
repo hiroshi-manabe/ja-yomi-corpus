@@ -11,6 +11,8 @@ from shutil import copyfile
 
 from sudachipy import SplitMode
 from yomi_local_defaults import alphabet_fallback, local_defaults
+from yomi_reading_classifier import classifier_defaults
+from yomi_reading_rules import tuned_defaults
 
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, add_distinct_reading_choices, add_review_reading_choices,
@@ -31,8 +33,8 @@ from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
 from yomi_optional_readings import CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
-                                reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
-from yomi_reading_review import confirmed_search_evidence, web_evidence_index
+                                reading_target, reading_view, resolved_reading_format_failure, sudachi_baseline_metadata)
+from yomi_reading_review import confirmed_search_evidence, finalize_numeric_units, web_evidence_index
 from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import (COMPOUND_VOICING_EXEMPT, ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
@@ -742,7 +744,7 @@ def refresh_numeric_boundary_choices(doc, lookup, is_counter=None):
     return changed
 
 
-def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True):
+def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True, tuned=True):
     """Read the deterministic units using Sudachi and the numeric rules."""
     raw = {start: (end, corrected_reading(surface, katakana(meta.get("prepared_reading", meta["reading"]))))
            for (start, end, surface), meta in zip(source_row.get("sudachi_b", ()), source_row.get("sudachi_meta", ()))}
@@ -800,12 +802,100 @@ def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True):
                 result[span] = compatible[0]
             elif len(candidates) == 1:
                 result[span] = candidates[0]
+    if tuned:
+        # Splitting a larger raw token can leave no whole-token baseline.
+        # Recover unambiguous entries, except deliberately ambiguous dates.
+        for a, b, word in units:
+            if ((a, b) not in result and word not in {"一昨日", "一昨年"}
+                    and re.fullmatch("[一-龥々ぁ-ん]+", word) and not word.isnumeric()
+                    and reading_target(word) and len(candidates := lookup(word)) == 1):
+                result[a, b] = candidates[0]
+        result.update(tuned_defaults(units, result))
+        result.update(classifier_defaults(text, units, result))
     # An estimated spelling is not evidence against a known dictionary reading.
     if spell_unknown:
         for a, b, word in units:
             if (a, b) not in result and (fallback := alphabet_fallback(word)):
                 result[a, b] = fallback
     return result
+
+
+def local_reading_row(text, prepared, readings):
+    """Run the final numeric rules independently, using only the local readings."""
+    # Saved Sudachi baselines don't include the full annotation metadata.
+    source = {"kaomoji_spans": (), "kanji_digit_runs": (), **prepared, "text": text}
+    _, units = reading_view(source, source["units"])
+    for unit in units:
+        if "number" in unit:
+            unit["reading"] = (unit.get("fixed_reading") or unit["reading"]
+                               or readings.get(tuple(unit["span"])))
+    row = dict(text=text, number=0, units=units)
+    replacements = finalize_numeric_units(row)
+    return row, replacements
+
+
+def clear_numeric_boundary_changes(text, units, prepared, readings, names=()):
+    """Accept a local numeric rewrite only if the entire output matches, kana included."""
+    local, replacements = local_reading_row(text, prepared, readings)
+    return clear_matching_boundaries(units, local, replacements, names)
+
+
+def clear_matching_boundaries(units, local, replacements, names):
+    changed = 0
+    for start, end in replacements:
+        if any(a < end and start < b for a, b in names):
+            continue
+        expected = [(a, b, unit["reading"]) for unit in local["units"]
+                    for a, b in [unit["span"]] if start <= a and b <= end]
+        parts = [u for u in units if start <= u["start"] and u["end"] <= end]
+        if [(u["start"], u["end"], u["reading"]) for u in parts] != expected:
+            continue
+        for part in parts:
+            if "Boundary correction" in part["changes"]:
+                part["changes"].remove("Boundary correction")
+                changed += 1
+    return changed
+
+
+def refresh_comparison_baseline(doc, tokenizer, lookup, name_ranges=None):
+    """Remove only superseded comparison cues from older bulk drafts and restores."""
+    if doc["state"] != "bulk" or doc.get("skipped"):
+        return 0
+    changed = 0
+    comparison = {"Boundary correction", SUDACHI_READING_CHANGE}
+    for row in doc["sentences"]:
+        line = row.get("restorable") or row
+        units = line.get("units", ())
+        if line["status"] != "draft" or not any(comparison.intersection(u["changes"]) for u in units):
+            continue
+        text = row["text"]
+        tokens = tokenizer.tokenize(text, SplitMode.B)
+        prepared = prepare_annotation(text, lambda _: tokens)
+        previous = prepare_annotation(text, lambda _: tokens, tuned=False)
+        previous["sudachi_meta"] = prepared["sudachi_meta"] = sudachi_baseline_metadata(text, tokens, tokenizer)
+        readings = prepared_readings(prepared, lookup, spell_unknown=False)
+        original = prepared_readings(previous, lookup, spell_unknown=False, tuned=False)
+        names = [note["span"] for note in line.get("known_names", ())]
+        if name_ranges:
+            names.extend(span[:2] for span in name_ranges.get(str(row["number"]), ()))
+        local, replacements = local_reading_row(text, prepared, readings)
+        # A new split or join must match over the entire original span. A
+        # partial agreement must not mask a different edit on its other side.
+        old_cuts = {0, *(b for _, b, _ in previous["units"])}
+        new_cuts = {0, *(b for _, b, _ in prepared["units"])}
+        moved = old_cuts ^ new_cuts
+        if moved:
+            replacements.extend((a, b) for a, b in pairwise(sorted(old_cuts & new_cuts))
+                                if any(a < cut < b for cut in moved))
+        changed += clear_matching_boundaries(units, local, replacements, names)
+        for u in units:
+            span = start, end = u["start"], u["end"]
+            if (SUDACHI_READING_CHANGE in u["changes"] and u["target"] and u["reading"]
+                    and original.get(span) != u["reading"] == readings.get(span)
+                    and not any(a < end and start < b for a, b in names)):
+                u["changes"].remove(SUDACHI_READING_CHANGE)
+                changed += 1
+    return changed
 
 
 def prepared_join_readings(baseline, readings):
@@ -1410,6 +1500,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                         note = confirmed_search_evidence({**name_evidence, "reading": reading}, reading)
                     if note:
                         line["units"][-1]["web_evidence"] = note
+            if any("Boundary correction" in u["changes"] for u in line["units"]):
+                clear_numeric_boundary_changes(text, line["units"], baseline, baseline_readings,
+                                               name_spans.get(number, ()))
             strip_standalone_zero_ruby(line)
             split_existing_weekend_day_lists(line)
             if matches := boundary_matches.get(number):

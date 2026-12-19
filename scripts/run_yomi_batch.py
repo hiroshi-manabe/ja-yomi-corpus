@@ -23,6 +23,7 @@ from build_yomi_pages import (build, copy_review_app, dictionary_boundary_matche
                               record_name_search_ranges, record_unverified_name_searches,
                               refresh_compatibility_symbol_readings, refresh_ruby_alignments, refresh_reading_requirements,
                               refresh_dictionary_boundary_matches, refresh_kaomoji, refresh_numeric_boundary_choices,
+                              refresh_comparison_baseline,
                               refresh_document_candidate_joins, refresh_known_name_notes, refresh_provisional_b,
                               refresh_missing_kana_number_splits, refresh_review_reading_choices, restore_confirmed_reading_searches,
                               reviewed_dictionary_forms)
@@ -257,6 +258,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         from yomi_rendaku_review import counter_lookup
         is_counter = counter_lookup(dictionary)
         lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
+        tokenizer = dictionary.create()
         refresh_candidate_splits = dictionary_candidate_splits(dictionary, lookup)
         forms = reviewed_dictionary_forms(lexicon)
         refresh_registered_merges = registered_merge_refresh(dictionary, forms)
@@ -297,12 +299,13 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             reading_choices = refresh_review_reading_choices(doc, lookup)
             boundary_defaults = apply_learned_boundary_defaults(doc, learned, dictionary, lookup)
             numeric_choices = refresh_numeric_boundary_choices(doc, lookup, is_counter)
+            comparison_changes = refresh_comparison_baseline(doc, tokenizer, lookup, index.get("name_search_ranges"))
             reading_choices |= refresh_latin(doc)
             record_unconfirmed_reading_searches(doc, reviewed, unconfirmed)
             if (source_skips or symbol_readings or repaired or marked or registered_merges or dictionary_marked or boundary_marked
                     or human_rendaku or counter_marked or provisional_changed
                     or reading_badges or candidate_joins or candidate_splits or missing_splits or reading_choices
-                    or names_marked or search_notes or boundary_defaults or numeric_choices):
+                    or names_marked or search_notes or boundary_defaults or numeric_choices or comparison_changes):
                 revision(doc)
                 new_documents[number]["revision"] = doc["revision"]
         # The combined prefetch staging directory is temporary across worker ticks.

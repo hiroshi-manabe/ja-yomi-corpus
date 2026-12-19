@@ -1,0 +1,73 @@
+"""Training safeguards and end-to-end checks on local comparison cues."""
+from copy import deepcopy
+import unittest
+from unittest.mock import patch
+
+from build_yomi_pages import SUDACHI_READING_CHANGE, prepared_readings, refresh_comparison_baseline
+from train_yomi_reading_rules import learn, observations
+from yomi_reading_rules import predict
+from yomi_test_fixtures import fixed_sudachi_dictionary
+
+
+class ReadingRulesTest(unittest.TestCase):
+    def test_same_span_and_target_only(self):
+        rows = [(1, 9, [("この", "コノ"), ("度", "ド"), ("の", "ノ"), ("他", "タ")],
+                 [("この", "コノ", 0), ("度", "タビ", 1), ("の他", "ノホカ", 1)])]
+        self.assertEqual(list(observations(rows)), [(1, 9, "度", "ド", "タビ", "この", "の")])
+
+    def test_require_independent_docs_and_veto_conflicts(self):
+        examples = [(i, 1, "度", "ド", "タビ", "この", "") for i in range(3)]
+        self.assertEqual(learn(examples[:2] * 8), {})
+        self.assertEqual(learn(examples), {"度": {"ド": {"left:この": "タビ"}}})
+        self.assertEqual(learn(examples + [(0, 2, "度", "ド", "ド", "この", "")]), {})
+        self.assertIsNone(predict(learn(examples), "度", "ド", "一", ""))
+
+    def test_require_more_support_for_general_context(self):
+        examples = [(i, 1, "口", "コウ", "クチ", str(i), "") for i in range(4)]
+        self.assertEqual(learn(examples[:3]), {})
+        self.assertEqual(learn(examples), {"口": {"コウ": {"counter": "クチ"}}})
+        self.assertEqual(learn([(i, 1, "心", "シン", "ゴコロ", "", "を") for i in range(4)]), {})
+
+    def test_conflicting_contexts_and_explicit_exclusions(self):
+        table = {"種": {"シュ": {"left:の": "タネ", "right:の": "グサ"}}}
+        self.assertIsNone(predict(table, "種", "シュ", "の", "の"))
+        self.assertIsNone(predict({}, "会社", "カイシャ", "オンライン", "説明会"))
+        self.assertIsNone(predict({}, "会社", "カイシャ", "各", "と"))
+        self.assertEqual(predict({}, "不足", "フソク", "運動", "です"), "ブソク")
+
+    def test_fallback_only_for_unambiguous_targets(self):
+        row = dict(units=[(0, 1, "甲"), (1, 2, "乙"), (2, 5, "一昨年"), (5, 6, "三")])
+        lookup = {"甲": ["コウ"], "乙": ["オツ", "キノト"], "一昨年": ["オトトシ"], "三": ["サン"]}
+        self.assertEqual(prepared_readings(row, lookup.get), {(0, 1): "コウ"})
+        self.assertEqual(prepared_readings(row, lookup.get, tuned=False), {})
+
+    @patch("yomi_segmentation.approved_boundary_joins", return_value=())
+    @patch("yomi_boundary_joins.dictionary_join_index", return_value={})
+    def test_backfill_preserves_other_cues_and_skips_name_ranges(self, *_):
+        units = [dict(start=0, end=2, surface="ヨル", reading="ヨル", changes=[]),
+                 dict(start=2, end=3, surface="川", reading="ガワ", target=True,
+                      changes=[SUDACHI_READING_CHANGE, "Reading review"])]
+        row = dict(text="ヨル川", number=4, status="draft", units=units)
+        doc = dict(state="bulk", sentences=[row])
+        tokenizer = fixed_sudachi_dictionary().create()
+        untouched = deepcopy(doc)
+        with patch("build_yomi_pages.prepared_readings",
+                   side_effect=lambda *args, tuned=True, **kw: {(2, 3): "ガワ" if tuned else "カワ"}):
+            self.assertEqual(refresh_comparison_baseline(doc, tokenizer, None, {"4": [[0, 3, True]]}), 0)
+            self.assertEqual(doc, untouched)
+            self.assertEqual(refresh_comparison_baseline(doc, tokenizer, None), 1)
+            self.assertEqual(units[1]["changes"], ["Reading review"])
+            self.assertEqual(refresh_comparison_baseline(doc, tokenizer, None), 0)
+
+    @patch("yomi_segmentation.approved_boundary_joins", return_value=())
+    @patch("yomi_boundary_joins.dictionary_join_index", return_value={})
+    def test_backfill_checks_the_entire_katakana_split(self, *_):
+        tokenizer = fixed_sudachi_dictionary().create()
+        units = [dict(start=0, end=4, reading="ローカル", changes=["Boundary correction"]),
+                 dict(start=4, end=6, reading="パス", changes=["Boundary correction", "Reading review"])]
+        row = dict(text="ローカルバス", status="draft", units=units)
+        doc = dict(state="bulk", sentences=[row])
+        self.assertEqual(refresh_comparison_baseline(doc, tokenizer, lambda _: ()), 0)
+        units[1]["reading"] = "バス"
+        self.assertEqual(refresh_comparison_baseline(doc, tokenizer, lambda _: ()), 2)
+        self.assertEqual([u["changes"] for u in units], [[], ["Reading review"]])
