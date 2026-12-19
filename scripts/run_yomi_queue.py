@@ -105,7 +105,7 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
                 for entry in visible.values())
     reserved, queued, active = [], [], []
     unpublished = prefetched = 0
-    for group in sorted(root.glob("group-*")):
+    for group in sorted(root.glob("group-*"), key=lambda path: int(path.name[6:])):
         numbering = load(group / "numbering.json")
         if len(numbering) != GROUP_SIZE:
             raise ValueError(f"{group.name} must have {GROUP_SIZE} documents")

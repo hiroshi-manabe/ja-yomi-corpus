@@ -274,6 +274,14 @@ For a one-time extension, set `prefetch_through` in the private `queue.json` to 
 
 The worker reads a local queue manifest, a dedicated Pages checkout and one input directory per group. The reselected corpus has fresh internal IDs and starts with an empty Pages index. Old issue receipts and Git history remain available. Each finished group appends to the new queue under the shared publication lock. The selected source pool is finite, so the worker logs when it runs out of groups.
 
+### Automatic source selection
+
+Run `scripts/run_yomi_reserve.py QUEUE_ROOT --target 1000` periodically with the selection Python environment, including the local spam classifier dependencies on PYTHONPATH. On the review Mac the per-user LaunchAgent `com.ja-yomi-corpus.selection-reserve` runs at login and every ten minutes. Its working directory is the project root. Include /usr/sbin on PATH for joblib's CPU detection. Logs are in `selection.log` and `selection-error.log` under the queue root.
+
+The reserve counts only unstarted ten-document groups. The selector verifies live numbering, includes the historical prefetch spool when allocating IDs, resumes after the highest selected FineWeb2 ID, and uses the existing quality filters and fixed-seed 5–20 sentence windows. It writes each complete group by atomic rename under the queue lock. An interruption leaves previous groups usable. Each new group's selection.json records the quality policy hash.
+
+Selection uses the local frame pinned by `sudachi-segmentation-preflight-100000/draw.json`. If fewer than ten eligible documents remain, extend that source frame before more groups can be added. The selector never raises `prefetch_through`, invokes an annotation API, or publishes to Pages. The separate annotation worker uses `ready_target` to decide when to start queued groups.
+
 ## Review ranges and comments
 
 In bulk review, click or tap kana-only units, standalone Arabic numerals, or standalone punctuation and symbols to mark them directly. Punctuation and symbols can also be marked while editing a completed document. Touching marks and cleared ruby are reviewed together. The API proposes boundaries and readings for the exact marked text, and the importer checks that the units cover the original range. Detailed review shows the portion returned for review, its explanation, and any verified search sources.
