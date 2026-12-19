@@ -209,6 +209,11 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                             or badge.get("reading_addition", {}).get("source")}
                 occupied = {(tuple(badge["span"]), badge["surface"], badge["reading"]) for badge in badges}
                 known_names = annotation.get("known_names", ())
+                # KNOWN can override a dictionary reading without a search.
+                # Check whole parts even when their kanji can explain the new reading.
+                overrides = {(a, b, kana): prior for name in known_names if not name.get("kind")
+                             for a, b, prior in name.get("sudachi_overrides", ())
+                             for start, end, kana in name["parts"] if (a, b) == (start, end)}
                 surnames = {tuple(name["parts"][0]): row["text"][slice(*name["span"])]
                             for name in known_names if len(name.get("parts", ())) >= 2
                             and name["parts"][0][0] == name["span"][0]}
@@ -243,6 +248,10 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                                                            (entry.reading_form(), entry.part_of_speech())
                                                            for entry in entries(surface)
                                                        })])))
+                    prior = overrides.get((*span, reading))
+                    if (prior and unit.get("target") and not unit.get("web_evidence")
+                            and prior in known(surface) and reading not in known(surface)):
+                        cue = list(known(surface))
                     if cue != unit.get("dictionary_mismatch"):
                         changed = True
                         if cue:

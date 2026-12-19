@@ -152,6 +152,38 @@ class NameReadingTest(unittest.TestCase):
         verified = document_names({"1": "猪塚健太"}, object())
         self.assertEqual(verified["names"]["猪塚健太"]["readings"][0], "イズカ")
 
+    def test_known_name_override_warns_only_for_an_unlisted_reading(self):
+        from yomi_dictionary_reading_cues import dictionary_reading_annotations
+        from yomi_test_fixtures import fixed_sudachi_dictionary
+
+        row = draft(1, ["大出", "優希"])
+        names = {"大出優希": dict(parts=["大出", "優希"], readings=["オオデ", "ユキ"],
+                                 lines=["1"], decision="KNOWN")}
+        prefill_name_readings([row], {"1": {span: data for span, *data in name_parts(row["text"], names, "1")}})
+        baseline = [(0, 2, "大出"), (2, 4, "優希")]
+        row["sudachi_baseline"] = dict(units=baseline, sudachi_b=baseline,
+                                       sudachi_meta=[dict(reading="オオイデ"), dict(reading="ユウキ")])
+        notes = known_name_notes(dict(rows=[row], name_readings=[dict(numbers=["1"], names=names)]))
+        units = [dict(start=a, end=b, surface=word, target=True, reading=u["reading"], review=[])
+                 for (a, b, word), u in zip(baseline, row["units"], strict=True)]
+        line = dict(number=1, units=units, text=row["text"], status="draft")
+        doc = dict(state="bulk", sentences=[line])
+        refresh_known_name_notes(doc, notes)
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
+        refresh(doc)
+        self.assertEqual(units[0]["dictionary_mismatch"], ["オオイデ"])
+        self.assertEqual(units[1]["dictionary_mismatch"], ["ユウキ"])
+        self.assertFalse(refresh(doc))
+        notes[1][0]["sudachi_overrides"][0][2] = "ナシ"
+        refresh(doc)
+        self.assertNotIn("dictionary_mismatch", units[0])
+        line["text"] = "山崎優希"
+        units[0].update(surface="山崎", reading="ヤマザキ")
+        notes[1][0]["parts"][0][2] = "ヤマザキ"
+        notes[1][0]["sudachi_overrides"][0][2] = "ヤマサキ"
+        refresh(doc)
+        self.assertNotIn("dictionary_mismatch", units[0])
+
     def test_known_name_notes_keep_full_repeated_spans_and_require_matching_readings(self):
         row = draft(1, ["夏目", "漱石", "と", "夏目", "漱石", "。"])
         names = {"夏目漱石": dict(parts=["夏目", "漱石"], readings=["ナツメ", "ソウセキ"],

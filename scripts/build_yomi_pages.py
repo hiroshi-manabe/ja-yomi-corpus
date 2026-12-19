@@ -160,6 +160,7 @@ def known_name_notes(drafts):
                 decision = names[row["text"][slice(*name_span)]]["decision"]
                 if evidence is None and decision in {"KNOWN", "STANDARD_SURNAME"}:
                     by_name[name_span].append((start, end, kana))
+            baseline = None
             for span, parts in sorted(by_name.items()):
                 matching = [units.get((start, end), {}) for start, end, _ in parts]
                 if (any(unit.get("method") == "verified_name" for unit in matching)
@@ -168,6 +169,13 @@ def known_name_notes(drafts):
                     note = dict(span=list(span), parts=list(map(list, parts)))
                     if names[row["text"][slice(*span)]]["decision"] == "STANDARD_SURNAME":
                         note["kind"] = "standard_surname"
+                    elif row.get("sudachi_baseline"):
+                        if baseline is None:
+                            baseline = prepared_readings(row["sudachi_baseline"], spell_unknown=False)
+                        overrides = [[a, b, prior] for a, b, kana in parts
+                                     if (prior := baseline.get((a, b))) and prior != kana]
+                        if overrides:
+                            note["sudachi_overrides"] = overrides
                     notes.setdefault(row["number"], []).append(note)
     return notes
 
