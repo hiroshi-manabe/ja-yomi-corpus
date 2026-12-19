@@ -13,6 +13,32 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    def test_counter_like_verbs_keep_the_number_separate(self):
+        for prefix, stem, reading, ending, kana in (
+                ("Q2", "行", "イ", "って", "ッテ"), ("240", "回", "マワ", "って", "ッテ"),
+                ("１０", "返", "カエ", "って", "ッテ"), ("三", "割", "ワ", "った", "ッタ")):
+            start = len(prefix)
+            left = dict(surface=prefix, span=[0, start], reading=None)
+            verb = dict(surface=stem, span=[start, start+1], reading=reading, method="api")
+            tail = dict(surface=ending, span=[start+1, start+3], reading=kana)
+            row = dict(number=1, text=prefix+stem+ending, units=[left, verb, tail],
+                       ruby=[dict(span=verb["span"], reading=reading)])
+            self.assertFalse(finalize_numeric_units(row, searched={(1, tuple(verb["span"]))}))
+            self.assertEqual(finalize_numeric_units(row), [(start, start+3)])
+            self.assertEqual(row["units"][0], left)
+            self.assertEqual(row["units"][1]["surface"], stem+ending)
+            self.assertEqual(row["units"][1]["reading"], reading+kana)
+            self.assertEqual(row["ruby"], [dict(span=(start, start+1), reading=reading)])
+            self.assertFalse(finalize_numeric_units(row))
+
+    def test_counter_particle_is_not_a_verb(self):
+        for stem, reading in (("行", "ギョウ"), ("回", "カイ"), ("返", "ペン"), ("割", "ワリ"),
+                              ("点", "テン"), ("通", "ツウ")):
+            row = dict(number=1, text="2"+stem+"って", units=[
+                dict(surface=stem, reading=reading, span=[1, 2]),
+                dict(surface="って", reading="ッテ", span=[2, 4])])
+            self.assertFalse(finalize_numeric_units(row))
+
     def test_linking_no(self):
         known = {"周防": ["スオウノ"], "国": ["クニ"], "大隅": ["オオスミノ"],
                  "典子": ["ノリコ"], "命": ["ミコト"]}

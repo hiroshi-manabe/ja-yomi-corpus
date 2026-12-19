@@ -303,6 +303,25 @@ def web_evidence_index(reviewed):
     return evidence
 
 
+# A numeric prefix can make Sudachi analyze a verb stem as a counter and
+# って as a particle. Only join when the settled reading identifies the verb.
+COUNTER_VERB_STEMS = {
+    "行": {"イ", "オコナ"}, "回": {"マワ"}, "返": {"カエ"}, "割": {"ワ"},
+    "通": {"トオ", "カヨ"}, "切": {"キ"}, "振": {"フ"}, "張": {"ハ"},
+}
+
+
+def counter_verb_join(row, stem, ending, searched):
+    start, end = stem["span"]
+    if (stem.get("reading") not in COUNTER_VERB_STEMS.get(stem["surface"], ())
+            or (ending["surface"], ending.get("reading")) not in (("って", "ッテ"), ("った", "ッタ"))
+            or ending["span"][0] != end or not start
+            or not re.fullmatch(r"[0-9０-９〇零一二三四五六七八九十百千万億兆]", row["text"][start - 1])):
+        return False
+    return not any(u.get("review") or u.get("name_evidence") or
+                   (row["number"], tuple(u["span"])) in searched for u in (stem, ending))
+
+
 def finalize_numeric_units(row, *, searched=()):
     """Apply exact numeric layouts after the reading has settled, without changing its kana."""
     units, replacements, ruby = [], [], []
@@ -333,6 +352,13 @@ def finalize_numeric_units(row, *, searched=()):
                     if unit.get("context_reading") == unit["reading"]:
                         units[-1]["context_reading"] = kana
                 ruby.append(dict(span=(a, b), reading=kana))
+        elif following and counter_verb_join(row, unit, following, searched):
+            # Preserve the kana suffix as visible text. Only the kanji takes ruby.
+            ruby.append(dict(span=(start, end), reading=unit["reading"]))
+            end = following["span"][1]
+            units.append(dict(span=(start, end), surface=surface + following["surface"],
+                              reading=unit["reading"] + following["reading"], method="numeric_join", review=[]))
+            i += 1
         elif (following and (reading := lexical_number_reading(row.get("text", ""), unit, following))
               and not any((row["number"], tuple(u["span"])) in searched for u in (unit, following))):
             end = following["span"][1]
