@@ -580,7 +580,11 @@ def numeric_postprocess(text, units, morphemes=()):
     tsu_spans = {(start, end) for start, end, raw_end in tsu_counter_spans(text, morphemes)
                  if start in cuts and raw_end in cuts}
     cuts.update(end for _, end in tsu_spans)
+    person_edges = set()
     for start, end, surface in units:
+        # Sudachi can return either 2 | 人組 or a single 2人乗り.
+        if re.fullmatch("[12１２]?人(?:組|乗り)", surface):
+            person_edges.add(start + surface.index("人") + 1)
         if (DAY_DURATION.fullmatch(surface)
                 and (surface != "日間" or start and NUMBER_CHARACTER.fullmatch(text[start - 1]))):
             cuts.add(end - 1)
@@ -588,7 +592,7 @@ def numeric_postprocess(text, units, morphemes=()):
     for match in NUMERAL_FORMS.finditer(text):
         start, end = match.span()
         key = numeric_form_key(match[0])
-        if start not in cuts or end not in cuts or key not in EXCEPTIONS:
+        if start not in cuts or key not in EXCEPTIONS or (end not in cuts and end not in person_edges):
             continue
         already_fused = cuts.isdisjoint(range(start + 1, end))
         if not already_fused and (key.endswith("つ") or
@@ -599,6 +603,7 @@ def numeric_postprocess(text, units, morphemes=()):
                 or start >= 2 and text[start - 1] in ".．・" and text[start - 2].isdecimal()
                 or key.endswith("日") and text.startswith("経", end) and not ELAPSED_DAYS.match(text, end)):
             continue
+        cuts.add(end)
         if key.endswith("日") and NUMBER_LIST_OR_RANGE.search(text[:start]):
             cuts.add(end - 1)
         else:

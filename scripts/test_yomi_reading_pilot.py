@@ -14,6 +14,17 @@ from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotatio
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_person_counter_before_group_and_ride(self):
+        from yomi_segmentation import numeric_postprocess
+        for number in ("1", "１", "2", "２"):
+            for suffix in ("組", "乗り", "分"):
+                text = number + "人" + suffix
+                prepared = prepare_fixed_annotation(text)
+                self.assertEqual([u[2] for u in prepared["units"]], [number + "人", suffix])
+                self.assertEqual(numeric_postprocess(text, prepared["units"])[0], prepared["units"])
+        for text in ("12人組", "3人乗り", "2人称", "第2人称", "1.2人組"):
+            self.assertFalse(any(u[2] in ("1人", "2人") for u in prepare_fixed_annotation(text)["units"]))
+
     def test_repeated_hitori(self):
         from yomi_segmentation import HITORI, numeric_postprocess
         tokenize = annotation_dictionary().create(SplitMode.B).tokenize
