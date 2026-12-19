@@ -95,8 +95,8 @@ def load(path):
 
 def numeric_split_options(surface):
     # Mirrors numericOptions in review-app/syntax.js.
-    forms = ("ゼロ レイ", "イチ イッ", "ニ", "サン", "ヨン ヨ シ", "ゴ",
-             "ロク ロッ", "ナナ シチ", "ハチ ハッ", "キュウ ク", "ジュウ ジュッ ジッ")
+    forms = ("ゼロ レイ", "イチ イッ ワン", "ニ ツー トゥー", "サン スリー", "ヨン ヨ シ フォー", "ゴ ファイブ",
+             "ロク ロッ シックス", "ナナ シチ セブン", "ハチ ハッ エイト", "キュウ ク ナイン", "ジュウ ジュッ ジッ テン")
     if not re.fullmatch("[0-9０-９]+", surface):
         return ()
     digits = "".join(str(int(c)) for c in surface)

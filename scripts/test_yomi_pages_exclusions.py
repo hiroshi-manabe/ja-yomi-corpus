@@ -413,6 +413,16 @@ class PagesExclusionTests(unittest.TestCase):
             morph = next(m for m in compiled.lookup(surface) if m.dictionary_id() > 0)
             self.assertEqual([(m.surface(), m.reading_form()) for m in morph.split(SplitMode.B)], expected)
 
+    def test_split_english_number(self):
+        for word, kana, digit, suffix in (("AF", "エーエフ", "1", "ワン"),
+                                           ("DV", "ディーブイ", "8", "エイト"),
+                                           ("X", "エックス", "２", "トゥー"),
+                                           ("X", "エックス", "2", "ツー"),
+                                           ("X", "エックス", "10", "テン")):
+            parts = [dict(surface=word, reading=kana), dict(surface=digit, reading=None)]
+            self.assertTrue(preserves_split_reading(parts, kana + suffix))
+            self.assertFalse(preserves_split_reading(parts, kana + "スリー"))
+
     def test_split_with_digit_sequence(self):
         for digits in ("03", "０３", "0３"):
             parts = [dict(surface="東京", reading="トウキョウ"), dict(surface=digits, reading=None)]
