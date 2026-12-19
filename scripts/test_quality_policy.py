@@ -171,6 +171,28 @@ class QualityOnlyTest(unittest.TestCase):
         text = dialogue("研究所でA&Bの資料を読みました。")
         self.assertEqual(len(selector.candidates({"url": "https://example.test/article", "text": text}, 10)), 3)
 
+    def test_javascript_notices_are_sentence_only(self):
+        notices = (
+            "JavaScriptを有効にしてください。",
+            "現在JavaScriptが無効になっています。",
+            "JavaScriptが無効です。",
+            "すべての機能をご利用いただくためには、JavaScriptの設定を有効にしてください。",
+            "javascript を有効にする必要があります。",
+            "JavaScriptを有効にするとご利用いただけます。",
+            "JavaScriptの設定が無効の場合は、Yahoo!知恵袋のすべての機能を利用することができません。",
+            "JavaScriptを有効にする方法については「JavaScriptの設定方法」をご覧ください。",
+        )
+        for notice in notices:
+            with self.subTest(notice=notice):
+                self.assertTrue(body_selection.INTERFACE.search(notice))
+                prose = ["昨日は新しい計算方法を試しました。", "今日はその結果を確認しました。"]
+                doc = quality_passages.Document("\n".join([prose[0], notice, prose[1]]))
+                self.assertEqual([doc.parts[i].text for i in sorted(doc.candidates())], prose)
+        for text in ("JavaScriptを有効にすると描画が速くなります。",
+                     "「JavaScriptを有効にしてください」と表示されました。",
+                     "JavaScriptの設定を変更する方法を説明します。"):
+            self.assertFalse(body_selection.INTERFACE.search(text))
+
     def test_page_prompts_leave_adjacent_prose_eligible(self):
         paragraphs = (
             "JavaScriptを有効にしてから、計算結果を比較しました。",
