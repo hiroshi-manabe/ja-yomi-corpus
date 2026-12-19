@@ -14,6 +14,7 @@ COUNTER_READINGS = {"年": ("ネン",), "本": ("ホン", "ボン", "ポン"), "
 
 # These layouts are local to a preceding numeral. Keep standalone nouns intact.
 COUNTER_SUFFIX_PARTS = {
+    "回戦": (("カイ", "セン"),),
     "年代": (("ネン", "ダイ"),),
     "番手": (("バン", "テ"),),
     "番目": (("バン", "メ"),),
