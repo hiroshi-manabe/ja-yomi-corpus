@@ -22,6 +22,7 @@ from yomi_rendaku_review import SOL
 from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import is_formula_one, regular_verb_matcher, sudachi_b
 
+VALIDATION_RETRIES = 2
 FIXED_POS = {
     "普通名詞": ("名詞", "普通名詞", "一般"),
     "固有名詞": ("名詞", "固有名詞", "一般"),
@@ -167,19 +168,25 @@ def sudachi_pos(answer):
 def classify(batch, api_cache, *, instruction=None):
     if instruction is None:
         instruction = PROMPT + "\n" + SPLIT_PROMPT if any("original_parts" in item for item in batch.values()) else PROMPT
-    body = request_body(batch, SOL, instruction)
-    body["max_completion_tokens"] = 2048
 
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        answers = json.loads(content) if choice["finish_reason"] == "stop" and content else None
+        choices = response.get("choices") if isinstance(response, dict) else None
+        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
+            raise ValueError("Invalid dictionary candidate response")
+        choice = choices[0]
+        message = choice.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
+        answers = json.loads(content) if choice.get("finish_reason") == "stop" and isinstance(content, str) else None
         if not isinstance(answers, dict) or answers.keys() != batch.keys():
             raise ValueError("Incomplete dictionary candidate response")
         for key, item in answers.items():
             allowed = ("restore_split", "review_join") if "original_parts" in batch[key] else ()
             if not isinstance(item, dict):
                 raise ValueError("Invalid dictionary candidate decision")
+            # Normalize only model fields, before restoring the reviewed spelling and reading.
+            for field, value in item.items():
+                if value == "null":
+                    item[field] = None
             if item.get("pos") in INFLECTING_POS and item.get("register") is False:
                 # A missing hypothetical form must not invalidate the other IDs.
                 kana = item.get("reading")
@@ -204,10 +211,26 @@ def classify(batch, api_cache, *, instruction=None):
                     not isinstance(lemma, str) or not lemma.strip()
                     or not isinstance(reading, str) or not READING_KANA.fullmatch(reading)):
                 raise ValueError("Invalid dictionary form or reading")
-        return answers, response["usage"]
+        return answers, response.get("usage")
 
-    (answers, usage), cached = chat_query(api_cache, body, parse)
-    return answers, dict(ids=list(batch), cached=cached, usage=None if cached else usage)
+    # Leave the original cache key intact. Each retry needs a stable, distinct
+    # request key so the Batch worker can resume it across scheduled ticks.
+    for attempt in range(VALIDATION_RETRIES + 1):
+        prompt = instruction
+        if attempt:
+            prompt += f"\nValidation retry {attempt}. Follow the exact JSON schema for every ID. Use JSON null for missing values."
+        body = request_body(batch, SOL, prompt)
+        body["max_completion_tokens"] = 2048
+        try:
+            (answers, usage), cached = chat_query(api_cache, body, parse)
+        except ValueError:
+            if attempt == VALIDATION_RETRIES:
+                raise
+            continue
+        call = dict(ids=list(batch), cached=cached, usage=None if cached else usage)
+        if attempt:
+            call["validation_retries"] = attempt
+        return answers, call
 
 
 def run(drafts, reviewed, correction, documents, *, joins_only=False):

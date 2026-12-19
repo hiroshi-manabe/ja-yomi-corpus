@@ -442,6 +442,8 @@ The annotation dictionary lowers the word cost of `Jr.` and `Sr.` to 3500 and ad
 
 ### Dictionary candidates from annotation
 
+Sol's dictionary decisions accept the exact string `"null"` as JSON `null` before field validation. Invalid responses get up to two retries, each with a distinct, stable prompt so the Batch worker can resume the same attempt across ticks. The first request keeps its original cache key. The receipt records the number of retries on success. If all three responses fail validation, the worker reports the error and leaves the decision unresolved.
+
 Run the pipeline on sentence rows with privacy decisions and a document manifest with aligned source offsets. It runs alphabet intake, grammar and boundary review, boundary correction, masking intake, reading assignment, rendaku and reading review before extracting dictionary candidates.
 
 ```sh

@@ -7,11 +7,60 @@ from unittest.mock import patch
 from apply_yomi_review_issue import candidate_vote_key, proposal_occurrences, register_proposals
 from build_yomi_pages import registration_proposals
 from yomi_annotation_pipeline import apply_dictionary_join_decisions
-from yomi_dictionary_candidates import candidate_groups, classify_groups, completed_reading_groups, run, sudachi_pos
+from yomi_batch_requests import BatchPending
+from yomi_dictionary_candidates import candidate_groups, classify, classify_groups, completed_reading_groups, run, sudachi_pos
 from yomi_dictionary_reading_cues import dictionary_reading_annotations
 from yomi_lexicon import annotation_dictionary
 from yomi_test_fixtures import fixed_sudachi_dictionary
 from yomi_segmentation import regular_verb_readings, sudachi_b
+
+
+class DictionaryResponseTests(unittest.TestCase):
+    batch = {"1": dict(surface="トンでも", proposed_reading="トンデモ")}
+
+    def replies(self, *contents):
+        messages = []
+        responses = iter(contents)
+
+        def respond(cache, body, parse):
+            messages.append(json.dumps(body["messages"], sort_keys=True))
+            content = next(responses)
+            if not isinstance(content, str):
+                content = json.dumps(content)
+            choice = dict(finish_reason="stop", message=dict(content=content))
+            return parse(dict(choices=[choice], usage={})), False
+
+        self.enterContext(patch("yomi_dictionary_candidates.chat_query", side_effect=respond))
+        return messages
+
+    def test_quoted_null_on_nullable_fields_uses_original_answer(self):
+        batch = {**self.batch, "2": dict(surface="ならでは", proposed_reading="ナラデハ")}
+        calls = self.replies({"1": dict(register=False, pos="null", reason="語の一部"),
+                              "2": dict(register=False, pos="接尾辞", suffix_type="null", reason="分類困難")})
+        answers, _ = classify(batch, None)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(answers["1"], dict(register=False, pos=None, lemma=None, reading=None, reason="語の一部"))
+        self.assertIsNone(answers["2"]["suffix_type"])
+
+    def test_validation_retries_use_distinct_batch_requests(self):
+        calls = self.replies("{", {}, {"1": dict(register=False, pos="副詞", reason="語の一部")})
+        answers, call = classify(self.batch, None)
+        self.assertEqual(call["validation_retries"], 2)
+        self.assertEqual(answers["1"]["pos"], "副詞")
+        self.assertEqual(len(set(calls)), 3)
+
+    def test_invalid_decision_stops_after_two_retries(self):
+        invalid = {"1": dict(register=False, pos="未定義", reason="語の一部")}
+        calls = self.replies(invalid, invalid, invalid)
+        with self.assertRaises(ValueError):
+            classify(self.batch, None)
+        self.assertEqual(len(calls), 3)
+
+    @patch("yomi_dictionary_candidates.chat_query", side_effect=BatchPending)
+    def test_waiting_for_batch_does_not_trigger_retry(self, query):
+        with self.assertRaises(BatchPending):
+            classify(self.batch, None)
+        query.assert_called_once()
 
 
 class DictionaryCandidateTests(unittest.TestCase):
