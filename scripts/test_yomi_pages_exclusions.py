@@ -388,6 +388,14 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertEqual([(p["surface"], p["reading"]) for p in line["units"]], expected)
             self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
 
+    def test_split_with_digit_sequence(self):
+        for digits in ("03", "０３", "0３"):
+            parts = [dict(surface="東京", reading="トウキョウ"), dict(surface=digits, reading=None)]
+            for suffix in ("", "ゼロサン", "レイサン"):
+                self.assertTrue(preserves_split_reading(parts, "トウキョウ" + suffix))
+            for suffix in ("サン", "ゼロヨン"):
+                self.assertFalse(preserves_split_reading(parts, "トウキョウ" + suffix))
+
     def test_split_with_number_preserves_only_known_numeric_kana(self):
         parts = [dict(surface="第", reading="ダイ"), dict(surface="２０", reading=None),
                  dict(surface="回", reading="カイ")]

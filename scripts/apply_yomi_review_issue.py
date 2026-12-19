@@ -99,14 +99,21 @@ def numeric_split_options(surface):
              "ロク ロッ", "ナナ シチ", "ハチ ハッ", "キュウ ク", "ジュウ ジュッ ジッ")
     if not re.fullmatch("[0-9０-９]+", surface):
         return ()
-    n = int(surface) if len(surface) <= 4 else -1
-    if str(n) != "".join(str(int(c)) for c in surface):
-        return ("",)
-    if 20 <= n <= 90 and n % 10 == 0:
-        head = forms[n // 10].split()[0]
-        return ("", head + "ジュウ", head + "ジュッ", head + "ジッ")
-    value = forms[n] if 0 <= n <= 10 else {100: "ヒャク ヒャッ", 1000: "セン"}.get(n, "")
-    return ("", *value.split())
+    digits = "".join(str(int(c)) for c in surface)
+    options = [""]
+    if len(digits) > 1:
+        sequence = "".join(forms[int(c)].split()[0] for c in digits)
+        options.append(sequence)
+        if "0" in digits:
+            options.append(sequence.replace("ゼロ", "レイ"))
+    if len(digits) == 1 or digits == "10":
+        options.extend(forms[int(digits)].split())
+    elif re.fullmatch("[2-9]0", digits):
+        head = forms[int(digits[0])].split()[0]
+        options.extend((head + "ジュウ", head + "ジュッ", head + "ジッ"))
+    elif digits in ("100", "1000"):
+        options.extend(("ヒャク", "ヒャッ") if digits == "100" else ("セン",))
+    return tuple(options)
 
 
 def preserves_split_reading(units, reading):

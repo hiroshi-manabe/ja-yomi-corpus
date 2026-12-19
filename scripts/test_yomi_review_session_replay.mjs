@@ -932,6 +932,10 @@ test("name brackets preserve component boundaries and distinguish web searches",
 test("numeric kana are consumed only at the digit and restored on rejoining", () => {
   const words = {分:["フン"], 間:["カン"], 風呂:["フロ"], 一:["イチ"], 期:["キ"], 生:["セイ"]};
   for (const [input, split] of [
+    ["東京03/トウキョウゼロサン", "東京/トウキョウ 03"],
+    ["東京０３/トウキョウレイサン", "東京/トウキョウ ０３"],
+    ["東京0３/トウキョウ", "東京/トウキョウ 0３"],
+    ["東京12/トウキョウイチニ", "東京/トウキョウ 12"],
     ["１LDK/イチエルディーケー", "１ LDK/エルディーケー"],
     ["3分間/サンプンカン", "3 分/プン 間/カン"],
     ["3分間/プンカン", "3 分/プン 間/カン"],
