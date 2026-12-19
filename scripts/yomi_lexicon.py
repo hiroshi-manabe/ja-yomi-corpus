@@ -81,7 +81,7 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
         return compiled
     reviewed_b.register_b_entries(entries, system, json.loads(potentials.TEMPLATES.read_bytes()))
     entries.extend(list(potentials.potential_rows(system, entries)))
-    if splits:
+    if splits or any(row["sudachi"].get("reviewed_parts") for row in entries):
         reviewed_b.apply_splits(entries, system, splits)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory) as scratch:

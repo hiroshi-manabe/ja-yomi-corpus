@@ -116,15 +116,21 @@ def numeric_split_options(surface):
     return tuple(options)
 
 
-def preserves_split_reading(units, reading):
-    offsets = {0}
+def allocate_split_reading(units, reading):
+    # Recover the lexical kana of numeric pieces even when the corpus omits their ruby.
+    paths = {0: []}
     for part in units:
         options = numeric_split_options(part["surface"])
         if options and part["reading"]:
-            return False
-        offsets = {i + len(option) for i in offsets for option in options or (part["reading"] or "",)
-                   if reading.startswith(option, i)}
-    return len(reading) in offsets
+            return None
+        paths = {i + len(option): [*path, [part["surface"], option]]
+                 for i, path in paths.items() for option in options or (part["reading"] or "",)
+                 if reading.startswith(option, i)}
+    return paths.get(len(reading))
+
+
+def preserves_split_reading(units, reading):
+    return allocate_split_reading(units, reading) is not None
 
 
 def check_range_units(units, surface, *, model=False):
@@ -669,8 +675,38 @@ def eligible_votes(docs, approvals):
                         yield number, row, entry
 
 
+def restore_split_candidates(docs, candidates, enabled):
+    """Reattach approved candidates only when the final edited pieces still spell the original."""
+    partitions = {}
+    for number, sid, entry in candidates:
+        doc = docs[number]
+        if doc.get("skipped") or doc["state"] not in {"completed", "detail"}:
+            continue
+        row = next((r for r in doc["sentences"] if r["number"] == sid), None)
+        if not row or row["status"] != "draft":
+            continue
+        a, b = entry["span"]
+        if any(x["span"] == [a, b] for x in row.get("dictionary", ())) or any(
+                not note.get("span") or a < note["span"][1] and note["span"][0] < b
+                for note in row.get("detail", ())):
+            continue
+        units = [u for u in row["units"] if a <= u["start"] and u["end"] <= b]
+        if len(units) < 2 or "".join(u["surface"] for u in units) != entry["surface"]:
+            continue
+        parts = allocate_split_reading(units, entry["reading"])
+        if not parts or not all(kana for _, kana in parts):
+            continue
+        key = candidate_vote_key(entry)
+        if enabled.get(key):
+            partitions[number, sid, a, b] = parts
+            row.setdefault("dictionary", []).append(entry)
+    return partitions
+
+
 def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary, enabled=None, *,
-                       blocked=(), origins=None, validated=(), dictionary_review=True):
+                       blocked=(), origins=None, validated=(), dictionary_review=True, partitions=None):
+    partitions = partitions or {}
+    layouts = defaultdict(dict)
     plans, pending_badges = {}, []
     deferred = set()
     templates = load(TEMPLATES)
@@ -685,10 +721,11 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
             if not proposal or enabled.get(key) != proposal:
                 continue
             span = (*entry["span"], entry["surface"])
-            if snapshots.get((number, row["number"], span, key)) == entry["reading"] and any(
+            if snapshots.get((number, row["number"], span, key)) == entry["reading"] and (
+                (number, row["number"], *entry["span"]) in partitions or any(
                 (u["start"], u["end"], u["surface"], u["reading"]) == (*span, entry["reading"])
                 for u in row.get("units", ())
-            ):
+            )):
                 supported.add(key)
     for number in sorted(approvals):
         doc = docs[number]
@@ -707,7 +744,8 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                 span = (*entry["span"], entry["surface"])
                 original = snapshots.get((number, row["number"], span, key))
                 declined = not carried and (key not in enabled if voted else key in disabled)
-                if declined or original != entry["reading"] or original != current.get(span):
+                parts = partitions.get((number, row["number"], *entry["span"]))
+                if declined or original != entry["reading"] or (not parts and original != current.get(span)):
                     continue
                 if (tokenizer is not None and voted and is_assigned_reading_addition(entry)
                         and regular_verb(row["text"], span[:2], entry["surface"], entry["reading"])):
@@ -740,6 +778,16 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                         badges.append({**entry, "approved_proposal": dict(lemma=proposal["lemma"],
                                                                         reading=proposal["reading"], pos=pos)})
                         continue
+                    if parts and forms:
+                        # Only the reviewed inflection gets a split. Never guess other endings.
+                        if not any((form["surface"], form["reading"]) == (entry["surface"], original)
+                                   for form in forms):
+                            deferred.add(key)
+                            continue
+                        layout = layouts[target]
+                        pair = (entry["surface"], original)
+                        if layout.setdefault(pair, parts) != parts:
+                            layout[pair] = None
                     plans[target] = forms
                     entry = dict(entry)
                     pending_badges.append((target, entry, number, row["number"], proposal if voted else None))
@@ -748,7 +796,18 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                 row["dictionary"] = badges
             else:
                 row.pop("dictionary")
+    for target, layout in layouts.items():
+        if None in layout.values():
+            # Conflicting explicit partitions cannot share one dictionary entry.
+            deferred.add(target)
+            plans.pop(target)
+            continue
+        for form in plans[target]:
+            if parts := layout.get((form["surface"], form["reading"])):
+                form["sudachi"]["reviewed_parts"] = parts
     for target, entry, number, sentence, proposal in pending_badges:
+        if target not in plans:
+            continue
         if plans[target] and origins is not None:
             source = dict(document=number, sentence=sentence)
             if proposal:
@@ -1292,6 +1351,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                                  or badge["kind"] not in {"candidate", "proposed"}]
             if not row["dictionary"]:
                 row.pop("dictionary")
+    split_ranges = {(op["doc"], op["sentence"], *op["span"]) for op in operations
+                    if op["op"] in {"split_reading", "split_dictionary_candidate", "replace_range"}
+                    and not op.get("provisional_b") and op.get("span")}
+    split_candidates = [(n, row["number"], entry) for n, row, entry in eligible_votes(docs, approvals)
+                        if (n, row["number"], *entry["span"]) in split_ranges and not entry.get("reading_addition")]
     vote_proofs = dictionary_vote_proofs(docs)
     excluded = {(op["doc"], op.get("sentence")) for op in operations if op["op"] == "exclude"}
     validated = ()
@@ -1794,10 +1858,11 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
         request_alternate_pos(docs, operations, dictionary, disabled_pairs(load(lexicon)))
     if dictionary_review is not None or has_carried_proposals:
         origins = {}
+        partitions = restore_split_candidates(docs, split_candidates, enabled or {})
         added, deferred = register_proposals(docs, approvals, snapshots, disabled,
                                              index.get("dictionary_proposals", {}), dictionary, enabled,
                                              blocked=disabled_pairs(load(lexicon)), origins=origins, validated=validated,
-                                             dictionary_review=dictionary_review is not None)
+                                             dictionary_review=dictionary_review is not None, partitions=partitions)
         registration.update(dictionary_entries=added, dictionary_deferred=deferred, dictionary_origins=origins)
     if defer_dictionary:
         if requested_registrations:

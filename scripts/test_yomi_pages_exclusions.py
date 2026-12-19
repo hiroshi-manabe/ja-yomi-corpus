@@ -350,7 +350,7 @@ class PagesExclusionTests(unittest.TestCase):
                 with self.subTest(invalid=cuts), self.assertRaisesRegex(ValueError, "Split offsets"):
                     apply(bundle, dict(issue, operations=[dict(split, cuts=cuts), dict(op="approve_bulk", doc=1)]), {}, {})
 
-    def test_candidate_split_preserves_reading_and_withdraws_registration(self):
+    def test_candidate_split_registers_internal_b_boundaries(self):
         from sudachipy import Dictionary
         dictionary = Dictionary(dict="core")
         def lookup(surface):
@@ -359,7 +359,7 @@ class PagesExclusionTests(unittest.TestCase):
         surface, reading = "四文屋", "シモンヤ"
         unit = updated_unit(surface, reading, 0, lookup, {})
         candidate = dict(kind="candidate", span=[0, 3], surface=surface, reading=reading,
-                         decision=dict(reason="店名", proposal=dict(lemma=surface, reading=reading,
+                         decision=dict(label="固有名詞", reason="店名", proposal=dict(lemma=surface, reading=reading,
                                        pos=["名詞", "固有名詞", "一般", "*", "*", "*"])))
         row = dict(number=1, text=surface, status="draft", units=[unit], dictionary=[candidate])
         doc = dict(number=1, state="bulk", sentences=[row], split_readings={})
@@ -382,11 +382,18 @@ class PagesExclusionTests(unittest.TestCase):
                          operations=[dict(op="split_reading", doc=1, sentence=1, span=[0, 3], choice=0),
                                      dict(op="approve_bulk", doc=1)])
             state = {}
-            _, docs = apply(bundle, issue, {}, state)
+            lex = bundle / "test-lexicon.json"
+            lex.write_text("[]")
+            _, docs = apply(bundle, issue, {}, state, lexicon=lex)
             line, = docs[1]["sentences"]
-            self.assertNotIn("dictionary", line)
+            self.assertEqual(line["dictionary"][0]["kind"], "registered")
             self.assertEqual([(p["surface"], p["reading"]) for p in line["units"]], expected)
-            self.assertEqual(state["submissions"][submission]["dictionary_entries"], [])
+            form, = state["submissions"][submission]["dictionary_entries"]
+            self.assertEqual(form["sudachi"]["reviewed_parts"], [list(p) for p in expected])
+            store_registrations(lex, [form], directory=bundle)
+            compiled = annotation_dictionary(source=lex, directory=bundle)
+            morph = next(m for m in compiled.lookup(surface) if m.dictionary_id() > 0)
+            self.assertEqual([(m.surface(), m.reading_form()) for m in morph.split(SplitMode.B)], expected)
 
     def test_split_with_digit_sequence(self):
         for digits in ("03", "０３", "0３"):
@@ -418,6 +425,19 @@ class PagesExclusionTests(unittest.TestCase):
             (bundle / "documents").mkdir()
             (bundle / "documents/1.json").write_text(json.dumps(doc))
             (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            key = json.dumps([surface, kana], ensure_ascii=False, separators=(",", ":"))
+            badge["decision"].update(label="固有名詞", reason="社名")
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "old"},
+                         operations=[dict(op="split_dictionary_candidate", doc=1, sentence=1, span=[0, 4],
+                                          prior=kana, reading=kana, cuts=[2], units=parts),
+                                     dict(op="approve_bulk", doc=1)],
+                         dictionary_review=dict(disabled=[], enabled={key: badge["decision"]["proposal"]}))
+            state = {}
+            _, docs = apply(bundle, issue, {}, state, defer_dictionary=True)
+            form, = state["submissions"][issue["submission"]]["dictionary_entries"]
+            self.assertEqual(form["sudachi"]["reviewed_parts"], [["輝匠", "キショウ"], ["建業", "ケンギョウ"]])
+            self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["pending_registration"], issue["submission"])
             for preserve in (True, False):
                 submission = str(uuid4())
                 action = dict(op="split_dictionary_candidate", doc=1, sentence=1, span=[0, 4],

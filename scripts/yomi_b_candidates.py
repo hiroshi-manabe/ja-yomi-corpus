@@ -217,9 +217,9 @@ def apply_splits(rows, system, decisions):
     components = {}
     for row in rows:
         pair = row["surface"], row["reading"]
-        if pair not in provisional_b_forms():
-            continue
-        parts = b_partition(*pair, decisions)
+        parts = row["sudachi"].get("reviewed_parts")
+        if not parts and pair in provisional_b_forms():
+            parts = b_partition(*pair, decisions)
         if not parts or len(parts) < 2:
             continue
         ids = []

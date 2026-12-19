@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {insideNamePart, nameDisplay, allocateCandidateSplit, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+import {insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
@@ -955,4 +955,18 @@ test("numeric kana are consumed only at the digit and restored on rejoining", ()
     assert.deepEqual(repartitionDetail([original[0].surface], parts.units, original,
       JSON.parse(JSON.stringify(history)), words).units, original, input);
   }
+});
+
+test("an allocated internal split retains the dictionary vote but not a reading addition", () => {
+  const entry = {kind: "candidate", span: [0, 4], reading: "キショウケンギョウ"};
+  const action = {op: "split_dictionary_candidate", span: entry.span, reading: entry.reading};
+  const edits = new Map([["1:2:0:split", action]]);
+  const status = () => candidateSplitState({number: 1}, {number: 2}, entry, edits);
+  assert.equal(status(), "withdraw");
+  action.units = [{surface: "輝匠", reading: "キショウ"}, {surface: "建業", reading: "ケンギョウ"}];
+  assert.equal(status(), "internal");
+  entry.reading_addition = {};
+  assert.equal(status(), "withdraw");
+  edits.clear();
+  assert.equal(status(), null);
 });
