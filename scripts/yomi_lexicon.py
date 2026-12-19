@@ -107,7 +107,12 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
                 # Sudachi 0.6.11 reads dictionary-form IDs as offsets in this
                 # lexicon. The U prefix would encode a tagged ID used by splits.
                 form_id = base_forms[(*form, tuple(spec["pos"][:5]))] if form else "*"
-                writer.writerow([word, left, right, spec["cost"],
+                # Prefer lexical compounds (激戦地, 激戦｜場) to a productive
+                # slang prefix, while still allowing 激｜萌え. Keep review history intact.
+                cost = spec["cost"]
+                if (word, kana, spec["pos"][0]) == ("激", "ゲキ", "接頭辞"):
+                    cost = max(cost, 11500)
+                writer.writerow([word, left, right, cost,
                                  word, *spec["pos"], kana, spec.get("normalized", word),
                                  form_id, kind, a_split if a_units else b_split, b_split, "*", "*"])
         sudachipy.build_user_dic(system=str(system), lex=[user_csv], output=staged / "user.dic",
