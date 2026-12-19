@@ -12,7 +12,7 @@ from yomi_dictionary_registration import TEMPLATES, proposal_key
 from yomi_segmentation import regular_verb_matcher
 
 
-SURNAME_POS = ("名詞", "固有名詞", "人名", "姓", "*", "*")
+PERSON_POS = ("名詞", "固有名詞", "人名")
 
 
 def refresh_published_reading_cues(bundle, index, dictionary):
@@ -182,14 +182,18 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
         return json.loads(TEMPLATES.read_bytes())["templates"]
 
     @cache
-    def inspect(surface, reading, surname=False):
+    def inspect(surface, reading, role=None):
         known_readings = known(surface) if 0 < len(surface) <= 16 and KANJI.search(surface) else ()
         if not known_readings or reading in known_readings:
             return None
-        if surname:
-            if any(entry.part_of_speech() == SURNAME_POS
-                   and width_key(entry.dictionary_form()) == width_key(surface) for entry in entries(surface)):
-                return known_readings, True, SURNAME_POS
+        if role:
+            positions = {entry.part_of_speech() for entry in entries(surface)
+                         if entry.part_of_speech()[:3] == PERSON_POS
+                         and width_key(entry.dictionary_form()) == width_key(surface)}
+            for kind in (("一般", "姓", "名") if role == "単独" else (role, "一般")):
+                pos = (*PERSON_POS, kind, "*", "*")
+                if pos in positions:
+                    return known_readings, True, pos
             return None
         ordinary, pos = reading_addition_pos(surface, entries(surface), templates)
         if not ordinary:
@@ -214,19 +218,22 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                 overrides = {(a, b, kana): prior for name in known_names if not name.get("kind")
                              for a, b, prior in name.get("sudachi_overrides", ())
                              for start, end, kana in name["parts"] if (a, b) == (start, end)}
-                surnames = {tuple(name["parts"][0]): row["text"][slice(*name["span"])]
-                            for name in known_names if len(name.get("parts", ())) >= 2
-                            and name["parts"][0][0] == name["span"][0]}
+                name_parts = {}
+                for name in known_names:
+                    full = row["text"][slice(*name["span"])]
+                    for i, part in enumerate(name["parts"]):
+                        role = "単独" if len(name["parts"]) == 1 else ("姓" if i == 0 else "名")
+                        name_parts[tuple(part)] = full, role
                 for unit in annotation.get("units", ()):
                     if doc.get("state") == "bulk" and refresh_alphabet_review(unit, known):
                         changed = True
                     reading, surface = unit.get("reading"), unit["surface"]
                     span = (unit["start"], unit["end"])
                     key = (span, surface, reading)
-                    full_name = surnames.get((*span, reading))
+                    full_name, role = name_parts.get((*span, reading), (None, None))
                     in_known_name = any(a <= span[0] and span[1] <= b for a, b in
                                         (name["span"] for name in known_names))
-                    inspected = (inspect(surface, reading, bool(full_name)) if reading and unit.get("target")
+                    inspected = (inspect(surface, reading, role) if reading and unit.get("target")
                                  and not unit.get("linking_no") and key not in evidence
                                  and not unit.get("kanji_counter_review_key")
                                  and (full_name or not in_known_name) else None)
@@ -239,7 +246,8 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                                 and not doc.get("skipped") and not unit.get("review") and pos and key not in occupied):
                             proposal = dict(lemma=surface, reading=reading, pos=list(pos))
                             if proposal_key(proposal) not in blocked:
-                                reason = (f"人名「{full_name}」の姓に付与された、辞書にない読みです。"
+                                label = f"の{role}" if role in ("姓", "名") else ""
+                                reason = (f"人名「{full_name}」{label}に付与された、辞書にない読みです。"
                                           if full_name else "既存の表記に付与された別の読みです。")
                                 badges.append(dict(kind="candidate", span=list(span), surface=surface, reading=reading,
                                                    decision=dict(proposal=proposal, label=pos[0], reason=reason),

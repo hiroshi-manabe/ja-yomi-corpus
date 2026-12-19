@@ -172,6 +172,23 @@ class DictionaryCandidateTests(unittest.TestCase):
         self.assertEqual((form["surface"], form["reading"], form["sudachi"]["pos"]),
                          ("三橋", "ミハシ", proposal["pos"]))
 
+    def test_given_and_standalone_names_use_existing_person_entries(self):
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
+        for text, parts, expected in [
+            ("平野歩夢", [[0, 2, "ヒラノ"], [2, 4, "アユム"]], "名"),
+            ("山里", [[0, 2, "ヤマサト"]], "姓"),
+            ("朋", [[0, 1, "トモ"]], "名"),
+        ]:
+            units = [dict(start=a, end=b, surface=text[a:b], reading=k, target=True) for a, b, k in parts]
+            row = dict(text=text, status="draft", units=units, known_names=[dict(span=[0, len(text)], parts=parts)])
+            doc = dict(state="bulk", sentences=[row])
+            self.assertTrue(refresh(doc))
+            self.assertFalse(refresh(doc))
+            badge, = row["dictionary"]
+            self.assertEqual(badge["reading"], parts[-1][2])
+            self.assertEqual(badge["decision"]["proposal"]["pos"][3], expected)
+            self.assertEqual(badge["reading_addition"]["origin"], "assigned")
+
     def test_post_review_pass_uses_current_readings_from_completed_documents(self):
         def sentence(number, surface, reading, alternate, status="draft"):
             return dict(number=number, text=surface, status=status, units=[
