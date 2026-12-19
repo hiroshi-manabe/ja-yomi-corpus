@@ -112,6 +112,8 @@ def build_annotation_dictionary(directory=GENERATED, *, source=REVIEWED):
                 cost = spec["cost"]
                 if (word, kana, spec["pos"][0]) == ("激", "ゲキ", "接頭辞"):
                     cost = max(cost, 11500)
+                elif (word, kana, spec["pos"][0]) == ("爆", "バク", "接頭辞"):
+                    cost = max(cost, 18000)  # 爆発音, not 爆｜発音
                 writer.writerow([word, left, right, cost,
                                  word, *spec["pos"], kana, spec.get("normalized", word),
                                  form_id, kind, a_split if a_units else b_split, b_split, "*", "*"])

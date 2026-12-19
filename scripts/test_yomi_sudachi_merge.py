@@ -10,7 +10,7 @@ class SudachiMergeTest(unittest.TestCase):
         cls.tokenize = staticmethod(sudachi_b())
         cls.lookup = staticmethod(sudachi_b_entries(include_a=True))
 
-    def test_reviewed_geki_prefix_preserves_compounds(self):
+    def test_reviewed_slang_prefixes_preserve_compounds(self):
         import json
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -21,11 +21,17 @@ class SudachiMergeTest(unittest.TestCase):
             connection=5933, cost=7407, pos=["接頭辞", "*", "*", "*", "*", "*"]))
         with TemporaryDirectory() as tmp:
             source = Path(tmp) / "test.json"
-            source.write_text(json.dumps([entry]))
+            source.write_text(json.dumps([entry, dict(entry, surface="爆", reading="バク")]))
             tokenizer = annotation_dictionary(source=source, directory=Path(tmp)).create(SplitMode.B)
             for text, expected in (("激戦場", ["激戦", "場"]), ("激戦地", ["激戦地"]),
                                    ("激萌え", ["激", "萌え"])):
                 self.assertEqual([m.surface() for m in tokenizer.tokenize(text)], expected)
+            for surface in ("爆発音", "爆誕", "爆殖", "爆光"):
+                self.assertEqual([m.surface() for m in tokenizer.tokenize(surface)], [surface])
+            for tail in ("下げ", "上げ"):
+                parts = tokenizer.tokenize("爆" + tail)
+                self.assertEqual([m.surface() for m in parts], ["爆", tail])
+                self.assertEqual(parts[0].part_of_speech()[0], "接頭辞")
             self.assertEqual(tokenizer.tokenize("激萌え")[0].part_of_speech()[0], "接頭辞")
 
     def trial_surfaces(self, text):

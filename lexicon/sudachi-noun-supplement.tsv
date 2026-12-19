@@ -39,3 +39,7 @@
 拙	セツ	接頭辞/*/*/*/*/*
 # Voiced numeral variant for lookup. Keep the core セン (cost 6568) preferred.
 千	ゼン	名詞/数詞/*/*/*/*	12000
+# Preserve reviewed compounds alongside the productive 爆 prefix.
+爆殖	バクショク
+爆誕	バクタン
+爆光	バッコウ
