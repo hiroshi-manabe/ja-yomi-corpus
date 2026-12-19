@@ -74,6 +74,24 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertEqual([p["reading"] for p in parts], ["ナナ", "ショク"])
         self.assertEqual(row["units"][0]["reading"], "ナナイロ")
 
+    def test_portion_and_lexical_ichininmae_are_locally_interchangeable(self):
+        layouts = {"一人前", "一/人前", "一人/前", "一/人/前"}
+        for layout in layouts:
+            units = []
+            start = 0
+            for word in layout.split("/"):
+                kana = "".join(("イチ", "ニン", "マエ")[start:start + len(word)])
+                units.append(updated_unit(word, kana, start, lambda _: (), {}))
+                start += len(word)
+            row = dict(text="一人前", units=units, number=1, status="draft")
+            doc = dict(state="bulk", sentences=[row])
+            self.assertTrue(refresh_numeric_boundary_choices(doc, lambda _: ()))
+            choice, = row["learned_boundaries"]
+            self.assertEqual({"/".join(p["surface"] for p in alt) for alt in choice["alternatives"]},
+                             layouts - {layout})
+            for alt in choice["alternatives"]:
+                self.assertEqual("".join(p["reading"] for p in alt), "イチニンマエ")
+
     def test_contextual_numbers_keep_the_input_layout_and_ignore_global_history(self):
         rows, history = [], {}
         for word, a, b in (("第一", "ダイ", "イチ"), ("一番", "イチ", "バン"), ("一時", "イチ", "ジ"),

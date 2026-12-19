@@ -491,7 +491,9 @@ def contextual_reading_defaults(text, units):
     defaults = {match.span(1): WEEKDAY_READINGS[match[1]] for match in DATE_WEEKDAY.finditer(text)}
     defaults.update((match.span(), PLAYSTATION_READINGS[width_key(match[0])]) for match in PLAYSTATION.finditer(text))
     for i, (start, end, surface) in enumerate(units):
-        if surface in NOUN_TAILS:
+        if surface == "人" and start and text[start - 1].isnumeric() and text.startswith("前", end):
+            defaults[start, end] = "ニン"
+        elif surface in NOUN_TAILS:
             defaults[start, end] = NOUN_TAILS[surface]
         elif surface == "日" and i:
             _, previous_end, numeral = units[i - 1]
@@ -691,6 +693,20 @@ def numeric_postprocess(text, units, morphemes=()):
         if char in COMPATIBILITY_SYMBOL_READINGS or (pos, pos + 1) in weekdays:
             cuts.update((pos, pos + 1))
             protected.update(((pos, pos), (pos + 1, pos + 1)))
+    # Portions use ニン even for 1 and 2. Require the right edge so that
+    # unrelated words such as 前後 are left alone. Keep lexical 一人前 intact.
+    for match in re.finditer(r"(?<=[0-9０-９〇零一二三四五六七八九十百千万億兆])人前", text):
+        person, end = match.span()
+        if end not in cuts:
+            continue
+        first = person - 1
+        if (text[first] == "一" and first in cuts and not (first and text[first - 1].isnumeric())
+                and text.startswith(("に", "の", "な", "だ", "です", "とし", "ぶ", "らし", "扱い"), end)
+                and not text.startswith(("にぎり", "の量", "の分量", "の料理", "の寿司", "のすし", "の鮨", "の食事"), end)):
+            cuts.difference_update((person, person + 1))
+        else:
+            cuts.update((person, person + 1))
+        protected.add((person, person + 1))
     # Apply after the ordinary digit/counter rules, including on boundary rechecks.
     for match in HITORI_PAIR.finditer(text):
         a, b = match.span()
@@ -700,6 +716,9 @@ def numeric_postprocess(text, units, morphemes=()):
             # One serving per person, e.g. 1人1人前.
             if match[0][-2:] in HITORI:
                 cuts.add(b - 2)
+                if numeric_form_key(text[a:b - 2]) == "1人":
+                    cuts.discard(a + 1)
+                    protected.add((a, b - 2))
             continue
         if b in cuts:
             cuts.difference_update(range(a + 1, b))

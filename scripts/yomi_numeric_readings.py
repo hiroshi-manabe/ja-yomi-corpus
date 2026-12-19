@@ -66,6 +66,7 @@ LEXICAL_READINGS = {
 
 # Either boundary is plausible for the very same reading. Keep it local.
 CONTEXTUAL_NUMBERS = {
+    "一人前": ("イチ", "ニン", "マエ"),
     "第一": ("ダイ", "イチ"),
     "一番": ("イチ", "バン"),
     "一時": ("イチ", "ジ"),
@@ -81,7 +82,8 @@ def mixed_arabic_numeral(surface):
 
 def local_numeric_boundary(surface, reading):
     """Do not infer a global preference from an edit to a numeric convention."""
-    return (any(reading == "".join(pair) for pair in COUNTER_SUFFIX_PARTS.get(surface, ()))
+    return ((surface, reading) in {("一人", "イチニン"), ("人前", "ニンマエ")}
+            or any(reading == "".join(pair) for pair in COUNTER_SUFFIX_PARTS.get(surface, ()))
             or reading in LEXICAL_READINGS.get(surface, ())
             or any(reading == "".join(pair) for pair in QUANTITY_PARTS.get(surface, ()))
             or (surface in CONTEXTUAL_NUMBERS and reading == "".join(CONTEXTUAL_NUMBERS[surface])))

@@ -4,7 +4,7 @@ import re
 from collections import Counter, defaultdict
 from functools import cache
 from hashlib import sha256
-from itertools import chain
+from itertools import chain, pairwise
 import json
 from pathlib import Path
 from shutil import copyfile
@@ -710,22 +710,28 @@ def refresh_numeric_boundary_choices(doc, lookup, is_counter=None):
                     choices.append(dict(span=[start, unit["end"]], contextual=True,
                                         alternatives=[[part(left, pair[0]), part(right, pair[1])]]))
                     occupied.append((start, unit["end"]))
-            end = start + 2
-            surface = original["text"][start:end]
-            if not (pair := CONTEXTUAL_NUMBERS.get(surface)) or (
-                    surface[0] == "一" and start and original["text"][start - 1].isnumeric()):
+            text = original["text"]
+            surface = text[start:start + (3 if text.startswith("一人前", start) else 2)]
+            syllables = CONTEXTUAL_NUMBERS.get(surface)
+            if not syllables or (surface[0] == "一" and start and text[start - 1].isnumeric()):
                 continue
-            parts = units[i:i + (1 if unit["end"] == end else 2)]
+            end = start + len(surface)
+            parts = [u for u in units[i:i + len(surface)] if u["start"] < end]
             if (parts[-1]["end"] != end or "".join(u["surface"] for u in parts) != surface
                     or any(start < b and a < end for a, b in occupied)
                     or any(u.get("provisional_b") or u.get("split_suggestions") for u in parts)):
                 continue
-            joined = "".join(pair)
-            if tuple(u.get("reading") for u in parts) != ((joined,) if len(parts) == 1 else pair):
+            if any(u.get("reading") != "".join(syllables[u["start"]-start:u["end"]-start]) for u in parts):
                 continue
-            alternative = ([part(s, k) for s, k in zip(surface, pair)] if len(parts) == 1
-                           else [part(surface, joined)])
-            choices.append(dict(span=[start, end], contextual=True, alternatives=[alternative]))
+            # Include intermediate layouts so either slash can be toggled independently.
+            alternatives = []
+            for mask in range(1 << (len(surface) - 1)):
+                cuts = [j for j in range(1, len(surface)) if mask & (1 << (j - 1))]
+                if cuts == [u["end"] - start for u in parts[:-1]]:
+                    continue
+                alternatives.append([part(surface[a:b], "".join(syllables[a:b]))
+                                     for a, b in pairwise([0, *cuts, len(surface)])])
+            choices.append(dict(span=[start, end], contextual=True, alternatives=alternatives))
             occupied.append((start, end))
         if previous != choices:
             if choices:

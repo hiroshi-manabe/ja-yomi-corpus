@@ -25,6 +25,21 @@ class ReadingPilotTest(unittest.TestCase):
         for text in ("12人組", "3人乗り", "2人称", "第2人称", "1.2人組"):
             self.assertFalse(any(u[2] in ("1人", "2人") for u in prepare_fixed_annotation(text)["units"]))
 
+    def test_portion_counters(self):
+        from yomi_segmentation import numeric_postprocess
+        for text in ("1人前", "２人前", "12人前", "一人前", "二人前", "三人前", "十一人前"):
+            p = prepare_fixed_annotation(text)
+            self.assertEqual([w for _, _, w in p["units"]][-2:], ["人", "前"], text)
+            self.assertEqual(numeric_postprocess(text, p["units"])[0], p["units"])
+        for text in ("一人前の寿司", "一人前ずつ", "一人前にぎり"):
+            self.assertEqual([w for _, _, w in prepare_fixed_annotation(text)["units"]][:3], ["一", "人", "前"])
+        self.assertEqual([w for _, _, w in prepare_fixed_annotation("1人1人前")["units"]],
+                         ["1人", "1", "人", "前"])
+        for text in ("一人前に口を利く", "一人前の弁護士", "一人前だ"):
+            self.assertEqual(prepare_fixed_annotation(text)["units"][0][2], "一人前")
+        for text, first in (("人前で話す", "人前"), ("2人前後", "2人"), ("1人分", "1人")):
+            self.assertEqual(prepare_fixed_annotation(text)["units"][0][2], first)
+
     def test_repeated_hitori(self):
         from yomi_segmentation import HITORI, numeric_postprocess
         tokenize = annotation_dictionary().create(SplitMode.B).tokenize
