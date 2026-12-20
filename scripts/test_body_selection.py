@@ -26,9 +26,15 @@ class BodyTest(unittest.TestCase):
         text = "先にUSBケーブルを接続します\n次にドライバを更新します\n最後に端末を再起動します"
         self.assertEqual(policy.evaluate_document(text)[1]["body"], {1})
         for middle in ["最新の記事をシェアしてください。", "設定方法 今回は解説します。", "【申し込み方法】お送りいたします。",
-                       "まとめ｜商品をご紹介します。", "この文章は途中なので", "Yahoo!ドームに移動しました。"]:
+                       "まとめ｜商品をご紹介します。", "この文章は途中なので", "ABC!ドームまで車で移動しました。"]:
             example = "昨日は買い物を楽しみました。" + middle + "翌日は母と公園を散歩しました。"
             self.assertFalse(policy.evaluate_document(example)[1]["body"], middle)
+
+    def test_yahoo_exclamation_keeps_body_sentence_intact(self):
+        sentences = ["昨日は買い物を楽しみました。", "Yahoo!ドームに移動しました。", "翌日は母と公園を散歩しました。"]
+        parts, masks = policy.evaluate_document("".join(sentences))
+        self.assertEqual([part.text for part in parts], sentences)
+        self.assertEqual(masks["body"], {1})
 
     def test_withheld_gap_and_quotative_break(self):
         text = "私は山の景色を楽しみました。駅前の商店に立ち寄りました。新しい靴で公園を歩きました。"

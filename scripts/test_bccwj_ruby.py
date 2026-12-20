@@ -207,7 +207,8 @@ class RubyAlignmentTest(unittest.TestCase):
              ["販売業", "者", "と", "製造業", "者", "、", "事業者"]),
         ):
             with self.subTest(text=text):
-                units = [surface for _, _, surface in prepare_annotation(text, tokenize)["units"]]
+                # Check dictionary costs before annotation rules shift 販売業｜者 to 販売｜業者.
+                units = [token.surface() for token in tokenize(text)]
                 self.assertEqual(units[:len(prefix)], prefix)
                 self.assertEqual("".join(units), text)
 
