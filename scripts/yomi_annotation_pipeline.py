@@ -20,6 +20,7 @@ import yomi_rendaku_review as rendaku
 from bccwj_ruby import width_key
 from html_entities import FILTERED_HTML_ENTITY, has_html_entity
 from yomi_api_cache import APIQueryCache
+from yomi_reading_history import frequent_readings
 from yomi_segmentation import checked_units
 from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_KIND, KANGXI_SKIP_NOTE
 
@@ -113,7 +114,8 @@ def apply_dictionary_join_decisions(reviewed, report):
         row["ruby"] = sorted([*retained_ruby, *edit["ruby"]], key=lambda item: tuple(item["span"]))
 
 
-def run(source, documents, directory, *, screen_privacy=False, verbose=True, link_repeated=False):
+def run(source, documents, directory, *, screen_privacy=False, verbose=True, link_repeated=False,
+        reading_defaults=None):
     if directory.exists():
         raise FileExistsError(directory)
     privacy_receipt = None
@@ -169,7 +171,7 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     repairs = record("03-correction", correction.run(screening, intake, defer_skips=True))
     inventory = repeated.inventories(documents, set(numbers)) if link_repeated else {}
     drafts = reading.run(screening, repairs, intake, documents=documents, repeated_inventory=inventory,
-                         defer_skips=True)
+                         defer_skips=True, reading_defaults=reading_defaults)
     skips = reading.skip_decisions(screening, repairs, intake)
     for row in drafts["masking"]["rows"]:
         if row["skip"]:
@@ -212,13 +214,16 @@ def main():
     parser.add_argument("--screen-privacy", action="store_true",
                         help="Screen new selected sentences with their full source documents")
     parser.add_argument("--link-repeated", action="store_true", help="Find repeated expressions for grouped review")
+    parser.add_argument("--reviewed-bundle", type=Path, help="Pages docs directory with completed reading history")
     args = parser.parse_args()
     source = json.loads(args.sentences.read_bytes())
     documents = json.loads(args.documents.read_bytes())
     for sentences_path, documents_path in args.batch:
         source["rows"].extend(json.loads(sentences_path.read_bytes())["rows"])
         documents["documents"].extend(json.loads(documents_path.read_bytes())["documents"])
-    print(run(source, documents, args.directory, screen_privacy=args.screen_privacy, link_repeated=args.link_repeated))
+    defaults = frequent_readings(args.reviewed_bundle) if args.reviewed_bundle else {}
+    print(run(source, documents, args.directory, screen_privacy=args.screen_privacy,
+              link_repeated=args.link_repeated, reading_defaults=defaults))
 
 
 if __name__ == "__main__":

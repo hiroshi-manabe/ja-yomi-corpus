@@ -666,11 +666,21 @@ Regular integer counter readings share a cache key by counter and numeric ending
 
 The browser highlights a short list of convention-dependent readings as review points. For example, it shows a note under sentences containing `礼拝` even when the reading agrees with the Sudachi baseline. These notes count for `確認ポイントのない文を隠す` and are generated at display time from the source text. Convention notes and web evidence use one footnote sequence per sentence, in source order. Evidence and notes covering the same text share a marker. Repeated mentions with the same spelling, reading, and search evidence link to the first mention’s footnote. Keep the wording grounded in usage, including overlapping conventions such as legal `いごん` and public-facing `ゆいごん`. [Jōdo-shū dictionary](https://jodoshuzensho.jp/daijiten/index.php/礼拝) · [United Church of Christ in Japan](https://uccj.org/newaccount/3308.html) · [Kanagawa Bar Association](https://www.kanaben.or.jp/profile/case/2019/08/post-52.html)
 
+### Frequent readings from completed reviews
+
+At the start of each new batch, the worker reads the issue worker’s local Pages checkout and saves `reading-defaults.json` in the batch directory. Every later round uses that same table, even when new reviews arrive. A worker without a local review history starts with an empty table. For a standalone annotation run, pass `--reviewed-bundle PATH` to `yomi_annotation_pipeline.py`, where PATH is a Pages `docs` directory.
+
+A spelling needs at least 50 reviewed occurrences in 20 distinct completed documents, all with the same reading. Skipped documents and sentences do not contribute. Only Japanese spellings of two or more characters containing kanji qualify. Exclude kanji numerals, proper nouns and entries found only in the user dictionary. The dictionary must give exactly one reading and the current Sudachi B span, spelling and prepared reading must agree.
+
+Name handling and selection of a representative occurrence for linked expressions run first. Even unresolved names stay outside this shortcut. The initial Sol request keeps the word visible and omits its number. The draft records the local reading in `history_reading` and keeps its unit ID for ruby alignment, counter and rendaku checks, and human review.
+
 ### Name reading prefills
 
 After boundary and masking checks, Sol lists kanji-containing names of people and fictional characters in the remaining selected sentences. Each exact spelling gets one proposed split per document. Sol supplies readings for familiar names identified from context. It can also propose the standard reading of a common Japanese surname when the text gives only the surname and lacks a useful search clue. The pipeline uses that reading if Sudachi has the same single surname reading and the inventory contains no full name with that surname. The reader labels it `姓の一般的な読み`. For other names Sol searches for identity and readings of the supplied parts. An unresolved part stays blank in the name receipt. A provisional reading from the ordinary reading pass remains a review point even if it matches Sudachi. The reader shows a footnote explaining that the search could not verify it. A later search with supporting evidence can clear that flag.
 
 A verified part prefills an annotation only when it exactly matches a final unit and its reading passes the visible-kana check. These units are omitted from ordinary reading requests and retain search evidence for the review footnote. Blank parts and changed boundaries use the normal reading pipeline. Name decisions and calls are stored in the local draft receipt and use the shared API cache.
+
+When a surname's identifying clue explicitly refers to a unique two-part full name in the same document, look up the full name first. Reuse its surname reading only if both parts are verified and the findings or source gloss supply the kana. Keep the evidence with the shorter span and record `reused_from` in its lookup receipt. Ambiguous clues, conflicting source readings and incomplete evidence still trigger an individual search.
 
 Names accepted from the model's knowledge display the informational footnote `著名人判定（検索なし）` while the displayed readings match the accepted name. Repeated mentions share the footnote number within a sentence.
 

@@ -3,7 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from fcntl import LOCK_EX, LOCK_NB, flock
+from fcntl import LOCK_EX, LOCK_NB, LOCK_SH, flock
 from functools import cache
 from hashlib import sha256
 import json
@@ -39,6 +39,7 @@ from yomi_pages_search import build_search_index
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh_published_reading_cues
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
+from yomi_reading_history import frequent_readings
 from yomi_rendaku_overrides import refresh_overrides
 from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import load_overrides
@@ -77,6 +78,21 @@ def pinned_b_decisions(root):
         yomi_b_candidates.STATE = previous
 
 
+def pinned_reading_defaults(root):
+    """Keep numbered requests stable while other groups and reviews are published."""
+    pin = root / "reading-defaults.json"
+    if not pin.exists():
+        defaults = {}
+        if REVIEW_IMPORT.is_dir():
+            with PAGES_LOCK.open("a") as lock:
+                flock(lock, LOCK_SH)
+                bundle = REVIEW_IMPORT / "worker" / "checkout" / "docs"
+                if (bundle / "index.json").is_file():
+                    defaults = frequent_readings(bundle)
+        save(pin, yomi_api_cache.json_bytes(defaults))
+    return load(pin)
+
+
 def run_documents(root, transport, numbering, workers, *, link_repeated=False):
     rows = {r["number"]: r for r in load(root / "sentences.json")["rows"]}
     documents = {d["number"]: d for d in load(root / "documents.json")["documents"]}
@@ -84,6 +100,7 @@ def run_documents(root, transport, numbering, workers, *, link_repeated=False):
     completed.mkdir(mode=0o700, exist_ok=True)
     if len(numbering) != len(documents) or set(documents) != {d["number"] for d in numbering}:
         raise ValueError("Document selection differs from the batch manifest")
+    defaults = pinned_reading_defaults(root)
 
     def advance(entry):
         number = entry["number"]
@@ -96,7 +113,7 @@ def run_documents(root, transport, numbering, workers, *, link_repeated=False):
             output = Path(scratch) / "receipts"
             try:
                 run(source, {"documents": [documents[number]]}, output, screen_privacy=True, verbose=False,
-                    link_repeated=link_repeated)
+                    link_repeated=link_repeated, reading_defaults=defaults)
             except BatchPending:
                 return False
             output.rename(destination)

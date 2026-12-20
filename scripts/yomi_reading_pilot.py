@@ -25,7 +25,7 @@ from yomi_compound_readings import compound_reading_defaults
 from yomi_lexicon import annotation_dictionary, corrected_reading
 from yomi_masking_intake import apply_skips, screen as screen_masking
 from yomi_model_spelling import correct_model_spelling
-from yomi_name_readings import run as name_reading_prefills
+from yomi_name_readings import name_parts, run as name_reading_prefills
 from yomi_numeric_readings import COUNTER_SUFFIX_PARTS, mixed_arabic_numeral, quantity_readings
 from yomi_optional_readings import CIRCLE_RUN, W_RUN, laughter_spans, model_laughter, optional_reading_choices
 from yomi_repeated_expressions import reading_groups
@@ -182,8 +182,12 @@ def reading_view(prepared, units, *, target_spans=None):
     return api_reading_view(records), records
 
 
+def requested_reading(unit):
+    return "number" in unit and not unit.get("repeated_reading_peer") and not unit.get("history_reading")
+
+
 def api_reading_view(units):
-    return " ".join(f'[{unit["number"]}:{unit["surface"]}]' if "number" in unit else unit["surface"]
+    return " ".join(f'[{unit["number"]}:{unit["surface"]}]' if requested_reading(unit) else unit["surface"]
                     for unit in units if unit["method"] != "kaomoji" and unit["surface"].strip())
 
 
@@ -504,13 +508,14 @@ def project_drafts(rows, *, evidence_rows=None):
         row["ruby"] = ruby
 
 
-def run(screening, correction, intake, *, documents=None, repeated_inventory=None, defer_skips=False):
+def run(screening, correction, intake, *, documents=None, repeated_inventory=None, defer_skips=False,
+        reading_defaults=None):
     rows = prepare_rows(screening, correction, intake, annotation_dictionary().create(),
                         retain_source_skips=defer_skips, read_tentative=True)
-    if documents is None and not defer_skips:
+    if documents is None and not defer_skips and not reading_defaults:
         return assign_prepared_rows(rows)
     return assign_prepared_rows(rows, retain_masked=defer_skips, documents=documents,
-                                repeated_inventory=repeated_inventory)
+                                repeated_inventory=repeated_inventory, reading_defaults=reading_defaults)
 
 
 def name_evidence(evidence, span):
@@ -792,7 +797,37 @@ def split_counter_suffixes(row):
                               for part in splits.get((a, b), [(a, b, word)])]
 
 
-def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_inventory=None):
+def prefill_frequent_readings(rows, defaults, name_receipts):
+    """Keep the original unit IDs for grouping, counter checks, rendaku and review."""
+    names = {line: receipt["names"] for receipt in name_receipts for line in receipt["numbers"]}
+    for row in rows:
+        if row["status"] != "draft":
+            continue
+        line = str(row["number"])
+        protected = {span for _, _, span, _ in name_parts(
+            row["text"], names.get(line, {}), line, include_unread=True)}
+        base = row.get("sudachi_baseline", {})
+        baseline = {tuple(token): meta.get("prepared_reading", meta.get("reading"))
+                    for token, meta in zip(base.get("sudachi_b", ()), base.get("sudachi_meta", ()))}
+        for unit in row["units"]:
+            word = unit["surface"]
+            if (word not in defaults or unit["method"] != "api" or "number" not in unit
+                    or unit.get("fixed_reading") or unit.get("allow_no_reading")
+                    or unit.get("repeated_reading_peer") or unit.get("review")):
+                continue
+            start, end = unit["span"]
+            kana = defaults[word]
+            if (baseline.get((start, end, word)) != kana or unit.get("prepared_reading", kana) != kana
+                    or any(start < b and a < end for a, b in protected)):
+                continue
+            candidate = unit.copy()
+            attach_reading(candidate, kana, model_spelling=False)
+            if not candidate["review"] and candidate["reading"] == kana:
+                unit.update(reading=kana, history_reading=kana, review=[])
+
+
+def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_inventory=None,
+                         reading_defaults=None):
     masking = screen_masking(rows)
     if not retain_masked:
         apply_skips(rows, masking)
@@ -802,16 +837,18 @@ def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_
         prefills, name_receipts = name_reading_prefills(rows, documents, cache)
         prefill_name_readings(rows, prefills)
     plans = plan_repeated_readings(rows, documents, repeated_inventory) if documents and repeated_inventory else []
+    if reading_defaults:
+        prefill_frequent_readings(rows, reading_defaults, name_receipts)
     targets = []
     for row in rows:
         units = row.get("units", ())
-        if not any("number" in u and not u.get("repeated_reading_peer") for u in units):
+        if not units:
             continue
-        if any(u.get("repeated_reading_peer") for u in units):
-            units = [{k: v for k, v in u.items() if k != "number"} if u.get("repeated_reading_peer") else u
-                     for u in units]
-            row = dict(row, units=units, api_view=api_reading_view(units))
-        targets.append(row)
+        # The prompt shows every word. Only requested units need answers or retries.
+        row["api_view"] = api_reading_view(units)
+        requested = [u for u in units if requested_reading(u)]
+        if requested:
+            targets.append(dict(row, units=requested))
     batches = [targets[i:i + 10] for i in range(0, len(targets), 10)]
     with ThreadPoolExecutor(max_workers=4) as pool:
         calls = [call for result in pool.map(lambda batch: assign_isolated(batch, cache), batches) for call in result]

@@ -143,11 +143,7 @@ def lookup(surface, entry, sentences, cache):
     return {**answer, "cached": cached, "usage": None if cached else answer["usage"]}
 
 
-def source_name_gloss(surface, entry, readings, sentences):
-    """Require an explicit, unambiguous reading beside the name on a named line."""
-    if not valid_readings(readings, len(entry["parts"])):
-        return None
-    evidence = None
+def name_glosses(surface, entry, sentences):
     for line in entry["lines"]:
         text = sentences[line]
         for name in re.finditer(re.escape(surface), text):
@@ -156,23 +152,73 @@ def source_name_gloss(surface, entry, readings, sentences):
             if not (gloss := NAME_GLOSS.match(text, name.end())):
                 continue
             kana = katakana(next(value for value in gloss.groups() if value))
-            if re.split(r"[・\s]+", kana) not in (readings, ["".join(readings)]):
-                return None
-            if evidence is None:
-                quote = text[name.start():gloss.end()]
-                evidence = dict(number=int(line), quote=quote, note_ja=f"原文（{line}）に「{quote}」と明記。")
+            yield line, text[name.start():gloss.end()], re.split(r"[・\s]+", kana)
+
+
+def source_name_gloss(surface, entry, readings, sentences):
+    """Require an explicit, unambiguous reading beside the name on a named line."""
+    if not valid_readings(readings, len(entry["parts"])):
+        return None
+    evidence = None
+    for line, quote, parts in name_glosses(surface, entry, sentences):
+        if parts not in (readings, ["".join(readings)]):
+            return None
+        if evidence is None:
+            evidence = dict(number=int(line), quote=quote, note_ja=f"原文（{line}）に「{quote}」と明記。")
     return evidence
+
+
+def surname_sources(names):
+    """Defer only surnames explicitly linked to a unique full name in this excerpt."""
+    full_names = {}
+    for surface, entry in names.items():
+        if len(entry["parts"]) > 1:
+            full_names.setdefault(compact(entry["parts"][0]), []).append(surface)
+    sources = {}
+    for surface, entry in names.items():
+        matches = full_names.get(compact(surface), ())
+        if entry["decision"] != "SEARCH" or len(entry["parts"]) != 1 or len(matches) != 1:
+            continue
+        full, = matches
+        clue = entry["clue"]
+        if (len(names[full]["parts"]) == 2 and names[full]["decision"] == "SEARCH"
+                and compact(full) in compact(clue)
+                and not re.search(r"同姓|複数|別人|別の|異なる|可能性|不明|推定|未確認|ではない|かもしれ|[?？]"
+                                  r"|\b(?:not|unknown|possibly|unclear|different|another|multiple|ambiguous)\b", clue, re.I)):
+            sources[surface] = full
+    return sources
+
+
+def reuse_surname(surface, entry, full, source, sentences):
+    """Keep the accepted full-name citation or source gloss with the shorter span."""
+    evidence = source["lookup"]
+    readings = source["readings"]
+    if evidence.get("identity") != "MATCHED" or not valid_readings(readings, 2):
+        return False
+    surname = readings[:1]
+    # Mere mention in a link, or a substring of an unrelated kana word, is insufficient.
+    note = re.sub(r"\[[^\]]*\]\([^)]*\)|https?://\S+", "", evidence["findings_ja"])
+    if not evidence.get("source_gloss") and not {readings[0], "".join(readings)}.intersection(
+            KATAKANA.findall(katakana(note))):
+        return False
+    if any(parts != surname for _, _, parts in name_glosses(surface, entry, sentences)):
+        return False
+    entry["readings"] = surname
+    entry["lookup"] = dict(evidence, readings=surname, reused_from=full, cached=True, usage=None)
+    return True
 
 
 def document_names(sentences, cache):
     names, call = inventory(sentences, cache)
-    pending = [(surface, entry) for surface, entry in names.items() if entry["decision"] == "SEARCH"]
+    sources = surname_sources(names)
 
     def search(item):
         surface, entry = item
         return lookup(surface, entry, sentences, cache)
 
-    if pending:
+    def resolve(pending):
+        if not pending:
+            return
         with ThreadPoolExecutor(max_workers=4) as pool:
             for (surface, entry), result in zip(pending, pool.map(search, pending), strict=True):
                 entry["lookup"] = result
@@ -186,6 +232,14 @@ def document_names(sentences, cache):
                 else:
                     continue
                 entry["readings"] = result["readings"]
+
+    # A pending Batch request must suspend here before deciding which aliases need a search.
+    resolve([(s, e) for s, e in names.items() if e["decision"] == "SEARCH" and s not in sources])
+    fallback = []
+    for surface, full in sources.items():
+        if not reuse_surname(surface, names[surface], full, names[full], sentences):
+            fallback.append((surface, names[surface]))
+    resolve(fallback)
     return dict(names=names, inventory=call)
 
 
