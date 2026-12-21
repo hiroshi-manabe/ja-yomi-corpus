@@ -238,6 +238,24 @@ class DictionaryCandidateTests(unittest.TestCase):
             self.assertEqual(badge["decision"]["proposal"]["pos"][3], expected)
             self.assertEqual(badge["reading_addition"]["origin"], "assigned")
 
+    def test_unwritten_no_in_a_verified_name_is_not_a_dictionary_reading(self):
+        text = "早天羅比売神"
+        parts = [(0, 3, "サデラノ"), (3, 5, "ヒメノ"), (5, 6, "カミ")]
+        row = dict(number=46563, text=text, status="draft", units=[
+            dict(span=[a, b], surface=text[a:b], reading=kana, method="verified_name", linking_no=b < len(text))
+            for a, b, kana in parts])
+        rows = dict(rows=[row])
+        docs = dict(documents=[dict(text=text, sentences=[dict(number=46563, start=0, end=len(text))])])
+        repair = dict(number=46563, text=text, status="cleared",
+                      initial_units=[[0, 1, "早"], [1, 3, "天羅"], [3, 5, "比売"], [5, 6, "神"]])
+        self.assertEqual(candidate_groups(rows, rows, dict(rows=[repair]), docs), {})
+
+        row["units"] = [dict(start=a, end=b, surface=text[a:b], reading=kana, target=True, linking_no=b < len(text))
+                        for a, b, kana in parts]
+        self.assertFalse(dictionary_reading_annotations(fixed_sudachi_dictionary())(
+            dict(state="bulk", sentences=[row])))
+        self.assertNotIn("dictionary", row)
+
     def test_post_review_pass_uses_current_readings_from_completed_documents(self):
         def sentence(number, surface, reading, alternate, status="draft"):
             return dict(number=number, text=surface, status=status, units=[
@@ -249,6 +267,10 @@ class DictionaryCandidateTests(unittest.TestCase):
                 sentence(1, "手続き", "テツヅキ", "テツズキ"),
                 sentence(2, "社名", "ヤシロナ", "シャメイ"),
                 sentence(3, "地名", "チメ", "チメイ", "skip_human"),
+                dict(number=6, text="比売神", status="draft", units=[
+                    dict(start=0, end=2, surface="比売", reading="ヒメノ", target=True, linking_no=True),
+                    dict(start=2, end=3, surface="神", reading="カミ", target=True),
+                ]),
             ]),
             dict(number=2, revision="draft", state="bulk", sentences=[
                 sentence(4, "手続き", "テツズキ", "テツヅキ"),
@@ -257,7 +279,7 @@ class DictionaryCandidateTests(unittest.TestCase):
                 sentence(5, "地名", "チメ", "チメイ"),
             ]),
         ]
-        known = {"手続き": ("テツヅキ",), "社名": ("シャメイ",), "地名": ("チメイ",)}
+        known = {"手続き": ("テツヅキ",), "社名": ("シャメイ",), "地名": ("チメイ",), "比売": ("ヒメ", "ビメ")}
         with TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "documents").mkdir()
@@ -267,7 +289,7 @@ class DictionaryCandidateTests(unittest.TestCase):
                 (root / "documents" / f'{doc["number"]}.json').write_text(json.dumps(doc))
             groups, rows = completed_reading_groups(root, known.get)
 
-        self.assertEqual(list(rows), [1, 2])
+        self.assertEqual(list(rows), [1, 2, 6])
         self.assertEqual(groups, {
             ("社名", "ヤシロナ"): [dict(number=2, span=(0, 2), document=1, revision="approved")],
         })

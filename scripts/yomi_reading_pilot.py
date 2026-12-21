@@ -59,7 +59,8 @@ def kana_view(surface):
 
 
 def is_one_day_duration(unit):
-    return width_key(unit["surface"]) == "1日" and unit["reading"] == "イチニチ"
+    return (width_key(unit["surface"]) == "1日" and unit["reading"] == "イチニチ"
+            and unit.get("method") != "verified_name" and not unit.get("name_evidence"))
 
 
 
@@ -556,7 +557,51 @@ def split_name_unit(text, span, parts):
     return units
 
 
-def prefill_name_readings(rows, prefills):
+def prefill_spanning_name(row, span, parts, lookup, api_cache):
+    """Keep an attested name intact in sound when a search part covers several units."""
+    start, end = span
+    evidence = parts[0][2]
+    if not evidence or evidence.get("identity") != "MATCHED":
+        return False
+    units = covered_units(row, start, end)
+    if len(units) <= len(parts) or any(
+            u["method"] != "visible_kana" and (
+                u["method"] != "api" or "number" not in u or u.get("fixed_reading") or u.get("allow_no_reading"))
+            for u in units):
+        # In particular, a bare digit must not donate its sounds to a neighboring unit.
+        return False
+    offsets, kana, pos = {0: 0}, "", start
+    ends = {unit["span"][1] for unit in units}
+    for (a, b), reading, _ in sorted(parts):
+        if a != pos or b not in ends or not reading:
+            return False
+        kana += reading
+        offsets[b - start] = len(kana)
+        pos = b
+    if pos != end or kana != "".join(evidence["readings"]):
+        return False
+    target = next((u for u in units if "number" in u), None)
+    if target is None:
+        return False
+    target["name_evidence"] = dict(name_evidence(evidence, span), span=list(span), reading=kana)
+    layouts = resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache, name=True)
+    if layouts:
+        for unit, part in zip(units, layouts[0], strict=True):
+            if "number" not in unit:
+                continue
+            unit.pop("number")
+            unit.update(method="verified_name", reading=part, review=[])
+            if (unit["span"][1] != end and len(part) > 1 and part.endswith("ノ")
+                    and not kana_view(unit["surface"]).endswith("ノ") and part not in lookup(unit["surface"])):
+                unit["linking_no"] = True
+    # Even a failed allocation retains its evidence for checking the ordinary readings.
+    return True
+
+
+def prefill_name_readings(rows, prefills, *, lookup=None, api_cache=None):
+    if lookup is None:
+        dictionary = cache(annotation_dictionary)
+        lookup = cache(lambda surface: dictionary_readings(surface, dictionary()))
     for row in rows:
         if not (matches := prefills.get(str(row["number"]))):
             continue
@@ -568,10 +613,11 @@ def prefill_name_readings(rows, prefills):
             row.get("sudachi_baseline", {}).get("sudachi_b", ()),
             row.get("sudachi_baseline", {}).get("sudachi_meta", ()),
         ) if meta.get("user_dictionary"))
-        noted = set()
+        noted = {span for span, parts in by_name.items()
+                 if prefill_spanning_name(row, span, parts, lookup, api_cache)}
         units = []
         splits = {}
-        changed = False
+        changed = bool(noted)
         for unit in row["units"]:
             span = tuple(unit["span"])
             units.append(unit)
@@ -607,7 +653,11 @@ def prefill_name_readings(rows, prefills):
 
 def occurrence_units(rows, occurrence):
     number, start, end = occurrence
-    units = [unit for unit in rows[number]["units"] if unit["span"][0] < end and start < unit["span"][1]]
+    return covered_units(rows[number], start, end)
+
+
+def covered_units(row, start, end):
+    units = [unit for unit in row["units"] if unit["span"][0] < end and start < unit["span"][1]]
     return units if units and units[0]["span"][0] == start and units[-1]["span"][1] == end else []
 
 
@@ -636,8 +686,11 @@ def plan_repeated_readings(rows, documents, inventories):
     return plans
 
 
-def repeated_reading_layout(units, start, kana, offsets, lookup):
+def repeated_reading_layout(units, start, kana, offsets, lookup, *, name=False):
     """Return compatible kana allocations, stopping once the result is ambiguous."""
+    unknown = [i for i, u in enumerate(units) if name and "number" in u
+               and not u.get("reading") and not lookup(u["surface"])]
+
     @cache
     def allocate(i, offset):
         if i == len(units):
@@ -648,8 +701,14 @@ def repeated_reading_layout(units, start, kana, offsets, lookup):
             return []
         if left in offsets and right in offsets:
             choices = [kana[offset:offsets[right]]]
+        elif unknown == [i]:
+            # A single unknown component can take the remainder if its neighbors
+            # fix both ends uniquely, e.g. 早天羅 in 早天羅｜比売｜神.
+            choices = (kana[offset:j] for j in range(offset + 1, len(kana) + 1))
         elif "number" in unit:
             choices = tuple(dict.fromkeys((unit.get("reading"), *lookup(unit["surface"]))))
+            if name and i + 1 < len(units):
+                choices += tuple(c + "ノ" for c in choices if c and c + "ノ" not in choices)
         else:
             choices = [unit.get("reading") or ""]
         if "number" not in unit:
@@ -668,9 +727,9 @@ def repeated_reading_layout(units, start, kana, offsets, lookup):
     return allocate(0, 0)
 
 
-def resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache):
+def resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache, *, name=False):
     """Prefer a unique local allocation. Sol may supply missing readings, never change the total."""
-    layouts = repeated_reading_layout(units, start, kana, offsets, lookup)
+    layouts = repeated_reading_layout(units, start, kana, offsets, lookup, name=name)
 
     def valid(parts):
         if len(parts) != len(units) or "".join(parts) != kana:
@@ -696,11 +755,13 @@ def resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache):
         return []
     segments = [[u["surface"], None if "number" in u else u.get("reading") or "",
                  offsets.get(u["span"][1] - start)] for u in units]
+    instruction = ("Split the exact katakana reading across Japanese segments. Each segment is "
+                   "[text, fixed reading or null, cumulative kana count or null]. Return only "
+                   "one space-separated reading per segment (- for empty), or ? if impossible.")
+    if name:
+        instruction += " For names, attach any unwritten linking ノ to the preceding segment."
     body = dict(model=MODEL, reasoning_effort="low", store=False, max_completion_tokens=512,
-                messages=[dict(role="system", content=(
-                    "Split the exact katakana reading across Japanese segments. Each segment is "
-                    "[text, fixed reading or null, cumulative kana count or null]. Return only "
-                    "one space-separated reading per segment (- for empty), or ? if impossible.")),
+                messages=[dict(role="system", content=instruction),
                     dict(role="user", content=json.dumps([kana, segments], ensure_ascii=False))])
 
     def parse(response):
@@ -835,7 +896,7 @@ def assign_prepared_rows(rows, *, retain_masked=False, documents=None, repeated_
     name_receipts = []
     if documents is not None:
         prefills, name_receipts = name_reading_prefills(rows, documents, cache)
-        prefill_name_readings(rows, prefills)
+        prefill_name_readings(rows, prefills, api_cache=cache)
     plans = plan_repeated_readings(rows, documents, repeated_inventory) if documents and repeated_inventory else []
     if reading_defaults:
         prefill_frequent_readings(rows, reading_defaults, name_receipts)

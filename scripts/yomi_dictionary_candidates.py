@@ -281,7 +281,7 @@ def completed_reading_groups(bundle, known_readings):
             rows[sentence] = row
             for unit in row["units"]:
                 surface, reading = unit["surface"], unit["reading"]
-                if (not unit["target"] or not reading or not READING_KANA.fullmatch(reading)
+                if (unit.get("linking_no") or not unit["target"] or not reading or not READING_KANA.fullmatch(reading)
                         or not any(char.isalpha() for char in surface)
                         or not (known := known_readings(surface)) or reading in known):
                     continue

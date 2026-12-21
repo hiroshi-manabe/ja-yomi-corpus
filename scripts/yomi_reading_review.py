@@ -17,7 +17,7 @@ from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
 from yomi_numeric_readings import lexical_number_reading, quantity_readings
 from yomi_reading_pilot import (reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
-                                apply_repeated_readings, is_one_day_duration, occurrence_units, preview, project_drafts,
+                                apply_repeated_readings, covered_units, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 resolve_repeated_layout)
 from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, SOL, kanji_counter_forms, load_overrides, whole_override_values
 
@@ -78,12 +78,13 @@ def update_reading(unit, raw, *, model_spelling=True):
 def move_linking_no(units, lookup):
     """Reassign an unwritten ノ without changing the pronunciation or boundaries."""
     changed = False
+    name_edges = {edge for unit in units for edge in unit.get("name_evidence", {}).get("span", ())}
     for left, right in zip(units, units[1:]):
         a, b = left.get("reading"), right.get("reading")
         if not a or not b or not b.startswith("ノ") or len(b) == 1:
             continue
         x, y = left["surface"], right["surface"]
-        if (left["span"][1] != right["span"][0] or y.startswith(("の", "ノ", "ﾉ"))
+        if (left["span"][1] != right["span"][0] or right["span"][0] in name_edges or y.startswith(("の", "ノ", "ﾉ"))
                 or not reading_target(x) or not reading_target(y)):
             continue
         if (y, b) != ("命", "ノミコト"):
@@ -96,6 +97,16 @@ def move_linking_no(units, lookup):
             unit.pop("alignment", None)
         changed = True
     return changed
+
+
+def check_name_readings(row):
+    """Keep the searched reading visible if ordinary readings could not reproduce it."""
+    for unit in row["units"]:
+        note = unit.get("name_evidence", {})
+        if span := note.get("span"):
+            parts = covered_units(row, *span)
+            if "".join(part.get("reading") or "" for part in parts) != note["reading"]:
+                unit.setdefault("review", []).append("name_reading_mismatch")
 
 
 def apply_rendaku(rows, report):
@@ -567,16 +578,17 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
             if web and confirmed_search_evidence(web, unit["reading"]):
                 continue
             unit.setdefault("review", []).append(NAME_SEARCH_UNVERIFIED)
-    for case, record in decisions.items():
-        unit = units[case][1]
-        record.update(reading=unit["reading"], review=list(unit["review"]),
-                      status="review" if unit["review"] else "resolved")
     # A confirmed search can now cover two final units. Keep its original span.
     searched_units.update((r["number"], tuple(r["span"])) for r in decisions.values() if r.get("web"))
     split_spans = set()
     for number, row in rows.items():
         if row["status"] == "draft":
             split_spans.update((number, a, b) for a, b in finalize_numeric_units(row, searched=searched_units))
+            check_name_readings(row)
+    for case, record in decisions.items():
+        unit = units[case][1]
+        record.update(reading=unit["reading"], review=list(unit["review"]),
+                      status="review" if unit["review"] else "resolved")
     for record in decisions.values():
         span = (record["number"], *record["span"])
         if span in split_spans and record.get("web") and record["status"] == "resolved":

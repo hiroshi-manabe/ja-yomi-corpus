@@ -4,8 +4,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from build_yomi_pages import (build, known_name_notes, record_name_search_ranges, record_unverified_name_searches, refresh_known_name_notes,
-                              restore_confirmed_reading_searches)
+from build_yomi_pages import (build, known_name_notes, record_name_search_ranges, record_unconfirmed_reading_searches,
+                              record_unverified_name_searches, refresh_known_name_notes, restore_confirmed_reading_searches)
 from yomi_name_readings import (NAME_SEARCH_UNVERIFIED, document_names, name_parts, unverified_name_occurrences,
                                unverified_name_spans)
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, project_drafts, reading_view
@@ -23,6 +23,110 @@ def draft(number, surfaces):
 
 
 class NameReadingTest(unittest.TestCase):
+    @patch("yomi_reading_pilot.chat_query")
+    def test_verified_name_preserves_linking_no_and_skips_unit_requests(self, query):
+        from yomi_rendaku_review import candidate_pairs
+
+        row = draft(46563, ["早天羅", "比売", "神", "の"])
+        kana = "サデラノヒメノカミ"
+        evidence = dict(identity="MATCHED", readings=[kana], findings_ja="作品の読み", citations=[], search_count=1)
+        lookup = {"早天羅": (), "比売": ("ヒメ", "ビメ"), "神": ("カミ", "ガミ")}.__getitem__
+        prefill_name_readings([row], {"46563": {(0, 6): (kana, (0, 6), evidence)}},
+                              lookup=lookup, api_cache=object())
+        query.assert_not_called()
+        self.assertEqual(row["api_view"], "早天羅 比売 神 の")
+        self.assertEqual(candidate_pairs([row], lookup), [])
+        self.assertEqual([u["reading"] for u in row["units"]], ["サデラノ", "ヒメノ", "カミ", "ノ"])
+        self.assertEqual([u["surface"] for u in row["units"] if u.get("linking_no")], ["早天羅", "比売"])
+
+    @patch("yomi_reading_pilot.chat_query")
+    def test_verified_name_fallback_must_preserve_total_and_verified_offsets(self, query):
+        # The search supplies a two-character family name and a given name.
+        evidence = dict(identity="MATCHED", readings=["タナカ", "マコト"], search_count=1,
+                        citations=[], findings_ja="氏名の読み")
+        matches = {(0, 2): ("タナカ", (0, 3), evidence), (2, 3): ("マコト", (0, 3), evidence)}
+        for answer, valid in (("タ ナカ マコト", True), ("タ ナカマ コト", False), ("タ ナカ シン", False)):
+            def reply(cache, body, parse):
+                self.assertEqual(json.loads(body["messages"][1]["content"])[0], "タナカマコト")
+                return parse(dict(choices=[dict(finish_reason="stop", message=dict(content=answer))])), False
+
+            query.side_effect = reply
+            row = draft(1, ["田", "中", "誠"])
+            prefill_name_readings([row], {"1": matches}, lookup=lambda _: (), api_cache=object())
+            self.assertEqual("number" not in row["units"][0], valid)
+            if not valid:
+                for u, reading in zip(row["units"], ("デン", "チュウ", "マコト")):
+                    u.update(reading=reading, review=[])
+            reviewed = review_readings(dict(rows=[row]), dict(pairs=[]), dict(documents=[]), overrides={})
+            first = reviewed["rows"][0]["units"][0]
+            self.assertEqual(first["review"], [] if valid else ["name_reading_mismatch"])
+            self.assertEqual(first["name_evidence"]["reading"], "タナカマコト")
+        self.assertEqual(query.call_count, 3)
+
+    @patch("yomi_reading_pilot.chat_query")
+    def test_verified_name_does_not_move_a_bare_digits_reading_to_its_neighbors(self, query):
+        row = draft(1, ["男性", "１", "号"])
+        kana = "ダンセイイチゴウ"
+        evidence = dict(identity="MATCHED", readings=[kana])
+        prefill_name_readings([row], {"1": {(0, 4): (kana, (0, 4), evidence)}}, api_cache=object())
+        query.assert_not_called()
+        self.assertEqual(row["api_view"], "[1:男性] １ [2:号]")
+        self.assertIsNone(row["units"][1]["reading"])
+
+    def test_verified_name_footnote_covers_all_units_and_replaces_component_searches(self):
+        name = "早天羅比売神"
+        source = dict(url="https://example.org/story", title="『峠鬼』")
+        kana = "サデラノヒメノカミ"
+        evidence = dict(identity="MATCHED", readings=[kana], findings_ja="神名の読みを確認。",
+                        search_count=1, citations=[source])
+        row = draft(46563, ["早天羅", "比売", "神"])
+        prefill_name_readings([row], {"46563": {(0, 6): (kana, (0, 6), evidence)}},
+                              lookup={"早天羅": (), "比売": ("ヒメ", "ビメ"), "神": ("カミ", "ガミ")}.__getitem__)
+        project_drafts([row])
+        units = [(*u["span"], u["surface"]) for u in row["units"]]
+        row["sudachi_baseline"] = dict(units=units, sudachi_b=units,
+                                       sudachi_meta=[dict(reading=k) for k in ("サデラ", "ヒメ", "カミ")])
+        result = dict(rows=[row])
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "pages"
+            source_rows = dict(rows=[dict(number=46563, text=name, status="ready_for_reading")])
+            build(result, result, source_rows, [dict(number=1, sentences=[46563])], output)
+            public = json.loads((output / "documents/1.json").read_bytes())
+        saved, = public["sentences"]
+        self.assertFalse(any("web_evidence" in u for u in saved["units"]))
+        note, = saved.pop("search_evidence")
+        self.assertEqual(note, dict(span=[0, 6], reading=kana, note_ja=evidence["findings_ja"],
+                                    sources=[source]))
+        saved["search_evidence"] = [dict(note, span=[3, 5], reading="ヒメ", rendaku_confirmed=True)]
+        saved["units"][-1]["web_evidence"] = dict(reading="カミ")
+        result["repeated_search_evidence"] = [dict(occurrences=[[46563, 5, 6]], reading="カミ",
+                                                    web=dict(evidence, reading="カミ"))]
+        self.assertEqual(restore_confirmed_reading_searches(public, result), 1)
+        self.assertEqual(saved["search_evidence"], [note])
+        self.assertNotIn("web_evidence", saved["units"][-1])
+        self.assertEqual(restore_confirmed_reading_searches(public, result), 0)
+
+    def test_mismatched_name_reading_shows_expected_reading_without_claiming_confirmation(self):
+        evidence = dict(span=[0, 2], reading="センクウ", search_count=1, findings_ja="資料に明記。",
+                        citations=[dict(url="https://example.org/source")])
+        receipt = dict(rows=[dict(number=1, text="千空", units=[dict(name_evidence=evidence)])])
+        parts = [dict(surface=word, start=i, end=i+1, reading=kana, target=True, review=[])
+                 for i, (word, kana) in enumerate([("千", "セン"), ("空", "ソラ")])]
+        row = dict(number=1, text="千空", restorable=dict(units=parts))
+        public = dict(sentences=[row])
+        self.assertEqual(restore_confirmed_reading_searches(public, receipt), 0)
+        parts[0]["review"].append("name_reading_mismatch")
+        self.assertEqual(restore_confirmed_reading_searches(public, receipt), 1)
+        self.assertNotIn("search_evidence", row["restorable"])
+        self.assertEqual(parts[0]["name_reading_mismatch"]["reading"], evidence["reading"])
+        self.assertEqual(restore_confirmed_reading_searches(public, receipt), 0)
+        parts[1]["review"].append("uncertain_reading")
+        receipt["reading_review"] = dict(decisions={"1.2": dict(status="review", number=1, surface="空",
+                                         span=[1, 2], reading="ソラ", web=dict(search_count=1))})
+        unconfirmed = {}
+        record_unconfirmed_reading_searches(public, receipt, unconfirmed)
+        self.assertFalse(unconfirmed)
+
     def test_brackets_track_actual_searches_across_parts_and_repeated_mentions(self):
         row = dict(number=1, text="山田太郎と山田太郎、田中と鈴木")
         names = {

@@ -61,10 +61,46 @@ def span_evidence_index(reviewed):
     for row in reviewed.get("rows", ()):
         annotation = row.get("restorable", {}).get("row", row)
         for unit in annotation.get("units", ()):
-            if gloss := unit.get("name_evidence", {}).get("source_gloss"):
-                grouped[row["number"]].append(dict(span=gloss["span"], reading=gloss["reading"],
-                                                   note_ja=gloss["note_ja"], sources=[]))
+            evidence = unit.get("name_evidence", {})
+            if gloss := evidence.get("source_gloss"):
+                note = dict(span=gloss["span"], reading=gloss["reading"], note_ja=gloss["note_ja"], sources=[])
+            elif evidence.get("span") and (web := confirmed_search_evidence(evidence, evidence["reading"])):
+                note = dict(web, span=list(evidence["span"]))
+            else:
+                continue
+            if evidence.get("span"):
+                note["whole_name"] = True
+                grouped[row["number"]].insert(0, note)
+            else:
+                grouped[row["number"]].append(note)
     return grouped
+
+
+def restore_name_note(annotation, parts, note, matches):
+    """Replace component searches with one source, distinguishing an unallocated reading."""
+    note = {key: value for key, value in note.items() if key != "whole_name"}
+    start, end = note["span"]
+    old = annotation.get("search_evidence", [])
+    kept = [n for n in old if (matches and n == note) or not (start <= n["span"][0] and n["span"][1] <= end)]
+    changed = False
+    if matches:
+        if note not in kept:
+            kept.append(note)
+    else:
+        failed = next((u for u in parts if "name_reading_mismatch" in u.get("review", ())), None)
+        if not failed:
+            return None  # e.g. a subsequent manual reading change
+        changed = failed.get("name_reading_mismatch") != note
+        failed["name_reading_mismatch"] = note
+    for unit in parts:
+        changed |= unit.pop("web_evidence", None) is not None
+        if matches:
+            changed |= unit.pop("name_reading_mismatch", None) is not None
+    if kept:
+        annotation["search_evidence"] = kept
+    else:
+        annotation.pop("search_evidence", None)
+    return changed or old != kept
 
 
 def restore_confirmed_reading_searches(doc, reviewed, *, grouped=None):
@@ -80,17 +116,25 @@ def restore_confirmed_reading_searches(doc, reviewed, *, grouped=None):
         if not row.get("text") or row["text"] != texts.get(row["number"]):
             continue
         for annotation in (row, row.get("restorable", {})):
+            name_units = set()
             for note in grouped.get(row["number"], ()):
                 start, end = note["span"]
                 parts = [u for u in annotation.get("units", ()) if u["start"] < end and start < u["end"]]
-                if (parts and parts[0]["start"] == start and parts[-1]["end"] == end
-                        and not any(u.get("review") for u in parts)
-                        and "".join(u.get("reading") or "" for u in parts) == note["reading"]
-                        and note not in annotation.get("search_evidence", ())):
+                if (not parts or parts[0]["start"] != start or parts[-1]["end"] != end
+                        or all(u["start"] in name_units for u in parts)):
+                    continue
+                matches = "".join(u.get("reading") or "" for u in parts) == note["reading"]
+                if note.get("whole_name"):
+                    if (changed := restore_name_note(annotation, parts, note, matches)) is not None:
+                        name_units.update(u["start"] for u in parts)
+                        restored += changed
+                elif (matches and not any(u.get("review") for u in parts)
+                      and note not in annotation.get("search_evidence", ())):
                     annotation.setdefault("search_evidence", []).append(note)
                     restored += 1
             for unit in annotation.get("units", ()):
-                if not unit.get("target") or unit.get("review") or unit.get("web_evidence"):
+                if (not unit.get("target") or unit.get("review") or unit.get("web_evidence")
+                        or unit["start"] in name_units):
                     continue
                 key = row["number"], (unit["start"], unit["end"]), unit["surface"], unit["reading"]
                 if note := evidence.get(key):
@@ -108,7 +152,11 @@ def record_unconfirmed_reading_searches(doc, reviewed, notes):
     }
     for row in doc["sentences"]:
         spans = []
-        for unit in (row.get("restorable") or row).get("units", ()):
+        units = (row.get("restorable") or row).get("units", ())
+        mismatches = [u["name_reading_mismatch"]["span"] for u in units if u.get("name_reading_mismatch")]
+        for unit in units:
+            if any(a <= unit["start"] and unit["end"] <= b for a, b in mismatches):
+                continue
             key = row["number"], unit["start"], unit["end"], unit["surface"], unit["reading"]
             if NAME_SEARCH_UNVERIFIED in unit["review"] or (unit["reading"] and unit["review"] and key in unresolved):
                 spans.append([unit["start"], unit["end"]])
@@ -1496,7 +1544,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     line["units"][-1]["split_suggestions"] = suggestions
                 if target and not unit.get("review"):
                     note = search_evidence.get((number, span, surface, reading))
-                    if not note and (name_evidence := unit.get("name_evidence")):
+                    if not note and (name_evidence := unit.get("name_evidence")) and "span" not in name_evidence:
                         note = confirmed_search_evidence({**name_evidence, "reading": reading}, reading)
                     if note:
                         line["units"][-1]["web_evidence"] = note
