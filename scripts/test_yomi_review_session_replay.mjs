@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {registeredHeadwords, candidateKey, insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+import {registrationStillUsed, registeredHeadwords, candidateKey, insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
@@ -1001,4 +1001,15 @@ test("registered badges resolve inflections by spelling and reading without gues
   assert.equal(forms.get(key), base);
   assert.equal(forms.has(candidateKey({surface:"相まっ", reading:"ソウマッ"})), false);
   assert.equal(registeredHeadwords([base, other]).get(key), null);
+});
+
+test("registration badges follow final units and preserve attached inflections", () => {
+  const forms = registeredHeadwords([{surface:"相まつ", reading:"アイマツ", inflections:[["相まっ", "アイマッ"]]}]);
+  const entry = {kind:"registered", review_registered:true, span:[0,1], surface:"習", reading:"シュウ"};
+  assert.equal(registrationStillUsed(entry, [{start:0, end:2, surface:"習字"}], forms), false);
+  assert.equal(registrationStillUsed(entry, [{start:0, end:1, surface:"習"}], forms), true);
+  const stem = {...entry, span:[0,3], surface:"相まっ", reading:"アイマッ"};
+  const units = [{start:0, end:4, surface:"相まって"}];
+  assert.equal(registrationStillUsed(stem, units, forms), true);
+  assert.equal(registrationStillUsed({...stem, usage_span:[0,4]}, units, new Map()), true);
 });

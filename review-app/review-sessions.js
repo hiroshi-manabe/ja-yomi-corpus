@@ -699,6 +699,18 @@ export function registeredHeadwords(history) {
   return forms;
 }
 
+export function registrationStillUsed(entry, units, headwords) {
+  if (entry.kind !== "registered" || !entry.review_registered || !entry.span) return true;
+  const [start, end] = entry.usage_span ?? entry.span;
+  const unit = units?.find(part => part.start === start);
+  if (!unit) return false;
+  if (unit.end === end) return true;
+  // Older documents only stored the stem span, before ending attachment.
+  const base = !entry.usage_span && headwords.get(candidateKey(entry));
+  return Boolean(base && base.surface !== entry.surface && unit.surface.startsWith(entry.surface) &&
+    /^[ぁ-ゖー]+$/u.test(unit.surface.slice(entry.surface.length)));
+}
+
 export function readingAdditionMatches(entry, edit) {
   if (!entry.reading_addition || !edit) return true;
   if (edit.op === "replace_units") {

@@ -16,7 +16,7 @@ from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, add_api_merge_splits, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_reading_requirements,
-                              refresh_review_reading_choices)
+                              refresh_review_reading_choices, registered_usage_badges)
 from yomi_kana_boundary import run as resolve_kana_boundaries
 from yomi_annotation_pipeline import run as annotate
 from yomi_boundary_memory import remembered_layouts
@@ -650,6 +650,23 @@ class PagesExclusionTests(unittest.TestCase):
                          [dict(kind="boundary_match", span=[0, 4], surface="引き出物", reading="ヒキデモノ")])
         self.assertEqual(unit["changes"], ["Boundary correction"])
         self.assertFalse(refresh_dictionary_boundary_matches(doc, matches))
+
+    def test_registration_requires_surviving_unit_or_prepared_inflection(self):
+        forms = {("習", "シュウ"): "name", ("相まっ", "アイマッ"): "verb"}
+        baseline = dict(units=[[0, 1, "習"], [1, 2, "字"], [2, 6, "相まって"]],
+                        sudachi_b=[[0, 1, "習"], [1, 2, "字"], [2, 5, "相まっ"], [5, 6, "て"]],
+                        sudachi_meta=[dict(user_dictionary=True, reading=r) for r in ("シュウ", "ジ", "アイマッ", "テ")])
+        units = [dict(span=[0, 2], surface="習字"), dict(span=[2, 6], surface="相まって")]
+        badges = registered_usage_badges(baseline, units, forms, {("相まっ", "アイマッ")})
+        self.assertEqual([(b["surface"], b["usage_span"]) for b in badges], [("相まっ", (2, 6))])
+        badges.append(dict(kind="registered", span=[0, 1], surface="習", reading="シュウ", review_registered=True))
+        row = dict(status="draft", dictionary=badges, units=[
+            dict(start=a, end=b, changes=[]) for a, b in [(0, 2), (2, 6)]])
+        seen = {}
+        self.assertTrue(mark_first_dictionary_uses(dict(number=1, state="bulk", sentences=[row]), forms, seen))
+        self.assertEqual(seen, {"verb": 1})
+        self.assertEqual(row["units"][0]["changes"], [])
+        self.assertEqual(row["units"][1]["changes"], [FIRST_DICTIONARY_USE])
 
     def test_dictionary_first_use_survives_publication_until_approval(self):
         def row(number, surface, reading, *, status="draft", actual=True):

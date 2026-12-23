@@ -262,6 +262,26 @@ def reviewed_dictionary_forms(lexicon):
     }
 
 
+def registered_usage_badges(baseline, units, forms, inflections):
+    """Keep dictionary hits only where the final analysis still uses that unit."""
+    final = {tuple(unit["span"]): unit["surface"] for unit in units}
+    prepared = {a: (b, word) for a, b, word in baseline["units"]}
+    badges = []
+    for (a, b, surface), meta in zip(baseline.get("sudachi_b", ()), baseline.get("sudachi_meta", ())):
+        pair = width_key(surface).lower(), meta["reading"]
+        if not meta.get("user_dictionary") or pair not in forms:
+            continue
+        badge = dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"], review_registered=True)
+        if final.get((a, b)) != surface:
+            # A stem such as 相まっ can survive inside a prepared inflection 相まって.
+            end, word = prepared.get(a, (a, ""))
+            if pair not in inflections or end <= b or not word.startswith(surface) or final.get((a, end)) != word:
+                continue
+            badge["usage_span"] = (a, end)
+        badges.append(badge)
+    return badges
+
+
 def mark_first_dictionary_uses(doc, forms, first_uses):
     """Reserve the first reviewable Sudachi use of each registered lemma."""
     if doc.get("skipped") or doc["state"] not in {"bulk", "completed"}:
@@ -276,8 +296,8 @@ def mark_first_dictionary_uses(doc, forms, first_uses):
             key = forms.get((width_key(badge["surface"]).lower(), badge["reading"]))
             if key is None or key in first_uses:
                 continue
-            start, end = badge["span"]
-            unit = next((u for u in row.get("units", ()) if u["start"] < end and start < u["end"]), None)
+            start, end = badge.get("usage_span", badge["span"])
+            unit = next((u for u in row.get("units", ()) if (u["start"], u["end"]) == (start, end)), None)
             if unit is None:
                 continue
             if doc["state"] == "completed":
@@ -1358,6 +1378,8 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
     lexicon = json.loads(REVIEWED.read_bytes())
     refresh_dictionary_readings = dictionary_reading_annotations(dictionary, blocked=disabled_pairs(lexicon))
     review_registrations = reviewed_dictionary_forms(lexicon)
+    inflections = {(width_key(form["surface"]).lower(), form["reading"]) for form in lexicon
+                   if form.get("sudachi", {}).get("dictionary_form") and not form.get("disabled")}
     lookup = cache(lambda surface: dictionary_readings(surface, dictionary))
     is_counter = counter_lookup(dictionary)
     split_suggestions = cache(lambda surface, reading: reading_split_suggestions(surface, reading, lookup, dictionary))
@@ -1446,12 +1468,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             draft = {span: u["reading"] for span, u in draft_units.items()}
             units, line["units"] = row["units"], []
             checked_units(text, [(*u["span"], u["surface"]) for u in units])
-            registrations = [dict(kind="registered", span=(a, b), surface=surface, reading=meta["reading"],
-                                  review_registered=True)
-                             for (a, b, surface), meta in zip(baseline.get("sudachi_b", ()),
-                                                             baseline.get("sudachi_meta", ()))
-                             if meta.get("user_dictionary") and text[a:b] == surface
-                             and (width_key(surface).lower(), meta["reading"]) in review_registrations]
+            registrations = registered_usage_badges(baseline, units, review_registrations, inflections)
             for unit in units:
                 key = tuple(unit["span"]), unit["surface"], unit["reading"]
                 if proposal := proposals.get(number, {}).get(key):

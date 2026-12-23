@@ -1,12 +1,12 @@
 import {alwaysHighlightReading, allocateRangeReadings, allowsNoReading, hiragana, indexedSearch, katakana, parseUnits, printUnits,
   rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, surfaceText, validReading} from "./syntax.js?v=kana-split";
-import {insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, candidateKey, registeredHeadwords, dictionaryDeclineVersion, dictionaryEntryVersion, dictionaryHistoryVersions,
+import {insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, candidateKey, registeredHeadwords, registrationStillUsed, dictionaryDeclineVersion, dictionaryEntryVersion, dictionaryHistoryVersions,
   dictionaryPendingVersion, dictionaryVotes, editReplayBase, editorReplayEdit, freezeDictionaryVotes,
   firstMissingRuby, isAnnotationEdit, isDictionaryCandidateUnit, isReviewRangeEdit, missingRequiredRuby, reviewMarkOperation,
   openSessionStore, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, replaySession, restoredSentence, staleDocuments, votingDocuments,
   learnedBoundaryGroup, linkedLayoutAtCuts, linkedMembers, numberedGroups, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
-  pendingReturn, returnedReviewState, returnedScope, returnedSession, reviewMarkKey, submissionReservation} from "./review-sessions.js?v=registered-headwords";
+  pendingReturn, returnedReviewState, returnedScope, returnedSession, reviewMarkKey, submissionReservation} from "./review-sessions.js?v=registered-usage";
 
 const $ = id => document.getElementById(id);
 const reader = $("reader");
@@ -2782,6 +2782,7 @@ function renderDocument(doc, tray = null, onlySentence = null) {
     const withdrawnAdditions = new Set((sentence.dictionary ?? []).filter(entry =>
       annotationEditing && readingWithdrawsAddition(doc, sentence, entry)));
     const dictionaryEntries = sentence.dictionary?.filter(entry => !withdrawnAdditions.has(entry) &&
+      registrationStillUsed(entry, sentence.units, headwords) &&
       ((!detail && !sentence.status.startsWith("skip_")) || (entry.kind !== "candidate" && entry.kind !== "proposed")));
     const row = element("section", undefined, "sentence");
     if (readOnlyContext) row.classList.add("detail-context");
