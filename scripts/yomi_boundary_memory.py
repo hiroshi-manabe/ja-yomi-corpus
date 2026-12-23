@@ -10,6 +10,7 @@ from yomi_numeric_readings import local_numeric_boundary
 
 ROOT = Path(__file__).resolve().parents[1] / "local-data/review-import"
 SEED = ROOT / "boundary-defaults.json"
+LOCAL_CONNECTIVES = {"ので": ("ノ", "デ"), "のに": ("ノ", "ニ")}
 EDIT_ACTIONS = {"split_reading", "split_dictionary_candidate", "join_dictionary_boundaries", "resolve_boundary",
                 "replace_range", "replace_units"}
 
@@ -37,6 +38,8 @@ def remembered_layouts(history):
     for item in history.values():
         parts = tuple(map(tuple, item["after"]))
         key = span_key(parts)
+        if key[0] in LOCAL_CONNECTIVES:
+            continue
         if key[1] and not local_numeric_boundary(*key) and "".join(s for s, _ in item["before"]) == key[0]:
             result[key].add(parts)
     return result

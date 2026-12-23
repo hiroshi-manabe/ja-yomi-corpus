@@ -12,7 +12,7 @@ from apply_yomi_review_issue import (StaleReviewIssue, preserves_split_reading, 
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
-                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_numeric_boundary_choices,
+                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_contextual_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, add_api_merge_splits, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_reading_requirements,
@@ -69,7 +69,7 @@ class PagesExclusionTests(unittest.TestCase):
         row = dict(number=1, text="七色", status="draft", units=[
             dict(surface="七色", reading="ナナイロ", start=0, end=2)])
         doc = dict(state="bulk", sentences=[row])
-        self.assertTrue(refresh_numeric_boundary_choices(doc, lambda s: ("イロ",), lambda s: s == "色"))
+        self.assertTrue(refresh_contextual_boundary_choices(doc, lambda s: ("イロ",), lambda s: s == "色"))
         parts = row["learned_boundaries"][0]["alternatives"][0]
         self.assertEqual([p["reading"] for p in parts], ["ナナ", "ショク"])
         self.assertEqual(row["units"][0]["reading"], "ナナイロ")
@@ -85,12 +85,28 @@ class PagesExclusionTests(unittest.TestCase):
                 start += len(word)
             row = dict(text="一人前", units=units, number=1, status="draft")
             doc = dict(state="bulk", sentences=[row])
-            self.assertTrue(refresh_numeric_boundary_choices(doc, lambda _: ()))
+            self.assertTrue(refresh_contextual_boundary_choices(doc, lambda _: ()))
             choice, = row["learned_boundaries"]
             self.assertEqual({"/".join(p["surface"] for p in alt) for alt in choice["alternatives"]},
                              layouts - {layout})
             for alt in choice["alternatives"]:
                 self.assertEqual("".join(p["reading"] for p in alt), "イチニンマエ")
+
+    def test_connective_edits_are_local_in_both_directions(self):
+        for last, kana in (("で", "デ"), ("に", "ニ")):
+            split = [("の", "ノ"), (last, kana)]
+            joined = [("の" + last, "ノ" + kana)]
+            for current, alternate in ((joined, split), (split, joined)):
+                self.assertFalse(remembered_layouts({"1": dict(before=alternate, after=current)}))
+                units = [updated_unit(s, k, i, lambda _: (), {}) for i, (s, k) in enumerate(current)]
+                row = dict(status="draft", number=1, text="の" + last, units=units)
+                doc = dict(state="bulk", sentences=[row])
+                self.assertTrue(refresh_contextual_boundary_choices(doc, lambda _: ()))
+                self.assertFalse(refresh_contextual_boundary_choices(doc, lambda _: ()))
+                choice, = row["learned_boundaries"]
+                self.assertTrue(choice["contextual"])
+                self.assertEqual([(p["surface"], p["reading"]) for p in choice["alternatives"][0]], alternate)
+                self.assertTrue(all(not p["ruby"] for p in choice["alternatives"][0]))
 
     def test_contextual_numbers_keep_the_input_layout_and_ignore_global_history(self):
         rows, history = [], {}
@@ -109,8 +125,8 @@ class PagesExclusionTests(unittest.TestCase):
                              units=[updated_unit(word, kana, 0, lambda _: (), {})]))
         doc = dict(state="bulk", sentences=rows)
         before = deepcopy(rows)
-        self.assertTrue(refresh_numeric_boundary_choices(doc, lambda _: ()))
-        self.assertFalse(refresh_numeric_boundary_choices(doc, lambda _: ()))
+        self.assertTrue(refresh_contextual_boundary_choices(doc, lambda _: ()))
+        self.assertFalse(refresh_contextual_boundary_choices(doc, lambda _: ()))
         for row, original in zip(rows, before):
             self.assertEqual(row["units"], original["units"])
             if row["number"] > 12:
@@ -124,7 +140,7 @@ class PagesExclusionTests(unittest.TestCase):
             self.assertTrue(all(u["ruby"] for u in alternative))
         doc["repeated_expressions"] = [dict(occurrences=[[1, 0, 2], [2, 0, 2]])]
         rows[2]["units"][0]["provisional_b"] = True
-        self.assertTrue(refresh_numeric_boundary_choices(doc, lambda _: ()))
+        self.assertTrue(refresh_contextual_boundary_choices(doc, lambda _: ()))
         self.assertFalse(any(r.get("learned_boundaries") for r in rows[:3]))
 
     def test_contextual_boundary_import_and_detailed_review_after_unskip(self):
@@ -133,7 +149,7 @@ class PagesExclusionTests(unittest.TestCase):
                  [("一杯", "イッパイ", 0), ("一", "イッ", 2), ("杯", "パイ", 3)]]
         row = dict(number=7, text="一杯一杯", status="skip_source", restorable=dict(status="draft", units=units))
         doc = dict(number=1, state="bulk", revision="trial", sentences=[row])
-        self.assertTrue(refresh_numeric_boundary_choices(doc, lookup))
+        self.assertTrue(refresh_contextual_boundary_choices(doc, lookup))
         state = dict(boundary_history={})
         issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "trial"},
                      operations=[dict(op="unskip", doc=1, sentence=7),

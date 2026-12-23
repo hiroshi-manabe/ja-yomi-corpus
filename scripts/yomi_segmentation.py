@@ -973,6 +973,17 @@ def particle_toka_spans(tokens):
 def join_connectives(text, units, tokens):
     """Join across existing boundaries so adjacent words keep their original spans."""
     matches = [match.span() for match in CONNECTIVES.finditer(text)]
+    if "のに" in text:
+        # Prefer concessive のに after copulas, past, negatives and adjectives.
+        # Plain verbs also introduce purpose phrases (読むのに時間がかかる).
+        for token in tokens:
+            start = token.end()
+            if not text.startswith("のに", start) or text.startswith(("のには", "のにも"), start):
+                continue
+            pos = token.part_of_speech()
+            if ((pos[0] == "助動詞" and (token.surface() == "な" or pos[4] in {"助動詞-タ", "助動詞-ナイ"}))
+                    or (pos[0] == "形容詞" and token.surface().endswith("い"))):
+                matches.append((start, start + 2))
     if "とか" in text:
         matches.extend(particle_toka_spans(tokens))
     if not matches:
