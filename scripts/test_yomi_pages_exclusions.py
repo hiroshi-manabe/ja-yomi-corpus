@@ -906,6 +906,22 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertNotIn("word_salad_reason", doc)
         self.assertEqual(doc["sentences"][0]["units"][0]["ruby"], [[0, 1, "トオ"]])
 
+    def test_nanika_and_nanka_are_selectable_with_or_without_a_cut(self):
+        for current, other in (("ナン", "ナニ"), ("ナニ", "ナン")):
+            def part(surface, reading):
+                return dict(surface=surface, reading=reading, target=surface != "か",
+                            choices=[dict(reading=reading, ruby=[[0, 1, current]])] if surface != "か" else [])
+
+            whole = part("何か", current + "カ")
+            first = part("何", current)
+            whole["split_suggestions"] = [dict(units=[first, part("か", "カ")])]
+            doc = dict(sentences=[dict(units=[whole])])
+            self.assertTrue(refresh_review_reading_choices(doc, lambda _: ()))
+            self.assertFalse(refresh_review_reading_choices(doc, lambda _: ()))
+            for unit, suffix in ((whole, "カ"), (first, "")):
+                self.assertEqual(unit["reading"], current + suffix)
+                self.assertEqual(unit["choices"][1], dict(reading=other + suffix, ruby=[[0, 1, other]]))
+
     def test_both_tootte_and_kayotte_are_selectable_with_ruby_on_the_kanji(self):
         text = "通って。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

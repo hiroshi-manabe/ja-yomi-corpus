@@ -96,6 +96,9 @@ def add_review_reading_choices(unit, lookup):
         return False
     if surface == "通って":
         alternatives = (("トオッテ", "トオ"), ("カヨッテ", "カヨ"))
+    elif surface in {"何", "何か"}:
+        suffix = "カ" if surface == "何か" else ""
+        alternatives = tuple((stem + suffix, stem) for stem in ("ナニ", "ナン"))
     elif surface in {"㈱", "㊑"}:
         alternatives = (("カブ", "カブ"), ("カブシキガイシャ", "カブシキガイシャ"))
     elif inflected := inflected_review_readings(surface, lookup):
