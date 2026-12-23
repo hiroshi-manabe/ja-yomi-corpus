@@ -174,6 +174,28 @@ class DictionaryRegistrationTest(unittest.TestCase):
         self.assertEqual(compare_group(corpus, [{"surface": "または"}], [], before, after, review), [])
         review.assert_not_called()
 
+    def test_reviewed_internal_splits_only_hide_the_approved_cuts(self):
+        group = [dict(surface="オハナスマイル", sudachi=dict(reviewed_parts=[
+            ["オハナ", "オハナ"], ["スマイル", "スマイル"]]))]
+        corpus = [dict(document=3398, sentence=47815, text="オハナスマイル祐天寺店限定企画！")]
+        before = ["オハナスマイル", "祐天寺", "店", "限定", "企画", "！"]
+        after = ["オハナ", "スマイル", *before[1:]]
+        review = Mock(return_value={"1": dict(verdict="REJECT", reason="店名の区切り")})
+
+        def compare(trial):
+            with patch("yomi_dictionary_preflight.analysis", side_effect=[before, trial]):
+                return compare_group(corpus, group, [], None, None, review)
+
+        self.assertEqual(compare(after), [])
+        review.assert_not_called()
+        changed = [*after[:2], "祐天", "寺", *before[2:]]
+        finding, = compare(changed)
+        review.assert_called_once_with({"1": dict(before=before, after=["オハナスマイル", *changed[2:]])})
+        self.assertEqual(finding["after"], changed)
+        unexpected = ["オ", "ハナスマイル", *before[1:]]
+        compare(unexpected)
+        review.assert_called_with({"1": dict(before=before, after=unexpected)})
+
     def test_rejected_registration_keeps_comparison_and_can_be_explicitly_enabled(self):
         surface, reading = "または", "マタハ"
         pos = ["接続詞", "*", "*", "*", "*", "*"]

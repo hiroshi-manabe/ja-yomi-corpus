@@ -1,6 +1,6 @@
 """Check the effect of an approved registration on privacy-cleared sentences."""
 from hashlib import sha256
-from itertools import islice
+from itertools import accumulate, islice
 import json
 from pathlib import Path
 import re
@@ -53,7 +53,35 @@ def analysis(text, tokenizer):
     return [m.surface() for m in tokenizer.tokenize(text, SplitMode.B)]
 
 
+def comparison_tokens(before, after, approved):
+    """Hide internal cuts only where the trial actually produced the reviewed parts."""
+    if not approved:
+        return before, after
+    offsets = list(accumulate(map(len, after), initial=0))
+    spans = [(offsets[i], offsets[i + len(parts)])
+             for parts in approved for i in range(len(after))
+             if after[i:i + len(parts)] == parts]
+    if not spans:
+        return before, after
+
+    def collapse(tokens):
+        result = []
+        for start, token in zip(accumulate(map(len, tokens), initial=0), tokens):
+            if any(a < start < b for a, b in spans):
+                result[-1] += token
+            else:
+                result.append(token)
+        return result
+
+    return collapse(before), collapse(after)
+
+
 def compare_group(corpus, group, origins, baseline, trial, review):
+    approved = []
+    for row in group:
+        parts = [word for word, _ in row.get("sudachi", {}).get("reviewed_parts", ())]
+        if len(parts) > 1 and "".join(parts) == row["surface"]:
+            approved.append(parts)
     examples, same_document, seen, texts = [], [], set(), set()
     for item in islice(matching_rows(corpus, group, origins), MAX_MATCHES):
         text = item["text"]
@@ -63,7 +91,11 @@ def compare_group(corpus, group, origins, baseline, trial, review):
         before, after = analysis(text, baseline), analysis(text, trial)
         if before == after:
             continue
-        case = dict(document=item["document"], sentence=item["sentence"], before=before, after=after)
+        left, right = comparison_tokens(before, after, approved)
+        if left == right:
+            continue
+        case = dict(document=item["document"], sentence=item["sentence"], before=before, after=after,
+                    comparison=dict(before=left, after=right))
         if item["document"] in seen:
             same_document.append(case)
         else:
@@ -74,7 +106,7 @@ def compare_group(corpus, group, origins, baseline, trial, review):
     cases = (examples + same_document)[:MAX_CASES]
     if not cases:
         return []
-    data = {str(i): {key: case[key] for key in ("before", "after")} for i, case in enumerate(cases, 1)}
+    data = {str(i): case.pop("comparison") for i, case in enumerate(cases, 1)}
     answers = review(data)
     return [{**case, **answers[str(i)]} for i, case in enumerate(cases, 1)
             if answers[str(i)]["verdict"] != "OK"]
