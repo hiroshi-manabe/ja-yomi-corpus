@@ -929,6 +929,23 @@ test("name brackets preserve component boundaries and distinguish web searches",
   assert(!insideNamePart(searched, 30));
 });
 
+test("detail splits fill literal kana independently of the number's pronunciation", () => {
+  for (const reading of ["ニジュウイチ", "トゥエンティワン"]) {
+    const original = parseUnits("みなとみらい21/ミナトミライ" + reading);
+    const history = rememberRangeReadings(original);
+    const split = repartitionDetail(["みなとみらい", "21"], original, original, history, {});
+    assert.deepEqual(split, {ambiguous: false, units: parseUnits("みなとみらい/ミナトミライ 21")});
+    rememberRangeReadings(split.units, history);
+    assert.deepEqual(repartitionDetail(["みなとみらい21"], split.units, original, history, {}).units, original);
+  }
+  const blank = parseUnits("みなとミライ２１");
+  assert.deepEqual(repartitionDetail(["みなとミライ", "２１"], blank, blank, undefined, {}),
+    {ambiguous: false, units: parseUnits("みなとミライ/ミナトミライ ２１")});
+  const unknown = parseUnits("ﾃｽﾄ未知");
+  assert.deepEqual(repartitionDetail(["ﾃｽﾄ", "未知"], unknown, unknown, undefined, {}),
+    {ambiguous: true, units: parseUnits("ﾃｽﾄ/テスト 未知")});
+});
+
 test("numeric kana are consumed only at the digit and restored on rejoining", () => {
   const words = {分:["フン"], 間:["カン"], 風呂:["フロ"], 一:["イチ"], 期:["キ"], 生:["セイ"]};
   for (const [input, split] of [
