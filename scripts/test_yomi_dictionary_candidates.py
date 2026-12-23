@@ -65,6 +65,34 @@ class DictionaryResponseTests(unittest.TestCase):
 
 class DictionaryCandidateTests(unittest.TestCase):
     @patch("yomi_dictionary_candidates.classify")
+    def test_adverbial_noun_inherits_pos_even_after_join(self, classify):
+        from yomi_dictionary_registration import TEMPLATES, template_rows
+        dictionary = fixed_sudachi_dictionary()
+        unit = dict(span=[0, 3], start=0, end=3, surface="その後", reading="ソノゴ",
+                    target=True, method="api", review=[], changes=[])
+        row = dict(number=1, text="その後", status="draft", units=[unit])
+        rows = dict(rows=[row])
+        docs = dict(documents=[dict(text=row["text"], sentences=[dict(number=1, start=0, end=3)])])
+        repair = dict(number=1, text=row["text"], status="cleared", initial_units=[[0, 2, "その"], [2, 3, "後"]])
+        with patch("yomi_dictionary_candidates.annotation_dictionary", return_value=dictionary):
+            for repairs in ([], [repair]):
+                self.assertFalse(run(rows, rows, dict(rows=repairs), docs)["candidates"])
+        classify.assert_not_called()
+        refresh = dictionary_reading_annotations(dictionary)
+        doc = dict(state="bulk", sentences=[row])
+        refresh(doc)
+        badge, = row["dictionary"]
+        self.assertEqual(badge["reading_addition"]["origin"], "assigned")
+        proposal = badge["decision"]["proposal"]
+        pos = ["名詞", "普通名詞", "副詞可能", "*", "*", "*"]
+        self.assertEqual(proposal, dict(lemma="その後", reading="ソノゴ", pos=pos))
+        form, = template_rows(proposal, pos, json.loads(TEMPLATES.read_bytes()))
+        self.assertEqual(form["sudachi"]["pos"], pos)
+        unit["reading"] = "ソノアト"
+        refresh(doc)
+        self.assertNotIn("dictionary", row)
+
+    @patch("yomi_dictionary_candidates.classify")
     def test_stem_only_entry_goes_to_pos_classification(self, classify):
         row = dict(number=1, text="拙ブログ", status="draft", units=[
             dict(span=[0, 1], surface="拙", reading="セツ", method="api", review=[])])

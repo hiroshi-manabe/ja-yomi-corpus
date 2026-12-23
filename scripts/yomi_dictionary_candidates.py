@@ -83,7 +83,7 @@ def independently_cleared_joins(repair):
             and not any(a < hi and lo < b for lo, hi in protected)}
 
 
-def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=False, fallback=None):
+def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=False, reading_route=None):
     rows = indexed(reviewed)
     original = indexed(drafts)
     repairs = indexed(correction)
@@ -121,7 +121,11 @@ def candidate_groups(drafts, reviewed, correction, documents, *, joins_only=Fals
             document = context[number][0]
             gloss = (source_gloss(document.get("text") or row["text"], surface, reading)
                      if not joins_only and KANJI.search(surface) else None)
-            if not (boundary_change or reading_change or formula_one or gloss or fallback and fallback(surface, reading)):
+            route = reading_route(surface, reading) if reading_route and not gloss else None
+            # A join or revised reading can still reuse the existing noun's POS.
+            if route == "addition":
+                continue
+            if not (boundary_change or reading_change or formula_one or gloss or route == "classify"):
                 continue
             if row["text"][start:end] != surface:
                 raise ValueError(f"Candidate source differs for sentence {number}")
@@ -237,20 +241,24 @@ def run(drafts, reviewed, correction, documents, *, joins_only=False):
     get_dictionary = cache(annotation_dictionary)
 
     @cache
-    def needs_pos(surface, reading):
+    def reading_route(surface, reading):
         if len(surface) > 16 or not KANJI.search(surface):
-            return False
+            return None
         dictionary = get_dictionary()
         known = dictionary_readings(surface, dictionary)
         if not known or reading in known:
-            return False
-        entries = (m for form in {surface, width_key(surface)} for m in dictionary.lookup(form))
+            return None
+        entries = (m for form in dict.fromkeys((surface, width_key(surface))) for m in dictionary.lookup(form))
         ordinary, pos = reading_addition_pos(surface, entries, templates)
-        return bool(ordinary) and not pos
+        if ordinary and not pos:
+            return "classify"
+        if pos and pos[:3] in (("名詞", "普通名詞", "一般"), ("名詞", "普通名詞", "副詞可能")):
+            return "addition"
+        return None
 
     templates = cache(lambda: json.loads(TEMPLATES.read_bytes())["templates"])
     groups = candidate_groups(drafts, reviewed, correction, documents, joins_only=joins_only,
-                              fallback=None if joins_only else needs_pos)
+                              reading_route=None if joins_only else reading_route)
     if joins_only and not groups:
         return {"candidates": {}, "calls": []}
     dictionary = get_dictionary()
