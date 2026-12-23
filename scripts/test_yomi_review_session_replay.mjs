@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+import {registeredHeadwords, candidateKey, insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
@@ -991,4 +991,14 @@ test("an allocated internal split retains the dictionary vote but not a reading 
   assert.equal(status(), "withdraw");
   edits.clear();
   assert.equal(status(), null);
+});
+
+test("registered badges resolve inflections by spelling and reading without guessing", () => {
+  const base = {surface:"相まつ", reading:"アイマツ", inflections:[["相まっ", "アイマッ"]]};
+  const other = {...base, surface:"相まる", reading:"アイマル"};
+  const key = candidateKey({surface:"相まっ", reading:"アイマッ"});
+  const forms = registeredHeadwords([base, {...other, disabled:true}]);
+  assert.equal(forms.get(key), base);
+  assert.equal(forms.has(candidateKey({surface:"相まっ", reading:"ソウマッ"})), false);
+  assert.equal(registeredHeadwords([base, other]).get(key), null);
 });

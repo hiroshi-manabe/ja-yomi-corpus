@@ -685,6 +685,20 @@ export function candidateKey(entry) {
   return JSON.stringify([entry.surface, entry.reading]);
 }
 
+// Only use exact form/reading pairs with a unique active dictionary headword.
+export function registeredHeadwords(history) {
+  const forms = new Map();
+  for (const entry of history) {
+    if (entry.disabled || !entry.inflections) continue;
+    for (const [surface, reading] of [[entry.surface, entry.reading], ...entry.inflections]) {
+      const key = candidateKey({surface, reading});
+      const previous = forms.get(key);
+      forms.set(key, previous === null || (previous && candidateKey(previous) !== candidateKey(entry)) ? null : entry);
+    }
+  }
+  return forms;
+}
+
 export function readingAdditionMatches(entry, edit) {
   if (!entry.reading_addition || !edit) return true;
   if (edit.op === "replace_units") {

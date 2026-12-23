@@ -46,6 +46,8 @@ def dictionary_history(rows, visible=None):
             public.append(item)
         history.append(dict(id=key, revision=revision, surface=base["surface"], reading=base["reading"],
                             pos=base["sudachi"]["pos"], disabled=disabled, forms=len(group), events=public))
+        if len(group) > 1:
+            history[-1]["inflections"] = [[row["surface"], row["reading"]] for row in group if row is not base]
     return history
 
 
