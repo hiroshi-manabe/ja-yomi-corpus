@@ -465,6 +465,7 @@ class ReadingPilotTest(unittest.TestCase):
                 self.assertFalse(dictionary.lookup(surface))
         tokenize = dictionary.create()
         for text, expected in (
+            ("私自身に", ["私", "自身", "に"]),
             ("小・中学校", ["小", "・", "中学校"]),
             ("日・祝日", ["日", "・", "祝日"]),
             ("不・思・議", ["不", "・", "思", "・", "議"]),

@@ -102,3 +102,6 @@
 
 # Compound particle
 ては
+
+# Keep the pronoun reading independent of 自身
+私自身
