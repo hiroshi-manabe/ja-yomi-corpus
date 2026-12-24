@@ -168,8 +168,11 @@ def tick(directory, lock):
             if declines:
                 index.setdefault("dictionary_declines", []).extend(dict(decision, **item) for decision in declines)
             state["dictionary_queue"].pop(submission)
-            state["submissions"][submission].update(dictionary_entries=accepted, dictionary_rejections=rejected,
-                                                     dictionary_declines=declines)
+            # A recovery job can cover only the missing requests from an earlier issue.
+            receipt = state["submissions"][submission]
+            receipt.setdefault("dictionary_entries", []).extend(accepted)
+            receipt.setdefault("dictionary_rejections", {}).update(rejected)
+            receipt.setdefault("dictionary_declines", []).extend(declines)
             update_public_dictionary_history(bundle, index, docs, lexicon)
             staged = work / "release"
             write_bundle(bundle, staged / "pages", index, docs, lexicon=lexicon)
