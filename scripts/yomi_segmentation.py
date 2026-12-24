@@ -10,13 +10,13 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
-from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key
+from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, KANA, STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key
 from yomi_learned_boundaries import apply_learned_boundaries
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 47
+ANNOTATION_POSTPROCESS_VERSION = 48
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -144,19 +144,15 @@ SHORT_DESIGNATION = re.compile(
     rf"[A-ZＡ-Ｚ][{DESIGNATION_HYPHENS}]?[0-9０-９]{{1,3}}"
     rf"(?![{DESIGNATION_NEIGHBORS}{DESIGNATION_HYPHENS}]|[.．][{DESIGNATION_NEIGHBORS}])"
 )
-DESIGNATION_LETTERS = r"[A-Za-zＡ-Ｚａ-ｚ]+"
-DESIGNATION_DIGITS = r"[0-9０-９]+"
+DESIGNATION_PART = r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９]+"
 HYPHENATED_DESIGNATION = re.compile(
     rf"(?<![{DESIGNATION_NEIGHBORS}.．{DESIGNATION_HYPHENS}])"
-    rf"(?:{DESIGNATION_LETTERS}[{DESIGNATION_HYPHENS}]{DESIGNATION_DIGITS}"
-    rf"|{DESIGNATION_DIGITS}(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_LETTERS})+"
-    rf"|{DESIGNATION_LETTERS}(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_LETTERS})+)"
+    rf"(?=[0-9０-９{DESIGNATION_HYPHENS}]*[A-Za-zＡ-Ｚａ-ｚ])"
+    rf"{DESIGNATION_PART}(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_PART})+"
     rf"(?![{DESIGNATION_NEIGHBORS}{DESIGNATION_HYPHENS}]|[.．][{DESIGNATION_NEIGHBORS}])"
 )
-HYPHENATED_READINGS = {
-    "7-eleven": "セブンイレブン", "wi-fi": "ワイファイ", "blu-ray": "ブルーレイ",
+HYPHENATED_FALLBACKS = {
     "k-pop": "ケーポップ", "j-pop": "ジェーポップ", "g-shock": "ジーショック",
-    "cd-rom": "シーディーロム", "u-next": "ユーネクスト", "b-cas": "ビーキャス",
 }
 GRAND_PRIX_READINGS = {"m-1": "エムワン", "r-1": "アールワン", "k-1": "ケイワン"}
 HYPHEN_TRANSLATION = str.maketrans("‐‑–", "---")
@@ -520,15 +516,36 @@ def is_formula_one(text, start, end):
             or FORMULA_ONE_CONTEXT.search(text, max(0, start - 40), end + 40) is not None)
 
 
+@cache
+def _designation_dictionary():
+    from yomi_lexicon import annotation_dictionary
+
+    return annotation_dictionary()
+
+
+@lru_cache(maxsize=8192)
+def _hyphenated_reading(surface, normalized):
+    # A full entry may exist even if Sudachi selected separate tokens.
+    dictionary = _designation_dictionary()
+    key = normalized.lower()
+    for form in dict.fromkeys((surface, normalized, key)):
+        for entry in dictionary.lookup(form):
+            reading = katakana(entry.reading_form())
+            if KANA.fullmatch(reading):
+                return reading
+    return HYPHENATED_FALLBACKS.get(key)
+
+
 def hyphenated_designations(text):
     """Find source spans and readings of established hyphenated forms."""
     for match in HYPHENATED_DESIGNATION.finditer(text):
-        key = unicodedata.normalize("NFKC", match[0]).translate(HYPHEN_TRANSLATION).lower()
-        reading = HYPHENATED_READINGS.get(key)
-        if key in GRAND_PRIX_READINGS and GRAND_PRIX_SUFFIX.match(text, match.end()):
-            reading = GRAND_PRIX_READINGS[key]
-        elif key == "k-1" and "格闘技" in text:
-            reading = "ケイワン"
+        normalized = unicodedata.normalize("NFKC", match[0]).translate(HYPHEN_TRANSLATION)
+        key = normalized.lower()
+        if key in GRAND_PRIX_READINGS:
+            tournament = GRAND_PRIX_SUFFIX.match(text, match.end()) or (key == "k-1" and "格闘技" in text)
+            reading = GRAND_PRIX_READINGS[key] if tournament else None
+        else:
+            reading = _hyphenated_reading(match[0], normalized)
         yield match, reading
 
 

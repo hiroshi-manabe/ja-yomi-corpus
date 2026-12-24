@@ -16,6 +16,7 @@ class AlphabetIntakeTest(unittest.TestCase):
             "長さは3 Ymと160km。", "容量は8 GiB。", "測定は3 qPaと4 QPa。",
             "２ｎｄアルバムと21stシーズンを確認した。", "E-3とＴ３を比較した。",
             "Ｎo.145Nのテープです。", "XDとAFを比較した。", "A1 BC、AB-1、I.B.M.と書いた。",
+            "e-learningを導入した。", "G-SHOCKを買った。",
             "B to Bのデモ。", "Wi-Fi機器を買った。", "11ndという表記を使った。",
             "７－Ｅｌｅｖｅｎで買った。", "ＣＤ－ＲＯＭで保存した。", "M-1グランプリを見た。",
             "APIとＰＤＦを使った。", "『To Be or Not to Be』を読んだ。", "製品名はÉtéです。", "T3.pngを開いた。",

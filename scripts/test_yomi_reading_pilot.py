@@ -648,6 +648,12 @@ class ReadingPilotTest(unittest.TestCase):
             ("M-1の部品。", [("M", "エム"), ("-", None), ("1", None), ("の", None), ("部品", None)]),
             ("7-Eleven。", [("7-Eleven", "セブンイレブン")]),
             ("Wi‑Fi。", [("Wi‑Fi", "ワイファイ")]),
+            ("non-no。", [("non-no", "ノンノ")]),
+            ("ＮＯＮ－ＮＯ。", [("ＮＯＮ－ＮＯ", "ノンノ")]),
+            ("e‐learning。", [("e‐learning", "イーラーニング")]),
+            ("K-POP。", [("K-POP", "ケーポップ")]),
+            ("J-POP。", [("J-POP", "ジェーポップ")]),
+            ("G-SHOCK。", [("G-SHOCK", "ジーショック")]),
         ):
             with self.subTest(text=text):
                 prepared = prepare_fixed_annotation(text)

@@ -327,6 +327,7 @@ class BoundaryCorrectionTest(unittest.TestCase):
             (["E", "-", "3"], ["E-3"]),
             (["20", "-", "SMA"], ["20-SMA"]),
             (["Wi-Fi"], ["Wi", "-", "Fi"]),
+            (["non-no"], ["non", "-", "no"]),
             (["7-Eleven"], ["7", "-", "Eleven"]),
         ):
             with self.subTest(before=before):
