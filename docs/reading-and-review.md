@@ -175,6 +175,8 @@ Compact faces can also have one visible eye, as in `(ρ_-)`, or use punctuation 
 
 For additional literal matches, [the checked-in body list](../lexicon/kaomoji-myon-bodies.txt) uses standalone parenthesized entries from [みょんかおもじ at ae63a0d](https://github.com/mtripg6666tdr/Kaomoji_proj/blob/ae63a0d7b0793317ef6807737364c44b75e10f42/src/kaomoji.txt). The import folds width and whitespace, excludes ordinary word and number forms, and requires at least two non-alphanumeric marks. Matching compares the whole parenthetical body. The [upstream MIT license](../lexicon/kaomoji-myon-LICENSE.txt) accompanies the list.
 
+The [gesture list](../lexicon/kaomoji-myon-gestures.txt) uses the same source and license. It extracts full parenthetical bodies immediately followed by a waving or saluting hand (including inside greetings), excluding bodies containing the greeting ｫﾊｮ or the name 創…龍. These additional literals require a hand in the input. Width and spaces are folded for matching only. A paired ﾉ can precede half-width speech as in ヾ(≧▽≦)ﾉﾔｯﾀｰ！, while an unpaired ノ in ノート stays outside the face.
+
 ```sh
 python scripts/yomi_ngram.py segment 'サントメ・プリンシペ'
 ```

@@ -76,6 +76,12 @@ class BoundaryPilotTest(unittest.TestCase):
     def test_compact_faces_keep_their_exact_source_spans(self):
         for prefix, face, suffix in (
             ("結局どれが自分かわからなかった", "(/_<。)", ""),
+            ("", "ヾ(≧▽≦)ﾉ", "ﾔｯﾀｰ！"),
+            ("", "Σ(･ω･ﾉ)ﾉ", "！"),
+            ("", "ヾ(｡>ｖ<｡)ﾉﾞ", "*。"),
+            ("", "ヾ(｡･ω･)ﾉﾟ", ".+:｡"),
+            ("", "(｡☉౪ ⊙｡)ﾉﾞ", "おはよう"),
+            ("", "(｡･∀･)ﾉﾞ", "おはよう"),
             ("", "(｡･ω･)ﾉﾞ", "ちわん♪"),
             ("", "（。・ω・。）ノ゛", "こんにちは"),
             ("", "(･ω･)ノ\u3099", "ハロー"),
@@ -90,6 +96,10 @@ class BoundaryPilotTest(unittest.TestCase):
                 self.assertEqual(prepared["kaomoji_spans"], [(start, end)])
                 self.assertIn((start, end, face), prepared["units"])
                 self.assertEqual("".join(surface for a, _, surface in prepared["units"] if a >= end), suffix)
+
+    def test_gesture_only_faces_need_a_hand(self):
+        for text in ("記号(｡☉౪ ⊙｡)です", "関数(x)ノート", "サイズ(大)ﾉﾞ", "func(｡☉౪ ⊙｡)ﾉﾞ"):
+            self.assertFalse(prepare_fixed_annotation(text)["kaomoji_spans"], text)
 
     def test_verified_faces_and_gestures_keep_adjacent_words_outside(self):
         for face, tail in (

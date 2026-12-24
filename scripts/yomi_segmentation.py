@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 50
+ANNOTATION_POSTPROCESS_VERSION = 51
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -51,6 +51,10 @@ KAOMOJI_STANDALONE = re.compile(
     r"[＾^][ \t　]*[_＿.．–-][ \t　]*[＾^](?:ﾉｼ)?|[>＞][_＿][<＜]|≧[∀▽ｍmω]≦|[oOｏＯ][rRｒＲ][zZｚＺ])"
     rf"(?!{ORDINAL_NEIGHBOR.pattern})"
 )
+KAOMOJI_WAVING_BODY = re.compile(
+    r"[ノ。○●*o〃,=´`@;]{0,3}(?:[・゚゜•˙'´`-][ωдД∀▽△◇ロзεΘェo][・゚゜•˙'´`-]"
+    r"|[>≧][ω∀∇▽vVoдДε][<≦])[ノ。○●*o〃,=´`@;]{0,3}"
+)
 KAOMOJI_COMPACT_BODY = re.compile(
     r"(?:ρ_[-‐–・.、;；]|[-‐–・.、;；]_ρ"
     r"|。?・ω・。?|([#*]?)[・·。°゚][_ωдД∀▽△◇ロo][・·。°゚]\1)"
@@ -63,7 +67,7 @@ KAOMOJI_RUNNING_BODY = re.compile(r"[-・·。°゚´`><^;:,、_ωдД∀▽△�
 KAOMOJI_LEFT_GESTURE = re.compile(r"[ヽヾΣσ┌٩]$")
 KAOMOJI_RIGHT_GESTURE = re.compile(
     rf"(?:[/／]{{1,2}}[~～]{{0,3}}|[vVｖＶbｂ][☆★]?)(?!{ORDINAL_NEIGHBOR.pattern})"
-    r"|[ノﾉ][ﾞ゛\u3099]|[ヽヾゞ┘و][☆★]?|(?:ﾉｼ|ノヽ|[ノﾉ丿])[☆★]?(?![ァ-ヺーｦ-ﾟ])|[☆★]"
+    r"|[ノﾉ][ﾞ゛\u3099ﾟ゜\u309a]|[ヽヾゞ┘و][☆★]?|(?:ﾉｼ|ノヽ|[ノﾉ丿])[☆★]?(?![ァ-ヺーｦ-ﾟ])|[☆★]"
 )
 # Exact faces observed in the corpus audit, with spaces and width variants folded.
 KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
@@ -1020,8 +1024,8 @@ def join_connectives(text, units, tokens):
 
 
 @cache
-def kaomoji_dictionary_bodies():
-    path = Path(__file__).resolve().parents[1] / "lexicon" / "kaomoji-myon-bodies.txt"
+def kaomoji_dictionary_bodies(kind="bodies"):
+    path = Path(__file__).resolve().parents[1] / "lexicon" / f"kaomoji-myon-{kind}.txt"
     return frozenset(path.read_text(encoding="utf-8").splitlines())
 
 
@@ -1042,12 +1046,16 @@ def kaomoji_extensions(text, spans):
                and (end + 1 >= len(text) or not ORDINAL_NEIGHBOR.fullmatch(text[end + 1])))
         v_eyes = (bow or not ORDINAL_NEIGHBOR.fullmatch(left_arm)) and KAOMOJI_V_EYES.fullmatch(
             width_key(match[1]).strip())
+        right_mark = KAOMOJI_RIGHT_GESTURE.match(text, end)
+        # A paired half-width hand may be followed immediately by half-width speech.
+        paired_hand = left_arm in ("ヽ", "ヾ", "Σ") and right_arm == "ﾉ"
+        gesture = (right_mark or paired_hand) and right_arm in "ﾉノヾゞ" and (
+            body in kaomoji_dictionary_bodies("gestures") or KAOMOJI_WAVING_BODY.fullmatch(body))
         if not (known or v_eyes or body in KAOMOJI_LITERAL_BODIES
                 or (not ORDINAL_NEIGHBOR.fullmatch(left_arm) and
-                    (KAOMOJI_COMPACT_BODY.fullmatch(body) or body in kaomoji_dictionary_bodies()))
+                    (gesture or KAOMOJI_COMPACT_BODY.fullmatch(body) or body in kaomoji_dictionary_bodies()))
                 or (motion and KAOMOJI_RUNNING_BODY.fullmatch(body))):
             continue
-        right_mark = KAOMOJI_RIGHT_GESTURE.match(text, end)
         outer_start, outer_end = start, end
         if hand := KAOMOJI_POINTING_HAND.search(text, max(0, start - 2), start):
             outer_start = hand.start()
@@ -1069,6 +1077,8 @@ def kaomoji_extensions(text, spans):
                 outer_start, outer_end = start - 1, end + 1
         if right_mark:
             outer_end = max(outer_end, right_mark.end())
+        elif paired_hand:
+            outer_end = max(outer_end, end + 1)
         if any(mouth in match[1] for mouth in "<＜") and (spray := KAOMOJI_SNEEZE.match(text, end)):
             outer_end = max(outer_end, spray.end())
         candidates.append((outer_start, outer_end))
