@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 3000.** The next general reading audit starts at **3001**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 3300.** The next general reading audit starts at **3301**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -111,6 +111,14 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-19 | Documents 2601–2800 after issues #101–106. Screened 2,703 retained sentences in 199 completed documents. Document 2607 was pre-screened out. | `360d2d0b` | Reported two name readings in 41332 and a digit allocation error in 41398. No corpus changes. |
 | 2026-12-19 | Follow-up for documents 2615 and 2620. | `dde5ad3a` | Corrected 大出（オオイデ）, 優希（ユウキ） and DV（ディーブイ）｜8. Disabled 大出（オオデ） from issue #101. |
 | 2026-12-20 | Documents 2801–3000 after issues #107–113. Screened 2,574 retained sentences in 197 completed documents. Documents 2897 and 2919 were excluded and 2973 skipped. | `322de59d` | Reported two AF1 allocation errors, a likely surname error and source issues. No corpus changes. |
+| 2026-12-24 | Documents 3001–3300 after issues #114–123. Screened 3,993 retained sentences in 299 completed documents. Document 3273 was skipped as a whole. | `7467c6af` | Reported 浜名湖畔, 八脈交会穴, an unrecognized face and source issues. No corpus changes. |
+
+The 3001–3300 audit compared 22,845 targets with local analysis and inspected selected cases in context. Against each document’s version immediately before its first review issue in this range, 104 retained rows changed status, boundaries or readings and 3,889 were unchanged. No target lacked a reading.
+
+- 3099, 47935. Prefer 浜名湖｜畔（ハン） over ホトリ. The local baseline already gives ハン.
+- 3291, 50526. Prefer 交会（コウエ） in 八脈交会穴 per [せんねん灸](https://sennenkyu.co.jp/tubo/naikan/). Both the saved reading and baseline are コウカイ.
+- 3240, 49812. The snapshot still reads ω as オメガ in the opening face. The updated detector covers the full waving gesture.
+- Source checks include 47173, 48949, 48955, 49295 and 49847. The title boundary in 50231–50232 breaks after ハイキュー!!.
 
 The 2801–3000 audit compared 14,869 reading targets against local analysis and inspected selected differences in context. Against the parent of `bcc8f4f5` (using `e3479bbe` for restored document 2883), 35 retained sentences changed and 2,539 were unchanged. No required reading was missing.
 
