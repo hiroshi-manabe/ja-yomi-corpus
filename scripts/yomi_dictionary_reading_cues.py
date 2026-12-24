@@ -22,6 +22,13 @@ def refresh_published_reading_cues(bundle, index, dictionary):
     index["contextual_reading_defaults"] = contextual_reading_defaults(bundle, index)
 
 
+def has_dictionary_reading(surface, reading, lookup):
+    # Sudachi normalizes ASCII case before tokenization. Direct lookup does not.
+    letters = width_key(surface)
+    forms = (surface, letters, letters.lower()) if letters.isascii() and letters.isalpha() else (surface,)
+    return any(reading in lookup(form) for form in dict.fromkeys(forms))
+
+
 def first_reading_cues(bundle, index, dictionary):
     """Compute display-only cues from the current accepted and pending readings."""
     def readings(states):
@@ -53,7 +60,7 @@ def first_reading_cues(bundle, index, dictionary):
         surface = width_key(unit["surface"])
         reading = unit["reading"]
         if (not unit.get("kanji_counter_review_key") and surface in frequent and reading not in counts[surface]
-                and reading not in lookup(unit["surface"])):
+                and not has_dictionary_reading(unit["surface"], reading, lookup)):
             cues[f'{number}:{row["number"]}:{unit["start"]}'] = frequent[surface]
     return cues
 
@@ -146,9 +153,7 @@ def refresh_alphabet_review(unit, lookup):
     literal = reading.replace("ジェイ", "ジェー") == spelled
     previous = unit.get("changes", [])
     changes = [reason for reason in previous if reason != ALPHABET_REVIEW]
-    # Sudachi normalizes ASCII case before tokenization. Direct lookup does not.
-    forms = dict.fromkeys((unit["surface"], letters, letters.lower()))
-    if literal or not any(reading in lookup(form) for form in forms):
+    if literal or not has_dictionary_reading(unit["surface"], reading, lookup):
         changes = [reason for reason in changes if reason != SUDACHI_READING_CHANGE]
         if not literal:
             changes.append(ALPHABET_REVIEW)

@@ -70,14 +70,15 @@ class RubyAlignmentTest(unittest.TestCase):
                 (bundle / "documents" / f"{number}.json").write_text(json.dumps(doc))
 
             for number in range(1, 11):
-                units = [unit("一部", "イチブ"), unit("下", "シタ")] * 2
+                units = [unit("一部", "イチブ"), unit("下", "シタ"), unit("A", "エー")] * 2
                 units += [unit("話", "ハナシ")] * (3 if number <= 9 else 0)
                 units += [unit("分", "ブン")] * (1 if number == 10 else 2)
                 write(number, "completed", units + [unit("一部", "イブ", review=["uncertain"])])
             write(11, "completed", [unit("一部", "イブ"), unit("分", "ブン")], skipped=True)
             write(12, "bulk", [unit("一部", "イブ"), unit("下", "モト", 2), unit("話", "ハ", 3),
-                               unit("分", "ブブ", 4), unit("一部", "イチブ", 5)])
-            self.assertEqual(first_reading_cues(bundle, index, fixed_sudachi_dictionary()), {"12:12:0": (20, 10)})
+                               unit("分", "ブブ", 4), unit("一部", "イチブ", 5),
+                               unit("A", "アンペア", 7), unit("Ａ", "アンペア", 8), unit("A", "エエエ", 9)])
+            self.assertEqual(first_reading_cues(bundle, index, fixed_sudachi_dictionary()), {"12:12:0": (20, 10), "12:12:9": (20, 10)})
 
     def test_dictionary_cue_exempts_compositional_variants_and_offers_reading_additions(self):
         examples = (("一部", "イブ"), ("施術", "セジュツ"), ("その後", "ソノゴ"),
