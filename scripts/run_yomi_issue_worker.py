@@ -413,6 +413,7 @@ def promote_private(pending, job):
 
 
 def publish_pending(directory, repo, upstream):
+    """Return the confirmed revision, or None while Pages is still deploying."""
     pending = directory / "pending"
     job = load(pending / "job.json")
     number = job["number"]
@@ -434,6 +435,7 @@ def publish_pending(directory, repo, upstream):
     finished = directory / f".finished-{uuid4()}"
     pending.rename(finished)
     rmtree(finished)
+    return upstream
 
 
 def close_published(number, expected_body):
@@ -507,8 +509,9 @@ def tick(directory, reviewers):
     git(repo, "fetch", "--quiet", "origin", "main")
     upstream = git(repo, "rev-parse", "origin/main")
     if (directory / "pending").is_dir():
-        publish_pending(directory, repo, upstream)
-        return
+        upstream = publish_pending(directory, repo, upstream)
+        if upstream is None:
+            return
     git(repo, "merge", "--ff-only", "--quiet", upstream)
     if git(repo, "rev-parse", "HEAD") != upstream:
         raise ValueError("The Pages checkout is ahead of GitHub without a pending release")

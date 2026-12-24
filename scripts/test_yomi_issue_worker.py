@@ -203,6 +203,40 @@ class IssueWorkerTests(unittest.TestCase):
                 promote.assert_not_called()
                 self.assertEqual(git.call_count, 2)
 
+    def test_tick_imports_next_issue_as_soon_as_dictionary_release_is_live(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            pending = directory / "pending"
+            pending.mkdir()
+            job = dict(kind="dictionary", number=119, submission="previous", close=[])
+            (pending / "job.json").write_bytes(json_bytes(job))
+            deployed = dict(submission_receipts={"previous": dict(status="applied", issue=119)})
+            (directory / "docs").mkdir()
+            (directory / "docs/index.json").write_bytes(json_bytes(deployed))
+            issue = dict(number=120, user=dict(login="reviewer"), body="next")
+
+            def stage_next(*args):
+                pending.mkdir()
+                (pending / "job.json").write_bytes(json_bytes(dict(number=120, submission="next", base="published")))
+
+            with (patch.object(worker, "initialize_checkout", return_value=directory),
+                  patch.object(worker, "git", side_effect=lambda repo, cmd, *args:
+                               json_bytes(deployed).decode() if cmd == "show" else "published"),
+                  patch.object(worker, "live_index", side_effect=[{}, deployed, deployed]),
+                  patch.object(worker, "retry_failed_deployment"),
+                  patch.object(worker, "open_issues", return_value=[issue]) as issues,
+                  patch.object(worker, "parse_submission", return_value=dict(submission="next")),
+                  patch.object(worker, "plan_review", return_value="plan"),
+                  patch.object(worker, "stage_issue", side_effect=stage_next) as stage,
+                  patch.object(worker, "commit_bundle") as commit,
+                  patch.object(worker, "promote_private")):
+                worker.tick(directory, {"reviewer"})
+                issues.assert_not_called()
+                worker.tick(directory, {"reviewer"})
+                issues.assert_called_once()
+                stage.assert_called_once_with(directory, directory, "published", issue, dict(submission="next"), "plan")
+                commit.assert_called_once_with(directory, pending, dict(number=120, submission="next", base="published"))
+
     def test_failed_push_preserves_pending_release(self):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
