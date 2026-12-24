@@ -979,6 +979,29 @@ test("numeric kana are consumed only at the digit and restored on rejoining", ()
   }
 });
 
+test("splitting 神7 drops the whole reading addition from the badge and issue", () => {
+  const proposal = {lemma:"神7", reading:"カミセブン", pos:["名詞","普通名詞","一般","*","*","*"]};
+  const entry = {kind:"candidate", span:[2,4], surface:proposal.lemma, reading:proposal.reading,
+    decision:{proposal}, reading_addition:{origin:"assigned"}};
+  const parts = allocateCandidateSplit(entry, [1], entry.reading, {"神":["カミ"]});
+  assert.deepEqual(parts, [{surface:"神",reading:"カミ"}, {surface:"7",reading:null}]);
+  const row = {number:2, status:"draft", dictionary:[entry]};
+  const document = {number:1, revision:"r1", state:"bulk", sentences:[row]};
+  const docs = [document];
+  const session = {mode:"in-progress", queue:"bulk", docs,
+    dictionaryDecisions:freezeDictionaryVotes(dictionaryVotes(docs),docs)};
+  const split = {op:"split_dictionary_candidate", doc:1, sentence:2, span:entry.span,
+    reading:entry.reading, prior:entry.reading, cuts:[1], units:parts};
+  const votes = dictionaryVotes(docs, (_,__,badge) => readingAdditionMatches(badge, split));
+  assert.equal(votes.size,0);
+  assert.equal(prepareSubmission(session,new Set([1]),[split],new Set(),votes).payload.dictionary_review,undefined);
+  assert.equal(readingAdditionMatches(entry, {...split,op:"split_reading"}),false);
+  const group = {op:"replace_range",span:[1,4],units:[{surface:"の",reading:"ノ"}, ...parts]};
+  assert.equal(readingAdditionMatches(entry,group),false);
+  assert.equal(readingAdditionMatches(entry,{...group,units:[group.units[0],entry]}),true);
+  assert.equal(readingAdditionMatches(entry,undefined),true);
+});
+
 test("an allocated internal split retains the dictionary vote but not a reading addition", () => {
   const entry = {kind: "candidate", span: [0, 4], reading: "キショウケンギョウ"};
   const action = {op: "split_dictionary_candidate", span: entry.span, reading: entry.reading};
