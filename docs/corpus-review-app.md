@@ -112,6 +112,7 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-19 | Follow-up for documents 2615 and 2620. | `dde5ad3a` | Corrected 大出（オオイデ）, 優希（ユウキ） and DV（ディーブイ）｜8. Disabled 大出（オオデ） from issue #101. |
 | 2026-12-20 | Documents 2801–3000 after issues #107–113. Screened 2,574 retained sentences in 197 completed documents. Documents 2897 and 2919 were excluded and 2973 skipped. | `322de59d` | Reported two AF1 allocation errors, a likely surname error and source issues. No corpus changes. |
 | 2026-12-24 | Documents 3001–3300 after issues #114–123. Screened 3,993 retained sentences in 299 completed documents. Document 3273 was skipped as a whole. | `7467c6af` | Reported 浜名湖畔, 八脈交会穴, an unrecognized face and source issues. No corpus changes. |
+| 2026-12-24 | Follow-up for documents 3001–3300. | `bc0cc85c` | Verified live corrections to 畔（ハン） in 47935, 交会（コウエ） in 50526 and the kaomoji in 49812. Skipped 47173, 48949, 48955, 49295 and 49847. Sentence boundaries unchanged. |
 
 The 3001–3300 audit compared 22,845 targets with local analysis and inspected selected cases in context. Against each document’s version immediately before its first review issue in this range, 104 retained rows changed status, boundaries or readings and 3,889 were unchanged. No target lacked a reading.
 
