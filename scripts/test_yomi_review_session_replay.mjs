@@ -1010,6 +1010,10 @@ test("an allocated internal split retains the dictionary vote but not a reading 
   assert.equal(status(), "withdraw");
   action.units = [{surface: "輝匠", reading: "キショウ"}, {surface: "建業", reading: "ケンギョウ"}];
   assert.equal(status(), "internal");
+  action.marks = [[0, 2]];
+  assert.equal(status(), "withdraw");
+  delete action.marks;
+  assert.equal(status(), "internal");
   entry.reading_addition = {};
   assert.equal(status(), "withdraw");
   edits.clear();

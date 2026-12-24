@@ -483,13 +483,15 @@ def repeated_review_marks(row, op, members, dictionary, lookup):
             raise ValueError("A repeated expression layout requires explicit review marks")
         return [[u["start"], u["end"]] for u in members]
     parts = replace_review_range(row, op["span"], op.get("units"), dictionary, lookup)
-    available = {(u["start"], u["end"]) for u in parts}
-    marks = op["marks"]
+    return checked_review_marks(op["marks"], {(u["start"], u["end"]) for u in parts})
+
+
+def checked_review_marks(marks, available):
     if (not isinstance(marks, list) or not marks or any(
             not isinstance(span, list) or len(span) != 2 or any(type(x) is not int for x in span)
             or tuple(span) not in available for span in marks)
             or len({tuple(span) for span in marks}) != len(marks)):
-        raise ValueError("Each repeated expression review mark must identify a distinct displayed unit")
+        raise ValueError("Each review mark must identify a distinct displayed unit")
     return marks
 
 
@@ -1535,6 +1537,15 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                             part["reading"] is None and optional_reading_choices(part["surface"]) is not None)
                            for part in replacements):
                         split = preview["units"]
+            if "marks" in op:
+                if "units" not in op:
+                    raise ValueError("Candidate review marks require allocated units")
+                marks = checked_review_marks(op["marks"], {
+                    (span[0] + a, span[0] + b) for a, b in zip(edges, edges[1:])})
+                if split is not None:
+                    pending.setdefault((number, sid), []).extend(marks)
+                    for a, b in marks:
+                        requested_splits[number, sid, a, b] = [row["text"][a:b]]
             if split is None:
                 if reading != unit["reading"]:
                     unit.update(**choice, changes=["Human review"], review=[])

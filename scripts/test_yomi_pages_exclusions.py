@@ -512,6 +512,24 @@ class PagesExclusionTests(unittest.TestCase):
             form, = state["submissions"][issue["submission"]]["dictionary_entries"]
             self.assertEqual(form["sudachi"]["reviewed_parts"], [["輝匠", "キショウ"], ["建業", "ケンギョウ"]])
             self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["pending_registration"], issue["submission"])
+            def review(cases):
+                case, = cases.values()
+                self.assertEqual(case["preferred_surfaces"], [part["surface"] for part in selected])
+                return {k: dict(units=selected, note_ja="読みの確認") for k in cases}
+
+            for marks, selected in (([[0, 2]], parts[:1]), ([[2, 4]], parts[1:]), ([[0, 2], [2, 4]], parts)):
+                marked = dict(issue, submission=str(uuid4()), operations=[
+                    dict(issue["operations"][0], marks=marks), issue["operations"][1]],
+                    dictionary_review=dict(disabled=[], enabled={}))
+                _, docs = apply(bundle, marked, {}, {}, request=review, defer_dictionary=True)
+                self.assertEqual(docs[1]["state"], "detail")
+                saved, = docs[1]["sentences"]
+                note, = saved["detail"]
+                self.assertEqual(note["span"], [marks[0][0], marks[-1][1]])
+                self.assertNotIn("dictionary", saved)
+            marked["operations"][0]["marks"] = [[0, 1]]
+            with self.assertRaisesRegex(ValueError, "distinct displayed unit"):
+                apply(bundle, marked, {}, {}, request=review, defer_dictionary=True)
             for preserve in (True, False):
                 submission = str(uuid4())
                 action = dict(op="split_dictionary_candidate", doc=1, sentence=1, span=[0, 4],
