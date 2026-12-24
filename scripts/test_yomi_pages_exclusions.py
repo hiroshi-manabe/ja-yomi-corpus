@@ -92,6 +92,35 @@ class PagesExclusionTests(unittest.TestCase):
             for alt in choice["alternatives"]:
                 self.assertEqual("".join(p["reading"] for p in alt), "イチニンマエ")
 
+    def test_partial_split_does_not_merge_existing_parts(self):
+        dictionary = annotation_dictionary()
+        joined = [("のような", "ノヨウナ")]
+        split = [("の", "ノ"), ("ような", "ヨウナ")]
+        finer = [("の", "ノ"), ("よう", "ヨウ"), ("な", "ナ")]
+        history = remembered_layouts({"1": dict(before=joined, after=split)})
+        rows = []
+        for number, parts in enumerate((joined, split, finer), 1):
+            units = []
+            for s, k in parts:
+                units.append(updated_unit(s, k, units[-1]["end"] if units else 0, lambda _: (), {}))
+            rows.append(dict(status="draft", number=number, text="のような", units=units))
+        reports = apply_learned_boundary_defaults(dict(state="bulk", sentences=rows), history, dictionary, lambda _: ())
+        self.assertEqual([r["sentence"] for r in reports], [1])
+        self.assertEqual([[(u["surface"], u["reading"]) for u in row["units"]] for row in rows],
+                         [split, split, finer])
+
+    def test_context_sensitive_kana_controls_keep_only_plausible_cuts(self):
+        for word, kana, cut in (("すると", "スルト", 2), ("どうして", "ドウシテ", 2), ("たかが", "タカガ", 2)):
+            history = {"1": dict(before=[(word, kana)], after=[(word[:cut], kana[:cut]), (word[cut:], kana[cut:])])}
+            self.assertFalse(remembered_layouts(history))
+            row = dict(status="draft", number=1, text=word + "、続く", units=[updated_unit(word, kana, 0, lambda _: (), {})])
+            self.assertTrue(refresh_contextual_boundary_choices(dict(state="bulk", sentences=[row]), lambda _: ()))
+            choice, = row["learned_boundaries"]
+            self.assertTrue(choice["contextual"])
+            self.assertEqual(choice["span"], [0, len(word)])
+            self.assertEqual([p["surface"] for p in choice["alternatives"][0]], [word[:cut], word[cut:]])
+            self.assertTrue(all(not p["ruby"] for layout in choice["alternatives"] for p in layout))
+
     def test_connective_edits_are_local_in_both_directions(self):
         for last, kana in (("で", "デ"), ("に", "ニ")):
             split = [("の", "ノ"), (last, kana)]
@@ -178,7 +207,8 @@ class PagesExclusionTests(unittest.TestCase):
     def test_remembered_dictionary_join_is_reversible_and_reading_specific(self):
         dictionary = annotation_dictionary()
         lookup = lambda word: dictionary_readings(word, dictionary)
-        remembered = {("盛りだくさん", "モリダクサン"): {(("盛りだくさん", "モリダクサン"),)}}
+        remembered = remembered_layouts({"1": dict(before=[("盛り", "モリ"), ("だくさん", "ダクサン")],
+                                                   after=[("盛りだくさん", "モリダクサン")])})
         offered = dict(start=0, cut=2, end=6)
         rows = [dict(number=i, status="draft", text="盛りだくさん", dictionary_joins=[offered],
                      units=[dict(surface="盛り", reading=kana, start=0, end=2),

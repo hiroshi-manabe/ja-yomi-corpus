@@ -25,7 +25,7 @@ from yomi_b_candidates import b_decisions, b_key, provisional_b_parts
 from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading_omission_cues
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
-from yomi_boundary_memory import LOCAL_CONNECTIVES
+from yomi_boundary_memory import LOCAL_KANA_CUTS
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
@@ -744,6 +744,10 @@ def quantity_alternative(left, right, reading, lookup):
         return numerals[0], counters[0]
 
 
+CONTEXTUAL_SURFACE = re.compile("|".join(map(re.escape, sorted(
+    {*LOCAL_KANA_CUTS, *CONTEXTUAL_NUMBERS}, key=len, reverse=True))))
+
+
 def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
     """Offer local quantity and connective splits without changing the current units or their reading."""
     if doc["state"] != "bulk" or doc.get("skipped"):
@@ -754,7 +758,7 @@ def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
             linked[sid].append((a, b))
 
     def part(surface, reading):
-        if surface in {"の", "で", "に", *LOCAL_CONNECTIVES}:
+        if katakana(surface) == reading:
             return dict(surface=surface, reading=reading, target=False, ruby=[], choices=[])
         choices = [dict(reading=k, ruby=[[0, len(surface), k]]) for k in ranked(lookup(surface), reading, Counter())]
         return dict(surface=surface, reading=reading, ruby=choices[0]["ruby"], choices=choices)
@@ -783,10 +787,12 @@ def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
                                         alternatives=[[part(left, pair[0]), part(right, pair[1])]]))
                     occupied.append((start, unit["end"]))
             text = original["text"]
-            surface = text[start:start + (3 if text.startswith("一人前", start) else 2)]
-            syllables = LOCAL_CONNECTIVES.get(surface) or CONTEXTUAL_NUMBERS.get(surface)
-            if not syllables or (surface[0] == "一" and start and text[start - 1].isnumeric()):
+            match = CONTEXTUAL_SURFACE.match(text, start)
+            if not match or (match[0][0] == "一" and start and text[start - 1].isnumeric()):
                 continue
+            surface = match[0]
+            local_cuts = LOCAL_KANA_CUTS.get(surface)
+            syllables = katakana(surface) if local_cuts else CONTEXTUAL_NUMBERS[surface]
             end = start + len(surface)
             parts = [u for u in units[i:i + len(surface)] if u["start"] < end]
             if (parts[-1]["end"] != end or "".join(u["surface"] for u in parts) != surface
@@ -797,9 +803,13 @@ def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
                 continue
             # Include intermediate layouts so either slash can be toggled independently.
             alternatives = []
-            for mask in range(1 << (len(surface) - 1)):
-                cuts = [j for j in range(1, len(surface)) if mask & (1 << (j - 1))]
-                if cuts == [u["end"] - start for u in parts[:-1]]:
+            available = local_cuts or range(1, len(surface))
+            current = [u["end"] - start for u in parts[:-1]]
+            if any(cut not in available for cut in current):
+                continue
+            for mask in range(1 << len(available)):
+                cuts = [cut for bit, cut in enumerate(available) if mask & (1 << bit)]
+                if cuts == current:
                     continue
                 alternatives.append([part(surface[a:b], "".join(syllables[a:b]))
                                      for a, b in pairwise([0, *cuts, len(surface)])])

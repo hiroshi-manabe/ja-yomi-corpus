@@ -10,7 +10,8 @@ from yomi_numeric_readings import local_numeric_boundary
 
 ROOT = Path(__file__).resolve().parents[1] / "local-data/review-import"
 SEED = ROOT / "boundary-defaults.json"
-LOCAL_CONNECTIVES = {"ので": ("ノ", "デ"), "のに": ("ノ", "ニ")}
+# These boundaries depend on syntax, even when the reading is identical.
+LOCAL_KANA_CUTS = {"ので": (1,), "のに": (1,), "すると": (2,), "たかが": (2,), "どうして": (2, 3)}
 EDIT_ACTIONS = {"split_reading", "split_dictionary_candidate", "join_dictionary_boundaries", "resolve_boundary",
                 "replace_range", "replace_units"}
 
@@ -34,14 +35,15 @@ def span_key(parts):
 
 
 def remembered_layouts(history):
-    result = defaultdict(set)
+    result = defaultdict(dict)
     for item in history.values():
         parts = tuple(map(tuple, item["after"]))
         key = span_key(parts)
-        if key[0] in LOCAL_CONNECTIVES:
+        if key[0] in LOCAL_KANA_CUTS:
             continue
         if key[1] and not local_numeric_boundary(*key) and "".join(s for s, _ in item["before"]) == key[0]:
-            result[key].add(parts)
+            before = tuple(surface for surface, _ in item["before"])
+            result[key].setdefault(parts, set()).add(before)
     return result
 
 
@@ -143,6 +145,10 @@ def refresh_boundary_defaults(doc, remembered, dictionary, lookup, make_unit):
                     continue
                 variants = remembered[key]
                 preferred = next(iter(variants)) if len(variants) == 1 else current
+                # A split of のような into の|ような must not merge の|よう|な.
+                # Conflicting choices stay available without changing the default.
+                if len(variants) == 1 and tuple(s for s, _ in current) not in variants[preferred]:
+                    continue
                 if protected:
                     # Replace only the exact offered join. Preserve all other controls,
                     # including ambiguous history and overlapping multi-cut rules.

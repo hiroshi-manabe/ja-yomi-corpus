@@ -11,7 +11,7 @@ from build_yomi_pages import APP, FIRST_PROVISIONAL_B, build, refresh_provisiona
 from run_yomi_batch import load, publish
 from yomi_api_cache import json_bytes
 from yomi_b_candidates import b_key
-from yomi_boundary_memory import refresh_boundary_defaults
+from yomi_boundary_memory import refresh_boundary_defaults, remembered_layouts
 
 
 WORD = "一価関数"
@@ -79,7 +79,7 @@ class ProvisionalBPagesTests(unittest.TestCase):
     def test_earlier_boundary_preference_does_not_hide_first_use(self):
         with TemporaryDirectory() as temp:
             doc, = build_bundle(Path(temp) / "docs", (1,))
-        remembered = {(WORD, READING): {(("一価", "イッカ"), ("関数", "カンスウ"))}}
+        remembered = remembered_layouts({"1": dict(before=[(WORD, READING)], after=[("一価", "イッカ"), ("関数", "カンスウ")])})
         saved = deepcopy(doc)
         self.assertEqual(refresh_boundary_defaults(doc, remembered, None, None, None), [])
         self.assertEqual(doc, saved)
