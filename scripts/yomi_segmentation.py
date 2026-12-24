@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 51
+ANNOTATION_POSTPROCESS_VERSION = 52
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -69,6 +69,9 @@ KAOMOJI_RIGHT_GESTURE = re.compile(
     rf"(?:[/／]{{1,2}}[~～]{{0,3}}|[vVｖＶbｂ][☆★]?)(?!{ORDINAL_NEIGHBOR.pattern})"
     r"|[ノﾉ][ﾞ゛\u3099ﾟ゜\u309a]|[ヽヾゞ┘و][☆★]?|(?:ﾉｼ|ノヽ|[ノﾉ丿])[☆★]?(?![ァ-ヺーｦ-ﾟ])|[☆★]"
 )
+# Keep plain sentence punctuation outside. A sparkle trail needs a decorative
+# mark and a dot or ring, as in ﾉﾞ*。 or ﾉﾟ.+:｡.
+KAOMOJI_SPARKLES = re.compile(r"(?:[ノﾉ丿ヾゞヽ][ﾞ゛\u3099]?)?([ﾟ゜\u309a*＊。｡.．+＋:：･・☆★]{2,16})")
 # Exact faces observed in the corpus audit, with spaces and width variants folded.
 KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
 ⋈◍＞◡＜◍
@@ -1081,6 +1084,11 @@ def kaomoji_extensions(text, spans):
             outer_end = max(outer_end, end + 1)
         if any(mouth in match[1] for mouth in "<＜") and (spray := KAOMOJI_SNEEZE.match(text, end)):
             outer_end = max(outer_end, spray.end())
+        # Include decorations already partially consumed by the gesture match.
+        if sparkles := KAOMOJI_SPARKLES.match(text, end):
+            marks = set(sparkles[1])
+            if marks.intersection("*＊+＋☆★") and marks.intersection("ﾟ゜\u309a。｡.．･・"):
+                outer_end = max(outer_end, sparkles.end())
         candidates.append((outer_start, outer_end))
 
     combined = []
