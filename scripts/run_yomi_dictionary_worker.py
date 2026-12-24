@@ -66,9 +66,10 @@ def check_job(bundle, index, lexicon, job):
         if not doc or doc["state"] != "completed" or doc.get("skipped"):
             continue
         row = next((row for row in doc["sentences"] if row["number"] == sentence), None)
-        if row and row["status"] == "draft" and any(
+        # Detailed approval can leave the original boundary-review status intact.
+        if row and row["status"] in {"draft", "boundary_review"} and any(
                 (u["start"], u["end"], u["surface"], u["reading"]) == (start, end, surface, reading)
-                for u in row["units"]):
+                for u in row.get("units", ())):
             requests[number, sentence, start, end] = surface, reading
     declines = []
     register_requested(docs, requests, dictionary, blocked, receipt, declines=declines)

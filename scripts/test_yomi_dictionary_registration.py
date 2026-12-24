@@ -103,6 +103,8 @@ class DictionaryRegistrationTest(unittest.TestCase):
             self.assertEqual(index["documents"][0]["state"], "completed")
             self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["pending_registration"], submission)
             self.assertEqual(lexicon.read_text(), "[]")
+            # A detail approval can retain a boundary-review row in the completed document.
+            docs[1]["sentences"][1]["status"] = "boundary_review"
             (root / "documents/1.json").write_bytes(json_bytes(docs[1]))
             receipt = state["submissions"][submission]
             job = dict(event=dict(submission=submission, date="2026-12-09T00:00:00+00:00", issue=42),

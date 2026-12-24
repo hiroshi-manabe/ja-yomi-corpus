@@ -1967,7 +1967,8 @@ def preflight_registrations(bundle, index, docs, lexicon, receipt, check=check_r
         document = docs.get(number) or load(bundle / "documents" / f"{number}.json")
         if not document.get("skipped"):
             corpus.extend(dict(document=number, sentence=row["number"], text=row["text"])
-                          for row in document["sentences"] if row["status"] == "draft")
+                          for row in document["sentences"] if row["status"] == "draft" or
+                          (document["state"] == "completed" and row["status"] == "boundary_review" and row.get("units")))
     origins = receipt.get("dictionary_origins", {})
     rejected = check(lexicon, rows, origins, corpus)
     if not rejected:

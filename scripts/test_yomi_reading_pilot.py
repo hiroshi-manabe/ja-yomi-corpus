@@ -641,6 +641,21 @@ class ReadingPilotTest(unittest.TestCase):
                 _, units = reading_view(prepared, prepared["units"])
                 self.assertEqual("number" in units[0], text.startswith(("3D", "３Ｄ")))
 
+    def test_registered_degree_name_bypasses_symbol_split_without_changing_temperature(self):
+        import yomi_segmentation as seg
+        with patch.object(seg, "_designation_dictionary") as factory:
+            item = factory.return_value.lookup.return_value[0]
+            item.reading_form.return_value = "キュート"
+            factory.return_value.lookup.side_effect = lambda key: [item] if key == "℃-ute" else []
+            seg._hyphenated_reading.cache_clear()
+            self.addCleanup(seg._hyphenated_reading.cache_clear)
+            for name in ("℃-ute", "°C-ute", "℃－ＵＴＥ", "°Ｃ‐ｕｔｅ"):
+                text = name + "の曲。"
+                prepared = prepare_fixed_annotation(text)
+                _, units = reading_view(prepared, prepared["units"])
+                self.assertEqual((units[0]["surface"], units[0]["prepared_reading"]), (name, "キュート"))
+            self.assertIn((2, 3, "℃"), prepare_fixed_annotation("30℃です。")["units"])
+
     def test_hyphenated_designations_use_source_exact_units_and_reading_defaults(self):
         for text, expected in (
             ("Ｅ－３。", [("Ｅ", "イー"), ("－", None), ("３", None)]),

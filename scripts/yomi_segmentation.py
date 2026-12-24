@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 48
+ANNOTATION_POSTPROCESS_VERSION = 49
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -147,8 +147,8 @@ SHORT_DESIGNATION = re.compile(
 DESIGNATION_PART = r"[A-Za-zＡ-Ｚａ-ｚ0-9０-９]+"
 HYPHENATED_DESIGNATION = re.compile(
     rf"(?<![{DESIGNATION_NEIGHBORS}.．{DESIGNATION_HYPHENS}])"
-    rf"(?=[0-9０-９{DESIGNATION_HYPHENS}]*[A-Za-zＡ-Ｚａ-ｚ])"
-    rf"{DESIGNATION_PART}(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_PART})+"
+    rf"(?:℃|°[CcＣｃ]|(?=[0-9０-９{DESIGNATION_HYPHENS}]*[A-Za-zＡ-Ｚａ-ｚ]){DESIGNATION_PART})"
+    rf"(?:[{DESIGNATION_HYPHENS}]{DESIGNATION_PART})+"
     rf"(?![{DESIGNATION_NEIGHBORS}{DESIGNATION_HYPHENS}]|[.．][{DESIGNATION_NEIGHBORS}])"
 )
 HYPHENATED_FALLBACKS = {
@@ -528,7 +528,11 @@ def _hyphenated_reading(surface, normalized):
     # A full entry may exist even if Sudachi selected separate tokens.
     dictionary = _designation_dictionary()
     key = normalized.lower()
-    for form in dict.fromkeys((surface, normalized, key)):
+    # NFKC expands ℃ to °C. The registered spelling may use the single symbol.
+    forms = [surface, normalized, key]
+    if key.startswith("°c-"):
+        forms.extend(("℃" + normalized[2:], "℃" + key[2:], "°C" + key[2:]))
+    for form in dict.fromkeys(forms):
         for entry in dictionary.lookup(form):
             reading = katakana(entry.reading_form())
             if KANA.fullmatch(reading):
@@ -685,12 +689,15 @@ def numeric_postprocess(text, units, morphemes=()):
         if start in cuts and end in cuts:
             cuts.difference_update(range(start + 1, end))
             protected.add((start + 1, end - 1))
+    joined_symbols = set()
     for match, reading in hyphenated_designations(text):
         start, end = match.span()
         cuts.update((start, end))
         if reading:
             cuts.difference_update(range(start + 1, end))
             protected.add((start + 1, end - 1))
+            if text[start] in COMPATIBILITY_SYMBOL_READINGS:
+                joined_symbols.add(start)
         else:
             for i, char in enumerate(match[0], start):
                 if char in DESIGNATION_HYPHENS:
@@ -708,7 +715,7 @@ def numeric_postprocess(text, units, morphemes=()):
             protected.add((start, end))
     weekdays = dated_weekday_symbols(text)
     for pos, char in enumerate(text):
-        if char in COMPATIBILITY_SYMBOL_READINGS or (pos, pos + 1) in weekdays:
+        if (char in COMPATIBILITY_SYMBOL_READINGS and pos not in joined_symbols) or (pos, pos + 1) in weekdays:
             cuts.update((pos, pos + 1))
             protected.update(((pos, pos), (pos + 1, pos + 1)))
     # Portions use ニン even for 1 and 2. Require the right edge so that
