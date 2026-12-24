@@ -76,6 +76,10 @@ class BoundaryPilotTest(unittest.TestCase):
     def test_compact_faces_keep_their_exact_source_spans(self):
         for prefix, face, suffix in (
             ("結局どれが自分かわからなかった", "(/_<。)", ""),
+            ("", "(｡･ω･)ﾉﾞ", "ちわん♪"),
+            ("", "（。・ω・。）ノ゛", "こんにちは"),
+            ("", "(･ω･)ノ\u3099", "ハロー"),
+            ("", "(｡･ω･)", "ノート"),
             ("", "(＞.)ヾ", "ちーんっ!"),
             ("", "（＞．）ヾ", "ちーんっ!"),
         ):

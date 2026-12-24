@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 49
+ANNOTATION_POSTPROCESS_VERSION = 50
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -53,7 +53,7 @@ KAOMOJI_STANDALONE = re.compile(
 )
 KAOMOJI_COMPACT_BODY = re.compile(
     r"(?:ρ_[-‐–・.、;；]|[-‐–・.、;；]_ρ"
-    r"|([#*]?)[・·。°゚][_ωдД∀▽△◇ロo][・·。°゚]\1)"
+    r"|。?・ω・。?|([#*]?)[・·。°゚][_ωдД∀▽△◇ロo][・·。°゚]\1)"
 )
 # Symmetric eyes, optional cheek marks and a visible mouth or space.
 KAOMOJI_V_EYES = re.compile(r"\*?v(?:[._。]|\s+)v[。*]?")
@@ -63,7 +63,7 @@ KAOMOJI_RUNNING_BODY = re.compile(r"[-・·。°゚´`><^;:,、_ωдД∀▽△�
 KAOMOJI_LEFT_GESTURE = re.compile(r"[ヽヾΣσ┌٩]$")
 KAOMOJI_RIGHT_GESTURE = re.compile(
     rf"(?:[/／]{{1,2}}[~～]{{0,3}}|[vVｖＶbｂ][☆★]?)(?!{ORDINAL_NEIGHBOR.pattern})"
-    r"|[ヽヾゞ┘و][☆★]?|(?:ﾉｼ|ノヽ|[ノﾉ丿])[☆★]?(?![ァ-ヺーｦ-ﾟ])|[☆★]"
+    r"|[ノﾉ][ﾞ゛\u3099]|[ヽヾゞ┘و][☆★]?|(?:ﾉｼ|ノヽ|[ノﾉ丿])[☆★]?(?![ァ-ヺーｦ-ﾟ])|[☆★]"
 )
 # Exact faces observed in the corpus audit, with spaces and width variants folded.
 KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
