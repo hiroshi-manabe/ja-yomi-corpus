@@ -512,6 +512,21 @@ class PagesExclusionTests(unittest.TestCase):
             form, = state["submissions"][issue["submission"]]["dictionary_entries"]
             self.assertEqual(form["sudachi"]["reviewed_parts"], [["輝匠", "キショウ"], ["建業", "ケンギョウ"]])
             self.assertEqual(docs[1]["sentences"][0]["dictionary"][0]["pending_registration"], issue["submission"])
+
+            doc["split_readings"] = {"輝匠": ["テルタク"]}
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            changed = dict(issue, submission=str(uuid4()), operations=[
+                dict(issue["operations"][0], allocated=parts,
+                     units=[dict(parts[0], reading="テルタク"), parts[1]]), issue["operations"][1]],
+                dictionary_review=dict(disabled=[], enabled={}))
+            _, docs = apply(bundle, changed, {}, {}, defer_dictionary=True)
+            saved, = docs[1]["sentences"]
+            self.assertEqual([u["reading"] for u in saved["units"]], ["テルタク", "ケンギョウ"])
+            self.assertNotIn("dictionary", saved)
+            changed["operations"][0]["units"][0]["reading"] = "ウソ"
+            with self.assertRaisesRegex(ValueError, "absent from the candidate snapshot"):
+                apply(bundle, changed, {}, {}, defer_dictionary=True)
+
             def review(cases):
                 case, = cases.values()
                 self.assertEqual(case["preferred_surfaces"], [part["surface"] for part in selected])

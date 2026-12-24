@@ -1355,7 +1355,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 row.pop("dictionary")
     split_ranges = {(op["doc"], op["sentence"], *op["span"]) for op in operations
                     if op["op"] in {"split_reading", "split_dictionary_candidate", "replace_range"}
-                    and not op.get("provisional_b") and op.get("span")}
+                    and "allocated" not in op and not op.get("provisional_b") and op.get("span")}
     split_candidates = [(n, row["number"], entry) for n, row, entry in eligible_votes(docs, approvals)
                         if (n, row["number"], *entry["span"]) in split_ranges and not entry.get("reading_addition")]
     vote_proofs = dictionary_vote_proofs(docs)
@@ -1524,8 +1524,16 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             split = None
             if "units" in op:
                 check_range_units(op["units"], surface)
+                allocated = op.get("allocated", op["units"])
+                if "allocated" in op:
+                    check_range_units(allocated, surface)
+                    for before, after in zip(allocated, op["units"]):
+                        if (before["reading"] != after["reading"]
+                                and after["reading"] not in doc.get("split_readings", {}).get(after["surface"], ())):
+                            raise ValueError("Split reading is absent from the candidate snapshot")
                 if ([part["surface"] for part in op["units"]] != parts
-                        or not preserves_split_reading(op["units"], reading)):
+                        or [part["surface"] for part in allocated] != parts
+                        or not preserves_split_reading(allocated, reading)):
                     raise ValueError("Dictionary candidate split changes the selected reading or offsets")
                 preview = {**row, "units": list(row["units"])}
                 try:

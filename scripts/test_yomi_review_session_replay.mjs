@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {registrationStillUsed, registeredHeadwords, candidateKey, insideNamePart, nameDisplay, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+import {registrationStillUsed, registeredHeadwords, candidateKey, insideNamePart, nameDisplay, selectCandidateReading, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
@@ -1010,6 +1010,13 @@ test("an allocated internal split retains the dictionary vote but not a reading 
   assert.equal(status(), "withdraw");
   action.units = [{surface: "輝匠", reading: "キショウ"}, {surface: "建業", reading: "ケンギョウ"}];
   assert.equal(status(), "internal");
+  const changed = selectCandidateReading(action, 0, "テルタク");
+  edits.set("1:2:0:split", changed);
+  assert.equal(status(), "withdraw");
+  assert.deepEqual(changed.allocated, action.units);
+  const restored = selectCandidateReading(changed, 0, "キショウ");
+  assert.deepEqual(restored, action);
+  edits.set("1:2:0:split", action);
   action.marks = [[0, 2]];
   assert.equal(status(), "withdraw");
   delete action.marks;
