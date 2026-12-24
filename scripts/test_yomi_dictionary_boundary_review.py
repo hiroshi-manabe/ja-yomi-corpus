@@ -19,6 +19,40 @@ from yomi_segmentation import prepare_annotation
 
 
 class DictionaryBoundaryReviewTests(unittest.TestCase):
+    def test_linked_name_shares_proposal_across_layouts_without_losing_sources(self):
+        def unit(start, surface, reading):
+            target = surface != reading
+            return dict(start=start, end=start + len(surface), surface=surface, reading=reading,
+                        target=target, ruby=[[0, len(surface), reading]] if target else [],
+                        review=[], changes=[], choices=[])
+
+        def row(number, *units, **extra):
+            return dict(number=number, text="ギャル曽根", status="draft", units=list(units), **extra)
+
+        badge = dict(kind="candidate", surface="ギャル曽根", reading="ギャルソネ", span=[0, 5],
+                     decision=dict(proposal=dict(lemma="ギャル曽根")))
+        whole = unit(0, "ギャル曽根", "ギャルソネ")
+        parts = [unit(0, "ギャル", "ギャル"), unit(3, "曽根", "ソネ")]
+        note = dict(span=[0, 5], parts=[[0, 3, "ギャル"], [3, 5, "ソネ"]])
+        searched = deepcopy(parts)
+        searched[1]["web_evidence"] = dict(reading="ソネ", note_ja="検索結果")
+        rows = [row(1, whole, dictionary=[badge]), row(2, *parts, known_names=[note]),
+                row(3, deepcopy(whole)), row(4, *searched),
+                row(5, parts[0], unit(3, "曽根", "ソネエ")), row(6, deepcopy(whole))]
+        doc = dict(state="bulk", sentences=rows, repeated_expressions=[
+            dict(surface="ギャル曽根", occurrences=[[n, 0, 5] for n in range(1, 6)])])
+        self.assertEqual(refresh_document_candidate_joins(doc, linked_only=True), 3)
+        for item in rows[:4]:
+            self.assertEqual(item["dictionary"], [badge])
+            self.assertEqual([u["surface"] for u in item["units"]], ["ギャル曽根"])
+        self.assertEqual(rows[1]["units"][0]["split_suggestions"][0]["units"], parts)
+        self.assertEqual(rows[1]["known_names"][0]["parts"], [[0, 5, "ギャルソネ"]])
+        self.assertEqual(rows[3]["search_evidence"][0]["span"], [3, 5])
+        self.assertEqual(rows[3]["search_evidence"][0]["match_reading"], "ギャルソネ")
+        for item in rows[4:]:
+            self.assertNotIn("dictionary", item)
+        self.assertEqual(refresh_document_candidate_joins(doc), 0)
+
     def test_document_candidate_join_is_exact_and_can_restore_each_occurrence(self):
         def unit(surface, reading, ruby, start=0):
             return dict(start=start, end=start + len(surface), surface=surface, reading=reading,

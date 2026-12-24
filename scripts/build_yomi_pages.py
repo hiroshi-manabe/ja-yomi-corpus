@@ -234,7 +234,17 @@ def known_name_notes(drafts):
 def set_known_name_notes(row, notes):
     readings = {(u["start"], u["end"], u["reading"]) for u in row.get("units", ())
                 if not u["review"] and not u.get("web_evidence")}
-    matched = [note for note in notes if all(tuple(part) in readings for part in note["parts"])]
+    matched = []
+    for note in notes:
+        if all(tuple(part) in readings for part in note["parts"]):
+            matched.append(note)
+        elif len(note["parts"]) > 1 and any(
+                [unit["start"], unit["end"]] == note["span"]
+                and any(option.get("kind") == "document_candidate" for option in unit.get("split_suggestions", ()))
+                for unit in row.get("units", ())):
+            whole = [*note["span"], "".join(part[2] for part in note["parts"])]
+            if tuple(whole) in readings:
+                matched.append(dict(note, parts=[whole]))
     if matched == row.get("known_names", []):
         return False
     if matched:
@@ -1276,17 +1286,26 @@ def registration_proposals(report):
     return proposals
 
 
-def refresh_document_candidate_joins(doc):
+def refresh_document_candidate_joins(doc, *, linked_only=False):
     """Give matching occurrences in a bulk document the same reversible candidate."""
     if doc["state"] != "bulk" or doc.get("skipped"):
         return 0
     rows = [row for row in doc["sentences"] if row["status"] == "draft"]
+    # Restrict propagation through name/search annotations to a group that
+    # actually supplied this proposal. A matching substring alone is insufficient.
+    linked = {}
+    for group in doc.get("repeated_expressions", ()):
+        members = {tuple(place) for place in group["occurrences"]}
+        for place in members:
+            linked[place] = members
+    sources = defaultdict(set)
     candidates = {}
     for row in rows:
         for badge in row.get("dictionary", ()):
             if badge["kind"] != "candidate" or badge.get("reading_addition"):
                 continue
             key = badge["surface"], badge["reading"]
+            sources[key].add((row["number"], *badge["span"]))
             previous = candidates.setdefault(key, badge)
             if previous and previous["decision"].get("proposal") != badge["decision"].get("proposal"):
                 candidates[key] = None
@@ -1304,22 +1323,37 @@ def refresh_document_candidate_joins(doc):
             if surface not in row["text"]:
                 continue
             ends = {unit["end"]: i for i, unit in enumerate(units)}
-            for i in range(len(units) - 2, -1, -1):
+            for i in range(len(units) - 1, -1, -1):
                 start = units[i]["start"]
                 end = start + len(surface)
                 j = ends.get(end, -1)
-                if j <= i or not row["text"].startswith(surface, start):
+                if j < i or not row["text"].startswith(surface, start):
+                    continue
+                members = linked.get((row["number"], start, end))
+                shared = members and not members.isdisjoint(sources[surface, reading])
+                if not shared and (linked_only or i == j):
                     continue
                 parts = units[i:j + 1]
-                if (any(part["reading"] is None or part["review"] or part.get("split_suggestions") or part.get("provisional_b")
-                        or part.get("web_evidence") for part in parts)
+                if (parts[-1]["end"] != end or any(part["reading"] is None for part in parts)
                         or "".join(part["reading"] for part in parts) != reading
-                        or parts[-1]["end"] != end
-                        or any(a < end and start < b for a, b in (
-                            item["span"] for items in (badges, row.get("known_names", ()), row.get("search_evidence", ()))
-                            for item in items))
+                        or any(a < end and start < b for a, b in (item["span"] for item in badges))
                         or any(start < join["cut"] < end for join in row.get("dictionary_joins", ()))):
                     continue
+                if i == j:
+                    badges.append(dict(badge, span=[start, end]))
+                    merged += 1
+                    continue
+                notes = [item for items in (row.get("known_names", ()), row.get("search_evidence", ()))
+                         for item in items if item["span"][0] < end and start < item["span"][1]]
+                if (any(part["review"] or part.get("split_suggestions") or part.get("provisional_b")
+                        or (part.get("web_evidence") and not shared) for part in parts)
+                        or any(not shared or note["span"] != [start, end] for note in notes)):
+                    continue
+                for part in parts:
+                    if evidence := part.get("web_evidence"):
+                        row.setdefault("search_evidence", []).append(dict(
+                            evidence, span=[part["start"], part["end"]],
+                            match_span=[start, end], match_reading=reading))
                 ruby = [[a + part["start"] - start, b + part["start"] - start, kana]
                         for part in parts for a, b, kana in part["ruby"]]
                 target = any(part["target"] for part in parts)
@@ -1330,6 +1364,8 @@ def refresh_document_candidate_joins(doc):
                                        target=target, ruby=ruby, changes=changes, review=[],
                                        choices=[dict(reading=reading, ruby=ruby)] if target else [],
                                        split_suggestions=[dict(kind="document_candidate", units=parts)])]
+                if row.get("known_names"):
+                    set_known_name_notes(row, row["known_names"])
                 badges.append(dict(badge, span=[start, end]))
                 merged += 1
         if badges:
@@ -1608,6 +1644,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             restore_confirmed_reading_searches(public, reviewed, grouped=span_evidence)
         if groups := repeated_expression_groups(public, reviewed.get("repeated_expressions", {}).get(str(doc["number"]), ())):
             public["repeated_expressions"] = groups
+            if refresh_document_candidate_joins(public, linked_only=True):
+                refresh_candidate_splits(public)
+                refresh_review_reading_choices(public, lookup)
         refresh_contextual_boundary_choices(public, lookup, is_counter)
         add_dictionary_decompositions(public, split_suggestions, name_spans, joins)
         add_api_merge_splits(public, draft_rows, dictionary, lookup, name_spans)

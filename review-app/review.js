@@ -2299,8 +2299,9 @@ function renderRepeatedExpression(doc, sentence, group, member, number, footnote
     individual ? "この箇所だけ別扱い" : "文書内" + count + "箇所に適用";
   const choices = [...group.layouts, ...group.suggestedLayouts.map(item => item.parts)];
   const layouts = new Map(choices.map(layout => [groupLayouts(layout), layout]));
-  // Only original occurrences count, never inferred or suggested dictionary splits.
-  const observed = new Set(group.members.flatMap(peer => splitOffsets(peer.units)));
+  // Document candidate joins retain the original units, unlike inferred splits.
+  const observed = new Set(group.members.flatMap(peer => splitOffsets(peer.units.flatMap(unit =>
+    unit.split_suggestions?.find(option => option.kind === "document_candidate")?.units ?? [unit]))));
   const currentCuts = splitOffsets(units);
   // Candidate cuts must use the same linked operation as attested boundaries.
   // Keep the old individual split editor only for already saved split operations.
