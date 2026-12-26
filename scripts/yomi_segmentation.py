@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 52
+ANNOTATION_POSTPROCESS_VERSION = 53
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -45,7 +45,8 @@ KAOMOJI_SYMBOL_FORMS = re.compile(
     r"|[（(][ \t　]+一一[）)]|[（(][＾^]{2}♪|[（(][＾^][-－][＾^]ゞ[）)]?)"
     rf"(?!{ORDINAL_NEIGHBOR.pattern})"
 )
-KAOMOJI_BRACKETS = re.compile(r"[（(]([^()（）\n]{1,32})[）)]")
+KAOMOJI_BRACKETS = re.compile(r"[（(]([^()（）\n]{1,128})[）)]")
+KAOMOJI_TEARDROPS = re.compile(r"\u0325{2,}")
 KAOMOJI_STANDALONE = re.compile(
     rf"(?<!{ORDINAL_NEIGHBOR.pattern})(?:"
     r"[＾^][ \t　]*[_＿.．–-][ \t　]*[＾^](?:ﾉｼ)?|[>＞][_＿][<＜]|≧[∀▽ｍmω]≦|[oOｏＯ][rRｒＲ][zZｚＺ])"
@@ -74,6 +75,7 @@ KAOMOJI_RIGHT_GESTURE = re.compile(
 KAOMOJI_SPARKLES = re.compile(r"(?:[ノﾉ丿ヾゞヽ][ﾞ゛\u3099]?)?([ﾟ゜\u309a*＊。｡.．+＋:：･・☆★]{2,16})")
 # Exact faces observed in the corpus audit, with spaces and width variants folded.
 KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
+´°̥ω°̥｀
 ⋈◍＞◡＜◍
 ◍•ᴗ•◍
 ˊ̱˂˃ˋ̱
@@ -1029,7 +1031,7 @@ def join_connectives(text, units, tokens):
 @cache
 def kaomoji_dictionary_bodies(kind="bodies"):
     path = Path(__file__).resolve().parents[1] / "lexicon" / f"kaomoji-myon-{kind}.txt"
-    return frozenset(path.read_text(encoding="utf-8").splitlines())
+    return frozenset(KAOMOJI_TEARDROPS.sub("\u0325", line) for line in path.read_text(encoding="utf-8").splitlines())
 
 
 def kaomoji_extensions(text, spans):
@@ -1038,7 +1040,11 @@ def kaomoji_extensions(text, spans):
                   for match in pattern.finditer(text)]
     for match in KAOMOJI_BRACKETS.finditer(text):
         start, end = match.span()
-        body = "".join(width_key(match[1]).split())
+        # Stacked combining rings are one tear trail. Keep offsets in the unmodified text.
+        folded = KAOMOJI_TEARDROPS.sub("\u0325", match[1])
+        if len(folded) > 32:
+            continue
+        body = "".join(width_key(folded).split())
         known = any(a <= start and end <= b for a, b in spans)
         left = text[max(0, start - 2):start]
         left_arm, right_arm = left[-1:], text[end:end + 1]

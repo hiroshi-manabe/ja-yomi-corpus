@@ -103,6 +103,17 @@ class BoundaryPilotTest(unittest.TestCase):
                 self.assertIn((start, end, face), prepared["units"])
                 self.assertEqual("".join(surface for a, _, surface in prepared["units"] if a >= end), suffix)
 
+    def test_stacked_tears_preserve_original_offsets(self):
+        for eye, count in (("°", 8), ("°", 24), ("•", 11)):
+            tear = eye + "\u0325" * count
+            face = f"(´{tear}ω{tear}｀)"
+            prefix = "なんだか体調悪いです"
+            end = len(prefix + face)
+            prepared = prepare_fixed_annotation(prefix + face + "。")
+            self.assertEqual(prepared["kaomoji_spans"], [(len(prefix), end)])
+            self.assertEqual(prepared["units"][-2:], [(len(prefix), end, face), (end, end + 1, "。")])
+        self.assertFalse(prepare_fixed_annotation("(a" + "\u0325" * 40 + "b)")["kaomoji_spans"])
+
     def test_gesture_only_faces_need_a_hand(self):
         for text in ("記号(｡☉౪ ⊙｡)です", "関数(x)ノート", "サイズ(大)ﾉﾞ", "func(｡☉౪ ⊙｡)ﾉﾞ"):
             self.assertFalse(prepare_fixed_annotation(text)["kaomoji_spans"], text)
