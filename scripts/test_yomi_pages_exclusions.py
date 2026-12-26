@@ -11,7 +11,7 @@ from sudachipy import SplitMode
 from apply_yomi_review_issue import (StaleReviewIssue, preserves_split_reading, apply, apply_learned_boundary_defaults, public_receipt, refresh_queued_registrations,
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import (FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
+from build_yomi_pages import (quiet_connective_spans, FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_contextual_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, add_api_merge_splits, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
@@ -130,12 +130,18 @@ class PagesExclusionTests(unittest.TestCase):
                 units = [updated_unit(s, k, i, lambda _: (), {}) for i, (s, k) in enumerate(current)]
                 row = dict(status="draft", number=1, text="の" + last, units=units)
                 doc = dict(state="bulk", sentences=[row])
-                self.assertTrue(refresh_contextual_boundary_choices(doc, lambda _: ()))
                 self.assertFalse(refresh_contextual_boundary_choices(doc, lambda _: ()))
-                choice, = row["learned_boundaries"]
-                self.assertTrue(choice["contextual"])
-                self.assertEqual([(p["surface"], p["reading"]) for p in choice["alternatives"][0]], alternate)
-                self.assertTrue(all(not p["ruby"] for p in choice["alternatives"][0]))
+                self.assertNotIn("learned_boundaries", row)
+                for contextual in (True, False):
+                    row["learned_boundaries"] = [dict(span=[0, 2], contextual=contextual)]
+                    self.assertTrue(refresh_contextual_boundary_choices(doc, lambda _: ()))
+                    self.assertNotIn("learned_boundaries", row)
+                self.assertEqual([(u["surface"], u["reading"]) for u in units], current)
+            text = "もの" + last
+            self.assertEqual(quiet_connective_spans(text, {(1, 3)}, {(1, 2), (2, 3)}), {(1, 2), (2, 3)})
+            self.assertEqual(quiet_connective_spans(text, {(1, 2), (2, 3)}, {(1, 3)}), {(1, 3)})
+            self.assertFalse(quiet_connective_spans(text, {(0, 2), (2, 3)}, {(1, 3)}))
+            self.assertFalse(quiet_connective_spans(text, {(1, 3)}, {(0, 2), (2, 3)}))
 
     def test_contextual_numbers_keep_the_input_layout_and_ignore_global_history(self):
         rows, history = [], {}

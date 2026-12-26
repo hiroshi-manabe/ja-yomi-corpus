@@ -25,7 +25,7 @@ from yomi_b_candidates import b_decisions, b_key, provisional_b_parts
 from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE
 from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading_omission_cues
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
-from yomi_boundary_memory import LOCAL_KANA_CUTS
+from yomi_boundary_memory import LOCAL_KANA_CUTS, QUIET_CONNECTIVES
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
@@ -758,6 +758,35 @@ CONTEXTUAL_SURFACE = re.compile("|".join(map(re.escape, sorted(
     {*LOCAL_KANA_CUTS, *CONTEXTUAL_NUMBERS}, key=len, reverse=True))))
 
 
+def quiet_connective_spans(text, prepared, actual):
+    """Accept only a change to the internal cut, preserving both outer boundaries."""
+    accepted = set()
+    for a, b in prepared:
+        if text[a:b] in QUIET_CONNECTIVES and (a, a + 1) in actual and (a + 1, b) in actual:
+            accepted.update(((a, a + 1), (a + 1, b)))
+        elif (b == a + 1 and (b, b + 1) in prepared and (a, b + 1) in actual
+              and text[a:b + 1] in QUIET_CONNECTIVES):
+            accepted.add((a, b + 1))
+    return accepted
+
+
+def remove_connective_choices(doc):
+    """Retire both contextual toggles and pre-contextual history suggestions."""
+    changed = False
+    if doc["state"] == "bulk":
+        for original in doc["sentences"]:
+            row = original.get("restorable") or original
+            choices = row.get("learned_boundaries", [])
+            keep = [c for c in choices if original["text"][slice(*c["span"])] not in QUIET_CONNECTIVES]
+            if len(keep) != len(choices):
+                changed = True
+                if keep:
+                    row["learned_boundaries"] = keep
+                else:
+                    del row["learned_boundaries"]
+    return changed
+
+
 def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
     """Offer local quantity and connective splits without changing the current units or their reading."""
     if doc["state"] != "bulk" or doc.get("skipped"):
@@ -773,7 +802,7 @@ def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
         choices = [dict(reading=k, ruby=[[0, len(surface), k]]) for k in ranked(lookup(surface), reading, Counter())]
         return dict(surface=surface, reading=reading, ruby=choices[0]["ruby"], choices=choices)
 
-    changed = False
+    changed = remove_connective_choices(doc)
     for original in doc["sentences"]:
         row = original.get("restorable") or original
         if row["status"] != "draft" or row.get("dictionary_joins"):
@@ -1504,6 +1533,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
             draft_rows[number] = original_draft
             baseline = original_draft.get("sudachi_baseline", source_rows[number])
             prepared = {(a, b) for a, b, _ in checked_units(text, baseline["units"])}
+            quiet = quiet_connective_spans(text, prepared, {tuple(u["span"]) for u in row["units"]})
             baseline_readings = prepared_readings(baseline, lookup, spell_unknown=False)
             joined_readings = prepared_join_readings(baseline, baseline_readings)
             joins[number] = {(a, b, word): joined_readings[a, b] for a, b, word in baseline["units"]
@@ -1545,7 +1575,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 ruby = [(a-start, b-start, item["reading"]) for item in row["ruby"]
                         for a, b in [item["span"]] if start <= a < b <= end]
                 changes = []
-                if span not in prepared or unit.get("name_boundary_split"):
+                if (span not in prepared and span not in quiet) or unit.get("name_boundary_split"):
                     changes.append("Boundary correction")
                 baseline_reading = baseline_readings.get(span, reading)
                 draft_reading = draft.get(span, reading)

@@ -11,7 +11,8 @@ from yomi_numeric_readings import local_numeric_boundary
 ROOT = Path(__file__).resolve().parents[1] / "local-data/review-import"
 SEED = ROOT / "boundary-defaults.json"
 # These boundaries depend on syntax, even when the reading is identical.
-LOCAL_KANA_CUTS = {"ので": (1,), "のに": (1,), "すると": (2,), "たかが": (2,), "どうして": (2, 3)}
+QUIET_CONNECTIVES = {"ので", "のに"}
+LOCAL_KANA_CUTS = {"すると": (2,), "たかが": (2,), "どうして": (2, 3)}
 EDIT_ACTIONS = {"split_reading", "split_dictionary_candidate", "join_dictionary_boundaries", "resolve_boundary",
                 "replace_range", "replace_units"}
 
@@ -39,7 +40,7 @@ def remembered_layouts(history):
     for item in history.values():
         parts = tuple(map(tuple, item["after"]))
         key = span_key(parts)
-        if key[0] in LOCAL_KANA_CUTS:
+        if key[0] in LOCAL_KANA_CUTS or key[0] in QUIET_CONNECTIVES:
             continue
         if key[1] and not local_numeric_boundary(*key) and "".join(s for s, _ in item["before"]) == key[0]:
             before = tuple(surface for surface, _ in item["before"])
