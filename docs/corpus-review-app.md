@@ -114,6 +114,7 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-24 | Documents 3001–3300 after issues #114–123. Screened 3,993 retained sentences in 299 completed documents. Document 3273 was skipped as a whole. | `7467c6af` | Reported 浜名湖畔, 八脈交会穴, an unrecognized face and source issues. No corpus changes. |
 | 2026-12-24 | Follow-up for documents 3001–3300. | `bc0cc85c` | Verified live corrections to 畔（ハン） in 47935, 交会（コウエ） in 50526 and the kaomoji in 49812. Skipped 47173, 48949, 48955, 49295 and 49847. Sentence boundaries unchanged. |
 | 2026-12-27 | Documents 3301–3500 after issues #124–127. Screened 2,594 retained sentences in 198 completed documents. Documents 3398 and 3407 were excluded at screening. | `38122f9e` | Reported 那波（ナナミ） in 52245, source problems in 50680, 51030 and 53123, and possible sentence breaks. No corpus changes. |
+| 2026-12-27 | Follow-up for documents 3301–3500. | `80c2f344` | Verified 那波（ナナミ） in 52245 and human skips for 50680, 51030 and 53123 on live Pages. Sentence boundaries unchanged. |
 
 The 3301–3500 audit compared 13,836 targets with local analysis and inspected flagged cases in context. Relative to each document’s version before its first review issue, 60 retained sentences changed status, boundaries or readings and 2,534 were unchanged. Only five laughter markers lacked readings.
 
