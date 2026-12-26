@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 3300.** The next general reading audit starts at **3301**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 3500.** The next general reading audit starts at **3501**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -113,6 +113,9 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-20 | Documents 2801–3000 after issues #107–113. Screened 2,574 retained sentences in 197 completed documents. Documents 2897 and 2919 were excluded and 2973 skipped. | `322de59d` | Reported two AF1 allocation errors, a likely surname error and source issues. No corpus changes. |
 | 2026-12-24 | Documents 3001–3300 after issues #114–123. Screened 3,993 retained sentences in 299 completed documents. Document 3273 was skipped as a whole. | `7467c6af` | Reported 浜名湖畔, 八脈交会穴, an unrecognized face and source issues. No corpus changes. |
 | 2026-12-24 | Follow-up for documents 3001–3300. | `bc0cc85c` | Verified live corrections to 畔（ハン） in 47935, 交会（コウエ） in 50526 and the kaomoji in 49812. Skipped 47173, 48949, 48955, 49295 and 49847. Sentence boundaries unchanged. |
+| 2026-12-27 | Documents 3301–3500 after issues #124–127. Screened 2,594 retained sentences in 198 completed documents. Documents 3398 and 3407 were excluded at screening. | `38122f9e` | Reported 那波（ナナミ） in 52245, source problems in 50680, 51030 and 53123, and possible sentence breaks. No corpus changes. |
+
+The 3301–3500 audit compared 13,836 targets with local analysis and inspected flagged cases in context. Relative to each document’s version before its first review issue, 60 retained sentences changed status, boundaries or readings and 2,534 were unchanged. Only five laughter markers lacked readings.
 
 The 3001–3300 audit compared 22,845 targets with local analysis and inspected selected cases in context. Against each document’s version immediately before its first review issue in this range, 104 retained rows changed status, boundaries or readings and 3,889 were unchanged. No target lacked a reading.
 
