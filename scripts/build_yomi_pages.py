@@ -1,5 +1,6 @@
 """Build the public Pages reader from cleared annotation receipts."""
 import argparse
+import unicodedata
 import re
 from collections import Counter, defaultdict
 from functools import cache
@@ -33,7 +34,7 @@ from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_na
 from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
 from yomi_optional_readings import CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
-from yomi_reading_pilot import (PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
+from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, reading_view, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, finalize_numeric_units, web_evidence_index
 from yomi_arabic_counter_review import mark_arabic_counters
@@ -467,8 +468,38 @@ def joined_inflection_choices(unit, parts, lookup):
             yield dict(reading="".join(item["reading"] for item in selected), ruby=ruby)
 
 
-def refresh_review_reading_choices(doc, lookup):
+def prepare_digit_splits(doc, lookup, extra=()):
+    """Keep readings for the pieces next to digit runs, even for rare model numbers."""
+    seen = defaultdict(list)
+    surfaces = set(extra)
+    for row in doc["sentences"]:
+        for unit in (row.get("restorable") or row).get("units", ()):
+            word = unit["surface"]
+            if reading := unit.get("reading"):
+                seen[word].append(reading)
+            if re.search("[0-9０-９]", word):
+                surfaces.add(word)
     changed = False
+    for surface in sorted(surfaces):
+        pieces = re.split("[0-9０-９]+", surface)
+        if len(pieces) == 1:
+            continue
+        for part in filter(None, pieces):
+            if len(part) > 32 or not reading_target(part):
+                continue
+            words = doc.setdefault("split_readings", {})
+            normalized = unicodedata.normalize("NFKC", part)
+            letter = alphabet_fallback(normalized.upper() if len(normalized) == 1 else normalized)
+            options = [*words.get(part, ()), *seen[part], *lookup(part), letter, QUANTITY_READINGS.get(normalized)]
+            values = list(dict.fromkeys(k for k in options if k and READING_KANA.fullmatch(k)))
+            if values and values != words.get(part):
+                words[part] = values
+                changed = True
+    return changed
+
+
+def refresh_review_reading_choices(doc, lookup):
+    changed = prepare_digit_splits(doc, lookup)
     for row in doc["sentences"]:
         for annotation in (row, row.get("restorable", {})):
             for unit in annotation.get("units", ()):

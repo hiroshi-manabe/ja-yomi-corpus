@@ -11,7 +11,7 @@ from sudachipy import SplitMode
 from apply_yomi_review_issue import (StaleReviewIssue, preserves_split_reading, apply, apply_learned_boundary_defaults, public_receipt, refresh_queued_registrations,
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
-from build_yomi_pages import (quiet_connective_spans, FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
+from build_yomi_pages import (prepare_digit_splits, quiet_connective_spans, FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_contextual_boundary_choices,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, add_api_merge_splits, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
@@ -464,6 +464,21 @@ class PagesExclusionTests(unittest.TestCase):
             compiled = annotation_dictionary(source=lex, directory=bundle)
             morph = next(m for m in compiled.lookup(surface) if m.dictionary_id() > 0)
             self.assertEqual([(m.surface(), m.reading_form()) for m in morph.split(SplitMode.B)], expected)
+
+    def test_prepared_digit_split(self):
+        doc = dict(sentences=[dict(units=[dict(surface=s) for s in ("250D", "２５０Ｄ", "250kg", "AF1", "東京03")])])
+        lookup = lambda s: ("トウキョウ",) if s == "東京" else ()
+        self.assertTrue(prepare_digit_splits(doc, lookup))
+        self.assertFalse(prepare_digit_splits(doc, lookup))
+        words = doc["split_readings"]
+        self.assertEqual(words, {"D":["ディー"], "Ｄ":["ディー"], "kg":["キログラム"],
+                                 "AF":["エーエフ"], "東京":["トウキョウ"]})
+        parts = [dict(surface="250", reading=None), dict(surface="D", reading="ディー")]
+        self.assertTrue(preserves_split_reading(parts, "ニヒャクゴジュウディー", words))
+        self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウビー", words))
+        self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウディー", {}))
+        parts[0]["reading"] = "ニヒャクゴジュウ"
+        self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウディー", words))
 
     def test_split_english_number(self):
         for word, kana, digit, suffix in (("AF", "エーエフ", "1", "ワン"),

@@ -19,7 +19,7 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import (WEEKDAY_SYMBOLS, add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
                         project, width_key)
-from build_yomi_pages import (add_range_readings, build, complete_first_dictionary_uses, copy_review_app,
+from build_yomi_pages import (prepare_digit_splits, add_range_readings, build, complete_first_dictionary_uses, copy_review_app,
                               mark_first_dictionary_uses, mark_first_kanji_counter_reviews, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_provisional_b,
                               refresh_reading_requirements,
@@ -116,7 +116,7 @@ def numeric_split_options(surface):
     return tuple(options)
 
 
-def allocate_split_reading(units, reading):
+def allocate_split_reading(units, reading, words=None):
     # Recover the lexical kana of numeric pieces even when the corpus omits their ruby.
     paths = {0: []}
     for part in units:
@@ -126,11 +126,27 @@ def allocate_split_reading(units, reading):
         paths = {i + len(option): [*path, [part["surface"], option]]
                  for i, path in paths.items() for option in options or (part["reading"] or "",)
                  if reading.startswith(option, i)}
-    return paths.get(len(reading))
+    if len(reading) in paths or not words:
+        return paths.get(len(reading))
+    # One digit run can absorb an unfamiliar pronunciation only when the
+    # surrounding readings were prepared and match the original exactly.
+    digits = [i for i, u in enumerate(units) if numeric_split_options(u["surface"])]
+    if len(digits) != 1 or len(units) < 2:
+        return None
+    i = digits[0]
+    if any(not u["reading"] or u["reading"] not in words.get(u["surface"], ())
+           for j, u in enumerate(units) if j != i):
+        return None
+    left = "".join(u["reading"] for u in units[:i])
+    right = "".join(u["reading"] for u in units[i+1:])
+    if len(left) + len(right) > len(reading) or not reading.startswith(left) or not reading.endswith(right):
+        return None
+    hidden = reading[len(left):len(reading)-len(right)]
+    return [[u["surface"], hidden if j == i else u["reading"]] for j, u in enumerate(units)]
 
 
-def preserves_split_reading(units, reading):
-    return allocate_split_reading(units, reading) is not None
+def preserves_split_reading(units, reading, words=None):
+    return allocate_split_reading(units, reading, words) is not None
 
 
 def check_range_units(units, surface, *, model=False):
@@ -695,7 +711,7 @@ def restore_split_candidates(docs, candidates, enabled):
         units = [u for u in row["units"] if a <= u["start"] and u["end"] <= b]
         if len(units) < 2 or "".join(u["surface"] for u in units) != entry["surface"]:
             continue
-        parts = allocate_split_reading(units, entry["reading"])
+        parts = allocate_split_reading(units, entry["reading"], doc.get("split_readings"))
         if not parts or not all(kana for _, kana in parts):
             continue
         key = candidate_vote_key(entry)
@@ -1533,7 +1549,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                             raise ValueError("Split reading is absent from the candidate snapshot")
                 if ([part["surface"] for part in op["units"]] != parts
                         or [part["surface"] for part in allocated] != parts
-                        or not preserves_split_reading(allocated, reading)):
+                        or not preserves_split_reading(allocated, reading, doc.get("split_readings"))):
                     raise ValueError("Dictionary candidate split changes the selected reading or offsets")
                 preview = {**row, "units": list(row["units"])}
                 try:
@@ -1820,6 +1836,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             for _, row, span, _ in review_ranges[key]:
                 apply_review_answer(row, span, case, answers[key], dictionary, lookup)
             add_range_readings(doc, case["surface"], lookup)
+            if re.search("[0-9０-９]", case["surface"]):
+                prepare_digit_splits(doc, lookup, [case["surface"]])
             doc["state"] = "detail"
 
     registration = {}

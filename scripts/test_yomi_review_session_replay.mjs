@@ -947,8 +947,11 @@ test("detail splits fill literal kana independently of the number's pronunciatio
 });
 
 test("numeric kana are consumed only at the digit and restored on rejoining", () => {
-  const words = {分:["フン"], 間:["カン"], 風呂:["フロ"], 一:["イチ"], 期:["キ"], 生:["セイ"]};
+  const words = {D:["ディー"], Ｄ:["ディー"], kg:["キログラム"], 分:["フン"], 間:["カン"], 風呂:["フロ"], 一:["イチ"], 期:["キ"], 生:["セイ"]};
   for (const [input, split] of [
+    ["250D/ニヒャクゴジュウディー", "250 D/ディー"],
+    ["２５０Ｄ/ツーフィフティーディー", "２５０ Ｄ/ディー"],
+    ["250kg/ニヒャクゴジュウキログラム", "250 kg/キログラム"],
     ["AF1/エーエフワン", "AF/エーエフ 1"],
     ["DV8/ディーブイエイト", "DV/ディーブイ 8"],
     ["X２/エックストゥー", "X/エックス ２"],
