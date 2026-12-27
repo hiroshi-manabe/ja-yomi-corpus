@@ -10,6 +10,15 @@ class SudachiMergeTest(unittest.TestCase):
         cls.tokenize = staticmethod(sudachi_b())
         cls.lookup = staticmethod(sudachi_b_entries(include_a=True))
 
+    def test_iromeku_inflects_without_absorbing_tatsu(self):
+        tokenize = sudachi_b(reviewed=True)
+        for text, stem, reading in (("色めく", "色めく", "イロメク"), ("色めいた", "色めい", "イロメイ"),
+                                    ("色めかない", "色めか", "イロメカ"), ("色めき立つ", "色めき", "イロメキ"),
+                                    ("色めき立ってますね。", "色めき", "イロメキ")):
+            first = tokenize(text)[0]
+            self.assertEqual((first.surface(), first.reading_form(), first.dictionary_form()),
+                             (stem, reading, "色めく"))
+
     def test_reviewed_slang_prefixes_preserve_compounds(self):
         import json
         from pathlib import Path
