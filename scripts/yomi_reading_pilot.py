@@ -228,7 +228,7 @@ def tentative_boundary(text, repair, tokenizer):
     """Keep a source-exact split without treating it as an approved segmentation."""
     rounds = repair.get("rounds", ()) if repair else ()
     if repair:
-        looped = repair.get("reason") == "segmentation_loop"
+        looped = repair.get("reason") == "segmentation_loop" and not repair.get("loops")
         units = repair["initial_units"] if looped else repair["units"]
         target = (rounds[0 if looped else -1].get("target") or {}) if rounds else {}
     else:
@@ -236,7 +236,14 @@ def tentative_boundary(text, repair, tokenizer):
         target = {}
     spans = [span for span in target.get("spans", ()) if 0 <= span[0] < span[1] <= len(text)]
     units = checked_units(text, units)
+    loops = repair.get("loops", ()) if repair else ()
+    if loops:
+        if repair.get("reason") == "segmentation_loop":
+            spans = []
+        spans.extend(item["span"] for item in loops if item["span"] not in spans)
     result = dict(units=units, spans=spans)
+    if loops:
+        result["loops"] = loops
     if repair and repair.get("source_recheck", {}).get("status") == "ok":
         result["source_recheck"] = "ok"
     joins = {}

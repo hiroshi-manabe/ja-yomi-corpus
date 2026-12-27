@@ -1078,3 +1078,16 @@ test("registration badges follow final units and preserve attached inflections",
   assert.equal(registrationStillUsed(stem, units, forms), true);
   assert.equal(registrationStillUsed({...stem, usage_span:[0,4]}, units, new Map()), true);
 });
+
+test("loop alternative remains linked when both tentative occurrences are joined", () => {
+  const rows = [10, 11].map(n => sentence(n, unit("水戸泉", "ミトイズミ")));
+  const split = [unit("水戸", "ミト"), unit("泉", "イズミ", null, 2)];
+  for (const row of rows) Object.assign(row, {status:"boundary_review", tentative_boundary:{spans:[[0,3]]}});
+  rows[0].learned_boundaries = [{span:[0,3], loop:true, contextual:true, alternatives:[split]}];
+  const current = {...doc("now", ...rows), state:"bulk",
+    repeated_expressions:[{surface:"水戸泉", occurrences:[[10,0,3], [11,0,3]]}]};
+  const {group, member} = numberedGroups(current, new Map()).get("11:0");
+  assert.deepEqual(group.suggestedLayouts[0].parts, split);
+  assert.deepEqual(repeatedDefaults(current, group), []);
+  assert.equal(repeatedChanges(current, group, member, split).length, 2);
+});

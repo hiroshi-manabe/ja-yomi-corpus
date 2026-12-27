@@ -1228,6 +1228,30 @@ def allocate_prepared_split(units, baseline, reading, dictionary, lookup):
     return match(0, 0)
 
 
+def add_loop_choices(annotation, readings, dictionary, lookup):
+    """Expose reversible API disagreements only when the current ruby can be preserved."""
+    for loop in annotation.get("tentative_boundary", {}).get("loops", ()):
+        if not (words := loop.get("alternative")) or any(
+                option["span"] == loop["span"] for option in annotation.get("learned_boundaries", ())):
+            continue
+        a, b = loop["span"]
+        current = [u for u in annotation["units"] if a <= u["start"] and u["end"] <= b]
+        if (not current or current[0]["start"] != a or current[-1]["end"] != b
+                or any(not u.get("reading") or u.get("provisional_b") for u in current)
+                or [u["surface"] for u in current] == words
+                or "".join(u["surface"] for u in current) != "".join(words)):
+            continue
+        reading = "".join(u["reading"] for u in current)
+        parts = []
+        for word in words:
+            parts.append((a, a + len(word), word))
+            a += len(word)
+        layout = allocate_prepared_split(parts, {**readings, (parts[0][0], b): reading}, reading, dictionary, lookup)
+        if layout:
+            annotation.setdefault("learned_boundaries", []).append(
+                dict(span=loop["span"], alternatives=[list(layout)], contextual=True, loop=True))
+
+
 def add_api_merge_splits(doc, drafts, dictionary, lookup, name_spans):
     """Offer the exact prepared boundaries of a merged API span, without retokenizing."""
     added = 0
@@ -1242,6 +1266,7 @@ def add_api_merge_splits(doc, drafts, dictionary, lookup, name_spans):
         names = name_spans.get(row["number"], ())
         api_spans = {tuple(u["span"]) for u in draft.get("units", ())}
         readings = prepared_readings(baseline, lookup)
+        add_loop_choices(annotation, readings, dictionary, lookup)
         for unit in annotation.get("units", ()):
             span = start, end = unit["start"], unit["end"]
             reading = unit.get("reading")

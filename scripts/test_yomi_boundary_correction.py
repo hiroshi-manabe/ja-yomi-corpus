@@ -28,6 +28,22 @@ class BoundaryCorrectionTest(unittest.TestCase):
         raw = self.tokenizer.tokenize(prepared["text"], SplitMode.B)
         return apply_proposal(prepared, dict(before=before, after=after), self.dictionary, raw, target=target)
 
+    def test_quarantine_blocks_only_the_locked_occurrence(self):
+        from yomi_boundary_correction import correction_batches
+        loops = [dict(span=[0, 3])]
+        normal, locked = dict(number=1), dict(number=2, loops=loops)
+        self.assertEqual(list(correction_batches([locked, normal])), [[normal], [locked]])
+        text = "水戸泉と水戸泉"
+        units = [(0, 3, "水戸泉"), (3, 4, "と"), (4, 7, "水戸泉")]
+        prepared = dict(text=text, units=units, kaomoji_spans=[])
+        api = list(units)
+        result, applied, blocked = apply_proposal(prepared, dict(before=["水戸泉"], after=["水戸", "泉"]),
+                self.dictionary, self.tokenizer.tokenize(text, SplitMode.B), api_units=api, loops=loops)
+        self.assertEqual(result, api)
+        self.assertEqual(result[0], units[0])
+        self.assertEqual(applied, [[4, 7]])
+        self.assertEqual(blocked, [dict(span=[0, 3], reason="quarantined_boundary")])
+
     def test_one_proposal_fixes_both_exact_matches(self):
         units, applied, blocked = self.apply(["内", "分泌", "と", "内", "分泌"], ["内", "分泌"], ["内分泌"])
         self.assertEqual([s for _, _, s in units], ["内分泌", "と", "内分泌"])
@@ -291,7 +307,8 @@ class BoundaryCorrectionTest(unittest.TestCase):
                 ask.side_effect = [
                     ({"1": dict(before=[before], after=after)}, {}),
                     ({"1": "REVIEW: " + " ".join(after)}, {}),
-                    *(({"1": dict(before=after, after=[before])}, {}),) * 3,
+                    ({"1": dict(before=after, after=[before])}, {}),
+                    ({"1": "OK"}, {}),
                 ]
                 repairs = run(screening)
                 row, = repairs["rows"]
@@ -503,15 +520,47 @@ class BoundaryCorrectionTest(unittest.TestCase):
         ask.side_effect = [
             ({"1": {"before": ["三", "日", "月"], "after": ["三日月"]}}, {}),
             ({"1": "REVIEW: 三日月"}, {}),
-            *(({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),) * 3,
+            ({"1": {"before": ["三日月"], "after": ["三", "日", "月"]}}, {}),
+            ({"1": "OK"}, {}),
         ]
         with patch("yomi_boundary_correction.annotation_dictionary", fixed_sudachi_dictionary):
             row, = run(screening)["rows"]
         self.assertEqual((row["status"], row["reason"]), ("review", "segmentation_loop"))
         self.assertEqual(row["units"][0], (0, 3, "三日月"))
         self.assertNotIn("applied", row["rounds"][-1])
-        self.assertEqual(ask.call_count, 5)
-        self.assertEqual(len(row["rounds"][-1]["validation_retries"]), 2)
+        self.assertEqual(ask.call_count, 4)
+        self.assertNotIn("validation_retries", row["rounds"][-1])
+        self.assertEqual(row["loops"], [dict(span=[0, 3], alternative=["三", "日", "月"])])
+        self.assertTrue(ask.call_args.args[1]["1"].startswith("[三日月] "))
+        self.assertIn("Ignore spans", ask.call_args.args[2])
+
+    @patch("yomi_boundary_correction.annotation_dictionary", fixed_sudachi_dictionary)
+    @patch("yomi_boundary_correction.recheck_sources", return_value=[])
+    @patch("yomi_boundary_correction.ask")
+    def test_loop_allows_an_independent_correction_or_second_loop(self, ask, _):
+        from yomi_reading_pilot import tentative_boundary
+        text = "水戸泉と蝦怒川。"
+        prepared = prepare_fixed_annotation(text)
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0],
+                                    answer="REVIEW: 水戸 泉")])
+        for second_loop in (False, True):
+            ask.reset_mock()
+            replies = [
+                {"before": ["水戸", "泉"], "after": ["水戸泉"]}, "REVIEW: 水戸泉",
+                {"before": ["水戸泉"], "after": ["水戸", "泉"]}, "REVIEW: 蝦 怒 川",
+                {"before": ["蝦", "怒", "川"], "after": ["蝦怒川"]},
+            ]
+            if second_loop:
+                replies.extend(["REVIEW: 蝦怒川", {"before": ["蝦怒川"], "after": ["蝦", "怒", "川"]}])
+            ask.side_effect = [({"1": answer}, {}) for answer in replies + ["OK"]]
+            row, = run(screening)["rows"]
+            self.assertEqual(ask.call_args_list[4].args[1]["1"]["units"][0], "[水戸泉]")
+            tentative = tentative_boundary(text, row, None)
+            self.assertEqual([word for _, _, word in tentative["units"]], ["水戸泉", "と", "蝦怒川", "。"])
+            self.assertEqual(tentative["spans"], [[0, 3], [4, 7]] if second_loop else [[0, 3]])
+            self.assertEqual(row["status"], "review")
+            if second_loop:
+                self.assertEqual(ask.call_args.args[1]["1"], "[水戸泉] と [蝦怒川] 。")
 
     @patch("yomi_boundary_correction.APIQueryCache")
     @patch("yomi_boundary_correction.ask")

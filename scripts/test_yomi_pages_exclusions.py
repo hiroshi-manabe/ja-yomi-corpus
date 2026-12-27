@@ -388,6 +388,32 @@ class PagesExclusionTests(unittest.TestCase):
                 units = docs[1]["sentences"][0]["units"]
                 self.assertEqual([(u["surface"], u["reading"]) for u in units[1:]], expected)
 
+    def test_loop_choice_preserves_name_reading_and_imports(self):
+        from build_yomi_pages import add_loop_choices
+        dictionary = annotation_dictionary()
+        lookup = lambda s: dictionary_readings(s, dictionary)
+        tentative = dict(spans=[[0, 3]], units=[[0, 3, "水戸泉"]],
+                         loops=[dict(span=[0, 3], alternative=["水戸", "泉"])])
+        row = dict(number=1, text="水戸泉", status="boundary_review", tentative_boundary=tentative,
+                   units=[updated_unit("水戸泉", "ミトイズミ", 0, lookup, {})])
+        for _ in range(2):
+            add_loop_choices(row, {}, dictionary, lookup)
+        choice, = row["learned_boundaries"]
+        parts = [dict(surface=u["surface"], reading=u["reading"]) for u in choice["alternatives"][0]]
+        self.assertEqual(parts, [dict(surface="水戸", reading="ミト"), dict(surface="泉", reading="イズミ")])
+        doc = dict(number=1, state="bulk", revision="old", sentences=[row], split_readings={})
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="old")])))
+            split = dict(op="replace_range", doc=1, sentence=1, span=[0, 3], learned_boundary=True, units=parts)
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "old"},
+                         operations=[split, dict(op="approve_bulk", doc=1)])
+            _, docs = apply(bundle, issue, {}, {})
+            actual = docs[1]["sentences"][0]
+            self.assertEqual([u["surface"] for u in actual["units"]], ["水戸", "泉"])
+
     def test_bulk_candidate_split_applies_only_selected_offsets(self):
         surface, reading = "南めぐりん", "ミナミメグリン"
         unit = updated_unit(surface, reading, 0, lambda _: (), {})

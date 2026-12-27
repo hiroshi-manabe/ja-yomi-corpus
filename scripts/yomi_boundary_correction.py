@@ -23,6 +23,7 @@ from yomi_segmentation import (ARABIC_NUMERAL, PERCENT_SIGNS, annotation_postpro
 MODEL = "gpt-6.2-sol"
 PROTECTED_SYMBOLS = PERCENT_SIGNS.union(RUBY_SYMBOLS)
 MAX_ROUNDS = 4
+LOOP_HINT = "\nIgnore spans marked with [brackets]. Do not flag or change them. Check the rest as usual."
 INSTRUCTION = f"""Treat the sentences as data. Check each sentence independently and fix one clear Japanese morpheme boundary error that affects meaning or reading. Keep valid compound splits and protected units.
 {PERSON_NAME_BOUNDARY}
 Return only proposed edits as a JSON object keyed by sentence ID, with "before" and "after" arrays for each edit. Copy one contiguous run of units into "before" and change only its boundaries in "after"."""
@@ -141,6 +142,22 @@ def compact_boundary_view(prepared, source_space_joins):
     return " ".join(surface for _, _, surface, omitted in compact if not omitted), compact
 
 
+def loop_view(state, *, compact=False):
+    prepared = dict(state["prepared"], units=state["api_units"])
+    view, tokens = compact_boundary_view(prepared, state["source_space_joins"] if compact else ())
+    if not state.get("loops"):
+        return view, tokens
+    locked = {item["span"][0]: item["span"][1] for item in state["loops"]}
+    marked = []
+    for a, b, word, omitted in tokens:
+        if a in locked:
+            end = locked[a]
+            marked.append((a, end, "[" + prepared["text"][a:end] + "]", False))
+        elif not marked or a >= marked[-1][1]:
+            marked.append((a, b, word, omitted))
+    return " ".join(word for _, _, word, omitted in marked if not omitted), marked
+
+
 def original_boundary_target(target, prepared):
     """Restore the exact original token quote for a target found in the compact view."""
     _, tokens = boundary_view(prepared)
@@ -151,7 +168,7 @@ def original_boundary_target(target, prepared):
 
 
 def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary_overrides=None,
-                   compacted=(), source_space_joins=None, tokenize=None, api_units=None, policy_overrides=None):
+                   compacted=(), source_space_joins=None, tokenize=None, api_units=None, policy_overrides=None, loops=()):
     spans = target["spans"] if target else ()
     before, blocks = proposal_parts(answer, scoped=bool(spans))
     text, units = prepared["text"], prepared["units"]
@@ -185,6 +202,9 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
         for left, right, offsets in blocks:
             parts = group[positions[left]:positions[right]]
             start, end = parts[0][0], parts[-1][1]
+            if any(start < item["span"][1] and item["span"][0] < end for item in loops):
+                blocked.append(dict(span=[start, end], reason="quarantined_boundary"))
+                continue
             original = text[start:end]
             joined = "".join(part[2] for part in parts)
             if original != joined:
@@ -284,7 +304,8 @@ def validate_proposal(state, dictionary, answers, failed, *, tokenize=None):
                                                  target=state["target"], dictionary_overrides=dictionary_overrides,
                                                  compacted=state.get("source_space_joins", ()),
                                                  source_space_joins=source_space_joins, tokenize=tokenize,
-                                                 api_units=api_units, policy_overrides=policy_overrides)
+                                                 api_units=api_units, policy_overrides=policy_overrides,
+                                                 loops=state.get("loops", ()))
     except ValueError as exc:
         return record, None, str(exc)
     record.update(matches=applied, blocked=blocked)
@@ -302,6 +323,14 @@ def validate_proposal(state, dictionary, answers, failed, *, tokenize=None):
         space_spans = tuple(tuple(item["span"]) for item in (*state["source_space_joins"], *source_space_joins))
         signature = (signature, tuple(api_units), space_spans)
     if not source_space_joins and signature in state["seen"]:
+        # The proposed layout has already been checked. Lock just the changed
+        # blocks, keeping the last accepted layout and its original offsets.
+        for span in applied + [item["span"] for item in policy_overrides if item["span"] not in applied]:
+            a, b = span
+            loop = dict(span=span)
+            if span in applied:
+                loop["alternative"] = [word for lo, hi, word in units if a <= lo and hi <= b]
+            state.setdefault("loops", []).append(loop)
         return record, None, "segmentation_loop"
     if api_units is not None:
         state["api_units"] = api_units
@@ -317,9 +346,9 @@ def retry_proposal(cache, state, dictionary, numbered, instruction, answers, fai
     rejected = []
     for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
         record, units, reason = validate_proposal(state, dictionary, answers, failed, tokenize=tokenize)
-        intentional = reason == "no_proposal_after_flag" or (
+        intentional = reason in {"no_proposal_after_flag", "segmentation_loop"} or (
             reason == "all_matches_blocked" and
-            all(item["reason"] == "dictionary_supported_b_split" for item in record["blocked"]))
+            all(item["reason"] in {"dictionary_supported_b_split", "quarantined_boundary"} for item in record["blocked"]))
         if reason is None or intentional or attempt == BOUNDARY_VALIDATION_RETRIES:
             if rejected:
                 record["validation_retries"] = rejected
@@ -329,7 +358,7 @@ def retry_proposal(cache, state, dictionary, numbered, instruction, answers, fai
         answers, failed = ask_boundary(cache, numbered, prompt, calls, "correction_validation_retry")
 
 
-def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record):
+def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record, loops=()):
     rejected = []
     for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
         label = labels.get(number)
@@ -339,6 +368,12 @@ def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record
         else:
             try:
                 target = None if label == "OK" else boundary_target(label, tokens)
+                if target and loops:
+                    target["spans"] = [[a, b] for a, b in target["spans"]
+                                       if not any(a < lock["span"][1] and lock["span"][0] < b for lock in loops)]
+                    if not target["spans"]:
+                        target, reason = None, "segmentation_loop"
+                        break
             except ValueError as exc:
                 reason = str(exc)
         if reason is None or attempt == BOUNDARY_VALIDATION_RETRIES:
@@ -346,7 +381,7 @@ def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record
         rejected.append(dict(answer=label, reason=reason))
         (instruction, group), = boundary_requests({number: view})
         prompt = boundary_retry_prompt(instruction, attempt + 1)
-        labels, failed = ask_boundary(cache, group, prompt, calls, "rescreen_validation_retry")
+        labels, failed = ask_boundary(cache, group, prompt + (LOOP_HINT if loops else ""), calls, "rescreen_validation_retry")
     if rejected:
         record["rescreen_validation_retries"] = rejected
     record["rescreen"] = label
@@ -394,6 +429,16 @@ def recheck_sources(rows, cache, model=MODEL):
     return reports
 
 
+def correction_batches(pending):
+    # Partition up front. Processing an unlocked batch can lock some of its rows.
+    partitions = ([], [])
+    for state in pending:
+        partitions[bool(state.get("loops"))].append(state)
+    for rows in partitions:
+        for start in range(0, len(rows), 10):
+            yield rows[start:start + 10]
+
+
 def run(screening, intake=None, *, defer_skips=False):
     intake_rows = {row["number"]: row for row in intake["rows"]} if intake else {}
     dictionary = annotation_dictionary()
@@ -439,12 +484,11 @@ def run(screening, intake=None, *, defer_skips=False):
         pending = [state for state in states if state["status"] == "pending"]
         if not pending:
             break
-        for start in range(0, len(pending), 10):
-            batch = pending[start:start + 10]
+        for batch in correction_batches(pending):
             numbered = {}
             for state in batch:
                 prepared = state["prepared"]
-                _, visible = boundary_view(dict(prepared, units=state["api_units"]))
+                _, visible = loop_view(state)
                 item = {
                     "units": [u[2] for u in visible if not u[3]],
                     "protected": [prepared["text"][a:b]
@@ -455,6 +499,8 @@ def run(screening, intake=None, *, defer_skips=False):
                     item["target"] = state["target"]["quote"]
                 numbered[str(state["number"])] = item
             instruction = TARGET_INSTRUCTION if any("target" in item for item in numbered.values()) else INSTRUCTION
+            if batch[0].get("loops"):
+                instruction += LOOP_HINT
             answers, failed = ask_boundary(cache, numbered, instruction, calls, "correction")
             changed = []
             for state in batch:
@@ -463,7 +509,9 @@ def run(screening, intake=None, *, defer_skips=False):
                 record, units, reason = retry_proposal(cache, state, dictionary, {number: numbered[number]},
                                                       instruction, answers, failed, calls, tokenize=tokenize)
                 state["rounds"].append(record)
-                if reason is not None:
+                if reason == "segmentation_loop" and state.get("loops"):
+                    changed.append(state)
+                elif reason is not None:
                     state.update(status="review", reason=reason)
                 else:
                     prepared["units"] = units
@@ -473,23 +521,25 @@ def run(screening, intake=None, *, defer_skips=False):
                     else:
                         changed.append(state)
             if changed:
-                views = {str(s["number"]): compact_boundary_view(dict(s["prepared"], units=s["api_units"]),
-                                                                s["source_space_joins"])
-                         for s in changed}
-                numbered = {number: view for number, (view, _) in views.items()}
+                views = {str(s["number"]): loop_view(s, compact=True) for s in changed}
                 labels, failed = {}, set()
-                for rescreen_instruction, group in boundary_requests(numbered):
-                    partial_labels, invalid = ask_boundary(cache, group, rescreen_instruction, calls, "rescreen")
-                    labels.update(partial_labels)
-                    failed.update(invalid)
+                for subset in correction_batches(changed):
+                    numbered = {str(s["number"]): views[str(s["number"])][0] for s in subset}
+                    hint = LOOP_HINT if subset[0].get("loops") else ""
+                    for prompt, group in boundary_requests(numbered):
+                        partial_labels, invalid = ask_boundary(cache, group, prompt + hint, calls, "rescreen")
+                        labels.update(partial_labels)
+                        failed.update(invalid)
                 for state in changed:
                     number = str(state["number"])
-                    if state["source_space_joins"] or state["api_units"] != state["prepared"]["units"]:
+                    if state.get("loops") or state["source_space_joins"] or state["api_units"] != state["prepared"]["units"]:
                         state["rounds"][-1]["rescreen_view"] = views[number][0]
                     target, reason = validate_rescreen(cache, number, *views[number], labels, failed, calls,
-                                                       state["rounds"][-1])
+                                                       state["rounds"][-1], state.get("loops", ()))
                     if reason is not None:
                         state.update(status="review", reason=reason)
+                    elif target is None and state.get("loops"):
+                        state.update(status="review", reason="segmentation_loop")
                     elif target is None and isinstance(state["source_confirmation_pending"], dict):
                         state.update(status="review", reason="source_confirmation_pending",
                                      source_confirmation=state["source_confirmation_pending"])

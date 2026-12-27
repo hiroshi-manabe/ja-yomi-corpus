@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from fcntl import LOCK_EX, flock
 from functools import cache
 from hashlib import sha256
+from itertools import accumulate
 import json
 import os
 from pathlib import Path
@@ -1701,8 +1702,13 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if not any(spans == [part["surface"] for part in alternative]
                            for alternative in choice["alternatives"]):
                     first, last = range_indices(row, op["span"])
-                    if spans != [part["surface"] for part in row["units"][first:last]]:
-                        raise ValueError("Replacement has an unavailable boundary layout")
+                    original = [part["surface"] for part in row["units"][first:last]]
+                    if spans != original:
+                        def cuts(words):
+                            return set(accumulate(map(len, words[:-1])))
+                        if not choice.get("loop") or not cuts(spans) <= (
+                                cuts(original) | cuts([part["surface"] for part in choice["alternatives"][0]])):
+                            raise ValueError("Replacement has an unavailable boundary layout")
                 row["learned_boundaries"].remove(choice)
             elif doc["state"] != "detail" or row is None or not any(
                     not note.get("pos_review") and note["span"] == op.get("span") for note in row.get("detail", ())):
