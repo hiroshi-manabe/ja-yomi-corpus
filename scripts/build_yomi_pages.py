@@ -1639,7 +1639,9 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                 if (span not in prepared and span not in quiet) or unit.get("name_boundary_split"):
                     changes.append("Boundary correction")
                 baseline_reading = baseline_readings.get(span, reading)
-                draft_reading = draft.get(span, reading)
+                # The dedicated 等 tie-breaker completes the API answer. Compare
+                # that answer to Sudachi and still flag any later reading edit.
+                draft_reading = unit.get("nado_review_reading", draft.get(span, reading))
                 context_reading = unit.get("context_reading")
                 use_context_baseline = context_reading == reading and context_reading is not None
                 if use_context_baseline:

@@ -254,6 +254,8 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual([row["units"][0]["reading"] for row in result["rows"]],
                          ["トウ", "ナド", "ラ", "トウ", "ナド", "ナド"])
         self.assertEqual(result["rows"][0]["units"][0]["api_reading"], "ナド")
+        self.assertEqual([r["units"][0].get("nado_review_reading") for r in result["rows"]],
+                         ["トウ", "ナド", None, None, None, None])
         self.assertEqual(result["rows"][0]["units"][0]["reading_alternatives"][0]["reading"], "ナド")
         self.assertEqual(result["rows"][0]["ruby"], [dict(span=(5, 6), reading="トウ")])
         self.assertTrue(result["reading_review"]["calls"][-1]["format_error"])

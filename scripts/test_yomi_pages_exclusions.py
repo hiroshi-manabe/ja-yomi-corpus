@@ -1065,6 +1065,26 @@ class PagesExclusionTests(unittest.TestCase):
                 self.assertEqual(unit["reading"], current + suffix)
                 self.assertEqual(unit["choices"][1], dict(reading=other + suffix, ruby=[[0, 1, other]]))
 
+    def test_nado_tie_breaker_completes_the_api_reading(self):
+        text = "等。"
+        prepared = prepare_annotation(text, sudachi_b(reviewed=True))
+        prepared["sudachi_meta"] = [dict(reading="トウ"), dict(reading="。")]
+        drafts, reviewed = [], []
+        for number, reading in enumerate(("トウ", "ナド"), 1):
+            _, units = reading_view(prepared, prepared["units"])
+            attach_reading(units[0], "ナド")
+            drafts.append(dict(number=number, text=text, status="draft", units=units))
+            reviewed.append(dict(drafts[-1], units=[dict(units[0], reading=reading, nado_review_reading=reading),
+                                                    *units[1:]]))
+        project_drafts(reviewed)
+        source = dict(rows=[dict(prepared, number=n, status="ready_for_reading") for n in (1, 2)])
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp) / "pages"
+            build(dict(rows=reviewed), dict(rows=drafts), source, [dict(number=1, sentences=[1, 2])], bundle)
+            rows = json.loads((bundle / "documents/1.json").read_bytes())["sentences"]
+            self.assertEqual([r["units"][0]["changes"] for r in rows],
+                             [[], ["Reading differs from prepared Sudachi"]])
+
     def test_both_tootte_and_kayotte_are_selectable_with_ruby_on_the_kanji(self):
         text = "通って。"
         prepared = prepare_annotation(text, sudachi_b(reviewed=True))

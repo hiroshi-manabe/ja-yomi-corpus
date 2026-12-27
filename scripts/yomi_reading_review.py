@@ -540,6 +540,7 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
                     alternatives.append(dict(reading=alternative, source="等 reading review"))
                 flags = [flag for flag in unit["review"] if flag != "uncertain_reading"]
                 if update_reading(unit, preferred):
+                    unit["nado_review_reading"] = preferred
                     unit["review"] = flags
                     changed.add(number)
 
