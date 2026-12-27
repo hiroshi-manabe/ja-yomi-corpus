@@ -162,7 +162,7 @@ def b_partition(surface, reading, decisions):
 def register_b_entries(rows, system, templates):
     """Reuse identical entries. Keep alternative readings available at a higher cost."""
     from sudachipy import Dictionary
-    from yomi_dictionary_registration import registration_rows
+    from yomi_dictionary_registration import template_rows
     from yomi_sudachi_core import excluded_headwords
 
     dictionary = Dictionary(dict=str(system))
@@ -171,22 +171,25 @@ def register_b_entries(rows, system, templates):
     for (surface, reading), (_, pos) in entries().items():
         secondary = surface in seen
         seen.add(surface)
-        # Tokenization normalizes width and case, whereas Dictionary.lookup is literal.
+        # Issue proposals fold Latin variants. The B table needs literal headwords
+        # as well as the normalized keys that Sudachi uses during tokenization.
         for word in dict.fromkeys((surface, lookup_key(surface))):
             if (word, reading) in existing or word in excluded_headwords():
                 continue
-            forms = registration_rows({"lemma": word, "reading": reading}, pos, dictionary, templates)
+            matches = dictionary.lookup(word)
+            if any(m.reading_form() == reading for m in matches):
+                continue
+            forms = template_rows({"lemma": word, "reading": reading}, pos, templates)
             if forms is None:
                 raise ValueError(f"No Sudachi inflection template for {word} ({reading})")
-            if not forms:
-                continue
             # Avoid replacing an existing reading just by adding a new variant.
-            penalty = 4500 if secondary or dictionary.lookup(word) else 0
+            penalty = 4500 if secondary or matches else 0
             for row in forms:
                 spec = row["sudachi"]
                 extra = COMPETING_FORM_COSTS.get((row["surface"], row["reading"]), 0)
                 spec["cost"] = min(32767, spec["cost"] + penalty + extra)
             rows.extend(forms)
+            existing.add((word, reading))
 
 
 def apply_splits(rows, system, decisions):

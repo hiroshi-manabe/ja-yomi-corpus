@@ -28,6 +28,23 @@ class ReviewedBDictionaryTests(unittest.TestCase):
             self.assertEqual(entries()[pair][0], (pair,))
         self.assertFalse(any(reading in {"アサジエ", "ミミヅク"} for _, reading in entries()))
 
+    def test_latin_b_entries_tokenize_across_case_and_width(self):
+        with patch("yomi_b_candidates.b_decisions", return_value={}):
+            dictionary = annotation_dictionary()
+        tokenizer = dictionary.create()
+        for initials, tail, kana, context in (
+            ("ＴTｔt", "字路", "ティージロ", "信号をまがって{}に入り、"),
+            ("ＴTｔt", "字路", "ティージロ", "前野公園前{}）"),
+            ("ＩIｉi", "形鋼", "アイガタコウ", "Hまたは{}による案内軌条"),
+        ):
+            for initial in initials:
+                word = initial + tail
+                with self.subTest(word=word):
+                    tokens = tokenizer.tokenize(context.format(word), SplitMode.B)
+                    self.assertIn((word, kana), [(m.surface(), m.reading_form()) for m in tokens])
+            for key in (initials[0] + tail, initials[-1] + tail):
+                self.assertEqual(sum(m.reading_form() == kana for m in dictionary.lookup(key)), 1, key)
+
     def test_competing_forms_keep_contextual_readings(self):
         with patch("yomi_b_candidates.b_decisions", return_value={}):
             tokenizer = annotation_dictionary().create()
