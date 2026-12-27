@@ -352,6 +352,13 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
     return rows
 
 
+def normalize_wave_reading(surface, raw):
+    """Accept copied wave marks only when the source unit also contains one."""
+    if isinstance(raw, str) and ("〜" in surface or "～" in surface):
+        return re.sub(r"[〜～]+", "ー", raw)
+    return raw
+
+
 def attach_reading(unit, raw, *, model_spelling=True):
     unit["api_reading"] = raw
     if fixed := unit.get("fixed_reading"):
@@ -368,6 +375,7 @@ def attach_reading(unit, raw, *, model_spelling=True):
             unit["reading"] = unit["prepared_reading"]
         unit["review"] = ["no_candidate"]
         return
+    raw = normalize_wave_reading(unit["surface"], raw)
     if not isinstance(raw, str) or not READING_KANA.fullmatch(reading := raw.removesuffix("?")):
         if "prepared_reading" in unit:
             unit["reading"] = unit["prepared_reading"]

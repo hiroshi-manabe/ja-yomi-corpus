@@ -16,7 +16,7 @@ from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
 from yomi_numeric_readings import lexical_number_reading, quantity_readings
-from yomi_reading_pilot import (reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
+from yomi_reading_pilot import (normalize_wave_reading, reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
                                 apply_repeated_readings, covered_units, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 resolve_repeated_layout)
 from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, SOL, kanji_counter_forms, load_overrides, whole_override_values
@@ -205,6 +205,11 @@ def review_nado(sentence, api_cache):
     return dict(reading=reading, cached=cached, usage=None if cached else usage)
 
 
+def normalize_marked_reading(item, text):
+    if isinstance(item, dict) and "reading" in item and (match := re.search(r"⟦([^⟧]+)⟧", text)):
+        item["reading"] = normalize_wave_reading(match[1], item["reading"])
+
+
 def valid_triage(item):
     if (not isinstance(item, dict) or item.keys() != {"decision", "reading", "reason", "search"}
             or item["decision"] not in ("DECIDE", "SEARCH", "REVIEW")
@@ -231,6 +236,8 @@ def triage_batch(batch, api_cache, *, retry=False):
         answers = json.loads(content) if choice["finish_reason"] == "stop" and content else None
         if not isinstance(answers, dict):
             raise ValueError("Incomplete reading review response")
+        for case, request in batch.items():
+            normalize_marked_reading(answers.get(case), request["sentence"])
         return {case: answers[case] for case in batch if valid_triage(answers.get(case))}, response["usage"]
 
     try:
@@ -241,7 +248,7 @@ def triage_batch(batch, api_cache, *, retry=False):
     return answers, dict(ids=list(batch), cached=cached, usage=None if cached else usage)
 
 
-def parse_search(response):
+def parse_search(response, document=""):
     if response["status"] != "completed":
         raise ValueError("Incomplete reading search")
     output = response["output"]
@@ -255,6 +262,7 @@ def parse_search(response):
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     result = json.loads(text)
+    normalize_marked_reading(result, document)
     if (not isinstance(result, dict) or result.keys() != {"reading", "search_count", "findings_ja"}
             or not isinstance(result["reading"], str)
             or not RAW_SEARCH_READING.fullmatch(result["reading"])
@@ -277,7 +285,7 @@ def search(payload, api_cache, *, instructions=SEARCH_PROMPT):
     body = dict(model=SOL, reasoning={"effort": "low"}, store=False, instructions=instructions,
                 input=json.dumps(payload, ensure_ascii=False), tools=[{"type": "web_search"}],
                 tool_choice="required", max_tool_calls=12, max_output_tokens=4096)
-    decision, cached = responses_query(api_cache, body, parse_search)
+    decision, cached = responses_query(api_cache, body, lambda response: parse_search(response, payload.get("document", "")))
     return {**decision, "cached": cached}
 
 

@@ -357,6 +357,10 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual(parse_search(response)["reading"], "スーチー")
         message["text"] = json.dumps(dict(reading="スー･チー?", search_count=2, findings_ja="原作を調べた。"))
         self.assertEqual(parse_search(response)["reading"], "スーチー?")
+        message["text"] = json.dumps(dict(reading="ホメラレマシタ〜〜?", search_count=2, findings_ja="暫定。"))
+        self.assertEqual(parse_search(response, "⟦褒められました〜〜⟧！")["reading"], "ホメラレマシター?")
+        with self.assertRaises(ValueError):
+            parse_search(response, "⟦褒められました⟧〜〜")
         for invalid in ("・", "スー (Su) チー", "スー?・", "スー・チー??"):
             with self.subTest(reading=invalid):
                 message["text"] = json.dumps(dict(reading=invalid, search_count=2, findings_ja="原作を調べた。"))

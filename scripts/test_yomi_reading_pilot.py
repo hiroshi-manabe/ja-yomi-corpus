@@ -718,6 +718,21 @@ class ReadingPilotTest(unittest.TestCase):
                 morphology = prepare_fixed_annotation(text)
                 self.assertEqual([unit[2] for unit in morphology["units"]], expected)
 
+    def test_copied_wave_marks_are_normalized_only_for_the_source_unit(self):
+        for marks in ("〜〜", "～", "〜～"):
+            raw = "ホメラレマシタ" + marks
+            unit = dict(surface="褒められました" + marks)
+            attach_reading(unit, raw)
+            self.assertEqual((unit["api_reading"], unit["reading"], unit["review"]),
+                             (raw, "ホメラレマシター", []))
+            attach_reading(unit, raw + "?")
+            self.assertEqual(unit["review"], ["uncertain_reading"])
+            attach_reading(unit, raw + "!")
+            self.assertEqual(unit["review"], ["invalid_reading"])
+        unit = dict(surface="褒められました")
+        attach_reading(unit, "ホメラレマシタ〜〜")
+        self.assertEqual(unit["review"], ["invalid_reading"])
+
     def test_common_letters_and_quantity_readings_preserve_source_units(self):
         text = "Ｍを購入し、２．５ｔの荷物を10 m運ぶ。"
         prepared = prepare_fixed_annotation(text)
