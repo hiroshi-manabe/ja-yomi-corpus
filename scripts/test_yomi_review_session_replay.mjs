@@ -6,6 +6,16 @@ import {registrationStillUsed, registeredHeadwords, candidateKey, insideNamePart
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {allowsNoReading, alwaysHighlightReading, indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
 
+test("at signs in kana words carry ruby, standalone signs remain symbols", () => {
+  for (const sign of ["@", "＠"]) {
+    const surface = sign + "コスメ";
+    assert.equal(requiresReading(sign), false);
+    assert.equal(requiresReading(surface), true);
+    assert.equal(validReading({surface, reading:"アットコスメ"}), true);
+    assert.equal(validReading({surface, reading:"コスメ"}), false);
+  }
+});
+
 test("circle-only runs use symbol controls, mixed numerals retain optional readings", () => {
   for (const surface of ["〇〇", "○○", "○〇◯", "〇️◯"]) {
     assert.equal(requiresReading(surface), false);

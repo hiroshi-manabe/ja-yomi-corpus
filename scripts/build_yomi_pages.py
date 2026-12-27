@@ -34,7 +34,7 @@ from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_na
 from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
 from yomi_optional_readings import CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
-from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, kana_view, kilogram_reading, prepared_alphabet_readings,
+from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, at_kana_reading, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, reading_view, resolved_reading_format_failure, sudachi_baseline_metadata)
 from yomi_reading_review import confirmed_search_evidence, finalize_numeric_units, web_evidence_index
 from yomi_arabic_counter_review import mark_arabic_counters
@@ -550,10 +550,15 @@ def refresh_compatibility_symbol_readings(doc):
             for unit in annotation.get("units", ()):
                 surface = unit["surface"]
                 default = COMPATIBILITY_SYMBOL_READINGS.get(surface) or dated_symbols.get((unit.get("start"), unit.get("end")))
+                if not unit.get("reading") and (at_reading := at_kana_reading(surface)):
+                    default = at_reading
                 if not default or unit.get("ruby"):
                     continue
                 reading = unit.get("reading") or default
                 ruby = [[0, len(surface), reading]]
+                if "@" in surface or "＠" in surface:
+                    pos = surface.replace("＠", "@").index("@")
+                    ruby = [[pos, pos + 1, "アット"]]
                 choices = [choice for choice in unit.get("choices", ()) if choice["reading"] not in {None, reading}]
                 unit.update(reading=reading, target=True, ruby=ruby,
                             choices=[dict(reading=reading, ruby=ruby), *choices],
@@ -918,7 +923,7 @@ def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True, tu
     result = {}
     for start, end, surface in units:
         span = start, end
-        if reading := (COMPATIBILITY_SYMBOL_READINGS.get(surface) or kilogram_reading(surface)
+        if reading := (COMPATIBILITY_SYMBOL_READINGS.get(surface) or at_kana_reading(surface) or kilogram_reading(surface)
                        or FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span))):
             result[span] = reading
             continue

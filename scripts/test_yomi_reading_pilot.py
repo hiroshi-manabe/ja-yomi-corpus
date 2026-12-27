@@ -14,6 +14,27 @@ from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotatio
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_at_kana_words_project_only_the_sign(self):
+        for surface, reading, pos in [("＠コスメ", "アットコスメ", 0), ("@コスメ", "アットコスメ", 0),
+                                      ("かな＠", "カナアット", 2)]:
+            prepared = prepare_fixed_annotation(surface)
+            _, units = reading_view(prepared, [(0, len(surface), surface)])
+            unit, = units
+            self.assertEqual(unit["reading"], reading)
+            self.assertNotIn("number", unit)
+            row = dict(status="draft", units=units)
+            project_drafts([row])
+            self.assertEqual(row["ruby"], [dict(span=(pos, pos+1), reading="アット")])
+            old = dict(surface=surface, reading=None, target=False, ruby=[])
+            doc = dict(sentences=[dict(text=surface, units=[old])])
+            self.assertTrue(refresh_compatibility_symbol_readings(doc))
+            self.assertEqual(old["ruby"], [[pos, pos+1, "アット"]])
+            self.assertEqual(old["reading"], reading)
+            self.assertFalse(refresh_compatibility_symbol_readings(doc))
+        for sign in ("@", "＠"):
+            _, units = reading_view(prepare_fixed_annotation(sign), [(0, 1, sign)])
+            self.assertEqual(units[0]["method"], "no_reading_target")
+
     def test_person_counter_before_group_and_ride(self):
         from yomi_segmentation import numeric_postprocess
         for number in ("1", "１", "2", "２"):

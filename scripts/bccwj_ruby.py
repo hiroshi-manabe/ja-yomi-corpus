@@ -162,7 +162,7 @@ def pieces(surface):
     for i, c in enumerate(surface):
         if c in "ﾞﾟ\u3099\u309a" and kinds and kinds[-1] == "anchor":
             kinds.append("anchor")
-        elif c in RUBY_SYMBOLS or c == KILOGRAM_SIGN or latin(c) or greek(c):
+        elif (c in "@＠" and len(surface) > 1) or c in RUBY_SYMBOLS or c == KILOGRAM_SIGN or latin(c) or greek(c):
             kinds.append("latin_base")
         elif KANJI.fullmatch(c) or i in numeral_positions:
             kinds.append("base")

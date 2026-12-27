@@ -116,9 +116,18 @@ def kilogram_reading(surface):
     return None
 
 
+def at_kana_reading(surface):
+    """Read @ inside kana words without putting ruby on the visible kana."""
+    if "@" in surface or "＠" in surface:
+        word = kana_view(surface)
+        if re.fullmatch(r"[ァ-ヺー]*@[ァ-ヺー]*", word) and len(word) > 1:
+            return word.replace("@", "アット")
+
+
 def reading_target(surface):
     return not CIRCLE_RUN.fullmatch(surface) and (surface == KILOGRAM_SIGN or bool(
         KANJI.search(surface) or any(c in COMPATIBILITY_SYMBOL_READINGS or alphabet_letter(c) for c in surface)
+        or (("@" in surface or "＠" in surface) and any(c.isalnum() for c in surface))
         or mixed_arabic_numeral(surface)
         or numeric_form_key(surface) in EXCEPTIONS))
 
@@ -154,6 +163,8 @@ def reading_view(prepared, units, *, target_spans=None):
             record.update(reading=weekday_readings[span], method="weekday_list")
         elif HITORI_PAIR.fullmatch(surface) and reading_target(surface):
             record.update(reading="ヒトリヒトリ", method="fixed_lexical_reading", review=[])
+        elif reading := at_kana_reading(surface):
+            record.update(reading=reading, method="fixed_lexical_reading", review=[])
         elif HUNDRED_YEN_SHOP.fullmatch(surface):
             record.update(reading="ヒャッキン", method="fixed_lexical_reading", review=[])
         elif span in duration_readings:
