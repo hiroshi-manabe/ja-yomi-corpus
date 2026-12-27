@@ -1210,6 +1210,33 @@ class PagesExclusionTests(unittest.TestCase):
                     submit(dict(marks[0], **invalid))
                 self.assertEqual(calls, [])
 
+    def test_tentative_group_default_survives_import(self):
+        from yomi_repeated_expressions import groups
+        rows = []
+        for sid, parts in enumerate([[("水戸泉", "ミトイズミ")], [("水戸", "ミト"), ("泉", "イズミ")]], 1):
+            units = []
+            for s, k in parts:
+                units.append(updated_unit(s, k, units[-1]["end"] if units else 0, lambda _: (), {}))
+            tentative = dict(spans=[[0, 3]], units=[[u["start"], u["end"], u["surface"]] for u in units])
+            rows.append(dict(number=sid, status="boundary_review", text="水戸泉", units=units, tentative_boundary=tentative))
+        doc = dict(number=1, state="bulk", revision="r0", sentences=rows)
+        doc["repeated_expressions"] = groups(doc, ["水戸泉"])
+        self.assertEqual(doc["repeated_expressions"][0]["occurrences"], [[1, 0, 3], [2, 0, 3]])
+        with TemporaryDirectory() as temp:
+            bundle = Path(temp)
+            (bundle / "documents").mkdir()
+            (bundle / "documents/1.json").write_text(json.dumps(doc))
+            (bundle / "index.json").write_text(json.dumps(dict(documents=[dict(number=1, revision="r0")])))
+            change = dict(op="replace_range", doc=1, sentence=2, span=[0, 3], group="水戸泉",
+                          individual=False, units=[dict(surface="水戸泉", reading="ミトイズミ")])
+            issue = dict(format="ja-yomi-review-issue-v1", submission=str(uuid4()), revisions={"1": "r0"},
+                         operations=[change, dict(op="approve_bulk", doc=1)])
+            result = apply(bundle, issue, {}, {})[1][1]["sentences"][1]
+            self.assertEqual(result["tentative_boundary"]["units"], [[0, 3, "水戸泉"]])
+            self.assertEqual(result["units"][0]["reading"], "ミトイズミ")
+        rows[1]["tentative_boundary"]["joins"] = [dict(cut=2)]
+        self.assertFalse(groups(doc, ["水戸泉"]))
+
     def test_group_marks_send_complete_ranges_and_allow_detaching_one_occurrence(self):
         with TemporaryDirectory() as temp:
             bundle = Path(temp)

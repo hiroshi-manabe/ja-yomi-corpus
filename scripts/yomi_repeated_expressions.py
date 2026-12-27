@@ -46,8 +46,11 @@ def inventories(documents, draft_ids):
 
 
 def eligible_row(row):
-    return (row["status"] == "draft" and row.get("units") and not row.get("dictionary_joins")
-            and not row.get("tentative_boundary"))
+    # Tentative units are drafts during annotation and boundary_review on Pages.
+    # Dedicated join controls already own their layout and submission.
+    tentative = row.get("tentative_boundary") or {}
+    return ((row["status"] == "draft" or (row["status"] == "boundary_review" and tentative))
+            and row.get("units") and not row.get("dictionary_joins") and not tentative.get("joins"))
 
 
 def editable_span(row, start, end):

@@ -572,6 +572,24 @@ test("a selected boundary and its dependent reading fail as a group", () => {
 });
 
 
+test("tentative repeated names share a joined default, with independent opt-out", () => {
+  const entry = {surface:"水戸泉", occurrences:[[10,0,3], [11,0,3]]};
+  const rows = [sentence(10, unit("水戸泉","ミトイズミ")),
+    sentence(11, unit("水戸","ミト"), unit("泉","イズミ",null,2))];
+  for (const row of rows) Object.assign(row, {status:"boundary_review", tentative_boundary:{spans:[[0,3]]}});
+  const current = {...doc("now", ...rows), state:"bulk", repeated_expressions:[entry]};
+  const edits = new Map();
+  const linked = numberedGroups(current, edits);
+  const {group, member} = linked.get("11:0");
+  assert.equal(linked.get("10:0").number, linked.get("11:0").number);
+  assert.equal(repeatedUnits(group, member)[0].surface, "水戸泉");
+  assert.deepEqual(repeatedDefaults(current, group).map(op => op.sentence), [11]);
+  assert.equal(repeatedChanges(current, group, member, rows[1].units).length, 2);
+  assert.equal(repeatedChanges(current, group, member, rows[1].units, true).length, 1);
+  rows[1].tentative_boundary.joins = [{cut:2}];
+  assert.equal(numberedGroups(current, edits).size, 0);
+});
+
 test("repeated edits use an observed layout and keep a detached occurrence independent", () => {
   const group = {surface: "露天風呂", occurrences: [[10, 0, 4], [11, 0, 4], [12, 0, 4]]};
   const joined = [unit("露天風呂", "ロテンブロ")];

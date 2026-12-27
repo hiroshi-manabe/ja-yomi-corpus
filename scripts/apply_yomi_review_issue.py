@@ -534,6 +534,8 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False, p
         replacements.append(replacement)
         start = end
     row["units"][first:last] = replacements
+    if tentative := row.get("tentative_boundary"):
+        tentative["units"] = [[u["start"], u["end"], u["surface"]] for u in row["units"]]
     if badges := row.get("dictionary"):
         kept = {(unit["start"], unit["end"], unit["surface"], unit["reading"]) for unit in replacements}
         row["dictionary"] = [badge for badge in badges if badge["span"][1] <= span[0] or span[1] <= badge["span"][0]
