@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 53
+ANNOTATION_POSTPROCESS_VERSION = 54
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -235,8 +235,11 @@ DATE_WEEKDAY_SYMBOL = re.compile(DATE_BEFORE_WEEKDAY + rf"([{''.join(WEEKDAY_SYM
 FIXED_BOUNDARIES = re.compile(r"(?<=に)おける|ならでは|一昨日|一昨年|太平洋|日本海")
 LIKING_INFLECTION = re.compile(r"入([っらりる][ぁ-ゖ]*)")
 KANJI_SMALL_PLACES = "十拾百佰陌千仟阡"
-KANJI_NUMERAL_UNITS = KANJI_SMALL_PLACES + "万萬億兆"
+KANJI_LARGE_PLACES = "万萬億兆"
+KANJI_NUMERAL_UNITS = KANJI_SMALL_PLACES + KANJI_LARGE_PLACES
+KANJI_FOUR_DIGITS = re.compile(fr"(?:[{KANJI_DIGITS}]{VARIATION_SELECTOR}*){{4}}")
 KANJI_PLACE_PART = re.compile(
+    fr"{KANJI_FOUR_DIGITS.pattern}|"
     fr"[{KANJI_DIGITS}]{VARIATION_SELECTOR}*(?:[{KANJI_SMALL_PLACES}]{VARIATION_SELECTOR}*)?"
     fr"|[{KANJI_NUMERAL_UNITS}]{VARIATION_SELECTOR}*"
 )
@@ -601,8 +604,11 @@ def numeric_postprocess(text, units, morphemes=()):
         if start not in cuts or raw_end not in cuts:
             continue
         protected.add((start, end))
-        # Preserve mixed notation such as 一〇万円 and approximations like 十二三.
-        if all(KANJI_PLACE_SECTION.fullmatch(section) for section in re.split("[万萬億兆]", numeral)):
+        # Only lower sections may use four positional digits (二｜万｜五〇〇〇).
+        # Keep 一〇万円 and approximations such as 十二三 intact.
+        sections = re.split(fr"[{KANJI_LARGE_PLACES}]", numeral)
+        if all(KANJI_PLACE_SECTION.fullmatch(section) or (i and KANJI_FOUR_DIGITS.fullmatch(section))
+               for i, section in enumerate(sections)):
             cuts.difference_update(range(start + 1, end))
             cuts.update(part.end() for part in KANJI_PLACE_PART.finditer(text, start, end))
     fused_starts = set()
@@ -862,7 +868,14 @@ def numeral_annotations(text, units, tokens, kaomoji):
         parts = list(group)
         a, b = parts[0][0], parts[-1][1]
         run = next(kanji_digit_runs(text[a:b]), None)
-        if run is None or any(a < end and start < b for start, end in kaomoji):
+        if any(a < end and start < b for start, end in kaomoji):
+            continue
+        if run is None:
+            # A place marker prevents the entire numeral from being a digit run.
+            for (_, _, previous), (start, end, surface) in pairwise(parts):
+                if (previous[0] in KANJI_LARGE_PLACES and KANJI_FOUR_DIGITS.fullmatch(surface)
+                        and DIGIT_RUN.fullmatch(surface)):
+                    yield dict(span=(start, end), reading=None, status="intentionally_unannotated_kanji_numeral")
             continue
         _, _, digits = run
         needs_context = (digits in KANJI_DIGIT_CONTEXT_FORMS or (a, b) in lexical

@@ -520,6 +520,27 @@ class NgramTests(unittest.TestCase):
                 row = prepare_fixed_annotation(text)
                 self.assertEqual("｜".join(u[2] for u in row["units"]), expected)
 
+    def test_four_digit_sections_after_large_places(self):
+        from yomi_boundary_correction import protected_numeric_spans
+        from yomi_reading_pilot import reading_view
+        for expected, digits in (("約｜二｜万｜五〇〇〇｜人", ["五〇〇〇"]),
+                                 ("二｜億｜三〇〇〇｜万｜五〇〇〇｜円", ["三〇〇〇", "五〇〇〇"]),
+                                 ("二十｜三｜万｜五六七八｜円", ["五六七八"]),
+                                 ("二｜万｜〇五〇〇｜人", ["〇五〇〇"])):
+            with self.subTest(expected=expected):
+                text = expected.replace("｜", "")
+                row = prepare_fixed_annotation(text)
+                self.assertEqual("｜".join(u[2] for u in row["units"]), expected)
+                _, records = reading_view(row, row["units"])
+                self.assertEqual([r["surface"] for r in records if r["method"] ==
+                                  "intentionally_unannotated_kanji_numeral"], digits)
+                protected = protected_numeric_spans(row, sudachi_b(reviewed=True)(text))
+                for r in records:
+                    if r["surface"] in digits:
+                        self.assertIn(r["span"], protected)
+                        self.assertNotIn("number", r)
+                        self.assertIsNone(r["reading"])
+
     def test_song_title_count_preserves_lexical_kyokumoku(self):
         tokenize = sudachi_b(reviewed=True)
         for text, expected in (
