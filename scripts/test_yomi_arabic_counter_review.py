@@ -16,6 +16,19 @@ def example(number, text, reading="ゴク", source="compound_cache", state="bulk
 
 
 class ArabicCounterReviewTest(unittest.TestCase):
+    def test_fixed_place_values_need_no_first_review(self):
+        for text, reading in [("１万", "マン"), ("8億", "オク"), ("10兆", "チョウ"),
+                              ("3百", "ビャク"), ("３千", "ゼン")]:
+            for source in ("fresh", "compound_cache"):
+                ledger = {}
+                doc, receipt, right = example(1, text, reading, source)
+                right["changes"].insert(0, "Boundary correction")
+                mark_arabic_counters(doc, ledger, receipt)
+                expected = text[-1] in "百千"
+                self.assertEqual(bool(ledger), expected)
+                self.assertEqual(right["changes"], ["Boundary correction"] + ([FIRST_ARABIC_COUNTER] if expected else []))
+                self.assertFalse(mark_arabic_counters(doc, ledger, receipt))
+
     def test_review_depends_on_reading_and_number_ending_only(self):
         ledger = {}
         for n, (text, reading, source, first) in enumerate([

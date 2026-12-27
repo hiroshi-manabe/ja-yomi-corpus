@@ -8,9 +8,10 @@ from yomi_rendaku_review import (ARABIC_NUMERAL, ASTRA_COUNTER_REVIEW, CONTEXTUA
                                  MIXED_COUNTER_NUMBER, UNCACHED_COUNTERS, counter_cache_number)
 
 FIRST_ARABIC_COUNTER = "アラビア数字と助数詞の初回確認"
+FIXED_PLACE_VALUES = {"万", "億", "兆"}
 
 
-def occurrences(doc):
+def occurrences(doc, *, include_fixed=False):
     if doc.get("skipped"):
         return
     for row in doc["sentences"]:
@@ -29,7 +30,7 @@ def occurrences(doc):
             elif not ARABIC_NUMERAL.fullmatch(number):
                 continue
             surface = width_key(right["surface"])
-            if surface in UNCACHED_COUNTERS:
+            if surface in UNCACHED_COUNTERS or (not include_fixed and surface in FIXED_PLACE_VALUES):
                 continue
             context = [width_key(row["text"]), end] if surface in CONTEXTUAL_COUNTERS else None
             normalized = number if context else counter_cache_number(number, surface)
@@ -47,7 +48,14 @@ def mark_arabic_counters(doc, ledger, reviewed):
                  for u in row.get("units", ())
                  if u.get("rendaku", {}).get("counter") and u["rendaku"].get("reading")}
     changed = False
-    for key, location, unit in occurrences(doc):
+    for key, location, unit in occurrences(doc, include_fixed=True):
+        if unit["surface"] in FIXED_PLACE_VALUES:
+            if doc["state"] == "bulk":
+                changes = [c for c in unit["changes"] if c not in {FIRST_ARABIC_COUNTER, ASTRA_COUNTER_REVIEW}]
+                if changes != unit["changes"]:
+                    unit["changes"] = changes
+                    changed = True
+            continue
         prior = confirmed.get((location[1], location[2], unit["end"], unit["surface"]))
         if not prior:
             continue
