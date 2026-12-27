@@ -13,6 +13,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
+from yomi_github import github, run_scheduled
 from apply_yomi_review_issue import (apply_learned_boundary_defaults, apply_provisional_b_splits,
                                      latin_choice_refresh, registered_merge_refresh, revision,
                                      update_public_dictionary_history)
@@ -163,8 +164,20 @@ def build_new_documents(root, numbering):
     return destination
 
 
+def pages_index(request):
+    def read():
+        with urlopen(request, timeout=30) as response:
+            return json.load(response)
+
+    return github("Pages index", read)
+
+
 def git(repo, *args):
-    return subprocess.check_output(["/usr/bin/git", "-C", str(repo), *args], text=True).strip()
+    command = ["/usr/bin/git", "-C", str(repo), *args]
+    if args[0] in ("fetch", "push"):
+        return github(f"git {args[0]}", lambda: subprocess.check_output(
+            command, text=True, timeout=120, stderr=subprocess.PIPE).strip())
+    return subprocess.check_output(command, text=True, timeout=120).strip()
 
 
 def pending_provisional_b(bundle, index):
@@ -221,7 +234,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         git(repo, "clean", "-fd", "--", "docs")
     if attempted.exists():
         ancestor = subprocess.run(["/usr/bin/git", "-C", str(repo), "merge-base", "--is-ancestor",
-                                   attempted.read_text().strip(), "HEAD"], check=False)
+                                   attempted.read_text().strip(), "HEAD"], check=False, timeout=120)
         if ancestor.returncode not in (0, 1):
             ancestor.check_returncode()
         previous_release = ancestor.returncode == 0
@@ -354,8 +367,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
         git(repo, "commit", "-m", f"Publish documents {min(expected.values())}–{max(expected.values())}")
         save(attempted, git(repo, "rev-parse", "HEAD").encode())
     git(repo, "push")
-    with urlopen(LIVE + "index.json?rev=" + git(repo, "rev-parse", "HEAD"), timeout=30) as response:
-        published = json.load(response)
+    published = pages_index(LIVE + "index.json?rev=" + git(repo, "rev-parse", "HEAD"))
     live = {entry["number"]: entry for entry in published["documents"]}
     if (generation is not None and published.get("annotation_queue") != generation) or not all(
                n in live and live[n]["display_number"] == expected[n] and
@@ -437,4 +449,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_scheduled(main)

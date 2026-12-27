@@ -10,13 +10,13 @@ from shutil import copyfile, rmtree
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
-from urllib.request import urlopen
 from uuid import UUID, uuid4
 
+from yomi_github import github, run_scheduled
 from apply_yomi_review_issue import (ACTIONS, GENERATED, HISTORY_ISSUE, REVIEWED, candidate_vote_key,
                                     eligible_votes, load, proposal_occurrences, provisional_b_members, provisional_b_reviews,
                                     restore_skipped_rows)
-from run_yomi_batch import LIVE, PAGES_LOCK, git
+from run_yomi_batch import LIVE, PAGES_LOCK, git, pages_index
 from yomi_api_cache import json_bytes
 from yomi_boundary_joins import DICTIONARY_JOIN_FILE, JOIN_FILE
 from yomi_pages_search import prune_search_shards
@@ -39,7 +39,10 @@ OPEN_ISSUES_QUERY = """query($owner: String!, $name: String!, $endCursor: String
 
 
 def gh(*args):
-    return json.loads(subprocess.check_output(["gh", "api", *args], timeout=60))
+    # If closing timed out, check the issue state and body again next tick.
+    raw = github("gh api", lambda: subprocess.check_output(
+        ["gh", "api", *args], timeout=60, stderr=subprocess.PIPE), retry="PATCH" not in args)
+    return json.loads(raw)
 
 
 def open_issues():
@@ -325,8 +328,7 @@ def record_outcome(index, ledger, issue, payload, applied, returned, parent, dro
 
 
 def live_index(revision):
-    with urlopen(LIVE + "index.json?review=" + revision, timeout=30) as response:
-        return json.load(response)
+    return pages_index(LIVE + "index.json?review=" + revision)
 
 
 def retry_failed_deployment(revision):
@@ -337,8 +339,9 @@ def retry_failed_deployment(revision):
     if run["run_attempt"] >= 3:
         print(f"Pages run {run['id']} failed three times and needs review", flush=True)
         return
-    subprocess.run(["gh", "run", "rerun", str(run["id"]), "--failed", "--repo", REPO],
-                   check=True, timeout=60)
+    command = ["gh", "run", "rerun", str(run["id"]), "--failed", "--repo", REPO]
+    github("Pages rerun", lambda: subprocess.run(command, check=True, timeout=60, stderr=subprocess.PIPE),
+           retry=False)
     print(f"Retrying failed Pages run {run['id']}", flush=True)
 
 
@@ -360,12 +363,16 @@ def fingerprint(path):
 
 def initialize_checkout(directory):
     repo = directory / "checkout"
-    if not repo.exists():
+
+    def clone_checkout():
         with TemporaryDirectory(dir=directory) as scratch:
             clone = Path(scratch) / "checkout"
             subprocess.run(["/usr/bin/git", "clone", "--quiet", "--branch", "main", REMOTE, str(clone)],
-                           check=True, timeout=120)
+                           check=True, timeout=120, stderr=subprocess.PIPE)
             clone.rename(repo)
+
+    if not repo.exists():
+        github("git clone", clone_checkout)
     if git(repo, "remote", "get-url", "origin") != REMOTE or git(repo, "branch", "--show-current") != "main":
         raise ValueError("Unexpected Pages checkout configuration")
     return repo
@@ -578,4 +585,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_scheduled(main)

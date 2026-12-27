@@ -7,9 +7,10 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
-from run_yomi_batch import LIVE, PAGES_LOCK, REVIEW_IMPORT, git, load, publish, publish_ready, tick as advance_group
+from yomi_github import GitHubUnavailable, run_scheduled
+from run_yomi_batch import LIVE, PAGES_LOCK, REVIEW_IMPORT, git, load, pages_index, publish, publish_ready, tick as advance_group
 from yomi_api_cache import json_bytes
 from yomi_batch_requests import save
 from yomi_lexicon import REVIEWED
@@ -20,9 +21,7 @@ MAX_IN_FLIGHT = 3
 
 
 def live_index():
-    request = Request(LIVE + "index.json", headers={"Cache-Control": "no-cache"})
-    with urlopen(request, timeout=30) as response:
-        return json.load(response)
+    return pages_index(Request(LIVE + "index.json", headers={"Cache-Control": "no-cache"}))
 
 
 def prefetched_groups(spool, published):
@@ -159,6 +158,8 @@ def tick(root, repo, generation, publication_lexicon, next_pipeline=None, *, loc
             else:
                 advance_group(group, repo, GROUP_SIZE, publication_lexicon=publication_lexicon,
                               sync_pages=True, generation=generation)
+        except GitHubUnavailable:
+            raise
         except Exception as error:
             # Keep one failed group from holding up the other groups.
             print(f"{group.name}: {type(error).__name__}: {error}", flush=True)
@@ -205,4 +206,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_scheduled(main)

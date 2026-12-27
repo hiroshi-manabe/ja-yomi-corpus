@@ -266,7 +266,7 @@ class IssueWorkerTests(unittest.TestCase):
             run["run_attempt"] = 3
             worker.retry_failed_deployment("revision")
         rerun.assert_called_once_with(["gh", "run", "rerun", "1", "--failed", "--repo", worker.REPO],
-                                      check=True, timeout=60)
+                                      check=True, timeout=60, stderr=worker.subprocess.PIPE)
 
 
 if __name__ == "__main__":

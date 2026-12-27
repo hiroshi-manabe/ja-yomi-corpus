@@ -8,6 +8,7 @@ from pathlib import Path
 from shutil import copyfile, copytree
 from tempfile import TemporaryDirectory
 
+from yomi_github import run_scheduled
 from apply_yomi_review_issue import (preflight_registrations, refresh_queued_registrations,
                                     register_requested, revision, store_registrations,
                                     update_public_dictionary_history, write_bundle)
@@ -204,4 +205,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    run_scheduled(main)
