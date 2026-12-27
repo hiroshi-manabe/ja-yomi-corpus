@@ -15,7 +15,7 @@ from apply_yomi_review_issue import (preflight_registrations, refresh_queued_reg
 from run_yomi_issue_worker import (FILES, GENERATED, PAGES_LOCK, REVIEWED, STATE, fingerprint, git,
                                    has_receipt, initialize_checkout, load, publish_pending, write_private)
 from yomi_api_cache import json_bytes
-from yomi_dictionary_registration import disabled_pairs, proposal_key, registration_base, registration_groups
+from yomi_dictionary_registration import disabled_pairs, proposal_key, registered, registration_base, registration_groups
 from yomi_lexicon import annotation_dictionary
 
 
@@ -57,8 +57,8 @@ def check_job(bundle, index, lexicon, job):
     for group in registration_groups(job["rows"]).values():
         base = registration_base(group)
         target = proposal_key(dict(lemma=base["surface"], reading=base["reading"]))
-        if origins.get(target) and target not in blocked and not any(
-                entry.reading_form() == base["reading"] for entry in dictionary.lookup(base["surface"])):
+        if origins.get(target) and target not in blocked and not registered(
+                dictionary.lookup, base["surface"], base["reading"]):
             rows.extend(group)
     receipt = dict(dictionary_entries=rows, dictionary_origins=origins)
     requests = {}
@@ -105,11 +105,10 @@ def finalize_badges(bundle, index, job, explicit_badges, lexicon):
             for badge in before:
                 if badge.get("pending_registration") != submission:
                     badges.append(badge)
-                elif any(m.reading_form() == badge["reading"] for m in dictionary.lookup(badge["lemma"])):
+                elif registered(dictionary.lookup, badge["lemma"], badge["reading"]):
                     badges.append({k: v for k, v in badge.items() if k != "pending_registration"})
             for badge in explicit_badges.get((number, row["number"]), ()):
-                if badge not in badges and any(m.reading_form() == badge["reading"]
-                                               for m in dictionary.lookup(badge["lemma"])):
+                if badge not in badges and registered(dictionary.lookup, badge["lemma"], badge["reading"]):
                     badges.append(badge)
             if badges != before:
                 modified = True

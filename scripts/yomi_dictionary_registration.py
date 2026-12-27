@@ -3,9 +3,10 @@ from functools import cache
 from hashlib import sha256
 from importlib.metadata import version
 import json
+import re
 
 from yomi_api_cache import json_bytes
-from yomi_lexicon import REVIEWED
+from yomi_lexicon import REVIEWED, reviewed_entries
 from yomi_segmentation import verb_ending
 
 TEMPLATES = REVIEWED.with_name("registration-templates.json")
@@ -106,6 +107,40 @@ def acknowledge_dictionary_keys(index, field, keys, current):
         index[field] = sorted(set(index.get(field, ())) | read)
 
 
+_LATIN = re.compile("[a-zA-Zａ-ｚＡ-Ｚ]")
+
+
+def latin_registration_key(surface):
+    return _LATIN.sub(lambda m: chr(ord(m[0]) - (0xFEE0 if ord(m[0]) > 127 else 0)).lower(), surface)
+
+
+@cache
+def _reviewed_spellings():
+    spellings = {}
+    for row in reviewed_entries():
+        surface = row["surface"]
+        if "sudachi" in row and _LATIN.search(surface):
+            spellings.setdefault(latin_registration_key(surface), set()).add(surface)
+    return spellings
+
+
+def registration_matches(lookup, surface, reading):
+    """Fold Latin letters only for duplicates. Always verify against the actual dictionary."""
+    forms = {surface: None}
+    if _LATIN.search(surface):
+        lower = latin_registration_key(surface)
+        upper = re.sub("[a-z]", lambda m: m[0].upper(), lower)
+        for form in (lower, upper):
+            forms[form] = None
+            forms[_LATIN.sub(lambda m: chr(ord(m[0]) + 0xFEE0), form)] = None
+        forms.update(dict.fromkeys(sorted(_reviewed_spellings().get(lower, ()))))
+    return (m for form in forms for m in lookup(form) if m.reading_form() == reading)
+
+
+def registered(lookup, surface, reading):
+    return any(registration_matches(lookup, surface, reading))
+
+
 def proposal_key(entry):
     return json.dumps([entry["lemma"], entry["reading"]], ensure_ascii=False, separators=(",", ":"))
 
@@ -131,7 +166,7 @@ def proposal_catalog(reports, published_keys):
 
 def registration_rows(entry, pos, dictionary, templates):
     lemma, reading = entry["lemma"], entry["reading"]
-    if any(m.reading_form() == reading for m in dictionary.lookup(lemma)):
+    if registered(dictionary.lookup, lemma, reading):
         return []
     return template_rows(entry, pos, templates)
 

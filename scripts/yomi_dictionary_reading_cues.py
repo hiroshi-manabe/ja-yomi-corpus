@@ -8,7 +8,7 @@ from sudachipy import SplitMode
 
 from bccwj_ruby import LATIN_LETTER_READINGS, KANA, KANJI, dictionary_readings, katakana, width_key
 from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE, contextual_reading_defaults
-from yomi_dictionary_registration import TEMPLATES, proposal_key
+from yomi_dictionary_registration import TEMPLATES, latin_registration_key, proposal_key, registered
 from yomi_segmentation import regular_verb_matcher
 
 
@@ -163,6 +163,35 @@ def refresh_alphabet_review(unit, lookup):
     return True
 
 
+def refresh_latin_registration_matches(doc, lookup):
+    """Retire stale proposals from batches prepared before Latin variant matching."""
+    changed = False
+    for row in doc["sentences"]:
+        for annotation in (row, row.get("restorable", {})):
+            for entry in list(annotation.get("dictionary", ())):
+                if (entry["kind"] not in ("candidate", "proposed") or entry.get("approved_proposal")
+                        or entry.get("pending_registration")):
+                    continue
+                surface, reading = entry["surface"], entry["reading"]
+                if not any("a" <= c <= "z" for c in latin_registration_key(surface)):
+                    continue
+                if any(m.reading_form() == reading for m in lookup(surface)) or not registered(lookup, surface, reading):
+                    continue
+                unit = next((u for u in annotation.get("units", ()) if [u["start"], u["end"]] == entry["span"]
+                             and u["surface"] == surface and u["reading"] == reading), None)
+                if not unit:
+                    continue
+                badges = annotation["dictionary"]
+                badges.remove(entry)
+                match = dict(kind="boundary_match", span=entry["span"], surface=surface, reading=reading)
+                if "Boundary correction" in unit["changes"] and match not in badges:
+                    badges.append(match)
+                if not badges:
+                    del annotation["dictionary"]
+                changed = True
+    return changed
+
+
 def dictionary_reading_annotations(dictionary, *, blocked=()):
     """Build an annotator shared by bundle creation, issue import and publication."""
     tokenizer = dictionary.create()
@@ -189,7 +218,7 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
     @cache
     def inspect(surface, reading, role=None):
         known_readings = known(surface) if 0 < len(surface) <= 16 and KANJI.search(surface) else ()
-        if not known_readings or reading in known_readings:
+        if not known_readings or reading in known_readings or registered(dictionary.lookup, surface, reading):
             return None
         if role:
             positions = {entry.part_of_speech() for entry in entries(surface)

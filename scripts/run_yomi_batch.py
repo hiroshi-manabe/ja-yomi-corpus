@@ -37,7 +37,8 @@ from yomi_batch_requests import BatchPending, BatchRequests, save
 from yomi_boundary_memory import SEED as BOUNDARY_HISTORY_SEED, read_history as read_boundary_history, remembered_layouts
 from yomi_name_readings import unverified_name_occurrences
 from yomi_pages_search import build_search_index
-from yomi_dictionary_reading_cues import dictionary_reading_annotations, refresh_published_reading_cues
+from yomi_dictionary_reading_cues import (dictionary_reading_annotations, refresh_latin_registration_matches,
+                                          refresh_published_reading_cues)
 from yomi_dictionary_registration import disabled_pairs
 from yomi_lexicon import REVIEWED, annotation_dictionary, ROOT
 from yomi_reading_history import frequent_readings
@@ -313,6 +314,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             dictionary_marked = mark_first_dictionary_uses(doc, forms, first_uses)
             matches = dictionary_boundary_matches(load(receipts / "07-dictionary-candidates.json"))
             boundary_marked = refresh_dictionary_boundary_matches(doc, matches)
+            boundary_marked |= refresh_latin_registration_matches(doc, dictionary.lookup)
             search_notes = restore_confirmed_reading_searches(doc, reviewed)
             drafts = load(receipts / "04-reading.json")
             names_marked = refresh_known_name_notes(doc, known_name_notes(drafts))

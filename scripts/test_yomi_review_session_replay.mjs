@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {registrationStillUsed, registeredHeadwords, candidateKey, insideNamePart, nameDisplay, selectCandidateReading, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
+import {registrationStillUsed, registeredHeadwords, registrationKey, candidateKey, insideNamePart, nameDisplay, selectCandidateReading, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
   isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
@@ -1090,4 +1090,15 @@ test("loop alternative remains linked when both tentative occurrences are joined
   assert.deepEqual(group.suggestedLayouts[0].parts, split);
   assert.deepEqual(repeatedDefaults(current, group), []);
   assert.equal(repeatedChanges(current, group, member, split).length, 2);
+});
+
+test("registration checks fold Latin case and width without changing vote keys", () => {
+  const reading = "ティーシャツ";
+  for (const t of "TtＴｔ") {
+    assert.equal(registrationKey(t + "シャツ", reading), registrationKey("Ｔシャツ", reading));
+  }
+  assert.equal(registrationKey("ｉPhone", "アイフォン"), registrationKey("IPHONE", "アイフォン"));
+  assert.notEqual(registrationKey("Tシャツ", "テーシャツ"), registrationKey("Ｔシャツ", reading));
+  assert.notEqual(registrationKey("T２", "ティーツー"), registrationKey("T2", "ティーツー"));
+  assert.notEqual(candidateKey({surface:"Tシャツ", reading}), candidateKey({surface:"Ｔシャツ", reading}));
 });

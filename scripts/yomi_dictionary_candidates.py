@@ -13,7 +13,7 @@ from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_dictionary_reading_cues import reading_addition_pos
 from yomi_dictionary_registration import (TEMPLATES, disabled_pairs, matches_selected_form,
-                                          proposal_key, template_rows)
+                                          proposal_key, registered, registration_matches, template_rows)
 from yomi_sudachi_core import excluded_headwords
 from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_reading_pilot import READING_KANA, indexed, resolved_reading_format_failure
@@ -359,7 +359,7 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_on
         if proposal_key({"lemma": surface, "reading": reading}) in blocked and not occurrences[0].get("original_parts"):
             candidate.update(status="disabled_entry")
             continue
-        if any(entry.reading_form() == reading for entry in entries):
+        if any(entry.reading_form() == reading for entry in entries) or registered(lookup, surface, reading):
             candidate.update(status="existing_surface")
             continue
         if gloss:
@@ -418,8 +418,7 @@ def classify_groups(groups, rows, lookup, *, tokenize=None, blocked=(), joins_on
                     candidate.update(status="pos_review", sudachi_pos=pos,
                                      answer={**answer, "reason": "提案された原形から文中の表記と読みを生成できません。"})
                     continue
-                entries = [m.part_of_speech() for m in lookup(answer["lemma"])
-                           if m.reading_form() == answer["reading"]]
+                entries = [m.part_of_speech() for m in registration_matches(lookup, answer["lemma"], answer["reading"])]
                 candidate.update(sudachi_pos=pos, existing_lemma_pos=entries)
                 candidate["status"] = ("disabled_entry" if proposal_key(answer) in blocked else
                                        "existing_lemma" if entries else

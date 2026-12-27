@@ -64,6 +64,33 @@ class DictionaryResponseTests(unittest.TestCase):
 
 
 class DictionaryCandidateTests(unittest.TestCase):
+    def test_prefetched_latin_duplicate_preserves_boundary(self):
+        from yomi_dictionary_reading_cues import refresh_latin_registration_matches
+        dictionary = fixed_sudachi_dictionary()
+        unit = dict(surface="Tシャツ", reading="ティーシャツ", start=3, end=7, changes=["Boundary correction"])
+        badge = dict(surface="Tシャツ", reading="ティーシャツ", span=[3, 7])
+        row = dict(units=[unit.copy()], dictionary=[dict(badge, kind="candidate", decision={})])
+        doc = dict(sentences=[row])
+        self.assertTrue(refresh_latin_registration_matches(doc, dictionary.lookup))
+        self.assertEqual(row["dictionary"], [dict(badge, kind="boundary_match")])
+        self.assertEqual(row["units"], [unit])
+        self.assertFalse(refresh_latin_registration_matches(doc, dictionary.lookup))
+
+    @patch("yomi_dictionary_candidates.classify")
+    def test_latin_variants_already_registered(self, classify):
+        from yomi_dictionary_registration import registered, registration_rows
+        dictionary = fixed_sudachi_dictionary()
+        evidence = dict(document=1, number=1, span=[3, 7], boundary_change=True)
+        groups = {(t + "シャツ", "ティーシャツ"): [evidence] for t in "TtＴｔ"}
+        report = classify_groups(groups, {1: dict(text="offTシャツ")}, dictionary.lookup,
+                                 tokenize=dictionary.create().tokenize)
+        self.assertEqual([c["status"] for c in report["candidates"].values()], ["existing_surface"] * 4)
+        classify.assert_not_called()
+        self.assertFalse(registered(dictionary.lookup, "Tシャツ", "テーシャツ"))
+        self.assertEqual(registration_rows(dict(lemma="Tシャツ", reading="ティーシャツ"), None,
+                                           dictionary, {}), [])
+
+
     @patch("yomi_dictionary_candidates.classify")
     def test_adverbial_noun_inherits_pos_even_after_join(self, classify):
         from yomi_dictionary_registration import TEMPLATES, template_rows

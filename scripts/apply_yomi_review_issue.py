@@ -39,7 +39,7 @@ from yomi_dictionary_reading_cues import (dictionary_reading_annotations, is_ass
                                          refresh_published_reading_cues)
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_dictionary_history, acknowledge_dictionary_notices,
                                           dictionary_history, dictionary_history_keys, disabled_pairs,
-                                          history_changes, matches_selected_form, proposal_key, registration_base,
+                                          history_changes, matches_selected_form, proposal_key, registered, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
 from yomi_optional_readings import CIRCLE_RUN, model_laughter, optional_reading_choices
@@ -881,7 +881,7 @@ def request_alternate_pos(docs, operations, dictionary, blocked):
             if not any((u["start"], u["end"], u["surface"], u["reading"]) == (start, end, surface, reading)
                        for u in row["units"]):
                 continue
-            if any(m.reading_form() == reading for m in dictionary.lookup(surface)):
+            if registered(dictionary.lookup, surface, reading):
                 continue
             wanted.remove(key)
             pending[str(len(pending)+1)] = (docs[number], row, entry)
@@ -959,8 +959,7 @@ def register_requested(docs, requests, dictionary, blocked, registration, *, dec
         key = proposal_key(dict(lemma=surface, reading=reading))
         if key in blocked:
             deferred.add(key)
-        elif (surface, reading) not in known and not any(
-                m.reading_form() == reading for m in dictionary.lookup(surface)):
+        elif (surface, reading) not in known and not registered(dictionary.lookup, surface, reading):
             first = groups[surface, reading][:3]
             pending[str(len(pending) + 1)] = dict(surface=surface, proposed_reading=reading,
                 examples=[marked(row["text"], unit["start"], unit["end"]) for _, row, unit in first])
