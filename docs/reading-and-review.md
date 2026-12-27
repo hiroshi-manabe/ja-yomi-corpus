@@ -627,6 +627,26 @@ The first trial used corpus revision `588012bd` with the local reviewed lexicon.
 
 The four losses on development and test data involved プロケーブル, 業者, なんて and かも. All four retained the combined reading. Broad dictionary cost changes were left out. For example, reducing the cost of 方（カタ） by 1,500 gained 63 exact training sentences and lost 127. Replaying 601 retained rows with issue edits or escalations found no newly predicted match to a superseded reading on the same span or a reversed boundary decision. This check covers recorded decisions only.
 
+#### Tuning after 4,000 documents
+
+Use the review history to find unnecessary work, then test both the analysis and the review screen. A saved API response can depend on the old tokenization. For example, if the API accepted 見た｜目, comparing that same response to a new 見た目 unit would manufacture a disagreement. Recheck changed inputs separately.
+
+The second trial used corpus revision `89f65513` and compared against `3f5b0cb` with the same local reviewed dictionary. It kept the fitted models. Refitting them on 1–3,500 in addition to the initial targeted changes gained two exact sentences and lost two on 3,501–4,000, with regressions on ambiguous words in the wider replay. Explicitly excluded headwords such as 私自身 now veto learned joins at training and runtime.
+
+The local changes favor the noun 見た目 in B while preserving 見た｜目撃者, use the A components for 日本｜初 in B, and adjust a small number of competing word costs. Whole-span rules cover cases such as 糖質｜量. Contextual defaults include 配送｜日（び）, 徒歩｜3｜分（ぷん）｜の and 交通｜の｜便（べん）. These defaults affect the comparison only. Keep independent review reasons and the original API readings.
+
+| Completed documents | Sentences | Exact before | Exact after | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1–3,500 | 46,376 | 39,839 | 40,045 | 236 | 30 |
+| 3,501–4,000 | 6,724 | 5,780 | 5,806 | 28 | 2 |
+| Total | 53,100 | 45,619 | 45,851 | 264 | 32 |
+
+The final figures include refinements after inspection of the last 500 documents, including 一期｜一会. They measure reproduction. Matching concatenated readings rose from 47,867 to 48,096, with zero losses. All 32 exact losses involved boundaries alone, 31 for 見た目 and one for まーす.
+
+For the review replay, use pre-submission drafts from the data repository and the publication index from each submission. Compare the current browser's visible sentences and highlighted units while holding other review reasons fixed. This population includes original drafts later skipped and excludes rows restored from skips. Of 10,634 visible sentences in 3,978 documents, 94 lost their last reason to display and 177 unit highlights disappeared. None of those 94 sentences had a recorded reading, layout, escalation or skip change at initial submission. Three later received unrelated boundary edits. A separate replay that forces the old splits against the new baseline also shows 29 newly visible rows and 70 new highlights. These outcomes are estimates, since neither replay regenerates the entire annotation.
+
+On the 128 changed boundary inputs from the completed and waiting samples, the same Sol screen returned REVIEW on 65 old inputs and eight new ones. All eight remaining flags concerned other spans. The screen can report only one problem at a time.
+
 ### Candidate ranking
 
 Index entries by written form and whole reading, retaining attested alternatives. The linked SudachiDict article uses visible kana as anchors, then uses unambiguous entries to rank possible splits in ambiguous ones. This recovers kanji **groups** such as 鬼滅 in 鬼滅の刃. Per-kanji candidates within a group require additional alignment evidence. Show a whole-group edit for indivisible readings such as 大人（おとな）. If a reading admits multiple plausible placements, preserve the alternatives for review. Regression cases include competing kana anchors in 篠の里, ヶ pronounced が in a place name, and 日々 with its iteration mark inside the lexical span. [Dictionary alignment article](https://hiroshima-pot.hatenablog.jp/entry/2025/08/25/121535) · [Reference alignment cases](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_furigana.py#L99-L146) · [Iteration mark case](https://github.com/hiroshi-manabe/yomi-corpus/blob/774b5230de4c4f0530502cdb2e33d17502b3cb60/tests/test_yomi_llm_readings.py#L568-L617)

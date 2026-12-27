@@ -5,11 +5,46 @@ from unittest.mock import patch
 
 from build_yomi_pages import SUDACHI_READING_CHANGE, prepared_readings, refresh_comparison_baseline
 from train_yomi_reading_rules import learn, observations
-from yomi_reading_rules import predict
+from yomi_reading_rules import predict, tuned_defaults
 from yomi_test_fixtures import fixed_sudachi_dictionary
 
 
 class ReadingRulesTest(unittest.TestCase):
+    def test_reading_preferences_match_both_unit_and_context(self):
+        for word, form, left, right, expected in (
+            ("餃子", "ギョーザ", "", "の", "ギョウザ"),
+            ("餃子", "チャオズ", "", "の", None),
+            ("一期", "イチキ", "", "一会", "イチゴ"),
+            ("一期", "イチキ", "", "分", None),
+            ("日", "ヒ", "配送", "を", "ビ"),
+            ("所", "ショ", "案内", "へ", "ジョ"),
+            ("一", "イチ", "二人", "組", "ヒト"),
+            ("一", "イチ", "年", "組", None),
+            ("一", "イチ", "第", "期生", "イッ"),
+            ("使い", "ツカイ", "回", "ました", None),
+            ("分間", "フンカン", "３", "", "プンカン"),
+            ("Ｌ", "リットル", "５", "２", None),
+            ("Ｇ", "グラム", "の", "１", None),
+            ("Ｈ", "エッチ", "の", "２", "エイチ"),
+        ):
+            with self.subTest(word=word, left=left, right=right):
+                self.assertEqual(predict({}, word, form, left, right), expected)
+
+    def test_use_the_extra_neighbor_only_where_needed(self):
+        def at(words, index, old):
+            spans = [(i, i+1, w) for i, w in enumerate(words)]
+            key = (index, index+1)
+            return tuned_defaults(spans, {key: old}).get(key)
+
+        self.assertEqual(at(["徒歩", "3", "分", "の", "道"], 2, "ブン"), "プン")
+        self.assertIsNone(at(["約", "3", "分", "の", "1"], 2, "ブン"))
+        self.assertEqual(at(["５", "円", "位"], 2, "イ"), "クライ")
+        self.assertIsNone(at(["第", "５", "位"], 2, "イ"))
+        self.assertEqual(at(["月", "2", "回"], 0, "ガツ"), "ツキ")
+        self.assertIsNone(at(["3", "月", "2", "日"], 1, "ガツ"))
+        self.assertEqual(at(["交通", "の", "便"], 2, "ビン"), "ベン")
+        self.assertIsNone(at(["明日", "の", "便"], 2, "ビン"))
+
     def test_same_span_and_target_only(self):
         rows = [(1, 9, [("この", "コノ"), ("度", "ド"), ("の", "ノ"), ("他", "タ")],
                  [("この", "コノ", 0), ("度", "タビ", 1), ("の他", "ノホカ", 1)])]

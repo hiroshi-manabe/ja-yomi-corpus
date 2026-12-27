@@ -42,18 +42,19 @@ class NumericBaselineTests(unittest.TestCase):
         self.assertTrue(all("Boundary correction" not in u["changes"] for u in line["units"]))
 
     def test_match_requires_both_halves_with_local_reading(self):
-        text = "3分間"
-        baseline = self.baseline(text)
-        readings = prepared_readings(baseline)
-        units = [dict(start=1, end=2, reading="プン", changes=["Boundary correction"]),
-                 dict(start=2, end=3, reading="カン", changes=["Boundary correction"])]
-        original = deepcopy(units)
-        self.assertEqual(clear_numeric_boundary_changes(text, units, baseline, readings), 0)
-        self.assertEqual(units, original)
-        units[0]["reading"] = "フン"
-        self.assertEqual(clear_numeric_boundary_changes(text, units[:1], baseline, readings), 0)
-        self.assertEqual(clear_numeric_boundary_changes(text, units, baseline, readings, [(2, 3)]), 0)
-        self.assertEqual(clear_numeric_boundary_changes(text, units, baseline, readings), 2)
+        for text, expected, wrong in (("3分間", "プン", "フン"), ("5分間", "フン", "プン")):
+            with self.subTest(text):
+                baseline = self.baseline(text)
+                readings = prepared_readings(baseline)
+                units = [dict(start=1, end=2, reading=wrong, changes=["Boundary correction"]),
+                         dict(start=2, end=3, reading="カン", changes=["Boundary correction"])]
+                original = deepcopy(units)
+                self.assertEqual(clear_numeric_boundary_changes(text, units, baseline, readings), 0)
+                self.assertEqual(units, original)
+                units[0]["reading"] = expected
+                self.assertEqual(clear_numeric_boundary_changes(text, units[:1], baseline, readings), 0)
+                self.assertEqual(clear_numeric_boundary_changes(text, units, baseline, readings, [(2, 3)]), 0)
+                self.assertEqual(clear_numeric_boundary_changes(text, units, baseline, readings), 2)
 
     def test_lexical_join_and_unrelated_span(self):
         text = "十分だ"

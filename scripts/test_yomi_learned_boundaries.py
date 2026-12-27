@@ -19,6 +19,12 @@ def example(number, old, new):
 
 
 class LearnedBoundariesTest(unittest.TestCase):
+    def test_review_history_cannot_restore_an_excluded_headword(self):
+        votes = [example(n, ["私", "自身"], ["私自身"]) for n in range(10)]
+        self.assertEqual(learn(votes)["joins"], [])
+        # An older model can still contain the join.
+        self.assertFalse(boundaries.allow_join("私自身", "^", "が"))
+
     def test_repeated_occurrences_are_not_independent_votes(self):
         repeated = [example(1, ["業", "者"], ["業者"])] * 5
         self.assertEqual(learn(repeated)["joins"], [])

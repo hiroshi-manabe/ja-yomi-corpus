@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import re
 
+from yomi_sudachi_core import excluded_headwords
+
 MODEL = Path(__file__).resolve().parents[1] / "lexicon" / "learned-boundaries.json"
 KATAKANA = re.compile(r"[ァ-ヺー]{2,}")
 # Sudachi's JoinKatakanaOovPlugin emits a synthetic word, but is_oov() can
@@ -34,6 +36,8 @@ def katakana_cut(word, parts):
 
 
 def allow_join(pair, left, right):
+    if pair in excluded_headwords():
+        return False
     # Preserve productive particles in 誰でもね and でもあります. The
     # interrogative in なんていう is also distinct from emphatic なんて.
     if pair == "でも":

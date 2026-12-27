@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 55
+ANNOTATION_POSTPROCESS_VERSION = 56
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -993,8 +993,14 @@ def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
     return apply_dictionary_joins(text, result, raw)
 
 
-LEXICAL_SPANS = re.compile(r"川内原発|(?:紅|薔薇)石英|精一杯|上半期|下半期|業界|発着|白粉|(?<=[0-9０-９])回しました")
-LEXICAL_SPLITS = {"川内原発": 2, "紅石英": 1, "薔薇石英": 2, "回しました": 1}
+LEXICAL_SPANS = re.compile(
+    r"川内原発|(?:紅|薔薇)石英|精一杯|上半期|下半期|業界|発着|白粉|用紙|糖質量|一期一会|(?<=[0-9０-９])回しました"
+    r"|(?:ますっ|ですっ|まーす)(?=[っ!！?？。…]|$)"
+)
+LEXICAL_SPLITS = {
+    "川内原発": 2, "紅石英": 1, "薔薇石英": 2, "回しました": 1,
+    "糖質量": 2, "一期一会": 2, "ますっ": 2, "ですっ": 2,
+}
 
 
 def lexical_boundaries(text, units):

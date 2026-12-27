@@ -14,6 +14,27 @@ from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotatio
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_reviewed_b_units_leave_short_and_long_modes_intact(self):
+        tokenizer = fixed_sudachi_dictionary().create()
+        for text, expected in [
+            ("見た目", ("見|た|目", "見た目", "見た目")),
+            ("日本初", ("日本|初", "日本|初", "日本初")),
+        ]:
+            self.assertEqual(tuple("|".join(t.surface() for t in tokenizer.tokenize(text, mode))
+                                   for mode in (SplitMode.A, SplitMode.B, SplitMode.C)), expected)
+
+    def test_reviewed_boundaries_respect_neighboring_words(self):
+        for expected in (
+            "見た目|通り", "犬|を|見た|目撃者", "夢|を|見た|目覚め", "最後|に|見た|目黒|川",
+            "日本|初|の|公演", "日本|初演", "デザイン|学科", "錦糸町駅", "瀬戸|内海",
+            "管弦|楽団", "紀伊國屋|書店", "お|玉ねぎ", "お玉|を|取る", "法案", "立法|案",
+            "糖質|量", "一期|一会", "第|一|期生", "画用紙", "採用|紙",
+            "お|願い|し|ます|っ|！", "ま|で|すっかり", "お|ねがい|し|まーす|！",
+        ):
+            with self.subTest(expected):
+                row = prepare_fixed_annotation(expected.replace("|", ""))
+                self.assertEqual("|".join(w for _, _, w in row["units"]), expected)
+
     def test_at_kana_words_project_only_the_sign(self):
         for surface, reading, pos in [("＠コスメ", "アットコスメ", 0), ("@コスメ", "アットコスメ", 0),
                                       ("かな＠", "カナアット", 2)]:

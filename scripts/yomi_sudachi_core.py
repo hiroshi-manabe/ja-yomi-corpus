@@ -83,7 +83,7 @@ def patch_b_splits(data, dictionary, params_start, overrides):
 
 
 # Use the core A components in B as well. Leave C and the original costs intact.
-B_USE_A = ("各会社", "各企業", "各方面", "各期間", "各球団")
+B_USE_A = {("各", word) for word in ("会社", "企業", "方面", "期間", "球団")} | {("日本", "初")}
 
 
 def patch_word_info(data, dictionary, params_start):
@@ -114,11 +114,12 @@ def patch_word_info(data, dictionary, params_start):
                       bytes((0x80 | length >> 8, length & 0xFF)))
             replacements[slot] = data[offset:length_at] + prefix + after + data[stop:end]
     # A second split array grows the record, so relocate it just as for a longer reading.
-    for surface in B_USE_A:
+    for expected in sorted(B_USE_A):
+        surface = "".join(expected)
         for entry in dictionary.lookup(surface):
             parts = entry.split(SplitMode.A)
             if (entry.surface() != surface or entry.split(SplitMode.B)
-                    or [m.surface() for m in parts] != ["各", surface[1:]]
+                    or tuple(m.surface() for m in parts) != expected
                     or "".join(m.reading_form() for m in parts) != entry.reading_form()):
                 continue
             slot = info_table + 4 * entry.word_id()
