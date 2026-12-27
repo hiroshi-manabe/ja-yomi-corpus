@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 3500.** The next general reading audit starts at **3501**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 4000.** The next general reading audit starts at **4001**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -115,6 +115,15 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-24 | Follow-up for documents 3001–3300. | `bc0cc85c` | Verified live corrections to 畔（ハン） in 47935, 交会（コウエ） in 50526 and the kaomoji in 49812. Skipped 47173, 48949, 48955, 49295 and 49847. Sentence boundaries unchanged. |
 | 2026-12-27 | Documents 3301–3500 after issues #124–127. Screened 2,594 retained sentences in 198 completed documents. Documents 3398 and 3407 were excluded at screening. | `38122f9e` | Reported 那波（ナナミ） in 52245, source problems in 50680, 51030 and 53123, and possible sentence breaks. No corpus changes. |
 | 2026-12-27 | Follow-up for documents 3301–3500. | `80c2f344` | Verified 那波（ナナミ） in 52245 and human skips for 50680, 51030 and 53123 on live Pages. Sentence boundaries unchanged. |
+| 2026-12-28 | Documents 3501–4000 after issues #128–145. Screened 6,741 retained sentences in 499 completed documents. Document 3572 was skipped as a whole. | `a9e73ea3` | Reported a likely reading error in 59607, a kaomoji boundary in 54931 and source issues. No corpus changes. |
+
+The 3501–4000 audit compared 38,745 targets with local analysis and inspected outliers in context. Compared with the version before each document’s first review issue in this range, 118 retained sentences changed status, boundaries or readings and 6,623 were unchanged. The 13 empty readings were two laughter markers and eleven numeral sequences.
+
+- 3955, 59607 (unchanged). Prefer カタ for both instances of 方 in この方はまだ戦っている方だって. The surrounding interview describes a senior actor still working on his craft. The blind pass confirmed ホウ for the second 方, suppressing the difference from the カタ baseline.
+- 3618, 54931 (unchanged). Include ﾉ in ヾ(≧▽≦)ﾉ and keep ﾔｯﾀｰ！ outside. The current detector already finds that span.
+- 3907, 58918. The itinerary describes calendar dates, but ４〜５｜日（ニチ） follows the [range policy](numbers-and-repair.md). No correction proposed.
+- Source errors worth skipping in 56654, 57586, 57609, 57982, 59240 and 60020. Less certain omissions in 53556, 53936, 55322 and 56329. The last three were restored from source skips.
+- Possible sentence fragments in 53560, 53564, 53566, 54427 and 57398. Punctuation splits a list of television titles in 57933–57936 and a passage in 59540–59541.
 
 The 3301–3500 audit compared 13,836 targets with local analysis and inspected flagged cases in context. Relative to each document’s version before its first review issue, 60 retained sentences changed status, boundaries or readings and 2,534 were unchanged. Only five laughter markers lacked readings.
 
