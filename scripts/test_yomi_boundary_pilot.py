@@ -94,6 +94,17 @@ class BoundaryPilotTest(unittest.TestCase):
             ("", "(｡･ω･)", "ノート"),
             ("", "(＞.)ヾ", "ちーんっ!"),
             ("", "（＞．）ヾ", "ちーんっ!"),
+            ("と叱るかも", "f(-_-;)", "。"),
+            ("staff", "(-_-;)", "です"),
+            ("何が悪ーい", "(∩´∀｀)∩", "って感じです。"),
+            ("乾きそうです", "(｡ゝｪ･b)b", "洗濯竿"),
+            ("ツヤツヤしてて", ".*･ﾟ(0ﾟ`･ω･´｡0).ﾟ･*.", "大きく"),
+            ("", "(¯∀¯;)", "。"),
+            ("飲めた", "(≧▽≦)", "鼻から"),
+            ("", "(-_-#)", "傷ついた。"),
+            ("", "(≧◇≦)", "！！！！"),
+            ("・・・", "(=_=)", "まぁ"),
+            ("Style", "ヾ(*・∀・)/", " は"),
         ):
             with self.subTest(face=face):
                 text = prefix + face + suffix
@@ -102,6 +113,15 @@ class BoundaryPilotTest(unittest.TestCase):
                 self.assertEqual(prepared["kaomoji_spans"], [(start, end)])
                 self.assertIn((start, end, face), prepared["units"])
                 self.assertEqual("".join(surface for a, _, surface in prepared["units"] if a >= end), suffix)
+
+    def test_angle_brackets_separate_labels_but_can_still_form_a_face(self):
+        for text in ("＜入門（かつての基礎）＞＜応用＞＜プロ＞コース", "<入門><応用>"):
+            prepared = prepare_fixed_annotation(text)
+            self.assertFalse(prepared["kaomoji_spans"])
+            brackets = [s for _, _, s in prepared["units"] if s[0] in "<>＜＞"]
+            self.assertEqual(brackets, [c for c in text if c in "<>＜＞"])
+        self.assertEqual(prepare_fixed_annotation("面白い＞＜ケーキ")["kaomoji_spans"], [(3, 5)])
+        self.assertFalse(prepare_fixed_annotation("関数f(x)と値(10)∩集合")["kaomoji_spans"])
 
     def test_stacked_tears_preserve_original_offsets(self):
         for eye, count in (("°", 8), ("°", 24), ("•", 11)):

@@ -42,7 +42,7 @@ from yomi_rendaku_review import (COMPOUND_VOICING_EXEMPT, ASTRA_COUNTER_REVIEW, 
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
                                  expected_fun_reading, kanji_counter_review_key)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
-                               dated_weekday_symbols, few_days_readings, has_english_ordinal_suffix, kaomoji_extensions,
+                               dated_weekday_symbols, few_days_readings, has_english_ordinal_suffix, is_label_separator, kaomoji_extensions,
                                prepare_annotation, range_day_readings, weekend_day_parts, weekend_day_readings)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
@@ -403,23 +403,24 @@ def refresh_kaomoji(doc):
                 continue
             text = row["text"]
             faces = [(u["start"], u["end"]) for u in units if u["reading"] == "カオモジ" and not u["target"]]
-            for start, end in kaomoji_extensions(text, faces):
-                if any(a <= start and end <= b for a, b in faces):
-                    continue
+            separators = [span for span in faces if is_label_separator(text, *span)]
+            for start, end in chain(separators, kaomoji_extensions(text, faces)):
                 first = next((i for i, u in enumerate(units) if u["start"] == start), None)
                 last = next((i for i, u in enumerate(units) if u["end"] == end), None)
                 if first is None or last is None:
                     continue
-                surface = text[start:end]
+                separator = (start, end) in separators
+                parts = ([[i, i + 1, text[i]] for i in range(start, end)] if separator
+                         else [[start, end, text[start:end]]])
                 if tentative := annotation.get("tentative_boundary"):
                     spans = tentative["units"]
                     left = next((i for i, (a, _, _) in enumerate(spans) if a == start), None)
                     right = next((i for i, (_, b, _) in enumerate(spans) if b == end), None)
                     if left is None or right is None:
                         continue
-                    spans[left:right+1] = [[start, end, surface]]
-                units[first:last+1] = [dict(start=start, end=end, surface=surface, reading="カオモジ",
-                                            target=False, ruby=[], choices=[], changes=[], review=[])]
+                    spans[left:right+1] = parts
+                units[first:last+1] = [dict(start=a, end=b, surface=s, reading=None if separator else "カオモジ",
+                                            target=False, ruby=[], choices=[], changes=[], review=[]) for a, b, s in parts]
                 changed = True
     return changed
 

@@ -177,6 +177,8 @@ For additional literal matches, [the checked-in body list](../lexicon/kaomoji-my
 
 The [gesture list](../lexicon/kaomoji-myon-gestures.txt) uses the same source and license. It extracts full parenthetical bodies immediately followed by a waving or saluting hand (including inside greetings), excluding bodies containing the greeting ｫﾊｮ or the name 創…龍. These additional literals require a hand in the input. Width and spaces are folded for matching only. A paired ﾉ can precede half-width speech as in ヾ(≧▽≦)ﾉﾔｯﾀｰ！, while an unpaired ノ in ノート stays outside the face.
 
+Keep the parentheses in `(≧▽≦)` and include attached gestures in `f(-_-;)`, `(∩´∀｀)∩` and `(｡ゝｪ･b)b`. Letters in these gestures get no separate ruby. Between adjacent labels such as `＜入門＞＜応用＞`, treat `＞＜` as two brackets even when Sudachi tags it as a face. An isolated `＞＜` can still be a face.
+
 ```sh
 python scripts/yomi_ngram.py segment 'サントメ・プリンシペ'
 ```

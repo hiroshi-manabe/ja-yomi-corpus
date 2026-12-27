@@ -16,7 +16,7 @@ from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins,
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 54
+ANNOTATION_POSTPROCESS_VERSION = 55
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -58,6 +58,7 @@ KAOMOJI_WAVING_BODY = re.compile(
 )
 KAOMOJI_COMPACT_BODY = re.compile(
     r"(?:ρ_[-‐–・.、;；]|[-‐–・.、;；]_ρ"
+    r"|≧[∀∇▽◇mω]≦|(?:-_-|=_=)[#;]?"
     r"|。?・ω・。?|([#*]?)[・·。°゚][_ωдД∀▽△◇ロo][・·。°゚]\1)"
 )
 # Symmetric eyes, optional cheek marks and a visible mouth or space.
@@ -73,8 +74,13 @@ KAOMOJI_RIGHT_GESTURE = re.compile(
 # Keep plain sentence punctuation outside. A sparkle trail needs a decorative
 # mark and a dot or ring, as in ﾉﾞ*。 or ﾉﾟ.+:｡.
 KAOMOJI_SPARKLES = re.compile(r"(?:[ノﾉ丿ヾゞヽ][ﾞ゛\u3099]?)?([ﾟ゜\u309a*＊。｡.．+＋:：･・☆★]{2,16})")
+KAOMOJI_SPARKLE_PREFIX = re.compile(r"[.．][*＊][･・][ﾟ゜\u309a]$")
 # Exact faces observed in the corpus audit, with spaces and width variants folded.
 KAOMOJI_LITERAL_BODIES = frozenset("".join(width_key(face).split()) for face in r"""ω-、
+｡ゝｪ･b
+¯∀¯;
+0ﾟ`･ω･´｡0
+∩´∀｀
 ´°̥ω°̥｀
 ⋈◍＞◡＜◍
 ◍•ᴗ•◍
@@ -930,12 +936,21 @@ def shifted_noun_pair(left, right):
     return None
 
 
+def is_label_separator(text, start, end):
+    """Sudachi also calls the >< between two bracketed labels a face."""
+    return (end - start == 2 and text[start:end] in {"><", "＞＜", ">＜", "＞<"}
+            and re.search(r"[<＜][^<>＜＞\n]+$", text[:start]) is not None
+            and re.match(r"[^<>＜＞\n]+[>＞]", text[end:]) is not None)
+
+
 def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
     for pos, char in enumerate(text):
         if char in ANNOTATION_DELIMITERS:
             cuts.update((pos, pos + 1))
+        elif char in ">＞" and is_label_separator(text, pos, pos + 2):
+            cuts.update((pos, pos + 1, pos + 2))
     if dots := list(KATAKANA_MIDDLE_DOT.finditer(text)):
         original_cuts = sorted(cuts)
         for dot in dots:
@@ -1070,10 +1085,14 @@ def kaomoji_extensions(text, spans):
             width_key(match[1]).strip())
         right_mark = KAOMOJI_RIGHT_GESTURE.match(text, end)
         # A paired half-width hand may be followed immediately by half-width speech.
-        paired_hand = left_arm in ("ヽ", "ヾ", "Σ") and right_arm == "ﾉ"
-        gesture = (right_mark or paired_hand) and right_arm in "ﾉノヾゞ" and (
+        paired_hand = ((left_arm in ("ヽ", "ヾ", "Σ") and right_arm == "ﾉ")
+                       or (body.startswith("∩") and right_arm == "∩"))
+        waving = right_arm in "ﾉノヾゞ" or (left_arm in ("ヽ", "ヾ") and right_arm in "/／")
+        gesture = (right_mark or paired_hand) and waving and (
             body in kaomoji_dictionary_bodies("gestures") or KAOMOJI_WAVING_BODY.fullmatch(body))
-        if not (known or v_eyes or body in KAOMOJI_LITERAL_BODIES
+        scratch = (left_arm in ("f", "ｆ") and body == "-_-;"
+                   and (start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2])))
+        if not (known or v_eyes or scratch or body in KAOMOJI_LITERAL_BODIES
                 or (not ORDINAL_NEIGHBOR.fullmatch(left_arm) and
                     (gesture or KAOMOJI_COMPACT_BODY.fullmatch(body) or body in kaomoji_dictionary_bodies()))
                 or (motion and KAOMOJI_RUNNING_BODY.fullmatch(body))):
@@ -1083,7 +1102,7 @@ def kaomoji_extensions(text, spans):
             outer_start = hand.start()
         elif box_arms:
             outer_start, outer_end = (motion.start() if motion else start - 1), end + 1
-        elif KAOMOJI_LEFT_GESTURE.search(left):
+        elif scratch or KAOMOJI_LEFT_GESTURE.search(left):
             outer_start = start - 1
         elif left and width_key(left[-1]) == "o" and (
                 start < 2 or not ORDINAL_NEIGHBOR.fullmatch(text[start - 2])):
@@ -1108,6 +1127,8 @@ def kaomoji_extensions(text, spans):
             marks = set(sparkles[1])
             if marks.intersection("*＊+＋☆★") and marks.intersection("ﾟ゜\u309a。｡.．･・"):
                 outer_end = max(outer_end, sparkles.end())
+                if prefix := KAOMOJI_SPARKLE_PREFIX.search(text, max(0, start - 4), start):
+                    outer_start = prefix.start()
         candidates.append((outer_start, outer_end))
 
     combined = []
@@ -1137,7 +1158,7 @@ def prepare_annotation(text, tokenize, *, tuned=True):
             start, end = start - 1, end + 1
         spans.append((start, end))
     spans = [(start, end - 1 if text[end-1] in "ノﾉ" and re.match(r"[ァ-ヺーｦ-ﾟ]", text[end:end+1])
-              else end) for start, end in spans]
+              else end) for start, end in spans if not is_label_separator(text, start, end)]
     spans += list(kaomoji_extensions(text, spans))
     kaomoji = []
     for start, end in sorted(spans):

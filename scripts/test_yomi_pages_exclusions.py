@@ -12,7 +12,7 @@ from apply_yomi_review_issue import (StaleReviewIssue, preserves_split_reading, 
                                      request_reviews, store_registrations, updated_unit, write_bundle)
 from bccwj_ruby import dictionary_readings
 from build_yomi_pages import (prepare_digit_splits, quiet_connective_spans, FIRST_DICTIONARY_USE, FIRST_RENDAKU_REVIEW, build, dictionary_boundary_matches, dictionary_candidate_splits,
-                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_contextual_boundary_choices,
+                              missing_kana_number_split, refresh_missing_kana_number_splits, refresh_contextual_boundary_choices, refresh_kaomoji,
                               FIRST_KANJI_COUNTER_REVIEW, mark_first_dictionary_uses, mark_first_kanji_counter_reviews,
                               mark_first_rendaku_reviews, add_api_merge_splits, reading_split_suggestions, add_dictionary_decompositions, processed_name_spans,
                               record_unconfirmed_reading_searches, refresh_dictionary_boundary_matches, refresh_reading_requirements,
@@ -31,6 +31,30 @@ from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_kaomoji_refresh_corrects_labels_and_restorable_gestures(self):
+        def row(words):
+            text, units = "", []
+            for surface, reading in words:
+                units.append(dict(start=len(text), end=len(text) + len(surface), surface=surface,
+                                  reading=reading, target=False))
+                text += surface
+            return dict(text=text, units=units)
+
+        labels = row([("＜", None), ("入門", "ニュウモン"), ("＞＜", "カオモジ"), ("応用", "オウヨウ"),
+                      ("＞＜", "カオモジ"), ("プロ", "プロ"), ("＞", None), ("。", None), ("＞＜", "カオモジ")])
+        gesture = row([("も", "モ"), ("f", "エフ"), ("(-_-;)", "カオモジ"), ("。", None)])
+        spans = [[u["start"], u["end"], u["surface"]] for u in gesture["units"]]
+        gesture["tentative_boundary"] = dict(units=spans)
+        doc = dict(sentences=[labels, dict(text=gesture.pop("text"), restorable=gesture)])
+        self.assertTrue(refresh_kaomoji(doc))
+        self.assertFalse(refresh_kaomoji(doc))
+        self.assertEqual([(u["surface"], u["reading"]) for u in labels["units"]],
+                         [("＜", None), ("入門", "ニュウモン"), ("＞", None), ("＜", None), ("応用", "オウヨウ"),
+                          ("＞", None), ("＜", None), ("プロ", "プロ"), ("＞", None), ("。", None), ("＞＜", "カオモジ")])
+        self.assertEqual([u["surface"] for u in gesture["units"]], ["も", "f(-_-;)", "。"])
+        self.assertEqual(gesture["units"][1]["reading"], "カオモジ")
+        self.assertEqual(spans, [[0, 1, "も"], [1, 8, "f(-_-;)"], [8, 9, "。"]])
+
     def test_latin_readings_cross_case_and_width_without_replacing_current(self):
         from apply_yomi_review_issue import latin_choice_refresh
         def unit(surface):
