@@ -56,3 +56,19 @@ Compare dictionary-only readings, an inexpensive API model, a stronger model, an
 Keep text from the licensed BCCWJ core in the environment allowed under the holder’s agreement. For the public web corpus, record the basis for distributing each source. FineWeb2’s ODC-By license governs rights in the database. Individual works can carry other rights. A full-text release can begin with sources that permit it. For other sources, evaluate releasing sparse annotations keyed to pinned upstream sentence locations. [BCCWJ paid edition](https://clrd.ninjal.ac.jp/bccwj/dvd-index.html) · [ODC-By section 2.4](https://opendatacommons.org/licenses/by/1-0/)
 
 The private `hiroshi-manabe/yomi-corpus` project supplies design and interaction references. Implementation in this repository will be independent. The policy notes link to a fixed revision so its historical behavior can be checked when conventions diverge. [Reference revision](https://github.com/hiroshi-manabe/yomi-corpus/tree/774b5230de4c4f0530502cdb2e33d17502b3cb60)
+
+### Wikipedia name evidence
+
+For names routed to search, the annotation pipeline can use a unanimous reading
+from Japanese Wikipedia. A surname needs 10 distinct matching biography titles
+and a given name needs 50. Other mentions can veto a reading but do not count
+toward the threshold. Standalone spellings must agree across both roles.
+An explicit conflicting gloss in the source keeps the usual lookup.
+
+`lexicon/wikipedia-names.tsv` contains spelling, role (0 surname, 1 given),
+katakana, biography count and standalone eligibility. It is derived from
+[Japanese Wikipedia contributors, 2026-12-01 dump](https://dumps.wikimedia.org/jawiki/20261201/)
+by extracting spaced name pairs, filtering mismatches and aggregating counts.
+The derived table is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+To rebuild, supply the complete set of pages-articles XML shards in order to
+`scripts/build_yomi_wikipedia_names.py` and redirect stdout to the TSV.

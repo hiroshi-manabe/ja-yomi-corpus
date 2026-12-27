@@ -946,6 +946,8 @@ test("ambiguous 表す forms and both layouts of 何か always get a review poin
 test("name brackets preserve component boundaries and distinguish web searches", () => {
   const row = {known_names: [{span: [28, 32], parts: [[28, 30, "ウズイ"], [30, 32, "テンゲン"]]}],
     units: [{start: 28, end: 30}, {start: 30, end: 32}]};
+  const wiki = nameDisplay({known_names: [{...row.known_names[0], kind: "wikipedia"}]});
+  assert.deepEqual(wiki.nameRanges, [[28, 32, "wikipedia"]]);
   const known = nameDisplay(row);
   assert.deepEqual(known.nameRanges, [[28, 32, "known"]]);
   assert(insideNamePart(known, 29));

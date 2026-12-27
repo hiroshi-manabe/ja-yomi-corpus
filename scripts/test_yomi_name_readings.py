@@ -7,7 +7,7 @@ from unittest.mock import patch
 from build_yomi_pages import (build, known_name_notes, record_name_search_ranges, record_unconfirmed_reading_searches,
                               record_unverified_name_searches, refresh_known_name_notes, restore_confirmed_reading_searches)
 from yomi_name_readings import (NAME_SEARCH_UNVERIFIED, document_names, name_parts, unverified_name_occurrences,
-                               unverified_name_spans)
+                               unverified_name_spans, wikipedia_prediction)
 from yomi_reading_pilot import assign_prepared_rows, prefill_name_readings, project_drafts, reading_view
 from yomi_reading_review import run as review_readings
 
@@ -312,6 +312,28 @@ class NameReadingTest(unittest.TestCase):
         names["夏目漱石"]["decision"] = "SEARCH"
         self.assertEqual(known_name_notes(report), {})
 
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.chat_query")
+    def test_wikipedia_support_and_conflicts(self, classify, search):
+        items = [("田中朋子", ["田中", "朋子"], ""), ("田中", ["田中"], "田中朋子"),
+                 ("黒田", ["黒田"], ""), ("佐藤", ["佐藤"], "")]
+        classify.return_value = (([dict(surface=s, parts=p, lines=[1], decision="SEARCH",
+                                        readings=[], clue=c) for s, p, c in items], {}), False)
+        search.return_value = dict(identity="UNVERIFIED")
+        row = draft(1, ["田中", "朋子", "、", "田中", "、", "黒田", "、", "佐藤", "（さとうと）"])
+        receipt = document_names({"1": row["text"]}, object())
+        self.assertEqual({call.args[0] for call in search.call_args_list}, {"黒田", "佐藤"})
+        self.assertEqual(receipt["names"]["田中朋子"]["readings"], ["タナカ", "トモコ"])
+        self.assertIsNone(wikipedia_prediction(["田中", "一昭"]))
+        self.assertIsNone(wikipedia_prediction(["三好"]))
+        self.assertEqual(wikipedia_prediction(["三好", "さくら"])[0], ["ミヨシ", "サクラ"])
+        prefills = {span: data for span, *data in name_parts(row["text"], receipt["names"], "1")}
+        prefill_name_readings([row], {"1": prefills})
+        notes = known_name_notes(dict(rows=[row], name_readings=[dict(receipt, numbers=["1"])]))
+        self.assertEqual(notes[1][0]["kind"], "wikipedia")
+        self.assertEqual(notes[1][0]["support"], [["姓", 1830], ["名", 73]])
+
+    @patch("yomi_name_readings.wikipedia_table", new=lambda: {})
     @patch("yomi_name_readings.lookup")
     @patch("yomi_name_readings.chat_query")
     def test_standard_surname_requires_the_single_dictionary_reading_and_no_search_clue(self, classify, search):

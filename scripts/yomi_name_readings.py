@@ -1,6 +1,8 @@
 """Verify readings for fixed name parts in a screened document excerpt."""
 
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
+from pathlib import Path
 import json
 import re
 
@@ -208,6 +210,50 @@ def reuse_surname(surface, entry, full, source, sentences):
     return True
 
 
+@cache
+def wikipedia_table():
+    table = {}
+    path = Path(__file__).resolve().parents[1] / "lexicon/wikipedia-names.tsv"
+    for line in path.read_text(encoding="utf-8").splitlines():
+        word, role, reading, count, standalone = line.split("\t")
+        table[word, int(role)] = reading, int(count), standalone == "1"
+    return table
+
+
+def wikipedia_prediction(parts):
+    """Require unanimous evidence for every nonliteral part, in inventory order."""
+    table = wikipedia_table()
+    readings, support = [], []
+    if len(parts) not in (1, 2):
+        return None
+    for position, part in enumerate(parts):
+        word = compact(part)
+        if len(parts) == 2 and KATAKANA.fullmatch(katakana(word)):
+            readings.append(katakana(word))
+            continue
+        for role in (range(2) if len(parts) == 1 else (position,)):
+            match = table.get((word, role))
+            if match and (len(parts) == 2 or match[2]):
+                readings.append(match[0])
+                support.append(["姓名"[role], match[1]])
+                break
+        else:
+            return None
+    return (readings, support) if support else None
+
+
+def apply_wikipedia(surface, entry, sentences):
+    prediction = wikipedia_prediction(entry["parts"])
+    if not prediction:
+        return False
+    readings, support = prediction
+    if any(parts not in (readings, ["".join(readings)])
+           for _, _, parts in name_glosses(surface, entry, sentences)):
+        return False
+    entry.update(decision="WIKIPEDIA", readings=readings, wikipedia=support)
+    return True
+
+
 def document_names(sentences, cache):
     names, call = inventory(sentences, cache)
     sources = surname_sources(names)
@@ -234,11 +280,17 @@ def document_names(sentences, cache):
                 entry["readings"] = result["readings"]
 
     # A pending Batch request must suspend here before deciding which aliases need a search.
-    resolve([(s, e) for s, e in names.items() if e["decision"] == "SEARCH" and s not in sources])
+    resolve([(s, e) for s, e in names.items() if e["decision"] == "SEARCH" and s not in sources
+             and not apply_wikipedia(s, e, sentences)])
     fallback = []
     for surface, full in sources.items():
-        if not reuse_surname(surface, names[surface], full, names[full], sentences):
-            fallback.append((surface, names[surface]))
+        entry, source = names[surface], names[full]
+        if source["decision"] == "WIKIPEDIA":
+            accepted = apply_wikipedia(surface, entry, sentences)
+        else:
+            accepted = reuse_surname(surface, entry, full, source, sentences)
+        if not accepted:
+            fallback.append((surface, entry))
     resolve(fallback)
     return dict(names=names, inventory=call)
 

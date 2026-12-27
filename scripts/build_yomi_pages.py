@@ -210,7 +210,7 @@ def known_name_notes(drafts):
             by_name = defaultdict(list)
             for (start, end), kana, name_span, evidence in name_parts(row["text"], names, line):
                 decision = names[row["text"][slice(*name_span)]]["decision"]
-                if evidence is None and decision in {"KNOWN", "STANDARD_SURNAME"}:
+                if evidence is None and decision in {"KNOWN", "STANDARD_SURNAME", "WIKIPEDIA"}:
                     by_name[name_span].append((start, end, kana))
             baseline = None
             for span, parts in sorted(by_name.items()):
@@ -219,7 +219,10 @@ def known_name_notes(drafts):
                         and all(unit.get("reading") == part[2] and unit.get("method") in {"verified_name", "visible_kana"}
                                 for part, unit in zip(parts, matching, strict=True))):
                     note = dict(span=list(span), parts=list(map(list, parts)))
-                    if names[row["text"][slice(*span)]]["decision"] == "STANDARD_SURNAME":
+                    entry = names[row["text"][slice(*span)]]
+                    if entry["decision"] == "WIKIPEDIA":
+                        note.update(kind="wikipedia", support=entry["wikipedia"])
+                    elif entry["decision"] == "STANDARD_SURNAME":
                         note["kind"] = "standard_surname"
                     elif row.get("sudachi_baseline"):
                         if baseline is None:
@@ -237,14 +240,18 @@ def set_known_name_notes(row, notes):
                 if not u["review"] and not u.get("web_evidence")}
     matched = []
     for note in notes:
-        if all(tuple(part) in readings for part in note["parts"]):
+        eligible = readings
+        if note.get("kind") == "wikipedia":
+            eligible = {(u["start"], u["end"], u["reading"]) for u in row.get("units", ())
+                        if not u.get("web_evidence")}
+        if all(tuple(part) in eligible for part in note["parts"]):
             matched.append(note)
         elif len(note["parts"]) > 1 and any(
                 [unit["start"], unit["end"]] == note["span"]
                 and any(option.get("kind") == "document_candidate" for option in unit.get("split_suggestions", ()))
                 for unit in row.get("units", ())):
             whole = [*note["span"], "".join(part[2] for part in note["parts"])]
-            if tuple(whole) in readings:
+            if tuple(whole) in eligible:
                 matched.append(dict(note, parts=[whole]))
     if matched == row.get("known_names", []):
         return False
