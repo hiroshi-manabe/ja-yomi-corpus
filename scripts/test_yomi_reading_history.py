@@ -5,7 +5,9 @@ import unittest
 from unittest.mock import Mock, patch
 
 import run_yomi_batch
-from yomi_reading_history import frequent_readings
+from build_yomi_history_conflicts import conflicts
+from yomi_reading_history import frequent_readings, history_default
+from yomi_test_fixtures import fixed_sudachi_dictionary
 from yomi_reading_pilot import assign_prepared_rows, prefill_frequent_readings, reading_view
 from yomi_rendaku_review import candidate_pairs
 
@@ -34,11 +36,13 @@ class ReadingHistoryTest(unittest.TestCase):
                 entries.append(dict(number=i, revision="r", state=state))
                 units = []
                 for word in ("時間", "未満", "少数", "別読", "固有", "複数", "不明", "登録", "未決", "二月", "時", "A社"):
-                    count = 2 + (i < 10)
+                    count = 2 if i < 10 else 0
                     if word == "未満" and i == 0:
                         count -= 1
                     if word == "少数":
-                        count = 3 if i < 19 else 0
+                        count = 3 if i < 9 else 0
+                    if word == "時間" and i >= 20:
+                        count = 1
                     kana = "ベツ" if i >= 20 or (word == "別読" and i == 1) else "ジカン"
                     units.extend([dict(surface=word, reading=kana, target=True,
                                        review=["uncertain"] if word == "未決" else [])] * count)
@@ -51,14 +55,58 @@ class ReadingHistoryTest(unittest.TestCase):
             def lookup(word):
                 entry = Mock()
                 entry.dictionary_id.return_value = int(word == "登録")
+                entry.reading_form.return_value = "ジカン"
                 entry.part_of_speech.return_value = ("名詞", "固有名詞" if word == "固有" else "普通名詞")
                 return [entry]
 
             with (patch("yomi_reading_history.annotation_dictionary") as dictionary,
                   patch("yomi_reading_history.dictionary_readings", side_effect=lambda w, _: {
-                      "複数": ("ジカン", "ベツ"), "不明": ("ベツ",)}.get(w, ("ジカン",)))):
+                      "時": ("トキ", "ジ"), "複数": ("ジカン", "ベツ"), "不明": ("ベツ",)}.get(w, ("ジカン",)))):
                 dictionary.return_value.lookup.side_effect = lookup
                 self.assertEqual(frequent_readings(bundle), {"時間": "ジカン"})
+
+    def test_whole_words_and_single_kanji(self):
+        dictionary = fixed_sudachi_dictionary()
+        for word, reading in [("手続き", "テツヅキ"), ("約", "ヤク"), ("第", "ダイ")]:
+            self.assertEqual(history_default(dictionary, word, reading, 20, 10), reading)
+            self.assertIsNone(history_default(dictionary, word, reading, 19, 10))
+            self.assertIsNone(history_default(dictionary, word, reading, 20, 9))
+        for word, reading in [("表面", "ヒョウメン"), ("様々", "サマザマ"), ("主体", "シュタイ"),
+                              ("時", "トキ"), ("行って", "イッテ"), ("入って", "ハイッテ")]:
+            self.assertIsNone(history_default(dictionary, word, reading, 40, 20), word)
+        # Existing whole-word approvals retain their previous eligibility.
+        self.assertEqual(history_default(dictionary, "表面", "ヒョウメン", 50, 20), "ヒョウメン")
+
+    def test_jmdict_alternatives_respect_spelling_restrictions(self):
+        entry = dict(kanji=[dict(text="表面"), dict(text="時間")],
+                     kana=[dict(text=y, appliesToKanji=[w]) for w, y in
+                           [("表面", "ひょうめん"), ("時間", "じかん")]])
+        alternate = dict(kanji=[dict(text="表面")], kana=[dict(text="おもてめん", appliesToKanji=["*"])])
+        self.assertEqual(list(conflicts([entry, alternate], fixed_sudachi_dictionary())),
+                         [("表面", "ヒョウメン")])
+
+    def test_inflection_needs_exact_join_and_matching_stem_and_suffix(self):
+        dictionary = fixed_sudachi_dictionary()
+        for n, d in [(9, 5), (10, 4)]:
+            self.assertIsNone(history_default(dictionary, "思います", "オモイマス", n, d))
+        default = history_default(dictionary, "思います", "オモイマス", 10, 5)
+        self.assertIn("思い", default["stems"])
+        self.assertIsNone(history_default(dictionary, "思います", "オモエマス", 10, 5))
+        self.assertIsNone(history_default(dictionary, "思います", "オモイデス", 10, 5))
+
+        rows = [draft(i, ("思います", "オモイマス")) for i in range(7)]
+        for row in rows:
+            row["sudachi_baseline"].update(units=[(0, 4, "思います")],
+                                           sudachi_b=[(0, 2, "思い"), (2, 4, "ます")],
+                                           sudachi_meta=[dict(reading="オモイ"), dict(reading="マス")])
+        rows[1] = json.loads(json.dumps(rows[1]))
+        rows[2]["sudachi_baseline"]["units"] = [(0, 2, "思い"), (2, 4, "ます")]
+        rows[3]["sudachi_baseline"]["sudachi_meta"][1]["reading"] = "マシ"
+        rows[4]["sudachi_baseline"]["sudachi_meta"][0]["prepared_reading"] = "オモ"
+        rows[5]["sudachi_baseline"]["sudachi_b"][1] = (3, 4, "す")
+        rows[6]["units"][0]["review"] = ["uncertain_reading"]
+        prefill_frequent_readings(rows, {"思います": default}, [])
+        self.assertEqual([row["number"] for row in rows if row["units"][0].get("history_reading")], [0, 1])
 
     def test_group_pins_history_even_if_reviews_change(self):
         with TemporaryDirectory() as tmp:

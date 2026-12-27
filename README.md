@@ -4,7 +4,7 @@ The local filter selects naturally written Japanese for reading annotation. It a
 
 For reading annotation, start with Sudachi B and deterministic postprocessing, then use separate API passes for boundary correction, reading assignment, and final review. A human checks a subset of the results. [Annotation workflow and local preparation command](docs/reading-and-review.md#initial-annotation-workflow)
 
-The [reviewed B dictionary](lexicon/sudachi-reviewed-b.tsv) adapts spellings, readings and part-of-speech information from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html). The source dictionary is © James William Breen and the Electronic Dictionary Research and Development Group. The adapted TSV is available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Changes, attribution and first-use review](docs/reading-and-review.md#reviewed-b-entries)
+The [reviewed B dictionary](lexicon/sudachi-reviewed-b.tsv) and [reading conflict table](lexicon/history-reading-conflicts.tsv) adapt spellings, readings and part-of-speech information from [JMdict](https://www.edrdg.org/jmdict/j_jmdict.html). The source dictionary is © James William Breen and the Electronic Dictionary Research and Development Group. The adapted tables are available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). [Changes, attribution and first-use review](docs/reading-and-review.md#reviewed-b-entries)
 
 ## Use the filter and sample
 

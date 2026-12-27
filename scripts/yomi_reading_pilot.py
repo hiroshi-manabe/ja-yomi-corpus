@@ -884,6 +884,30 @@ def split_counter_suffixes(row):
                               for part in splits.get((a, b), [(a, b, word)])]
 
 
+def history_reading(default, span, base, baseline):
+    if isinstance(default, str):
+        return default if baseline.get(span) == default else None
+
+    start, end, word = span
+    if not any(tuple(unit) == span for unit in base.get("units", ())):
+        return None
+    # Only the postprocessor may have joined this stem and its kana endings.
+    # The exact baseline pieces, including their readings, must still agree.
+    parts = [(token, kana) for token, kana in baseline.items() if start <= token[0] < end]
+    if len(parts) < 2 or parts[0][0][2] not in default["stems"]:
+        return None
+    offset = start
+    for (a, b, surface), kana in parts:
+        if a != offset or not kana or word[a - start:b - start] != surface:
+            return None
+        if a != start and kana != katakana(surface):
+            return None
+        offset = b
+    if offset == end and "".join(kana for _, kana in parts) == default["reading"]:
+        return default["reading"]
+    return None
+
+
 def prefill_frequent_readings(rows, defaults, name_receipts):
     """Keep the original unit IDs for grouping, counter checks, rendaku and review."""
     names = {line: receipt["names"] for receipt in name_receipts for line in receipt["numbers"]}
@@ -903,8 +927,8 @@ def prefill_frequent_readings(rows, defaults, name_receipts):
                     or unit.get("repeated_reading_peer") or unit.get("review")):
                 continue
             start, end = unit["span"]
-            kana = defaults[word]
-            if (baseline.get((start, end, word)) != kana or unit.get("prepared_reading", kana) != kana
+            kana = history_reading(defaults[word], (start, end, word), base, baseline)
+            if (not kana or unit.get("prepared_reading", kana) != kana
                     or any(start < b and a < end for a, b in protected)):
                 continue
             candidate = unit.copy()

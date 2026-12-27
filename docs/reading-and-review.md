@@ -672,7 +672,17 @@ The browser highlights a short list of convention-dependent readings as review p
 
 At the start of each new batch, the worker reads the issue worker’s local Pages checkout and saves `reading-defaults.json` in the batch directory. Every later round uses that same table, even when new reviews arrive. A worker without a local review history starts with an empty table. For a standalone annotation run, pass `--reviewed-bundle PATH` to `yomi_annotation_pipeline.py`, where PATH is a Pages `docs` directory.
 
-A spelling needs at least 50 reviewed occurrences in 20 distinct completed documents, all with the same reading. Skipped documents and sentences do not contribute. Only Japanese spellings of two or more characters containing kanji qualify. Exclude kanji numerals, proper nouns and entries found only in the user dictionary. The dictionary must give exactly one reading and the current Sudachi B span, spelling and prepared reading must agree.
+History is counted separately for each exact spelling, including each inflected form. All target readings must agree. Only occurrences without unresolved review flags count toward the thresholds. Skipped documents and sentences do not contribute. Spellings must contain kanji. Kanji numerals, proper nouns and entries supported only by the user dictionary do not qualify.
+
+| Eligible unit | Clean uses | Distinct documents | Evidence |
+|---|---:|---:|---|
+| Existing whole-word route, at least two characters | 50 | 20 | One dictionary reading matching the full Sudachi B unit |
+| Additional whole words, including single kanji | 20 | 10 | Same, with a system dictionary match and no JMdict conflict |
+| Inflected verbs and adjectives without a whole-word entry | 10 | 5 | One unambiguous stem reading followed by hiragana endings, with no JMdict conflict |
+
+For inflections such as `思い｜ます`, the postprocessed Sudachi span must already cover the whole word, and the original B pieces must reproduce both spelling and reading. An API merge alone cannot qualify. A different inflection needs its own history. The worker pins the eligible stems with the reading. Existing whole-word defaults retain their plain string format.
+
+[The JMdict conflict table](../lexicon/history-reading-conflicts.tsv) lists system-backed spelling and reading pairs where JMdict gives a different or additional reading. The check applies to the expanded routes. For example, `表面` has both `ひょうめん` and `おもてめん`. Regenerate after changing the system dictionary or JMdict with `python scripts/build_yomi_history_conflicts.py PATH_TO_JMDICT_JSON`. The worker needs only the generated table. It is adapted from the [same JMdict release as the reviewed B entries](#reviewed-b-entries), © James William Breen and the Electronic Dictionary Research and Development Group, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The generator normalizes readings to katakana, honors spelling restrictions, and retains conflicting Sudachi proposals.
 
 Name handling and selection of a representative occurrence for linked expressions run first. Even unresolved names stay outside this shortcut. The initial Sol request keeps the word visible and omits its number. The draft records the local reading in `history_reading` and keeps its unit ID for ruby alignment, counter and rendaku checks, and human review.
 
