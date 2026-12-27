@@ -104,7 +104,16 @@ class ReversibleSkipTest(unittest.TestCase):
 
 
 class ContactSkipTest(unittest.TestCase):
-    def test_explicit_links_and_addresses_only(self):
+    def test_bare_japanese_organization_domains(self):
+        for suffix in ("ac", "ad", "co", "ed", "go", "gr", "lg", "ne", "or"):
+            self.assertEqual(pipeline.contact_skip(f"場合はbee-net.{suffix}.jpのドメイン"), "skip_url")
+        for text in ("ｂｅｅ－ｎｅｔ．ｃｏ．ｊｐ", "参照：news.example.CO.JP/path"):
+            self.assertEqual(pipeline.contact_skip(text), "skip_url")
+        for text in ("co.jp", "例.co.jp", "example.jp", "example.co.jp.com", "example.ne.jpg",
+                     "@example.co.jp", "-example.co.jp", "example-.co.jp"):
+            self.assertIsNone(pipeline.contact_skip(text))
+
+    def test_explicit_links_and_addresses(self):
         for text in ("参照 https://example.org/a", "ＨＴＴＰ：／／例え.jp", "こちらｗｗｗ．ｅｘａｍｐｌｅ．ｊｐへ"):
             self.assertEqual(pipeline.contact_skip(text), "skip_url")
         for text in ("連絡はa.b+tag@mail.example.co.jpへ", "ＡＢＣ＠ｅｘａｍｐｌｅ．ｃｏｍ"):
