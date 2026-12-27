@@ -314,6 +314,7 @@ class NameReadingTest(unittest.TestCase):
 
     @patch("yomi_name_readings.lookup")
     @patch("yomi_name_readings.chat_query")
+    @patch("yomi_name_readings.screen", new=lambda *args: None)
     def test_wikipedia_support_and_conflicts(self, classify, search):
         items = [("田中朋子", ["田中", "朋子"], ""), ("田中", ["田中"], "田中朋子"),
                  ("黒田", ["黒田"], ""), ("佐藤", ["佐藤"], "")]
@@ -336,6 +337,7 @@ class NameReadingTest(unittest.TestCase):
     @patch("yomi_name_readings.wikipedia_table", new=lambda: {})
     @patch("yomi_name_readings.lookup")
     @patch("yomi_name_readings.chat_query")
+    @patch("yomi_name_readings.screen", new=lambda *args: None)
     def test_standard_surname_requires_the_single_dictionary_reading_and_no_search_clue(self, classify, search):
         row = draft(1, ["黒田", "です", "。"])
         items = [
@@ -389,6 +391,24 @@ class NameReadingTest(unittest.TestCase):
             manifest = json.loads((output / "index.json").read_bytes())
             self.assertEqual(manifest["unconfirmed_reading_searches"], {"1": [[0, 3]]})
             self.assertEqual(manifest["unverified_name_searches"], {"1": [[0, 3]]})
+
+    @patch("yomi_reading_review.APIQueryCache")
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.wikipedia_table", new=lambda: {})
+    @patch("yomi_name_readings.inventory")
+    def test_skipped_search_requires_review_without_failed_search_note(self, inventory, lookup, _):
+        row = draft(1, ["黒田", "です", "。"])
+        row["units"][0].update(reading="クロダ", review=[])
+        inventory.return_value = ({"黒田": dict(parts=["黒田"], lines=["1"], clue="",
+                                               readings=[""], decision="SEARCH")}, {})
+        receipt = document_names({"1": row["text"]}, object())
+        lookup.assert_not_called()
+        self.assertEqual(receipt["names"]["黒田"]["skip_reason"], "introduction")
+        self.assertFalse(list(name_parts(row["text"], receipt["names"], "1")))
+        drafts = dict(rows=[row], name_readings=[dict(numbers=["1"], **receipt)])
+        self.assertFalse(unverified_name_occurrences(drafts))
+        result = review_readings(drafts, {"pairs": []}, {"documents": []})
+        self.assertEqual(result["rows"][0]["units"][0]["review"], ["name_search_skipped"])
 
     def test_unverified_part_tracks_repeated_full_names(self):
         drafts = dict(rows=[dict(number=1, text="田中星、田中星。")], name_readings=[dict(

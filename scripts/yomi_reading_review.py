@@ -578,15 +578,16 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
         for unit in rows[number]["units"]:
             if "review" in unit:
                 unit["review"] = list(dict.fromkeys(unit["review"]))
-    for number, spans in unverified_name_spans(readings).items():
-        for unit in rows[number].get("units", ()):
-            start, end = unit["span"]
-            if ("number" not in unit or not any(a < end and start < b for a, b in spans)):
-                continue
-            web = decisions.get(f'{number}.{unit["number"]}', {}).get("web")
-            if web and confirmed_search_evidence(web, unit["reading"]):
-                continue
-            unit.setdefault("review", []).append(NAME_SEARCH_UNVERIFIED)
+    for skipped, flag in ((False, NAME_SEARCH_UNVERIFIED), (True, "name_search_skipped")):
+        for number, spans in unverified_name_spans(readings, skipped=skipped).items():
+            for unit in rows[number].get("units", ()):
+                start, end = unit["span"]
+                if ("number" not in unit or not any(a < end and start < b for a, b in spans)):
+                    continue
+                web = decisions.get(f'{number}.{unit["number"]}', {}).get("web")
+                if web and confirmed_search_evidence(web, unit["reading"]):
+                    continue
+                unit.setdefault("review", []).append(flag)
     # A confirmed search can now cover two final units. Keep its original span.
     searched_units.update((r["number"], tuple(r["span"])) for r in decisions.values() if r.get("web"))
     split_spans = set()

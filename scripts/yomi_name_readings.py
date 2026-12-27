@@ -12,6 +12,7 @@ from yomi_api_cache import chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_model_spelling import correct_model_spelling
+from yomi_name_search_filter import screen
 
 MODEL = "gpt-6.2-sol"
 KATAKANA = re.compile(r"[ァ-ヺー]+")
@@ -280,8 +281,16 @@ def document_names(sentences, cache):
                 entry["readings"] = result["readings"]
 
     # A pending Batch request must suspend here before deciding which aliases need a search.
-    resolve([(s, e) for s, e in names.items() if e["decision"] == "SEARCH" and s not in sources
-             and not apply_wikipedia(s, e, sentences)])
+    pending = [(s, e) for s, e in names.items() if e["decision"] == "SEARCH" and s not in sources
+               and not apply_wikipedia(s, e, sentences)]
+    full_parts = {compact(part) for e in names.values() if len(e["parts"]) > 1 for part in e["parts"]}
+    candidates = [(s, e) for s, e in pending if e["parts"] == [s] and compact(s) not in full_parts
+                  and not any(name_glosses(s, e, sentences))]
+    calls = []
+    screen(candidates, sentences, cache, MODEL, annotation_dictionary, calls)
+    if calls:
+        call["search_screen"] = calls
+    resolve([(s, e) for s, e in pending if e["decision"] == "SEARCH"])
     fallback = []
     for surface, full in sources.items():
         entry, source = names[surface], names[full]
@@ -319,7 +328,7 @@ def name_parts(text, names, line, *, include_unread=False):
 NAME_SEARCH_UNVERIFIED = "name_search_unverified"
 
 
-def unverified_name_occurrences(drafts):
+def unverified_name_occurrences(drafts, *, skipped=False):
     """Map each unresolved name part to its full surface span."""
     texts = {str(row["number"]): row["text"] for row in drafts["rows"] if "text" in row}
     unresolved = {}
@@ -328,15 +337,16 @@ def unverified_name_occurrences(drafts):
             if text := texts.get(line):
                 spans = [(part, name) for part, kana, name, lookup in
                          name_parts(text, receipt["names"], line, include_unread=True)
-                         if not kana and lookup is not None]
+                         if not kana and (receipt["names"][text[slice(*name)]].get("decision") == "SKIP_SEARCH"
+                                          if skipped else lookup is not None)]
                 if spans:
                     unresolved.setdefault(int(line), []).extend(spans)
     return unresolved
 
 
-def unverified_name_spans(drafts):
+def unverified_name_spans(drafts, *, skipped=False):
     return {number: [part for part, _ in occurrences]
-            for number, occurrences in unverified_name_occurrences(drafts).items()}
+            for number, occurrences in unverified_name_occurrences(drafts, skipped=skipped).items()}
 
 
 def run(rows, documents, cache):
