@@ -88,6 +88,16 @@ def initial_alternatives(reading, options):
     return sorted({other for other in options if other and other[0] in initials and reading[1:] == other[1:]})
 
 
+def expected_fun_reading(numeral, after):
+    """Display expectation for 分 only. Never use this to choose or cache a reading."""
+    if re.match(r"の[0-9０-９一二三四五六七八九十百千万億兆〇零]", after):
+        return "ブン"
+    digits = numeral.replace(",", "")
+    if digits.isascii() and digits.isdecimal() and digits.endswith("0"):
+        return "プン" if digits.strip("0") else "フン"
+    return None
+
+
 def kanji_counter_forms(numeral, counter):
     """Map reusable place readings to full readings, only for reversible patterns."""
     if (counter in CONTEXTUAL_COUNTERS | UNCACHED_COUNTERS or numeral + counter in {"二十歳", "二十才"}

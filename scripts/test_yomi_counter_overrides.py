@@ -58,6 +58,13 @@ class CounterOverrideTests(unittest.TestCase):
             self.assertEqual([u["changes"] for u in row["units"]], [expected, expected])
         self.assertFalse(mark_first_kanji_counter_reviews(doc, seen))
 
+    def test_fraction_only_quiets_the_counter(self):
+        row = example("三", "サン", "分", "ブン")
+        row["text"] += "の二"
+        doc = dict(number=8, state="bulk", sentences=[row])
+        mark_first_kanji_counter_reviews(doc, {})
+        self.assertEqual([u["changes"] for u in row["units"]], [[FIRST_KANJI_COUNTER_REVIEW], []])
+
     def test_number_only_edit_and_plain_katakana(self):
         state, original, edited = {}, example(), example()
         edited["units"][0].update(reading="ニジュッ", changes=["Human review"])

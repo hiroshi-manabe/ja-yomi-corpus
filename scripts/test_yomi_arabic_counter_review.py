@@ -16,6 +16,26 @@ def example(number, text, reading="ゴク", source="compound_cache", state="bulk
 
 
 class ArabicCounterReviewTest(unittest.TestCase):
+    def test_fun_expectation_requires_astra_and_keeps_independent_reasons(self):
+        for number, suffix, reading, expected in (
+                ("３", "の１", "ブン", []), ("10", "の一", "ブン", []),
+                ("30", "の番組", "プン", []), ("0", "", "フン", []),
+                ("12", "の3線利用", "フン", [ASTRA_COUNTER_REVIEW]),
+                ("30", "", "フン", [ASTRA_COUNTER_REVIEW]),
+                ("3.0", "", "プン", [FIRST_ARABIC_COUNTER]),
+                ("12", "", "フン", [FIRST_ARABIC_COUNTER])):
+            doc, receipt, right = example(1, number + "分", reading)
+            doc["sentences"][0]["text"] += suffix
+            receipt["rows"][0]["text"] += suffix
+            right["changes"] = ["Boundary correction"]
+            if not expected:
+                right["changes"].extend(["Reading differs from prepared Sudachi", "Reading review"])
+            self.assertFalse(mark_arabic_counters(doc, {}, dict(rows=[])))
+            ledger = {}
+            mark_arabic_counters(doc, ledger, receipt)
+            self.assertEqual(right["changes"], ["Boundary correction", *expected])
+            self.assertFalse(mark_arabic_counters(doc, ledger, receipt))
+
     def test_fixed_place_values_need_no_first_review(self):
         for text, reading in [("１万", "マン"), ("8億", "オク"), ("10兆", "チョウ"),
                               ("3百", "ビャク"), ("３千", "ゼン")]:

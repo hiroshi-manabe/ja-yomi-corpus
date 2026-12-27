@@ -40,7 +40,7 @@ from yomi_reading_review import confirmed_search_evidence, finalize_numeric_unit
 from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import (COMPOUND_VOICING_EXEMPT, ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
-                                 kanji_counter_review_key)
+                                 expected_fun_reading, kanji_counter_review_key)
 from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
                                dated_weekday_symbols, few_days_readings, has_english_ordinal_suffix, kaomoji_extensions,
                                prepare_annotation, range_day_readings, weekend_day_parts, weekend_day_readings)
@@ -696,8 +696,11 @@ def mark_first_kanji_counter_reviews(doc, seen, reviewed=None):
             else:
                 occurrence = [doc["number"], row["number"], right["start"]]
                 label = FIRST_KANJI_COUNTER_REVIEW if seen.setdefault(key, occurrence) == occurrence else None
-            for position in (i, i + 1):
-                matched[position] = key, label
+            matched[i] = key, label
+            if (counter == "分" and not right.get("kanji_counter_human")
+                    and (expected := expected_fun_reading(numeral, row["text"][right["end"]:]))):
+                label = None if right["reading"] == expected else ASTRA_COUNTER_REVIEW
+            matched[i + 1] = key, label
         for i, unit in enumerate(units):
             if i not in matched:
                 if unit.pop("kanji_counter_review_key", None):
