@@ -116,6 +116,7 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-27 | Documents 3301–3500 after issues #124–127. Screened 2,594 retained sentences in 198 completed documents. Documents 3398 and 3407 were excluded at screening. | `38122f9e` | Reported 那波（ナナミ） in 52245, source problems in 50680, 51030 and 53123, and possible sentence breaks. No corpus changes. |
 | 2026-12-27 | Follow-up for documents 3301–3500. | `80c2f344` | Verified 那波（ナナミ） in 52245 and human skips for 50680, 51030 and 53123 on live Pages. Sentence boundaries unchanged. |
 | 2026-12-28 | Documents 3501–4000 after issues #128–145. Screened 6,741 retained sentences in 499 completed documents. Document 3572 was skipped as a whole. | `a9e73ea3` | Reported a likely reading error in 59607, a kaomoji boundary in 54931 and source issues. No corpus changes. |
+| 2026-12-28 | Follow-up for documents 3501–4000. | `19379981` | Verified both 方（カタ） in 59607 and the full ヾ(≧▽≦)ﾉ in 54931 on live Pages. Marked 56654, 57586, 57609, 57982, 59240 and 60020 as human skips. Source text and sentence boundaries stayed unchanged. |
 
 The 3501–4000 audit compared 38,745 targets with local analysis and inspected outliers in context. Compared with the version before each document’s first review issue in this range, 118 retained sentences changed status, boundaries or readings and 6,623 were unchanged. The 13 empty readings were two laughter markers and eleven numeral sequences.
 
