@@ -22,7 +22,7 @@ from html_entities import FILTERED_HTML_ENTITY, has_html_entity
 from yomi_api_cache import APIQueryCache
 from yomi_reading_history import frequent_readings
 from yomi_segmentation import checked_units
-from yomi_source_skips import KANGXI_RADICAL, KANGXI_SKIP_KIND, KANGXI_SKIP_NOTE
+from yomi_source_skips import contact_skip, KANGXI_RADICAL, KANGXI_SKIP_KIND, KANGXI_SKIP_NOTE
 
 
 def write_receipt(directory, name, value):
@@ -189,6 +189,9 @@ def run(source, documents, directory, *, screen_privacy=False, verbose=True, lin
     apply_dictionary_join_decisions(reviewed, candidates)
     kana_report = kana_boundary.run(reviewed)
     record("10-blind-reading", yomi_blind_reading.run(reviewed["rows"]))
+    for row in eligible:
+        if status := contact_skip(row["text"]):
+            skips.setdefault(row["number"], dict(status=status))
     record("11-foreign-review", foreign_review.screen(reviewed["rows"], skips))
     restore = apply_reversible_skips(reviewed, drafts, skips)
     # Anchor the document verdict on one retained sentence for multi-document builds.

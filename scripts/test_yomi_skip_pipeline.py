@@ -101,3 +101,29 @@ class ReversibleSkipTest(unittest.TestCase):
             foreign.screen(rows, skips)
         self.assertEqual(skips, {1: dict(status="skip_source"), 2: dict(status="skip_alphabet")})
         self.assertEqual(rows[0]["units"][0]["review"], ["uncertain"])
+
+
+class ContactSkipTest(unittest.TestCase):
+    def test_explicit_links_and_addresses_only(self):
+        for text in ("参照 https://example.org/a", "ＨＴＴＰ：／／例え.jp", "こちらｗｗｗ．ｅｘａｍｐｌｅ．ｊｐへ"):
+            self.assertEqual(pipeline.contact_skip(text), "skip_url")
+        for text in ("連絡はa.b+tag@mail.example.co.jpへ", "ＡＢＣ＠ｅｘａｍｐｌｅ．ｃｏｍ"):
+            self.assertEqual(pipeline.contact_skip(text), "skip_email")
+        for text in ("価格.com", "Yahoo!", "example.com", "＠コスメ", "@user.name", "笑www.", "https://"):
+            self.assertIsNone(pipeline.contact_skip(text))
+
+    def test_restoration_keeps_source_and_readings(self):
+        from yomi_source_skips import mark_contact_skips
+        from apply_yomi_review_issue import restore_skipped_rows
+
+        text = "連絡はａ＠ｅｘａｍｐｌｅ．ｊｐ"
+        row = dict(number=1, text=text, status="draft", units=[dict(surface="連絡", reading="レンラク")])
+        doc = dict(state="bulk", sentences=[row])
+        reviewed = dict(rows=[row])
+        pipeline.apply_reversible_skips(reviewed, dict(rows=[row]), {1:dict(status=pipeline.contact_skip(text))})
+        self.assertEqual(reviewed["rows"][0]["restorable"]["row"], row)
+        self.assertEqual(mark_contact_skips(doc), [1])
+        self.assertEqual(row["status"], "skip_email")
+        restore_skipped_rows({1:doc}, [dict(op="unskip", doc=1, sentence=1)])
+        self.assertEqual((row["status"], row["text"], row["units"][0]["reading"]), ("draft", text, "レンラク"))
+        self.assertFalse(mark_contact_skips(doc))

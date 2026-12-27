@@ -47,7 +47,7 @@ from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEN
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
-VISIBLE = {"draft", "skip_alphabet", "skip_source", "skip_masking", "boundary_review"}
+VISIBLE = {"draft", "skip_alphabet", "skip_email", "skip_url", "skip_source", "skip_masking", "boundary_review"}
 FIRST_RENDAKU_REVIEW = "First review of rendaku"
 FIRST_DICTIONARY_USE = "辞書登録後の初回使用"
 FIRST_PROVISIONAL_B = "暫定B単位の初回確認"

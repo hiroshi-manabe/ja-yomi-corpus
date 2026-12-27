@@ -43,7 +43,7 @@ from yomi_reading_history import frequent_readings
 from yomi_rendaku_overrides import refresh_overrides
 from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import load_overrides
-from yomi_source_skips import mark_kangxi_radical_skips
+from yomi_source_skips import mark_contact_skips, mark_kangxi_radical_skips
 
 LIVE = "https://hiroshi-manabe.github.io/ja-yomi-corpus-data/"
 REVIEW_IMPORT = ROOT / "local-data/review-import"
@@ -289,7 +289,7 @@ def publish(root, repo, numbering, additions, *, publication_lexicon=REVIEWED, s
             doc = docs[number]
             if doc.get("skipped"):
                 new_documents[number]["skipped"] = True
-            source_skips = mark_kangxi_radical_skips(doc)
+            source_skips = mark_kangxi_radical_skips(doc) + mark_contact_skips(doc)
             symbol_readings = refresh_compatibility_symbol_readings(doc)
             repaired = refresh_reading_requirements(doc) or number in ruby_refreshed
             if not preserve_annotations:
