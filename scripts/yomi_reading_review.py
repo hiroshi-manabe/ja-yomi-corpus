@@ -15,7 +15,7 @@ from yomi_api_cache import APIQueryCache, chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
-from yomi_numeric_readings import lexical_number_reading, quantity_readings
+from yomi_numeric_readings import lexical_number_join, quantity_readings
 from yomi_reading_pilot import (normalize_wave_reading, reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
                                 apply_repeated_readings, covered_units, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 resolve_repeated_layout)
@@ -378,13 +378,14 @@ def finalize_numeric_units(row, *, searched=()):
             units.append(dict(span=(start, end), surface=surface + following["surface"],
                               reading=unit["reading"] + following["reading"], method="numeric_join", review=[]))
             i += 1
-        elif (following and (reading := lexical_number_reading(row.get("text", ""), unit, following))
-              and not any((row["number"], tuple(u["span"])) in searched for u in (unit, following))):
-            end = following["span"][1]
-            units.append(dict(span=(start, end), surface=surface + following["surface"],
-                              reading=reading, method="numeric_join", review=[]))
-            ruby.append(dict(span=(start, end), reading=reading))
-            i += 1
+        elif joined := lexical_number_join(row, i - 1, searched):
+            i, surface, reading = joined
+            end = source[i - 1]["span"][1]
+            units.append(dict(span=(start, end), surface=surface, reading=reading, method="numeric_join", review=[]))
+            if surface.endswith("つ"):
+                ruby.append(dict(span=(start, end - 1), reading=reading[:-1]))
+            else:
+                ruby.append(dict(span=(start, end), reading=reading))
         else:
             units.append(unit)
             continue

@@ -42,6 +42,7 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_
                                           history_changes, matches_selected_form, proposal_key, registered, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
+from yomi_numeric_readings import quantity_readings
 from yomi_optional_readings import CIRCLE_RUN, model_laughter, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
@@ -1158,7 +1159,8 @@ def registered_merge_refresh(dictionary, forms):
                 surface, reading = token.surface(), katakana(token.reading_form())
                 start, end = token.begin(), token.end()
                 if ((width_key(surface).lower(), reading) not in forms
-                        or (start, end, surface) not in prepared):
+                        or (start, end, surface) not in prepared
+                        or quantity_readings(surface, reading, preceding=text[max(0, start - 1):start])):
                     continue
                 parts = [unit for unit in row["units"] if unit["start"] < end and start < unit["end"]]
                 if (len(parts) < 2 or any(unit["review"] or unit.get("provisional_b") or any(

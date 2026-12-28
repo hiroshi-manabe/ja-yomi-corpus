@@ -31,7 +31,7 @@ from yomi_kana_boundary import suggestions as kana_boundary_suggestions
 from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
-from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
+from yomi_numeric_readings import CONTEXTUAL_NUMBERS, NATIVE_COUNTS, QUANTITY_PARTS
 from yomi_optional_readings import CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, at_kana_reading, kana_view, kilogram_reading, prepared_alphabet_readings,
@@ -956,7 +956,8 @@ def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True, tu
             cursor = stop
         if cursor == end:
             result[span] = "".join(readings)
-        if (allowed := EXCEPTIONS.get(numeric_form_key(surface))) and result.get(span) not in allowed:
+        allowed = EXCEPTIONS.get(numeric_form_key(surface)) or NATIVE_COUNTS.get(surface)
+        if allowed and result.get(span) not in allowed:
             if len(allowed) == 1:
                 result[span] = allowed[0]
             else:

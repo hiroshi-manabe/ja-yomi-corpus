@@ -13,6 +13,64 @@ def draft(number, surface, reading):
 
 
 class ReadingReviewTest(unittest.TestCase):
+    @staticmethod
+    def number_row(*parts):
+        row = dict(number=1, text="", units=[], ruby=[])
+        for surface, reading in parts:
+            start = len(row["text"])
+            row["text"] += surface
+            span = (start, len(row["text"]))
+            method = "visible_kana" if surface == "つ" else "api"
+            row["units"].append(dict(surface=surface, reading=reading, span=span, method=method))
+            if method == "api":
+                row["ruby"].append(dict(span=span, reading=reading))
+        return row
+
+    def test_kanji_dates_use_the_complete_assigned_reading(self):
+        examples = [
+            (("一", "イッ"), ("日", "ピ")),
+            (("十", "ジュウ"), ("四", "ヨッ"), ("日", "カ")),
+            (("二十", "ハツ"), ("日", "カ")),
+            (("二十", "ニジュウ"), ("四", "ヨッ"), ("日", "カ")),
+            (("二", "ニ"), ("十", "ジュウ"), ("四", "ヨッ"), ("日", "カ")),
+            (("二十", "ニジュウ"), ("四日", "ヨッカ")),
+        ]
+        examples.extend(((n, kana), ("日", "カ")) for n, kana in zip(
+            "二三四五六七八九十", "フツ ミッ ヨッ イツ ムイ ナノ ヨウ ココノ トオ".split(), strict=True))
+        for parts in examples:
+            with self.subTest(parts=parts):
+                row = self.number_row(*parts)
+                span = (0, len(row["text"]))
+                reading = "".join(k for _, k in parts)
+                self.assertEqual(finalize_numeric_units(row), [span])
+                unit, = row["units"]
+                self.assertEqual((unit["surface"], unit["reading"]), (row["text"], reading))
+                self.assertEqual(row["ruby"], [dict(span=span, reading=reading)])
+                self.assertFalse(finalize_numeric_units(row))
+
+    def test_kanji_dates_protect_longer_numbers_words_and_individual_evidence(self):
+        for parts in (
+            (("二十", "ニジュウ"), ("一", "ツイ"), ("日", "タチ")),
+            (("百", "ヒャク"), ("十", "ジュウ"), ("四", "ヨッ"), ("日", "カ")),
+            (("三", "ミッ"), ("日月", "カヅキ")),
+            (("三", "サン"), ("日", "ニチ")),
+            (("二十", None), ("四", "ヨッ"), ("日", "カ")),
+        ):
+            self.assertFalse(finalize_numeric_units(self.number_row(*parts)))
+        row = self.number_row(("二十", "ニジュウ"), ("四", "ヨッ"), ("日", "カ"))
+        self.assertFalse(finalize_numeric_units(row, searched={(1, (2, 3))}))
+        row["units"][1]["review"] = ["uncertain_reading"]
+        self.assertFalse(finalize_numeric_units(row))
+
+    def test_native_counts_keep_visible_tsu_and_adjacent_units(self):
+        row = self.number_row(("十", "トオ"), ("日", "カ"), ("恵比須", "エビス"),
+                              ("三", "ミッ"), ("つ", "ツ"), ("四", "ヨ"), ("つ", "ツ"))
+        self.assertEqual(finalize_numeric_units(row), [(0, 2), (5, 7), (7, 9)])
+        self.assertEqual([(u["surface"], u["reading"]) for u in row["units"]],
+                         [("十日", "トオカ"), ("恵比須", "エビス"), ("三つ", "ミッツ"), ("四つ", "ヨツ")])
+        self.assertEqual([(u["span"], u["reading"]) for u in row["ruby"]],
+                         [((0, 2), "トオカ"), ((2, 5), "エビス"), ((5, 6), "ミッ"), ((7, 8), "ヨ")])
+
     def test_counter_like_verbs_keep_the_number_separate(self):
         for prefix, stem, reading, ending, kana in (
                 ("Q2", "行", "イ", "って", "ッテ"), ("240", "回", "マワ", "って", "ッテ"),

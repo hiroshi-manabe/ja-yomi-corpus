@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from sudachipy import SplitMode
 
+from apply_yomi_review_issue import registered_merge_refresh
 from build_yomi_pages import (build, clear_numeric_boundary_changes, local_reading_row, prepared_readings,
                              refresh_comparison_baseline)
 from yomi_reading_pilot import sudachi_baseline_metadata
@@ -64,6 +65,28 @@ class NumericBaselineTests(unittest.TestCase):
         readings = {(0, 1): "ジュウ", (1, 2): "ブン"}
         self.assertEqual(clear_numeric_boundary_changes(text, units, prepared, readings), 1)
         self.assertEqual([u["changes"] for u in units], [[], ["Boundary correction"]])
+
+    def test_native_counts_match_arabic_defaults_and_dates_match_after_join(self):
+        for word, kana in (("六つ", "ムッツ"), ("八つ", "ヤッツ")):
+            baseline = self.baseline(word)
+            self.assertEqual(prepared_readings(baseline)[0, 2], kana)
+        baseline = dict(units=[(0, 2, "二十"), (2, 3, "四"), (3, 4, "日")])
+        units = [dict(start=0, end=4, reading="ニジュウヨッカ", changes=["Boundary correction"])]
+        readings = {(0, 2): "ニジュウ", (2, 3): "ヨッ", (3, 4): "カ"}
+        self.assertEqual(clear_numeric_boundary_changes("二十四日", units, baseline, readings), 1)
+
+    def test_registered_duration_cannot_undo_the_numeric_split(self):
+        dictionary, token = Mock(), Mock()
+        dictionary.create.return_value.tokenize.return_value = [token]
+        token.begin.return_value, token.end.return_value = 0, 2
+        token.dictionary_id.return_value = 1
+        token.surface.return_value, token.reading_form.return_value = "一日", "イチニチ"
+        refresh = registered_merge_refresh(dictionary, {("一日", "イチニチ")})
+        units = [dict(start=i, end=i+1, surface=s, reading=k, review=[], target=True)
+                 for i, (s, k) in enumerate([("一", "イチ"), ("日", "ニチ")])]
+        doc = dict(state="bulk", sentences=[dict(status="draft", text="一日", units=units)])
+        with patch("apply_yomi_review_issue.prepare_annotation", return_value=dict(units=[(0, 2, "一日")])):
+            self.assertEqual(refresh(doc), 0)
 
     @patch("yomi_segmentation.approved_boundary_joins", return_value=())
     @patch("yomi_boundary_joins.dictionary_join_index", return_value={})

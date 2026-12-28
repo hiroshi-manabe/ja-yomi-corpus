@@ -1,7 +1,9 @@
 """Reading-dependent rules for numeric units."""
 
+from itertools import pairwise
 import re
 
+from bccwj_full_b import DAY_READINGS, EXCEPTIONS
 from yomi_optional_readings import ARABIC_NUMERAL
 
 
@@ -50,6 +52,8 @@ QUANTITY_PARTS = {
     "十分": (("ジュッ", "プン"), ("ジッ", "プン")),
     "万人": (("マン", "ニン"),),
 }
+KANJI_NUMBERS = dict(enumerate("一二三四五六七八九十", 1)) | {14: "十四", 20: "二十", 24: "二十四"}
+NATIVE_COUNTS = {KANJI_NUMBERS[n] + "つ": EXCEPTIONS[f"{n}つ"] for n in range(1, 10)}
 LEXICAL_READINGS = {
     "何時": {"イツ", "ナンドキ"},
     "何人": {"ナニジン", "ナンピト", "ナニビト"},
@@ -59,10 +63,12 @@ LEXICAL_READINGS = {
     "一行": {"イッコウ", "ヒトクダリ"},
     "一幕": {"ヒトマク"},
     "一足": {"ヒトアシ"},
-    "一日": {"ツイタチ", "イッピ"},
+    **{KANJI_NUMBERS[n] + "日": set(kana) - {"イチニチ"} for n, kana in DAY_READINGS.items()},
+    **NATIVE_COUNTS,
     "十分": {"ジュウブン"},
     "万人": {"バンニン", "バンジン"},
 }
+LEXICAL_PREFIXES = {word[:i] for word in LEXICAL_READINGS for i in range(1, len(word))}
 
 # Either boundary is plausible for the very same reading. Keep it local.
 CONTEXTUAL_NUMBERS = {
@@ -89,18 +95,34 @@ def local_numeric_boundary(surface, reading):
             or (surface in CONTEXTUAL_NUMBERS and reading == "".join(CONTEXTUAL_NUMBERS[surface])))
 
 
-def lexical_number_reading(text, left, right):
-    """Recognize a complete lexical reading before treating the second part as a counter."""
-    if len(left["surface"]) != 1 or len(right["surface"]) != 1:
+def lexical_number_reading(text, *parts):
+    """Match complete readings even when the numeral itself spans several units."""
+    accepted = LEXICAL_READINGS.get("".join(u["surface"] for u in parts))
+    start = parts[0]["span"][0]
+    if (not accepted or (start and text[start - 1:start].isnumeric())
+            or any(a["span"][1] != b["span"][0] for a, b in pairwise(parts))
+            or any(not u.get("reading") or u.get("review") or u.get("name_evidence")
+                   or u.get("rendaku", {}).get("override_key")
+                   or (u.get("method") != "api" and (u["surface"], u.get("method")) != ("つ", "visible_kana"))
+                   for u in parts)):
         return None
-    accepted = LEXICAL_READINGS.get(left["surface"] + right["surface"])
-    start, middle = left["span"]
-    if (not accepted or middle != right["span"][0] or (start and text[start - 1:start].isnumeric())
-            or any(u.get("method") != "api" or not u.get("reading") or u.get("review")
-                   or u.get("name_evidence") or u.get("rendaku", {}).get("override_key") for u in (left, right))):
-        return None
-    kana = left["reading"] + right["reading"]
+    kana = "".join(u["reading"] for u in parts)
     return kana if kana in accepted else None
+
+
+def lexical_number_join(row, index, searched):
+    """Consume whole units up to the end of a known expression, e.g. 二十｜四｜日."""
+    units = row["units"]
+    surface = units[index]["surface"]
+    stop = index + 1
+    while surface in LEXICAL_PREFIXES and stop < len(units):
+        surface += units[stop]["surface"]
+        stop += 1
+        if surface in LEXICAL_READINGS:
+            parts = units[index:stop]
+            if (reading := lexical_number_reading(row.get("text", ""), *parts)) and not any(
+                    (row["number"], tuple(u["span"])) in searched for u in parts):
+                return stop, surface, reading
 
 
 def quantity_readings(surface, reading, *, preceding=""):

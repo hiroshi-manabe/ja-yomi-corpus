@@ -52,6 +52,8 @@ For new annotations, use the resolved reading of the exact expression to set its
 | 十分 | ジュウブン | ジュッ｜プン, ジッ｜プン |
 | 万人 | バンニン, バンジン | マン｜ニン |
 
+Use the same whole readings as the Arabic forms below for `二日` through `十日`, `十四日`, `二十日`, `二十四日`, and `一つ` through `九つ`. For example, join `二十｜四｜日` when the assigned kana concatenate to ニジュウヨッカ. Leave `二十一日` alone and keep `三日月` intact. For native counts, put ruby on the numeral only and keep the visible `つ` in the full unit reading.
+
 If two adjacent units already give a listed lexical reading, bypass the counter cache for that pair. Finalize boundaries after reading review. Leave unresolved readings, verified names, and separately sourced readings on individual parts intact. The rule requires matching outer boundaries, so it cannot repair `十｜分間` in `十分間に合った`.
 
 For `第一` (ダイ｜イチ), `一番` (イチ｜バン), `一時` (イチ｜ジ), `一杯` (イッ｜パイ), `一本` (イッ｜ポン), and `一円` (イチ｜エン), both layouts can have the same reading. Keep the incoming layout and offer `=` and `/` for that occurrence in bulk review. For example, a reviewer can keep `お腹一杯` and split `一｜杯のお茶` independently. The option itself adds no review point. Long-pressing the reading requests detailed review of the whole expression. Edits to the listed spellings and readings remain in the review history and do not set a global boundary preference.
