@@ -1,7 +1,7 @@
 """Compare saved readings with dictionary readings and their written components."""
 
 from collections import Counter, defaultdict
-from functools import cache
+from functools import cache, lru_cache
 import json
 
 from sudachipy import SplitMode
@@ -9,7 +9,7 @@ from sudachipy import SplitMode
 from bccwj_ruby import LATIN_LETTER_READINGS, KANA, KANJI, dictionary_readings, katakana, width_key
 from yomi_contextual_reading_defaults import SUDACHI_READING_CHANGE, contextual_reading_defaults
 from yomi_dictionary_registration import TEMPLATES, latin_registration_key, proposal_key, registered
-from yomi_segmentation import regular_verb_matcher
+from yomi_segmentation import regular_verb_matcher, regular_verb_parts
 
 
 PERSON_POS = ("名詞", "固有名詞", "人名")
@@ -211,6 +211,33 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
             entry.part_of_speech()[:2] != ("名詞", "固有名詞") and katakana(entry.reading_form()) == kana
             for entry in entries(surface)))
 
+    @lru_cache(maxsize=32)
+    def joined_verbs(text):
+        # Keep the actual sentence boundaries. An isolated spelling can have
+        # a different analysis, including a verb where the sentence has none.
+        return {span: (parts[0].surface(), parts[0].part_of_speech()[5].partition("-")[0],
+                       "".join(m.reading_form() for m in parts[1:]))
+                for span, parts in regular_verb_parts(text, lambda s: tokenizer.tokenize(s, SplitMode.B))}
+
+    @cache
+    def inflected_part(surface, form=None, pos=("動詞", "形容詞")):
+        # 向い can be either 連用形-一般 or 連用形-イ音便. Allow both.
+        return {katakana(m.reading_form()) for m in entries(surface)
+                if m.part_of_speech()[0] in pos and (form is None or m.part_of_speech()[5].partition("-")[0] == form)}
+
+    def inflection_mismatch(text, span, surface, reading):
+        if (not 1 < len(surface) <= 16 or not KANJI.search(surface) or not KANA.fullmatch(surface[-1])
+                or known(surface) or not (verb := joined_verbs(text).get(span))):
+            return None
+        stem, form, ending = verb
+        # Exclude the prefix 上っ and incompatible forms such as 来（こ）+ た.
+        candidates = {kana + ending for kana in inflected_part(stem, form, ("動詞",))}
+        if not candidates or reading in candidates:
+            return None
+        # Accept other valid stems and cuts, e.g. 活かせ｜て vs 活か｜せ｜て.
+        if not composes_reading(surface, reading, lambda w: inflected_part(w, form if w == stem else None)):
+            return sorted(candidates)
+
     @cache
     def templates():
         return json.loads(TEMPLATES.read_bytes())["templates"]
@@ -267,10 +294,9 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                     full_name, role = name_parts.get((*span, reading), (None, None))
                     in_known_name = any(a <= span[0] and span[1] <= b for a, b in
                                         (name["span"] for name in known_names))
-                    inspected = (inspect(surface, reading, role) if reading and unit.get("target")
-                                 and not unit.get("linking_no") and key not in evidence
-                                 and not unit.get("kanji_counter_review_key")
-                                 and (full_name or not in_known_name) else None)
+                    eligible = (reading and unit.get("target") and not unit.get("linking_no")
+                                and key not in evidence and not unit.get("kanji_counter_review_key"))
+                    inspected = inspect(surface, reading, role) if eligible and (full_name or not in_known_name) else None
                     cue = None
                     if inspected and not regular_verb(row.get("text", surface), span, surface, reading):
                         alternatives, compositional, pos = inspected
@@ -294,12 +320,16 @@ def dictionary_reading_annotations(dictionary, *, blocked=()):
                     if (prior and unit.get("target") and not unit.get("web_evidence")
                             and prior in known(surface) and reading not in known(surface)):
                         cue = list(known(surface))
-                    if cue != unit.get("dictionary_mismatch"):
-                        changed = True
-                        if cue:
-                            unit["dictionary_mismatch"] = cue
-                        else:
-                            unit.pop("dictionary_mismatch", None)
+                    verb_cue = None
+                    if eligible and not in_known_name and not unit.get("web_evidence"):
+                        verb_cue = inflection_mismatch(row.get("text", surface), span, surface, reading)
+                    for field, value in (("dictionary_mismatch", cue), ("inflection_mismatch", verb_cue)):
+                        if value != unit.get(field):
+                            changed = True
+                            if value:
+                                unit[field] = value
+                            else:
+                                unit.pop(field, None)
                 if badges != existing:
                     changed = True
                     if badges:

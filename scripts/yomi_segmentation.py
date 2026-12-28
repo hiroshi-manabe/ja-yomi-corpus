@@ -829,21 +829,24 @@ def prepare_units(text, tokenize, original=None):
     return numeric_postprocess(text, output, morphemes)[0] if original is None else output
 
 
-def regular_verb_readings(text, tokenize):
-    """Read multi-token verb forms that the standard inflection rules join."""
+def regular_verb_parts(text, tokenize):
+    """Yield only complete, dictionary-backed verbs joined by the inflection rules."""
     tokens = tuple(m for m in tokenize(text) if m.begin() < m.end())
     starts = {m.begin(): i for i, m in enumerate(tokens)}
     stops = {m.end(): i + 1 for i, m in enumerate(tokens)}
     raw = [(m.begin(), m.end(), m.surface()) for m in tokens]
-    readings = {}
     for start, end, _ in prepare_units(text, lambda _: tokens, original=raw):
         if start not in starts or end not in stops:
             continue
         parts = tokens[starts[start]:stops[end]]
         if (len(parts) > 1 and parts[0].part_of_speech()[0] == "動詞"
                 and not any(m.is_oov() for m in parts)):
-            readings[start, end] = "".join(m.reading_form() for m in parts)
-    return readings
+            yield (start, end), parts
+
+
+def regular_verb_readings(text, tokenize):
+    return {span: "".join(m.reading_form() for m in parts)
+            for span, parts in regular_verb_parts(text, tokenize)}
 
 
 def regular_verb_matcher(tokenize):

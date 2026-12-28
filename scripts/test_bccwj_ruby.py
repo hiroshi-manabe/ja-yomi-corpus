@@ -95,6 +95,51 @@ class RubyAlignmentTest(unittest.TestCase):
         self.assertEqual(entry["decision"]["proposal"]["reading"], "セジュツ")
         self.assertEqual(entry["reading_addition"]["origin"], "assigned")
         self.assertFalse(refresh(doc))
+
+    def test_inflection_mismatch_is_a_warning_only(self):
+        text = "予定時間を上って活発な質疑応答がなされました。"
+        start = text.index("上って")
+        unit = dict(start=start, end=start + 3, surface="上って", reading="ウワマワッテ", target=True,
+                    review=[], changes=["Reading differs from prepared Sudachi"])
+        original = unit.copy()
+        row = dict(number=60435, status="draft", text=text, units=[unit])
+        doc = dict(state="bulk", sentences=[row])
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
+        self.assertTrue(refresh(doc))
+        self.assertEqual(unit, dict(original, inflection_mismatch=["アガッテ", "ノボッテ"]))
+        self.assertEqual(row["status"], "draft")
+        self.assertNotIn("dictionary", row)
+        self.assertFalse(refresh(doc))
+        unit["reading"] = "アガッテ"
+        self.assertTrue(refresh(doc))
+        self.assertNotIn("inflection_mismatch", unit)
+
+    def test_inflection_warning_accepts_alternate_stems_and_preserves_exemptions(self):
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
+        for word, reading in (("行って", "オコナッテ"), ("通って", "カヨッテ"), ("活かせて", "イカセテ"),
+                              ("観られて", "ミラレテ"), ("ブチ切れて", "ブチギレテ"), ("上って", "ノボッテ"),
+                              ("向います", "ムカイマス")):
+            unit = dict(start=0, end=len(word), surface=word, reading=reading, target=True)
+            row = dict(number=1, status="draft", text=word, units=[unit])
+            with self.subTest(word=word):
+                refresh(dict(state="bulk", sentences=[row]))
+                self.assertNotIn("inflection_mismatch", unit)
+        for fields in ({"web_evidence": {"reading": "ウワマワッテ"}}, {"target": False},
+                       {"kanji_counter_review_key": "counter"}, {"linking_no": True}):
+            unit = dict(start=0, end=3, surface="上って", reading="ウワマワッテ", target=True) | fields
+            row = dict(number=1, status="draft", text="上って", units=[unit])
+            refresh(dict(state="bulk", sentences=[row]))
+            self.assertNotIn("inflection_mismatch", unit)
+
+    def test_joined_verb_warning_checks_the_conjugation_and_leaves_skips_alone(self):
+        unit = dict(start=0, end=4, surface="来ました", reading="コマシタ", target=True)
+        row = dict(number=1, status="skip_source", text="来ました",
+                   restorable=dict(status="draft", units=[unit]))
+        refresh = dictionary_reading_annotations(fixed_sudachi_dictionary())
+        self.assertTrue(refresh(dict(state="bulk", sentences=[row])))
+        self.assertEqual(unit["inflection_mismatch"], ["キマシタ"])
+        self.assertEqual(row["status"], "skip_source")
+
     def test_visible_kana_anchors(self):
         self.assertEqual(project("未だ","イマダ",Counter()), ("unique",((0,1,"イマ"),)))
         self.assertEqual(project("持ち上げ","モチアゲ",Counter()), ("unique",((0,1,"モ"),(2,3,"ア"))))

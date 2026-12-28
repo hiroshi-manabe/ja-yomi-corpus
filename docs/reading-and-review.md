@@ -657,6 +657,8 @@ After draft assignment, find dictionary alternatives that change only the initia
 
 When a document enters Pages review, the publication index records the normalized pair and accepted reading as seen. The first eligible occurrence gets a general review highlight alongside the kana emphasis. API retries and cache hits have no effect on which occurrence is highlighted. Counter checks retain their own review rule.
 
+For a verb joined by the inflection rules, the full spelling may have no dictionary entry. Check the exact span in the sentence. Combine verb readings of the stem in the same conjugated form with the readings of the actual endings. Allow alternative dictionary analyses such as 活かせ｜て. If none supports the assigned reading, highlight the ruby in orange and list the reconstructed candidates in the footnote. For example, 上って supports あがって and のぼって, while うわまわって would require an extra 回. This warning has no effect on skip decisions, registration or the assigned reading.
+
 The review index also marks a draft reading when its spelling has at least 20 confirmed occurrences across at least 10 completed documents and the reading has never been confirmed for that spelling. Width variants share the same history. An exact spelling–reading pair in the annotation dictionary is exempt. When the dictionary-mismatch cue also applies, the ruby shows one highlight with both reasons in the same note. Each publication recomputes the cue from the current review history without changing document revisions.
 
 ```sh

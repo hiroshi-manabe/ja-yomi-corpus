@@ -65,7 +65,7 @@ class ContextualReadingDefaultsTest(unittest.TestCase):
                 dict(sentence(8), known_names=[{"span": [0, 2]}]), sentence(9), sentence(10),
                 dict(sentence(11), status="skip_source"), sentence(12, changes=[]),
                 sentence(13, dictionary_mismatch=["チュウ"]), sentence(14, split_suggestions=[{}]),
-                sentence(15, context_reading="ナカ")]
+                sentence(15, context_reading="ナカ"), sentence(16, inflection_mismatch=["チュウ"])]
         self.add(20, "bulk", rows)
         self.index.update(first_reading_cues={"20:9:1": 1}, reading_omission_cues={"20:10:1:2": {}})
         self.assertEqual(self.results(), {"20:1:1:2": "ナカ"})
