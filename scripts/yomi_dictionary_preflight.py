@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 from sudachipy import SplitMode
 
-from yomi_api_cache import APIQueryCache, chat_query, json_bytes
+from yomi_api_cache import APIQueryCache, chat_json, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_dictionary_registration import proposal_key, registration_base, registration_groups
 from yomi_lexicon import annotation_dictionary
@@ -24,13 +24,12 @@ def review_comparison(cases):
     body["max_completion_tokens"] = 1600
 
     def parse(response):
-        choice, = response["choices"]
-        items = json.loads(choice["message"]["content"]) if choice["finish_reason"] == "stop" else None
+        items = chat_json(response)
         if not isinstance(items, dict) or items.keys() != cases.keys():
             raise ValueError("Incomplete dictionary comparison")
         for item in items.values():
             if (not isinstance(item, dict) or item.keys() != {"verdict", "reason"}
-                    or item["verdict"] not in {"OK", "REJECT", "UNSURE"}
+                    or item["verdict"] not in ("OK", "REJECT", "UNSURE")
                     or not isinstance(item["reason"], str) or not item["reason"].strip()
                     or len(item["reason"]) > 300):
                 raise ValueError("Invalid dictionary comparison verdict")

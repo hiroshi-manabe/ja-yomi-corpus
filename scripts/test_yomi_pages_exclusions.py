@@ -732,7 +732,8 @@ class PagesExclusionTests(unittest.TestCase):
     @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Unexpected detail search"))
     @patch("apply_yomi_review_issue.chat_query")
     def test_historical_kana_in_detail_review(self, query, search, _):
-        def reply(cache, body, parse):
+        def reply(cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
             result = {"1": dict(units=[dict(surface="よゐこ", reading="ヨヰコ")],
                                 note_ja="コンビ名です。", search_lead=None)}
             return parse(dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps(result)))])), False
@@ -1378,7 +1379,8 @@ class PagesExclusionTests(unittest.TestCase):
     @patch("apply_yomi_review_issue.search")
     @patch("apply_yomi_review_issue.chat_query")
     def test_group_review_shares_search_only_for_exact_linked_marks_in_one_document(self, query, search, _):
-        def propose(cache, body, parse):
+        def propose(cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
             cases = json.loads(body["messages"][-1]["content"])
             answers = {}
             for key, case in cases.items():

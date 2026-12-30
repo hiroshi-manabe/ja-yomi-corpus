@@ -19,7 +19,7 @@ from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM
                         dictionary_readings, kana_anchor_pattern, katakana, load_ruby_dictionary, modern_reading,
                         project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
-from yomi_api_cache import APIQueryCache, chat_query
+from yomi_api_cache import APIQueryCache, VALIDATION_RETRIES, chat_json, chat_query, chat_text
 from yomi_boundary_joins import RULES, apply_dictionary_joins, join_matches, token_signature
 from yomi_boundary_pilot import REVIEW_LABELS, boundary_view, request_body
 from yomi_compound_readings import compound_reading_defaults
@@ -428,7 +428,7 @@ def resolved_reading_format_failure(draft, unit):
     return bool(flags == {"invalid_reading"} and unit["reading"] and not unit.get("review"))
 
 
-def assign_batch(batch, cache, *, retry=None):
+def assign_batch(batch, cache, *, retry=None, attempt=0):
     units = {str(row["number"]): {unit["number"]: unit for unit in row["units"] if "number" in unit
                                   and (retry is None or unit["number"] in retry.get(str(row["number"]), ()))}
              for row in batch}
@@ -443,20 +443,20 @@ def assign_batch(batch, cache, *, retry=None):
         requested = {number: list(keys) for number, keys in targets.items()}
         instruction = instruction.replace("Answer every numbered unit.",
                                           "Answer only these sentence IDs and unit numbers: " + json.dumps(requested) + ".")
+    if attempt:
+        instruction += f"\nValidation retry {attempt}. Follow the requested reading format."
     body = request_body(views, MODEL, instruction)
     body["max_completion_tokens"] = 4096
 
     def parse(response):
-        choice, = response["choices"]
-        payload = choice["message"]["content"]
-        answers = json.loads(payload) if payload and choice["finish_reason"] == "stop" else None
+        answers = chat_json(response)
         if not isinstance(answers, dict):
             raise ValueError("Invalid numbered reading response")
         recognized = {}
         for number, keys in targets.items():
             values = answers.get(number)
             recognized[number] = {key: values[key] for key in keys.keys() & values.keys()} if isinstance(values, dict) else {}
-        return recognized, response["usage"]
+        return recognized, response.get("usage")
 
     def evaluated(answers):
         for number, keyed_units in targets.items():
@@ -471,7 +471,7 @@ def assign_batch(batch, cache, *, retry=None):
     def complete(result):
         return all(not invalid for _, _, _, _, invalid in evaluated(result[0]))
 
-    (answers, usage), cached = chat_query(cache, body, parse, cacheable=complete)
+    (answers, usage), cached = chat_query(cache, body, parse, cacheable=complete, validation_retries=0)
     report = dict(numbers=list(views), cached=cached, usage=usage)
     failures = {}
     for number, key, unit, candidate, invalid in evaluated(answers):
@@ -479,35 +479,47 @@ def assign_batch(batch, cache, *, retry=None):
             unit.update(candidate)
         if invalid:
             failures.setdefault(number, {})[key] = candidate["api_reading"]
-    if retry:
-        report["validation_retry"] = True
     if failures:
         report["invalid_readings"] = failures
     return report
 
 
-def assign_isolated(batch, cache):
-    try:
-        initial = assign_batch(batch, cache)
-    except ValueError:
-        failure = dict(numbers=[str(row["number"]) for row in batch], format_error=True)
-        if len(batch) == 1:
-            for unit in batch[0]["units"]:
-                if "number" in unit:
-                    attach_reading(unit, None)
-            initial = dict(failure, invalid_readings={str(batch[0]["number"]): {
-                unit["number"]: None for unit in batch[0]["units"] if "number" in unit and unit["review"]
-            }})
+def assign_isolated(batch, cache, *, attempt=0):
+    """Retry only rejected units. Splitting an unreadable batch uses the same budget."""
+    calls, failed = [], None
+    for n in range(attempt, VALIDATION_RETRIES + 1):
+        try:
+            report = assign_batch(batch, cache, retry=failed, attempt=n)
+        except ValueError:
+            numbers = list(failed) if failed else [str(row["number"]) for row in batch]
+            report = dict(numbers=numbers, format_error=True)
+        if report is None:
+            break
+        if n:
+            report["validation_retry"] = n
+        calls.append(report)
+        if report.get("format_error"):
+            if failed:
+                continue
+            if len(batch) > 1 and n < VALIDATION_RETRIES:
+                # Bisect first, then isolate each sentence on the final attempt.
+                size = 1 if n + 1 == VALIDATION_RETRIES else (len(batch) + 1) // 2
+                for start in range(0, len(batch), size):
+                    calls.extend(assign_isolated(batch[start:start + size], cache, attempt=n + 1))
+                break
+            failed = {}
+            for row in batch:
+                for unit in row["units"]:
+                    if "number" in unit:
+                        attach_reading(unit, None)
+                        if unit["review"]:
+                            failed.setdefault(str(row["number"]), {})[unit["number"]] = None
+            report["invalid_readings"] = failed
         else:
-            middle = len(batch) // 2
-            return [failure, *assign_isolated(batch[:middle], cache), *assign_isolated(batch[middle:], cache)]
-    if not initial.get("invalid_readings"):
-        return [initial]
-    try:
-        retry = assign_batch(batch, cache, retry=initial["invalid_readings"])
-    except ValueError:
-        retry = dict(numbers=initial["numbers"], validation_retry=True, format_error=True)
-    return [initial, retry]
+            failed = report.get("invalid_readings")
+        if not failed:
+            break
+    return calls
 
 
 
@@ -796,10 +808,13 @@ def resolve_repeated_layout(units, start, kana, offsets, lookup, api_cache, *, n
                     dict(role="user", content=json.dumps([kana, segments], ensure_ascii=False))])
 
     def parse(response):
-        choice, = response["choices"]
-        raw = (choice["message"]["content"] or "").strip()
+        raw = chat_text(response).strip()
+        if raw == "?":
+            return []
         parts = tuple("" if x == "-" else x for x in raw.split())
-        return [parts] if choice["finish_reason"] == "stop" and valid(parts) else []
+        if not valid(parts):
+            raise ValueError("Invalid reading allocation")
+        return [parts]
 
     try:
         return chat_query(api_cache, body, parse)[0]

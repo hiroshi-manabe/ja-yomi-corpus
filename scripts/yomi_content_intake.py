@@ -2,10 +2,9 @@
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-import json
 import re
 
-from yomi_api_cache import APIQueryCache, chat_query
+from yomi_api_cache import APIQueryCache, VALIDATION_RETRIES, chat_json, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_reading_pilot import indexed
 from yomi_rendaku_review import SOL
@@ -17,9 +16,7 @@ PROMPT = """Screen each document excerpt independently for a Japanese reading co
 
 def classify(payload, api_cache):
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        decisions = json.loads(content) if choice["finish_reason"] == "stop" and content else None
+        decisions = chat_json(response)
         if not isinstance(decisions, dict) or decisions.keys() != payload.keys():
             raise ValueError("Incomplete content screening results")
         for item in decisions.values():
@@ -35,12 +32,13 @@ def classify(payload, api_cache):
 
     # Give a malformed Batch response a new request key on retry.
     instruction = PROMPT
-    for attempt in range(3):
+    for attempt in range(VALIDATION_RETRIES + 1):
         try:
-            (decisions, usage), cached = chat_query(api_cache, request_body(payload, SOL, instruction), parse)
+            (decisions, usage), cached = chat_query(
+                api_cache, request_body(payload, SOL, instruction), parse, validation_retries=0)
             return decisions, dict(cached=cached, usage=None if cached else usage)
         except ValueError:
-            if attempt == 2:
+            if attempt == VALIDATION_RETRIES:
                 raise
             instruction = PROMPT + f" Retry {attempt + 1}. Include every ID and a short reason_ja for every non-KEEP verdict."
 

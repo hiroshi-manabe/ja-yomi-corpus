@@ -1,8 +1,11 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from yomi_api_cache import APIQueryCache
 from yomi_boundary_pilot import (
     BOUNDARY_QUOTE_INSTRUCTION, MASKING_BOUNDARY_INSTRUCTION, SOURCE_CONFIRMATION_INSTRUCTION,
     SHORT_DESIGNATION_BOUNDARY, SOURCE_SCREEN_INSTRUCTION, boundary_requests, boundary_results, boundary_target, boundary_view,
@@ -232,6 +235,7 @@ class BoundaryPilotTest(unittest.TestCase):
         ])
         self.assertTrue(report["batches"][-1]["partial_quote_retry"])
         self.assertEqual(query.call_count, 3)
+        self.assertTrue(all(call.kwargs["validation_retries"] == 0 for call in query.call_args_list))
 
     @patch("yomi_boundary_pilot.APIQueryCache")
     @patch("yomi_boundary_pilot.chat_query")
@@ -307,8 +311,9 @@ class BoundaryPilotTest(unittest.TestCase):
 
     @patch("yomi_boundary_pilot.chat_query")
     def test_invalid_source_confirmation_leaves_only_that_sentence_for_review(self, query):
-        def respond(cache, body, parse, *, cacheable):
-            answers = {"1": "OK", "2": "REVIEW"}
+        def respond(cache, body, parse, *, cacheable, validation_retries):
+            self.assertEqual(validation_retries, 0)
+            answers = {key: "OK" if key == "1" else "REVIEW" for key in json.loads(body["messages"][1]["content"])}
             result = parse({"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(answers)}}],
                             "usage": {}})
             self.assertFalse(cacheable(result))
@@ -317,10 +322,37 @@ class BoundaryPilotTest(unittest.TestCase):
         query.side_effect = respond
         rows = [dict(number=n, text="原文です。", kaomoji_spans=[], answer={"grammar": "REVIEW"})
                 for n in (1, 2)]
-        confirm_source(None, "gpt-6.2-sol", rows)
+        reports = confirm_source(None, "gpt-6.2-sol", rows)
+        self.assertEqual([report["numbers"] for report in reports], [[1, 2], [2], [2]])
         self.assertEqual(rows[0]["answer"]["grammar"], "OK")
         self.assertTrue(rows[1]["format_error"])
         self.assertNotIn("source_confirmation", rows[1])
+
+    @patch("yomi_api_cache.batch_transport")
+    def test_source_checks_retry_only_bad_ids_and_count_parse_failures(self, transport):
+        items = []
+        for number, text in enumerate(("資料です。", "資料をを置いた。"), 1):
+            prepared = prepare_fixed_annotation(text)
+            items.append((number, prepared, *boundary_view(prepared)))
+        evidence = dict(before="をを", after="を", reason="助詞の重複")
+        contents = ['{"1":"OK"}', '{', '{"2":"REVIEW"}', '{"2":"REVIEW"}',
+                    json.dumps({"2": evidence}), '{"1":"OK"}']
+        transport.side_effect = [
+            dict(choices=[dict(finish_reason="stop", message=dict(content=content))], usage={})
+            for content in contents
+        ]
+        with TemporaryDirectory() as tmp, ThreadPoolExecutor(max_workers=1) as pool:
+            cache = APIQueryCache(Path(tmp) / "requests.sqlite3")
+            result = grammar_then_boundary(items, "gpt-6.2-sol", 10, pool, cache)
+
+        self.assertEqual(result["requests"], len(contents))
+        self.assertEqual([r["numbers"] for r in result["grammar_batches"]], [[1, 2], [2], [2]])
+        self.assertTrue(result["grammar_batches"][1]["format_error"])
+        self.assertEqual(result["grammar_batches"][2]["validation_retry"], 2)
+        self.assertEqual([r["numbers"] for r in result["source_confirmation_batches"]], [[2], [2]])
+        self.assertEqual(result["rows"][1]["source_confirmation"], evidence)
+        self.assertEqual(result["rows"][0]["answer"], {"grammar": "OK", "boundary": "OK"})
+        self.assertEqual(result["rows"][1]["answer"], {"grammar": "REVIEW", "boundary": None})
 
     @patch("yomi_boundary_pilot.chat_query")
     def test_saved_skip_draft_keeps_source_verdict_but_runs_boundary_check(self, query):

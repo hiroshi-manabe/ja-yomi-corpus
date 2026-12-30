@@ -509,7 +509,8 @@ class BoundaryCorrectionTest(unittest.TestCase):
 
     @patch("yomi_boundary_correction.chat_query")
     def test_only_correction_allows_an_omitted_id(self, query):
-        def reply(cache, body, parse):
+        def reply(cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
             response = {"choices": [
                 {"finish_reason": "stop", "message": {"content": "{}"}},
             ], "usage": {}}
@@ -597,6 +598,27 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(len(first["rounds"][0]["rescreen_validation_retries"]), 1)
         self.assertTrue(all(set(ask.call_args_list[i].args[1]) == {"1"} for i in (1, 2, 4)))
         self.assertNotIn("validation_retries", second["rounds"][0])
+
+    @patch("yomi_boundary_correction.APIQueryCache")
+    @patch("yomi_boundary_correction.recheck_sources", return_value=[])
+    @patch("yomi_boundary_correction.chat_query")
+    def test_malformed_responses_share_the_proposal_retry_budget(self, query, _recheck, _cache):
+        text = "熾天使が現れた。"
+        prepared = prepare_annotation(text, lambda s: self.tokenizer.tokenize(s, SplitMode.B))
+        screening = dict(rows=[dict(number=1, text=text, api_view=boundary_view(prepared)[0], answer="REVIEW")])
+        replies = iter([{}, {"choices": [{"finish_reason": "stop", "message": {"content": '{"1":null}'}}]},
+                        {"choices": [{"finish_reason": "length", "message": {"content": "{}"}}]}])
+
+        def reply(cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
+            return parse(next(replies)), False
+
+        query.side_effect = reply
+        row, = run(screening)["rows"]
+        self.assertEqual(query.call_count, 3)
+        self.assertEqual((row["status"], row["reason"]), ("review", "invalid_correction_response"))
+        self.assertEqual([r["reason"] for r in row["rounds"][0]["validation_retries"]],
+                         ["invalid_correction_response", "invalid_proposal"])
 
     @patch("yomi_boundary_correction.screen_boundary_with_retries")
     def test_source_recheck_skips_defects_and_preserves_unresolved_boundaries(self, query):

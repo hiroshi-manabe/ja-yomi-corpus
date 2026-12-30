@@ -23,6 +23,23 @@ def draft(number, surfaces):
 
 
 class NameReadingTest(unittest.TestCase):
+    @patch("yomi_api_cache.batch_transport")
+    def test_lookup_retries_malformed_output_but_accepts_unverified(self, transport):
+        from yomi_api_cache import APIQueryCache
+        from yomi_name_readings import lookup
+
+        answer = dict(identity="UNVERIFIED", readings=[""], evidence_ja="特定できず。")
+        output = [dict(type="web_search_call", status="completed", action=dict(type="search")),
+                  dict(type="message", content=[dict(type="output_text", text=json.dumps(answer))])]
+        transport.side_effect = [dict(status="completed", output=None), dict(status="completed", output=output)]
+        with TemporaryDirectory() as tmp:
+            cache = APIQueryCache(Path(tmp) / "cache.sqlite3")
+            entry = dict(parts=["黒田"], lines=["1"], clue="")
+            result = lookup("黒田", entry, {"1": "黒田さん。"}, cache)
+            self.assertEqual(result["identity"], "UNVERIFIED")
+            self.assertTrue(lookup("黒田", entry, {"1": "黒田さん。"}, cache)["cached"])
+        self.assertEqual(transport.call_count, 2)
+
     @patch("yomi_reading_pilot.chat_query")
     def test_verified_name_preserves_linking_no_and_skips_unit_requests(self, query):
         from yomi_rendaku_review import candidate_pairs

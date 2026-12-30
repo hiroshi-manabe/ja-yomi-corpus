@@ -95,7 +95,7 @@ class ReversibleSkipTest(unittest.TestCase):
 
         def respond(cache, body, parse):
             self.assertIn("Messenger/メッセンジャー?", json.dumps(body, ensure_ascii=False))
-            return parse(dict(choices=[dict(message=dict(content='{"1":"S","0":"K"}'))], usage={})), False
+            return parse(dict(choices=[dict(finish_reason="stop", message=dict(content='{"1":"S","0":"K"}'))], usage={})), False
 
         with patch.object(foreign, "chat_query", side_effect=respond), patch.object(foreign, "APIQueryCache"):
             foreign.screen(rows, skips)

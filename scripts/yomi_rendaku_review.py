@@ -15,7 +15,7 @@ from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
 from bccwj_ruby import KANJI, PARENTHESIZED_READINGS, dictionary_readings, width_key
-from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
+from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_json, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import ROOT, annotation_dictionary
 from yomi_numeric_readings import PLACE_ENDINGS, lexical_number_reading
@@ -287,8 +287,7 @@ def ask(pairs, model, instruction, payload, valid, api_cache, *, cache_response=
         request = {"r": list(items.values())} if ordered else items
 
         def parse(response):
-            choice, = response["choices"]
-            answers = json.loads(choice["message"]["content"]) if choice["finish_reason"] == "stop" else None
+            answers = chat_json(response)
             if ordered:
                 values = answers.get("r") if isinstance(answers, dict) and answers.keys() == {"r"} else None
                 if isinstance(values, list) and len(values) == len(items):

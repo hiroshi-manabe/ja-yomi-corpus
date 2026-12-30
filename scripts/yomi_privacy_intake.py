@@ -2,10 +2,9 @@
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-import json
 import re
 
-from yomi_api_cache import APIQueryCache, chat_query
+from yomi_api_cache import APIQueryCache, chat_json, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_reading_pilot import indexed
 from yomi_reading_review import document_index
@@ -24,9 +23,7 @@ PROMPT = """Judge each marked Japanese sentence using the full source as context
 
 def classify(data, ids, prompt, allowed, api_cache):
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        labels = json.loads(content) if choice["finish_reason"] == "stop" and content else None
+        labels = chat_json(response)
         if (not isinstance(labels, dict) or labels.keys() != set(ids)
                 or any(label not in allowed for label in labels.values())):
             raise ValueError("Incomplete or invalid privacy labels")

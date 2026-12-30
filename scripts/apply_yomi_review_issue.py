@@ -27,7 +27,7 @@ from build_yomi_pages import (prepare_digit_splits, add_range_readings, build, c
                               reviewed_dictionary_forms, split_existing_weekend_day_lists, strip_standalone_zero_ruby)
 from yomi_repeated_expressions import editable_span, prune_groups
 from yomi_arabic_counter_review import reconcile_arabic_counters
-from yomi_api_cache import APIQueryCache, chat_query, json_bytes
+from yomi_api_cache import APIQueryCache, VALIDATION_RETRIES, chat_json, chat_query, json_bytes
 from yomi_b_candidates import b_decision, b_decisions, b_partition, provisional_b_parts
 from yomi_boundary_joins import (DICTIONARY_JOIN_FILE, JOIN_FILE, RULES, approved_boundary_joins, dictionary_join_index,
                                  join_matches, join_units, token_signature)
@@ -186,8 +186,7 @@ def request_reviews(cases):
     body["max_completion_tokens"] = 4096
 
     def parse(response):
-        choice, = response["choices"]
-        items = json.loads(choice["message"]["content"]) if choice["finish_reason"] == "stop" else None
+        items = chat_json(response)
         if not isinstance(items, dict) or items.keys() != cases.keys():
             raise ValueError("Incomplete escalation response")
         for key, item in items.items():
@@ -200,12 +199,12 @@ def request_reviews(cases):
         return items
 
     api_cache = APIQueryCache()
-    for attempt in range(3):
+    for attempt in range(VALIDATION_RETRIES + 1):
         try:
-            answers = chat_query(api_cache, body, parse)[0]
+            answers = chat_query(api_cache, body, parse, validation_retries=0)[0]
             break
         except ValueError:
-            if attempt == 2:
+            if attempt == VALIDATION_RETRIES:
                 raise
             body = {**body, "messages": [*body["messages"],
                     {"role": "user", "content": "Copy the exact marked text and return every requested ID."}]}
@@ -245,10 +244,7 @@ def request_reviews(cases):
 
 
 def parse_result_units(response, key, surface):
-    choice, = response["choices"]
-    if choice["finish_reason"] != "stop":
-        raise ValueError("Incomplete range reading")
-    items = json.loads(choice["message"]["content"] or "{}")
+    items = chat_json(response)
     if not isinstance(items, dict) or not isinstance(items.get(key), dict):
         raise ValueError("Missing range reading")
     return model_range_units(items[key].get("units"), surface)

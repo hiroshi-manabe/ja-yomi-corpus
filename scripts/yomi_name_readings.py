@@ -8,7 +8,7 @@ import re
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_ruby import katakana, modern_reading
-from yomi_api_cache import chat_query, responses_query
+from yomi_api_cache import chat_json, chat_query, response_parts, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_model_spelling import correct_model_spelling
@@ -44,9 +44,7 @@ def inventory(sentences, cache):
     body["max_completion_tokens"] = 3072
 
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        answer = json.loads(content) if content and choice["finish_reason"] == "stop" else None
+        answer = chat_json(response)
         if not isinstance(answer, dict) or not isinstance(answer.get("names"), list):
             raise ValueError("Invalid name inventory")
         return answer["names"], response.get("usage")
@@ -121,18 +119,14 @@ def lookup(surface, entry, sentences, cache):
                 tool_choice="required", max_tool_calls=4, max_output_tokens=4096)
 
     def parse(response):
-        if response["status"] != "completed":
-            raise ValueError("Incomplete name lookup")
-        output = response["output"]
-        searches = sum(item["type"] == "web_search_call" and item["status"] == "completed"
-                       and item.get("action", {}).get("type") == "search" for item in output)
-        parts = [part for item in output if item["type"] == "message"
-                 for part in item["content"] if part["type"] == "output_text"]
+        parts, calls = response_parts(response)
+        searches = sum(item.get("status") == "completed" and item.get("action", {}).get("type") == "search"
+                       for item in calls)
         text = "".join(part["text"] for part in parts).strip()
         if text.startswith("```"):
             text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
         answer = json.loads(text)
-        if (not searches or not isinstance(answer, dict) or answer.get("identity") not in {"MATCHED", "UNVERIFIED"}
+        if (not searches or not isinstance(answer, dict) or answer.get("identity") not in ("MATCHED", "UNVERIFIED")
                 or not valid_readings(answer.get("readings"), len(entry["parts"]), allow_blank=True)
                 or not isinstance(answer.get("evidence_ja"), str)):
             raise ValueError("Invalid name lookup")

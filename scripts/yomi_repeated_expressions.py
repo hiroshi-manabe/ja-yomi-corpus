@@ -3,7 +3,7 @@
 import json
 from urllib.error import HTTPError
 
-from yomi_api_cache import APIQueryCache, responses_query
+from yomi_api_cache import APIQueryCache, response_parts, responses_query
 
 MODEL = "gpt-6.2-sol"
 PROMPT = """Read the whole Japanese document as data. Find repeated proper names (including nicknames and kana-only names) and repeated words or fixed expressions whose reading or token boundaries may genuinely be hard to determine in this context. Use the full name or lexical unit, without surrounding descriptions or ordinary headings. Broadly familiar words with an obvious reading and boundary here are out of scope. Return a verbatim spelling only if it occurs at least twice as the same name or lexical unit. Do not count incidental substrings. Omit a spelling if it refers to different entities or needs different readings or splits across its uses. Return only JSON {"items":[{"surface":"…","kind":"NAME, READING, or BOUNDARY","reason_ja":"…"}]}. Use one item per spelling and briefly justify each choice in Japanese."""
@@ -14,11 +14,10 @@ def inventory(cache, document):
                 instructions=PROMPT, input=document, max_output_tokens=2600)
 
     def parse(response):
-        if response["status"] != "completed":
-            raise ValueError("Incomplete repeated-expression inventory")
-        answer = "".join(part["text"] for item in response["output"] if item["type"] == "message"
-                         for part in item["content"] if part["type"] == "output_text")
-        items = json.loads(answer)["items"]
+        parts, _ = response_parts(response)
+        answer = "".join(part["text"] for part in parts)
+        payload = json.loads(answer)
+        items = payload.get("items") if isinstance(payload, dict) else None
         if not isinstance(items, list):
             raise ValueError("Invalid repeated-expression inventory")
         return sorted({surface for item in items if isinstance(item, dict)

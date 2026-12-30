@@ -2,10 +2,9 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
-import json
 
 from bccwj_ruby import width_key
-from yomi_api_cache import APIQueryCache, chat_query
+from yomi_api_cache import APIQueryCache, chat_json, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_segmentation import MASK_SYMBOLS
 
@@ -22,9 +21,7 @@ def masking_candidate(unit):
 
 def judge_unit(surface, cache):
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        answer = json.loads(content) if content and choice["finish_reason"] == "stop" else None
+        answer = chat_json(response)
         if answer not in ({"1": "MASKED"}, {"1": "KEEP"}):
             raise ValueError("Invalid masking response")
         return answer["1"], response["usage"]

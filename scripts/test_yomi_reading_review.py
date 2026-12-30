@@ -1,8 +1,11 @@
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from build_yomi_pages import restore_confirmed_reading_searches
+from yomi_api_cache import APIQueryCache
 from yomi_reading_review import move_linking_no, confirmed_search_evidence, finalize_numeric_units, parse_search, run, web_evidence_index
 
 
@@ -224,9 +227,10 @@ class ReadingReviewTest(unittest.TestCase):
                                  [(tuple(u["span"]), u["reading"]) for u in row["units"]])
                 self.assertEqual(row["tentative_boundary"]["units"], [(*u["span"], u["surface"]) for u in row["units"]])
 
+    @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.search")
     @patch("yomi_reading_review.triage_batch")
-    def test_repeated_expression_searches_once_for_all_parts_and_preserves_each_layout(self, triage, search):
+    def test_repeated_expression_searches_once_for_all_parts_and_preserves_each_layout(self, triage, search, _):
         text = "千葉学園"
         owner, peer = draft(1, text, "チバガクエン"), draft(2, text, "チバガクエン")
         owner["units"] = [dict(draft(1, part, kana)["units"][0], span=span, number=str(i), method="api")
@@ -256,29 +260,41 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual([row["search_evidence"][0]["reading"] for row in public["sentences"]],
                          ["チバガクエン", "チバガクエン"])
 
-    @patch("yomi_reading_review.APIQueryCache")
-    @patch("yomi_reading_review.chat_query")
-    def test_bad_triage_item_is_retried_without_losing_valid_neighbors(self, query, _):
+    def test_bad_triage_item_is_retried_without_losing_valid_neighbors(self):
         rows = [draft(1, "漢字", "カンジ"), draft(2, "xyz", "エックスワイゼット")]
         rows[1]["units"][0].update(reading=None, api_reading=None, review=["no_candidate"])
-
-        def respond(cache, body, parse, *, cacheable, use_cache):
-            if use_cache:
-                result = parse(dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps({
-                    "1.1": dict(decision="DECIDE", reading="カンジ", reason="Context", search=None),
-                    "2.1": dict(decision="DECIDE", reading="xyz", reason="Unusable", search=None),
-                })))], usage={}))
-                self.assertFalse(cacheable(result))
-                return result, False
-            self.assertNotIn("1.1", body["messages"][-1]["content"])
-            return parse(dict(choices=[dict(finish_reason="stop", message=dict(content="bad JSON"))], usage={})), False
-
-        query.side_effect = respond
-        result = run({"rows": rows}, {"pairs": []}, {"documents": []})
-        self.assertEqual(query.call_count, 2)
+        partial = {"1.1": dict(decision="DECIDE", reading="カンジ", reason="Context", search=None),
+                   "2.1": dict(decision="DECIDE", reading="xyz", reason="Unusable", search=None)}
+        replies = [dict(choices=[dict(finish_reason="stop", message=dict(content=value))], usage={})
+                   for value in (json.dumps(partial), "bad JSON", "bad JSON")]
+        with (TemporaryDirectory() as tmp,
+              patch("yomi_reading_review.APIQueryCache", return_value=APIQueryCache(Path(tmp) / "test.sqlite3")),
+              patch("yomi_api_cache.batch_transport", side_effect=replies) as transport):
+            result = run({"rows": rows}, {"pairs": []}, {"documents": []})
+        messages = [call.args[1]["messages"] for call in transport.call_args_list]
+        self.assertEqual(len({m[0]["content"] for m in messages}), 3)
+        self.assertEqual([list(json.loads(m[1]["content"])) for m in messages], [["1.1", "2.1"], ["2.1"], ["2.1"]])
+        self.assertEqual([c.get("validation_retry", 0) for c in result["reading_review"]["calls"]], [0, 1, 2])
         self.assertEqual(result["reading_review"]["counts"], {"resolved": 1, "review": 1})
         unresolved = result["rows"][1]["units"][0]
         self.assertEqual((unresolved["reading"], unresolved["review"]), (None, ["no_candidate"]))
+
+    def test_malformed_then_partial_triage_uses_one_budget(self):
+        rows = [draft(1, "漢字", "カンジ"), draft(2, "名前", "ナマエ")]
+        hold = dict(decision="REVIEW", reading=None, reason="Uncertain", search=None)
+        decide = dict(decision="DECIDE", reading="ナマエ", reason="Context", search=None)
+        replies = [dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps(value)))], usage={})
+                   for value in (None, {"1.1": hold}, {"1.1": decide, "2.1": decide})]
+        with (TemporaryDirectory() as tmp,
+              patch("yomi_reading_review.APIQueryCache", return_value=APIQueryCache(Path(tmp) / "test.sqlite3")),
+              patch("yomi_api_cache.batch_transport", side_effect=replies) as transport):
+            result = run({"rows": rows}, {"pairs": []}, {"documents": []})
+        self.assertEqual(transport.call_count, 3)
+        calls = result["reading_review"]["calls"]
+        self.assertTrue(calls[0]["format_error"])
+        self.assertEqual([c["ids"] for c in calls], [["1.1", "2.1"], ["1.1", "2.1"], ["2.1"]])
+        self.assertEqual(result["rows"][0], rows[0])
+        self.assertEqual(result["rows"][1]["units"][0]["review"], [])
 
     @patch("yomi_reading_review.APIQueryCache")
     @patch("yomi_reading_review.chat_query")

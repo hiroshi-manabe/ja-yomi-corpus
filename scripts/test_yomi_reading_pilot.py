@@ -1,4 +1,6 @@
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -7,6 +9,7 @@ from sudachipy import Dictionary, SplitMode
 from bccwj_ruby import dictionary_readings, project
 from build_yomi_pages import prepared_readings, refresh_compatibility_symbol_readings
 from yomi_alphabet_intake import alphabet_targets
+from yomi_api_cache import APIQueryCache
 from yomi_lexicon import annotation_dictionary
 from yomi_reading_pilot import assign_isolated, attach_reading, prepared_alphabet_readings, project_drafts, reading_view, sudachi_baseline_metadata, tentative_boundary
 from yomi_segmentation import MIDDLE_DOT_WORDS, annotation_postprocess, prepare_annotation, sudachi_b
@@ -596,27 +599,27 @@ class ReadingPilotTest(unittest.TestCase):
         _, units = reading_view(baseline, baseline["units"])
         self.assertEqual(units[0]["method"], "api")
 
-    @patch("yomi_reading_pilot.assign_batch")
-    def test_invalid_reading_batches_keep_valid_sentences(self, assign_batch):
-        rows = [dict(number=i, units=[dict(number="1", surface="漢字", reading=None)]) for i in (1, 2, 3)]
+    def test_invalid_reading_batches_keep_valid_sentences(self):
+        rows = [dict(number=i, api_view="[1:漢字]", units=[dict(number="1", surface="漢字", reading=None)])
+                for i in range(1, 11)]
 
-        def respond(batch, _, *, retry=False):
-            numbers = [str(row["number"]) for row in batch]
-            if "2" in numbers:
-                raise ValueError("Incomplete readings")
-            for row in batch:
-                attach_reading(row["units"][0], "カンジ")
-            return dict(numbers=numbers, cached=False)
+        def respond(endpoint, body, **kwargs):
+            numbers = json.loads(body["messages"][1]["content"])
+            content = "bad JSON" if "2" in numbers else json.dumps({n: {"1": "カンジ"} for n in numbers})
+            return dict(choices=[dict(finish_reason="stop", message=dict(content=content))], usage={})
 
-        assign_batch.side_effect = respond
-        calls = assign_isolated(rows, None)
-        self.assertEqual([row["units"][0]["reading"] for row in rows], ["カンジ", None, "カンジ"])
+        with (TemporaryDirectory() as tmp,
+              patch("yomi_api_cache.batch_transport", side_effect=respond) as transport):
+            calls = assign_isolated(rows, APIQueryCache(Path(tmp) / "test.sqlite3"))
+        self.assertEqual(transport.call_count, len(calls))
+        self.assertEqual([c.get("validation_retry", 0) for c in calls if "2" in c["numbers"]], [0, 1, 2])
+        self.assertEqual([row["units"][0]["reading"] for row in rows], ["カンジ", None] + ["カンジ"] * 8)
         self.assertEqual(rows[1]["units"][0]["review"], ["no_candidate"])
-        self.assertIn(dict(numbers=["2"], validation_retry=True, format_error=True), calls)
 
     @patch("yomi_reading_pilot.chat_query")
     def test_partial_reading_response_keeps_other_units_in_the_same_sentence(self, query):
-        def respond(cache, body, parse, *, cacheable):
+        def respond(cache, body, parse, *, cacheable, validation_retries):
+            self.assertEqual(validation_retries, 0)
             result = parse(dict(choices=[dict(finish_reason="stop", message=dict(
                 content=json.dumps({"7": {"1": "カンジ", "3": "ヨム"}})))], usage={}))
             self.assertFalse(cacheable(result))
@@ -626,8 +629,30 @@ class ReadingPilotTest(unittest.TestCase):
         units = [dict(number=str(i), surface=surface, reading=None)
                  for i, surface in enumerate(("漢字", "xyz", "読む"), 1)]
         assign_isolated([dict(number=7, api_view="[1:漢字] [2:xyz] [3:読む]", units=units)], None)
+        self.assertEqual(query.call_count, 3)
+        prompts = [call.args[1]["messages"][0]["content"] for call in query.call_args_list]
+        self.assertEqual(len(set(prompts)), 3)
+        for prompt in prompts[1:]:
+            self.assertIn('{"7": ["2"]}', prompt)
         self.assertEqual([unit["reading"] for unit in units], ["カンジ", None, "ヨム"])
         self.assertEqual(units[1]["review"], ["no_candidate"])
+
+    def test_each_reading_retry_targets_only_remaining_failures(self):
+        units = [dict(number=str(i), surface=surface, reading=None)
+                 for i, surface in enumerate(("漢字", "読む", "名前", "何"), 1)]
+        answers = [{"1": "カンジ?", "2": "ドク", "4": None}, {"1": "ジ", "2": "ヨム", "3": "name"},
+                   {"2": "ドク", "3": "ナマエ"}]
+        replies = [dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps({"7": answer})))],
+                        usage={}) for answer in answers]
+        with (TemporaryDirectory() as tmp,
+              patch("yomi_api_cache.batch_transport", side_effect=replies) as transport):
+            calls = assign_isolated([dict(number=7, api_view="[1:漢字] [2:読む] [3:名前] [4:何]", units=units)],
+                                    APIQueryCache(Path(tmp) / "test.sqlite3"))
+        self.assertEqual([c.get("validation_retry", 0) for c in calls], [0, 1, 2])
+        self.assertIn('{"7": ["2", "3"]}', transport.call_args_list[1].args[1]["messages"][0]["content"])
+        self.assertIn('{"7": ["3"]}', transport.call_args_list[2].args[1]["messages"][0]["content"])
+        self.assertEqual([unit["reading"] for unit in units], ["カンジ", "ヨム", "ナマエ", None])
+        self.assertEqual([unit["review"] for unit in units], [["uncertain_reading"], [], [], ["no_candidate"]])
 
     @patch("yomi_reading_pilot.chat_query")
     def test_valid_reading_retry_matches_a_valid_first_response(self, query):
@@ -645,7 +670,8 @@ class ReadingPilotTest(unittest.TestCase):
             {"1": "アットイウマ", "2": "ドク", "3": "ナマエ"},
         ))
 
-        def respond(cache, body, parse, *, cacheable):
+        def respond(cache, body, parse, *, cacheable, validation_retries):
+            self.assertEqual(validation_retries, 0)
             answer = next(replies)
             result = parse(dict(choices=[dict(finish_reason="stop", message=dict(
                 content=json.dumps({"7": answer})))], usage={}))
@@ -1129,15 +1155,15 @@ class ReadingPilotTest(unittest.TestCase):
 
 class LinkedAllocationTest(unittest.TestCase):
     def test_local_first_and_sol_validation(self):
-        from unittest.mock import patch
         from yomi_reading_pilot import apply_repeated_readings
 
-        for reply, expected in [(None, "ケンギョウ"), ("キショウ ケンギョウ", "ケンギョウ"),
-                                ("?", None), ("キショウケンギョウ", None), ("キショウ ギョウ", None)]:
-            with self.subTest(reply=reply), patch("yomi_reading_pilot.chat_query") as query:
-                def respond(cache, body, parse):
+        for reply, expected, calls in [(None, "ケンギョウ", 0), ("キショウ ケンギョウ", "ケンギョウ", 1),
+                                       ("?", None, 1), ("キショウケンギョウ", None, 3), ("キショウ ギョウ", None, 3)]:
+            with (self.subTest(reply=reply), TemporaryDirectory() as tmp,
+                  patch("yomi_api_cache.batch_transport") as query):
+                def respond(endpoint, body, **kwargs):
                     self.assertEqual(body["model"], "gpt-6.2-sol")
-                    return parse(dict(choices=[dict(message=dict(content=reply), finish_reason="stop")])), False
+                    return dict(choices=[dict(message=dict(content=reply), finish_reason="stop")])
 
                 query.side_effect = respond
                 owner = dict(surface="輝匠建業", span=[0, 4], reading="キショウケンギョウ", method="api")
@@ -1148,7 +1174,7 @@ class LinkedAllocationTest(unittest.TestCase):
                     readings["輝匠"] = ["キショウ"]
                 apply_repeated_readings({1: dict(units=[owner]), 2: dict(units=parts)},
                                         [dict(owner=[1, 0, 4], peers=[[2, 0, 4]])],
-                                        lookup=lambda s: readings.get(s, []), api_cache=object())
-                self.assertEqual(query.call_count, int(reply is not None))
+                                        lookup=lambda s: readings.get(s, []), api_cache=APIQueryCache(Path(tmp) / "test.sqlite3"))
+                self.assertEqual(query.call_count, calls)
                 self.assertEqual(parts[1]["reading"], expected)
                 self.assertEqual(parts[0].get("repeated_reading"), None if expected else owner["reading"])

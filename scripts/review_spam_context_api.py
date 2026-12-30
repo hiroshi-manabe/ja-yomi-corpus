@@ -139,7 +139,7 @@ def main():
                         rows=[[row["row"], labels[key]] for row, key in zip(group, keys, strict=True)])
 
         try:
-            entry, cached = chat_query(cache, json.loads(raw), parse, timeout=100)
+            entry, cached = chat_query(cache, json.loads(raw), parse, timeout=100, validation_retries=0)
             entry["cached"] = cached
             if cached:
                 entry["usage"] = None

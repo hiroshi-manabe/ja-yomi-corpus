@@ -1,6 +1,9 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from yomi_api_cache import APIQueryCache
 from yomi_privacy_intake import PROMPT, run
 
 
@@ -19,6 +22,16 @@ def fixture(specifications):
 
 
 class PrivacyIntakeTests(unittest.TestCase):
+    def test_three_wrong_ids_never_clear_the_document(self):
+        source, documents = fixture([("警察", ["短い本文です。"])])
+        invalid = dict(choices=[dict(finish_reason="stop", message=dict(content='{"wrong":"KEEP"}'))])
+        with (TemporaryDirectory() as tmp,
+              patch("yomi_privacy_intake.APIQueryCache", return_value=APIQueryCache(Path(tmp) / "test.sqlite3")),
+              patch("yomi_api_cache.batch_transport", return_value=invalid) as transport):
+            with self.assertRaisesRegex(ValueError, "privacy labels"):
+                run(source, documents)
+        self.assertEqual(transport.call_count, 3)
+
     def test_document_keyword_gate_and_exclusion_threshold_across_batches(self):
         source, documents = fixture([
             ("逮捕の報道です。", ["短い本文です。", "別の文です。"]),
@@ -35,7 +48,7 @@ class PrivacyIntakeTests(unittest.TestCase):
             self.assertIn(f"⟦{ids[0]}⟧", data["document"])
             return {key: "EXCLUDE" if key in {"1", "3", "4"} else "KEEP" for key in ids}, {}
 
-        with (patch("yomi_privacy_intake.BATCH_SIZE", 1),
+        with (patch("yomi_privacy_intake.APIQueryCache"), patch("yomi_privacy_intake.BATCH_SIZE", 1),
               patch("yomi_privacy_intake.classify", side_effect=classify)):
             cleared, safe, receipt = run(source, documents)
         self.assertEqual(seen, {"1", "2", "3", "4", "5"})

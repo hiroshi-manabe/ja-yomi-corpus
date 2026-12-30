@@ -9,7 +9,7 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_ruby import dictionary_readings, katakana, latin, width_key
-from yomi_api_cache import APIQueryCache, chat_query
+from yomi_api_cache import APIQueryCache, VALIDATION_RETRIES, chat_json, chat_query
 from yomi_boundary_pilot import request_body
 from yomi_dictionary_reading_cues import reading_addition_pos
 from yomi_dictionary_registration import (TEMPLATES, disabled_pairs, matches_selected_form,
@@ -22,7 +22,6 @@ from yomi_rendaku_review import SOL
 from yomi_repeated_expressions import reading_groups
 from yomi_segmentation import is_formula_one, regular_verb_matcher, sudachi_b
 
-VALIDATION_RETRIES = 2
 FIXED_POS = {
     "普通名詞": ("名詞", "普通名詞", "一般"),
     "固有名詞": ("名詞", "固有名詞", "一般"),
@@ -175,13 +174,7 @@ def classify(batch, api_cache, *, instruction=None):
         instruction = PROMPT + "\n" + SPLIT_PROMPT if any("original_parts" in item for item in batch.values()) else PROMPT
 
     def parse(response):
-        choices = response.get("choices") if isinstance(response, dict) else None
-        if not isinstance(choices, list) or len(choices) != 1 or not isinstance(choices[0], dict):
-            raise ValueError("Invalid dictionary candidate response")
-        choice = choices[0]
-        message = choice.get("message")
-        content = message.get("content") if isinstance(message, dict) else None
-        answers = json.loads(content) if choice.get("finish_reason") == "stop" and isinstance(content, str) else None
+        answers = chat_json(response)
         if not isinstance(answers, dict) or answers.keys() != batch.keys():
             raise ValueError("Incomplete dictionary candidate response")
         for key, item in answers.items():
@@ -227,7 +220,7 @@ def classify(batch, api_cache, *, instruction=None):
         body = request_body(batch, SOL, prompt)
         body["max_completion_tokens"] = 2048
         try:
-            (answers, usage), cached = chat_query(api_cache, body, parse)
+            (answers, usage), cached = chat_query(api_cache, body, parse, validation_retries=0)
         except ValueError:
             if attempt == VALIDATION_RETRIES:
                 raise

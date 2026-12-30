@@ -22,7 +22,8 @@ class DictionaryResponseTests(unittest.TestCase):
         messages = []
         responses = iter(contents)
 
-        def respond(cache, body, parse):
+        def respond(cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
             messages.append(json.dumps(body["messages"], sort_keys=True))
             content = next(responses)
             if not isinstance(content, str):
@@ -171,7 +172,8 @@ class DictionaryCandidateTests(unittest.TestCase):
     @patch("yomi_dictionary_candidates.APIQueryCache")
     @patch("yomi_dictionary_candidates.chat_query")
     def test_declined_adjective_retains_a_validated_form_for_manual_registration(self, query, _):
-        def respond(api_cache, body, parse):
+        def respond(api_cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
             answer = dict(register=False, pos="形容詞", lemma="お忙しい", reading="オイソガシイ", reason="分割できる")
             message = dict(content=json.dumps({"1": answer}))
             return parse(dict(choices=[dict(finish_reason="stop", message=message)], usage={})), False
@@ -517,7 +519,8 @@ class DictionaryCandidateTests(unittest.TestCase):
         reviewed = dict(rows=rows, repeated_expressions={"1": ["宙港"]})
         groups = candidate_groups(dict(rows=rows), reviewed, dict(rows=repairs), dict(documents=[document]))
 
-        def reply(cache, body, parse):
+        def reply(cache, body, parse, *, validation_retries):
+            self.assertEqual(validation_retries, 0)
             payload = json.loads(body["messages"][-1]["content"])
             item, = payload.values()
             self.assertEqual((item["surface"], item["proposed_reading"], item["occurrences"]), ("宙港", "チュウコウ", 7))

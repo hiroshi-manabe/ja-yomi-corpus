@@ -11,7 +11,8 @@ from urllib.parse import urlsplit
 
 from bccwj_ruby import dictionary_readings
 from html_entities import FILTERED_HTML_ENTITY
-from yomi_api_cache import APIQueryCache, chat_query, responses_query
+from yomi_api_cache import (APIQueryCache, VALIDATION_RETRIES, chat_json, chat_query, chat_text,
+                            response_parts, responses_query)
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
@@ -192,9 +193,8 @@ def review_nado(sentence, api_cache):
                           {"role": "user", "content": sentence}])
 
     def parse(response):
-        choice, = response["choices"]
-        reading = (choice["message"]["content"] or "").strip()
-        if choice["finish_reason"] != "stop" or reading not in {"トウ", "ナド"}:
+        reading = chat_text(response).strip()
+        if reading not in {"トウ", "ナド"}:
             raise ValueError("Invalid 等 reading")
         return reading, response.get("usage")
 
@@ -227,38 +227,34 @@ def valid_triage(item):
     return item["search"] is None
 
 
-def triage_batch(batch, api_cache, *, retry=False):
-    body = request_body(batch, SOL, TRIAGE_PROMPT)
+def triage_batch(batch, api_cache, *, retry=0):
+    prompt = TRIAGE_PROMPT
+    if retry:
+        prompt += f"\nValidation retry {retry}. Follow the requested JSON format for every case ID."
+    body = request_body(batch, SOL, prompt)
     body["max_completion_tokens"] = 2048
 
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        answers = json.loads(content) if choice["finish_reason"] == "stop" and content else None
+        answers = chat_json(response)
         if not isinstance(answers, dict):
             raise ValueError("Incomplete reading review response")
         for case, request in batch.items():
             normalize_marked_reading(answers.get(case), request["sentence"])
-        return {case: answers[case] for case in batch if valid_triage(answers.get(case))}, response["usage"]
+        return {case: answers[case] for case in batch if valid_triage(answers.get(case))}, response.get("usage")
 
     try:
         (answers, usage), cached = chat_query(api_cache, body, parse,
-            cacheable=lambda result: result[0].keys() == batch.keys(), use_cache=not retry)
+            cacheable=lambda result: result[0].keys() == batch.keys(), validation_retries=0)
     except ValueError:
         return {}, dict(ids=list(batch), format_error=True)
     return answers, dict(ids=list(batch), cached=cached, usage=None if cached else usage)
 
 
 def parse_search(response, document=""):
-    if response["status"] != "completed":
-        raise ValueError("Incomplete reading search")
-    output = response["output"]
-    calls = [item for item in output if item["type"] == "web_search_call"]
-    actions = Counter(item.get("action", {}).get("type", "unknown") for item in calls if item["status"] == "completed")
+    content, calls = response_parts(response)
+    actions = Counter(item.get("action", {}).get("type", "unknown") for item in calls if item.get("status") == "completed")
     if not actions["search"]:
         raise ValueError("No completed web search")
-    content = [part for item in output if item["type"] == "message"
-               for part in item["content"] if part["type"] == "output_text"]
     text = "".join(part["text"] for part in content).strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
@@ -438,9 +434,12 @@ def run(readings, rendaku, documents, *, allow_web_search=True, overrides=None):
         batch = {case: payload[case] for case in keys[start:start+10]}
         answers, call = triage_batch(batch, api_cache)
         calls.append(call)
-        if missing := {case: item for case, item in batch.items() if case not in answers}:
-            retried, call = triage_batch(missing, api_cache, retry=True)
-            calls.append(call)
+        for attempt in range(1, VALIDATION_RETRIES + 1):
+            missing = {case: item for case, item in batch.items() if case not in answers}
+            if not missing:
+                break
+            retried, call = triage_batch(missing, api_cache, retry=attempt)
+            calls.append(dict(call, validation_retry=attempt))
             answers.update(retried)
         for case in batch:
             number, unit = units[case]

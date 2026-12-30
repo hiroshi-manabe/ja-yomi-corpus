@@ -10,9 +10,9 @@ from sudachipy import SplitMode
 from bccwj_full_b import EXCEPTIONS, NUMERAL_FORMS, numeric_form_key
 from bccwj_ruby import RUBY_SYMBOLS
 from interword_space import proposed_word_join
-from yomi_api_cache import APIQueryCache, chat_query
+from yomi_api_cache import APIQueryCache, VALIDATION_RETRIES, chat_json, chat_query
 from yomi_boundary_pilot import (
-    BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, BOUNDARY_VALIDATION_RETRIES, MASKING_BOUNDARY_INSTRUCTION,
+    BOUNDARY_QUOTE_INSTRUCTION, BOUNDARY_REVIEW_PREFIX, MASKING_BOUNDARY_INSTRUCTION,
     PERSON_NAME_BOUNDARY, REVIEW_LABELS, boundary_requests, boundary_retry_prompt, boundary_target, boundary_view,
     dictionary_split_support, request_body, screen_boundary_with_retries, source_instruction, verify_source_evidence,
 )
@@ -265,16 +265,16 @@ def apply_proposal(prepared, answer, dictionary, raw, *, target=None, dictionary
 
 def ask(cache, numbered, instruction):
     def parse(response):
-        choice, = response["choices"]
-        content = choice["message"]["content"]
-        answers = json.loads(content) if choice["finish_reason"] == "stop" and isinstance(content, str) and content else None
+        answers = chat_json(response)
         if not isinstance(answers, dict) or not answers.keys() <= numbered.keys():
             raise ValueError("Invalid boundary response")
         if not instruction.startswith(INSTRUCTION) and not answers:
             raise ValueError("Incomplete boundary screening response")
-        return answers, response["usage"]
+        return answers, response.get("usage")
 
-    (answers, usage), cached = chat_query(cache, request_body(numbered, MODEL, instruction), parse)
+    # Proposal and rescreen validation share a per-sentence retry budget with parse errors.
+    (answers, usage), cached = chat_query(cache, request_body(numbered, MODEL, instruction), parse,
+                                         validation_retries=0)
     return answers, dict(cached=cached, usage=None if cached else usage)
 
 
@@ -344,12 +344,12 @@ def validate_proposal(state, dictionary, answers, failed, *, tokenize=None):
 
 def retry_proposal(cache, state, dictionary, numbered, instruction, answers, failed, calls, *, tokenize=None):
     rejected = []
-    for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
+    for attempt in range(VALIDATION_RETRIES + 1):
         record, units, reason = validate_proposal(state, dictionary, answers, failed, tokenize=tokenize)
         intentional = reason in {"no_proposal_after_flag", "segmentation_loop"} or (
             reason == "all_matches_blocked" and
             all(item["reason"] in {"dictionary_supported_b_split", "quarantined_boundary"} for item in record["blocked"]))
-        if reason is None or intentional or attempt == BOUNDARY_VALIDATION_RETRIES:
+        if reason is None or intentional or attempt == VALIDATION_RETRIES:
             if rejected:
                 record["validation_retries"] = rejected
             return record, units, reason
@@ -360,7 +360,7 @@ def retry_proposal(cache, state, dictionary, numbered, instruction, answers, fai
 
 def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record, loops=()):
     rejected = []
-    for attempt in range(BOUNDARY_VALIDATION_RETRIES + 1):
+    for attempt in range(VALIDATION_RETRIES + 1):
         label = labels.get(number)
         target, reason = None, None
         if number in failed:
@@ -376,7 +376,7 @@ def validate_rescreen(cache, number, view, tokens, labels, failed, calls, record
                         break
             except ValueError as exc:
                 reason = str(exc)
-        if reason is None or attempt == BOUNDARY_VALIDATION_RETRIES:
+        if reason is None or attempt == VALIDATION_RETRIES:
             break
         rejected.append(dict(answer=label, reason=reason))
         (instruction, group), = boundary_requests({number: view})
