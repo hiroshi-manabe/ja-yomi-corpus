@@ -97,7 +97,7 @@ The completed list supports multiselect, the shared display settings and search.
 
 ### Direct reading audit checkpoint
 
-**Checked through display document 4000.** The next general reading audit starts at **4001**. Check the current index for completed documents and record any gaps so they can be picked up later.
+**Checked through display document 4700.** The next general reading audit starts at **4701**. Check the current index for completed documents and record any gaps so they can be picked up later.
 
 | Date (JST) | Scope | Corpus-data snapshot | Follow-up |
 | --- | --- | --- | --- |
@@ -117,6 +117,47 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-27 | Follow-up for documents 3301–3500. | `80c2f344` | Verified 那波（ナナミ） in 52245 and human skips for 50680, 51030 and 53123 on live Pages. Sentence boundaries unchanged. |
 | 2026-12-28 | Documents 3501–4000 after issues #128–145. Screened 6,741 retained sentences in 499 completed documents. Document 3572 was skipped as a whole. | `a9e73ea3` | Reported a likely reading error in 59607, a kaomoji boundary in 54931 and source issues. No corpus changes. |
 | 2026-12-28 | Follow-up for documents 3501–4000. | `19379981` | Verified both 方（カタ） in 59607 and the full ヾ(≧▽≦)ﾉ in 54931 on live Pages. Marked 56654, 57586, 57609, 57982, 59240 and 60020 as human skips. Source text and sentence boundaries stayed unchanged. |
+| 2026-12-31 | Documents 4001–4700 through issue #163. Screened 9,014 retained sentences in 692 completed documents. Eight documents were skipped as a whole. | `5ec1494c` | Flagged 16 likely reading or ruby corrections, 13 source rows worth skipping and several sentence fragments. No corpus changes. |
+
+#### Reading audit for 4001–4700
+
+Compared 52,131 reading targets with local analysis and inspected selected cases in context. Relative to each document before its first review issue, 192 retained sentences changed status, boundaries or readings and 8,822 were unchanged. The total includes 21 rows with provisional boundaries. The six empty target readings were five laughter markers and 五二 in 五二型. The skipped documents were 4016, 4121, 4242, 4262, 4294, 4304, 4367 and 4501. No completed documents were left outstanding in this range.
+
+| Document | Sentence | Recommended correction |
+| --- | --- | --- |
+| 4225 | 63174 | 金子柱憲, ハシラノリ → ヨシノリ for 柱憲. The known-name pass overrode the correct Sudachi reading. [Japan Golf Tour](https://www.jgto.org/player/279/result/289) |
+| 4330 | 64537 | Remove キゴウ from the decorative ☆彡 between the sentences. Keep the source characters. |
+| 4352 | 64855, 64865, 64870 | 山丹さん, サンタン → ヤマタン. The references to 八木社長 and しずく媛 point to [山丹正宗](https://www.ehime-syuzou.com/kuramoto/9/). |
+| 4437 | 65935 | 菅原道真公, スガワラ → スガワラノ. [Dazaifu City](https://www.city.dazaifu.lg.jp/site/bunkazai/34082.html) |
+| 4502 | 66745, 66747, 66749, 66750 | 黄金, オウゴン → ゴールド in [黄金聖闘士](https://lineup.toei-anim.co.jp/ja/movie/seiya_sanctuary/) and [黄金聖衣](https://lineup.toei-anim.co.jp/ja/tv/seiya/episode/36/). The other ranks already use ブロンズ and シルバー. |
+| 4520 | 66979 | 源賴朝, ミナモト → ミナモトノ. Compare 源頼朝 in 66983 and [Kamakura City](https://www.city.kamakura.kanagawa.jp/kids/sc/overview2.html). |
+| 4524 | 67043 | Supply ターンエー on ∀ in [∀ガンダム](https://www.bandaispirits.co.jp/products/search/detail.php?grp_id=5325&prd_id=4543112505361000). The symbol was outside the reading targets. |
+| 4527 | 67078, 67079 | 善根 in 善根冬城, ゼコン → ゼゴン. [Niigata Prefecture](https://www.pref.niigata.lg.jp/uploaded/attachment/453964.pdf) locates the castle in 善根字飛岡. [Kashiwazaki City](https://www.city.kashiwazaki.lg.jp/kanko_bunka_sports/kanko/asobu_tanoshimu_taikensuru/tozan/2/hachikokusancourse/25436.html) gives the place reading. Check the ゼコン entry registered from these two rows in issue #160. |
+| 4635 | 68501, 68512 | Moto｜1, モトワン → モト on Moto. Leave the separate digit without ruby. Sentence 68501 changed from one unit to two. |
+
+Only 66979 and 68501 had changed at sentence level. The edit in 66979 was to 八幡宮. In 66453, 鈴木鋭 may be スズキ ルイ. The evidence for 鈴木 in 66461 cites a [dancer named Rui Suzuki](https://www.shenyun.org/news/view/article/e/fSjdj4vv3-I/.html), but the given name is unverified. In 66163, 関ジャニ∞ has the correct reading with whole-unit fallback. In 4148, マツダ3 is joined in 62103 and split in 62092, 62096, 62102 and 62108. Only the joined form supplies スリー. It was registered through issue #149.
+
+**Source rows worth skipping**
+
+| Document | Sentence | Source concern |
+| --- | --- | --- |
+| 4049 | 60780 | `Assetlt` with a lowercase L where 60775 uses `AssetIt` with a capital I. |
+| 4077 | 61171 | 下側をを切り詰める |
+| 4186 | 62609 | というの事は |
+| 4301 | 64169 | 三菱一号美術館 drops 館 from 三菱一号館美術館 in 64166. |
+| 4349 | 64808 | バナーで炙ります. Compare バーナー in 64804 and 64809. |
+| 4427 | 65802 | 近いの味 |
+| 4432 | 65870 | 鉄分の含む野菜 |
+| 4494 | 66629 | The coupon code and purchase threshold appear to run together in `21aut_10003000円以上`. |
+| 4502 | 66746 | 昇格してしますが. If retained, [海蛇座](https://www.toei-anim.co.jp/tv/seiya/character/ichi/index.html) here is ヒドラ. |
+| 4527 | 67080 | 土塁を設け、と周囲は |
+| 4574 | 67689 | ところがが上がります |
+| 4665 | 69002 | メルマガを購読をしませんか |
+| 4695 | 69414 | ブルーベーリー. Compare ブルーベリー in 69416 and 69419. |
+
+Possible sentence breaks include 62016–62017, 62641–62642, 63063–63064, 64748–64749, 65322–65323, 65563–65564 and 68469–68470. Document 4251 contains several fragments, particularly 63512, 63514–63516 and 63519–63521.
+
+#### Earlier reading audits
 
 The 3501–4000 audit compared 38,745 targets with local analysis and inspected outliers in context. Compared with the version before each document’s first review issue in this range, 118 retained sentences changed status, boundaries or readings and 6,623 were unchanged. The 13 empty readings were two laughter markers and eleven numeral sequences.
 
