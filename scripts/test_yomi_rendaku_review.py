@@ -275,8 +275,9 @@ class RendakuReviewTest(unittest.TestCase):
 
     def test_sentence_start_and_punctuation_do_not_form_a_pair(self):
         rows = [draft(1, "", "不足", "フソク"), draft(2, "、", "不足", "ブソク"),
-                draft(3, "人手", "不足", "フソク")]
-        pair, = candidate_pairs(rows, lambda _: ["ブソク", "フソク"])
+                draft(3, "人手", "不足", "フソク"), draft(4, "（笑）", "不足", "フソク"),
+                draft(5, "(株)", "会社", "カイシャ")]
+        pair, = candidate_pairs(rows, {"不足": ["ブソク", "フソク"], "会社": ["カイシャ", "ガイシャ"]}.get)
         self.assertEqual(pair["id"], "3.1")
         self.assertEqual(pair["marked"], "⟦人手｜不足⟧")
 

@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from sudachipy import Dictionary, SplitMode
 
+from bccwj_ruby import dictionary_readings, project
 from build_yomi_pages import prepared_readings, refresh_compatibility_symbol_readings
 from yomi_alphabet_intake import alphabet_targets
 from yomi_lexicon import annotation_dictionary
@@ -818,18 +819,36 @@ class ReadingPilotTest(unittest.TestCase):
             with self.subTest(marker=marker):
                 prepared = prepare_fixed_annotation(f"良い寝顔です事〜{marker}。")
                 view, units = reading_view(prepared, prepared["units"])
-                self.assertEqual(view, f"[1:良い] [2:寝顔] です [3:事] 〜 {marker[0]} 笑 {marker[2]} 。")
+                self.assertEqual(view, f"[1:良い] [2:寝顔] です [3:事] 〜 {marker} 。")
                 row = dict(status="draft", units=units)
                 project_drafts([row])
                 self.assertEqual(row["ruby"], [dict(span=(9, 10), reading="ワライ")])
-                laugh, = (u for u in units if u["surface"] == "笑")
+                laugh, = (u for u in units if u["surface"] == marker)
                 self.assertNotIn("number", laugh)
                 self.assertEqual(laugh["review"], [])
 
-    def test_only_the_exact_laughter_aside_bypasses_reading_assignment(self):
-        prepared = prepare_fixed_annotation("笑（笑）笑（笑い）")
+    def test_only_exact_markers_bypass_reading_assignment(self):
+        prepared = prepare_fixed_annotation("笑（笑）笑（笑い）（月）(株主)")
         view, _ = reading_view(prepared, prepared["units"])
-        self.assertEqual(view, "[1:笑] （ 笑 ） [2:笑] （ [3:笑い] ）")
+        self.assertEqual(view, "[1:笑] （笑） [2:笑] （ [3:笑い] ） （ [4:月] ） ( [5:株主] )")
+
+    def test_parenthesized_markers_preserve_source_and_project_only_inside(self):
+        markers = {"笑": "ワライ", "泣": "ナキ", "汗": "アセ", "涙": "ナミダ", "爆笑": "バクショウ",
+                   "苦笑": "ニガワライ", "株": "カブ", "有": "ユウ", "代": "ダイ", "資": "シ"}
+        extra = {"株": ("カブシキガイシャ",), "苦笑": ("クショウ",)}
+        for left, right in ("()", "（）", "(）", "（)"):
+            words = [left + word + right for word in markers]
+            prepared = prepare_fixed_annotation("".join(words))
+            view, units = reading_view(prepared, prepared["units"])
+            self.assertEqual(view, " ".join(words))
+            self.assertEqual([u["surface"] for u in units], words)
+            self.assertEqual([u["reading"] for u in units], list(markers.values()))
+            self.assertEqual(prepared_readings(prepared), {u["span"]: u["reading"] for u in units})
+            for word in words:
+                readings = dictionary_readings(word, fixed_sudachi_dictionary())
+                self.assertEqual(readings, (markers[word[1:-1]], *extra.get(word[1:-1], ())))
+                for reading in readings:
+                    self.assertEqual(project(word, reading, {})[1], ((1, len(word) - 1, reading),))
 
     def test_laughter_runs_and_standalone_variables_have_different_defaults(self):
         for text, surface, expected in (
@@ -912,12 +931,12 @@ class ReadingPilotTest(unittest.TestCase):
 
     def test_compatibility_symbol_readings_are_local_and_source_exact(self):
         text = ("5㎜、13.5㎡、60℃(140℉)、№１。5㎝、100㎞、1㎥、20㏄、2ℓ。"
-                "㈱㊑㈲㊒㈳㊓㈶㊖㈿㈻㈹㍿。㍾㍽㍼㍻㋿。させていただき〼。")
+                "㈱㊑㈲㊒㈳㊓㈶㊖㈿㈻㈹㈾㍿。㍾㍽㍼㍻㋿。させていただき〼。")
         expected = {"㎜": "ミリ", "㎡": "ヘイホウメートル", "℃": "ド", "℉": "カシド",
                     "№": "ナンバー", "㎝": "センチ", "㎞": "キロメートル", "㎥": "リッポウメートル",
                     "㏄": "シーシー", "ℓ": "リットル", "〼": "マス", "㈱": "カブ", "㊑": "カブ",
                     "㈲": "ユウ", "㊒": "ユウ", "㈳": "シャ", "㊓": "シャ", "㈶": "ザイ", "㊖": "ザイ",
-                    "㈿": "キョウ", "㈻": "ガク", "㈹": "ダイ", "㍿": "カブシキガイシャ",
+                    "㈿": "キョウ", "㈻": "ガク", "㈹": "ダイ", "㈾": "シ", "㍿": "カブシキガイシャ",
                     "㍾": "メイジ", "㍽": "タイショウ", "㍼": "ショウワ", "㍻": "ヘイセイ", "㋿": "レイワ"}
         prepared = prepare_fixed_annotation(text)
         _, units = reading_view(prepared, prepared["units"])

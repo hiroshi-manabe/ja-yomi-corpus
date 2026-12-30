@@ -10,13 +10,14 @@ import unicodedata
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, NUMERAL_FORMS, numeric_form_key
 from bccwj_manual_cleanup import faces
-from bccwj_ruby import COMPATIBILITY_SYMBOL_READINGS, KANA, STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key
+from bccwj_ruby import (COMPATIBILITY_SYMBOL_READINGS, KANA, PARENTHESIZED_MARKER, PARENTHESIZED_READINGS,
+                        STRETCH, WEEKDAY_READINGS, WEEKDAY_SYMBOLS, katakana, width_key)
 from yomi_learned_boundaries import apply_learned_boundaries
 from yomi_boundary_joins import apply_dictionary_joins, approved_boundary_joins, join_units
 from yomi_optional_readings import ARABIC_NUMERAL, DIGIT_RUN, KANJI_DIGITS, laughter_spans
 
 MERGE_RULE_VERSION = 10
-ANNOTATION_POSTPROCESS_VERSION = 56
+ANNOTATION_POSTPROCESS_VERSION = 57
 CAUSATIVE_AUXILIARIES = {"せる", "させる"}
 MASK_SYMBOLS = frozenset("○〇◯●×✕✖")
 POLITE_NEGATIVE_PAST = ("ませ", "ん", "でし", "た")
@@ -506,7 +507,9 @@ def contextual_reading_defaults(text, units):
     defaults = {match.span(1): WEEKDAY_READINGS[match[1]] for match in DATE_WEEKDAY.finditer(text)}
     defaults.update((match.span(), PLAYSTATION_READINGS[width_key(match[0])]) for match in PLAYSTATION.finditer(text))
     for i, (start, end, surface) in enumerate(units):
-        if surface == "人" and start and text[start - 1].isnumeric() and text.startswith("前", end):
+        if surface in PARENTHESIZED_READINGS:
+            defaults[start, end] = PARENTHESIZED_READINGS[surface][0]
+        elif surface == "人" and start and text[start - 1].isnumeric() and text.startswith("前", end):
             defaults[start, end] = "ニン"
         elif surface in NOUN_TAILS:
             defaults[start, end] = NOUN_TAILS[surface]
@@ -973,7 +976,8 @@ def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
             parts = weekend_day_parts(match)
             cuts.difference_update(range(match.start() + 1, match.end()))
             cuts.update(end for _, end, _ in parts)
-    for start, end in (*laughter_spans(text), *kaomoji_spans):
+    markers = (m.span() for m in PARENTHESIZED_MARKER.finditer(text))
+    for start, end in chain(markers, laughter_spans(text), kaomoji_spans):
         cuts.difference_update(range(start + 1, end))
         cuts.update((start, end))
     for run in VARIATION_SELECTORS.finditer(text):

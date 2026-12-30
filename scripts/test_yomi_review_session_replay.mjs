@@ -74,11 +74,11 @@ test("Latin word readings may be shorter than their spelling", () => {
 });
 
 test("readable symbols retain their original glyph and need a reading in review edits", () => {
-  for (const surface of "㎜㎡℃℉№㈱㈲㈳㈶㈿㈻㈹㊑㊒㊓㊖㍿㋿㍻㍼㍽㍾㎝㎞㎥㏄ℓ〼") {
+  for (const surface of "㎜㎡℃℉№㈱㈲㈳㈶㈿㈻㈹㈾㊑㊒㊓㊖㍿㋿㍻㍼㍽㍾㎝㎞㎥㏄ℓ〼") {
     assert.equal(requiresReading(surface), true, surface);
     assert.equal(validReading({surface, reading: null}), false, surface);
   }
-  const parts = parseUnits("㈱/かぶ ㍿/カブ ㋿/レイワ ㎥/リュウベイ ㏄/シーシー ℓ/リットル いただき〼/イタダキマス");
+  const parts = parseUnits("㈱/かぶ ㈾/し ㍿/カブ ㋿/レイワ ㎥/リュウベイ ㏄/シーシー ℓ/リットル いただき〼/イタダキマス");
   assert.equal(parts.every(validReading), true);
   assert.deepEqual(parseUnits(printUnits(parts)), parts);
   assert.equal(validReading({surface: "いただき〼", reading: "イタダキ"}), false);

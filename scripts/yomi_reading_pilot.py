@@ -14,7 +14,8 @@ from sudachipy import SplitMode
 
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
-from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
+from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS,
+                        PARENTHESIZED_READINGS, STRETCH, collect_dictionary_evidence,
                         dictionary_readings, kana_anchor_pattern, katakana, load_ruby_dictionary, modern_reading,
                         project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
@@ -159,8 +160,8 @@ def reading_view(prepared, units, *, target_spans=None):
         elif span in w_units:
             reading, = optional_reading_choices(surface)
             record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
-        elif surface == "笑" and start > 0 and width_key(prepared["text"][start - 1:end + 1]) == "(笑)":
-            record.update(reading="ワライ", method="fixed_lexical_reading", review=[])
+        elif surface in PARENTHESIZED_READINGS:
+            record.update(reading=PARENTHESIZED_READINGS[surface][0], method="fixed_lexical_reading", review=[])
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
         elif HITORI_PAIR.fullmatch(surface) and reading_target(surface):

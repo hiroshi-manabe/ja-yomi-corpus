@@ -66,11 +66,24 @@ COMPATIBILITY_SYMBOL_READINGS = {
     "㈲": "ユウ", "㊒": "ユウ",
     "㈳": "シャ", "㊓": "シャ",
     "㈶": "ザイ", "㊖": "ザイ",
-    "㈿": "キョウ", "㈻": "ガク", "㈹": "ダイ",
+    "㈿": "キョウ", "㈻": "ガク", "㈹": "ダイ", "㈾": "シ",
     "㍿": "カブシキガイシャ",
     "㍾": "メイジ", "㍽": "タイショウ", "㍼": "ショウワ", "㍻": "ヘイセイ", "㋿": "レイワ",
     "〼": "マス",
 }
+STOCK_READINGS = (COMPATIBILITY_SYMBOL_READINGS["㈱"], COMPATIBILITY_SYMBOL_READINGS["㍿"])
+# Match the original characters so mixed-width parentheses keep their offsets.
+PARENTHESIZED_READINGS = {
+    left + word + right: readings
+    for word, readings in {
+        "笑": ("ワライ",), "泣": ("ナキ",), "汗": ("アセ",), "涙": ("ナミダ",),
+        "爆笑": ("バクショウ",), "苦笑": ("ニガワライ", "クショウ"),
+        "株": STOCK_READINGS, "有": (COMPATIBILITY_SYMBOL_READINGS["㈲"],),
+        "代": (COMPATIBILITY_SYMBOL_READINGS["㈹"],), "資": (COMPATIBILITY_SYMBOL_READINGS["㈾"],),
+    }.items()
+    for left in "(（" for right in ")）"
+}
+PARENTHESIZED_MARKER = re.compile("|".join(map(re.escape, PARENTHESIZED_READINGS)))
 WEEKDAY_READINGS = dict(zip("月火水木金土日", ("ゲツ", "カ", "スイ", "モク", "キン", "ド", "ニチ"), strict=True))
 WEEKDAY_SYMBOLS = {glyph: reading for glyphs in ("㈪㈫㈬㈭㈮㈯㈰", "㊊㊋㊌㊍㊎㊏㊐")
                    for glyph, reading in zip(glyphs, WEEKDAY_READINGS.values(), strict=True)}
@@ -100,7 +113,7 @@ def add_review_reading_choices(unit, lookup):
         suffix = "カ" if surface == "何か" else ""
         alternatives = tuple((stem + suffix, stem) for stem in ("ナニ", "ナン"))
     elif surface in {"㈱", "㊑"}:
-        alternatives = (("カブ", "カブ"), ("カブシキガイシャ", "カブシキガイシャ"))
+        alternatives = tuple((kana, kana) for kana in STOCK_READINGS)
     elif inflected := inflected_review_readings(surface, lookup):
         alternatives = tuple((reading, reading[:-2]) for reading in inflected)
     elif (len(surface) == 1 and (letter := width_key(surface)).isascii()
@@ -205,6 +218,8 @@ def alignments(surface, kana):
         return (reviewed,)
     if not KANA.fullmatch(kana):
         return ()
+    if surface in PARENTHESIZED_READINGS:
+        return (((1, len(surface) - 1, kana),),)
     if (repeat := KANA_REPEAT_TWICE.fullmatch(surface)) and kana == katakana(repeat[1]) * 2:
         return (((repeat.end(1), len(surface), katakana(repeat[1])),),)
     if not KANA.search(katakana(surface)) and not ARABIC_NUMERAL.fullmatch(surface) and (
@@ -239,6 +254,9 @@ def alignments(surface, kana):
 
 
 def dictionary_readings(surface, lexicon):
+    # The raw symbol entries for (株), (有) and (代) can return キゴウ.
+    if surface in PARENTHESIZED_READINGS:
+        return PARENTHESIZED_READINGS[surface]
     readings = {corrected_reading(surface, corrected_reading(key, katakana(entry.reading_form())))
                 for key in {surface, *spelling_variants(width_key(surface))} for entry in lexicon.lookup(key)}
     return tuple(sorted(reading for reading in readings if KANA.fullmatch(reading)))

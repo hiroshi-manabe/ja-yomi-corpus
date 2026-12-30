@@ -44,6 +44,17 @@ class BoundaryCorrectionTest(unittest.TestCase):
         self.assertEqual(applied, [[4, 7]])
         self.assertEqual(blocked, [dict(span=[0, 3], reason="quarantined_boundary")])
 
+    def test_parenthesized_markers_stay_whole_after_boundary_review(self):
+        for marker in ("（苦笑）", "(株）"):
+            prepared = prepare_fixed_annotation(marker)
+            api = list(prepared["units"])
+            proposal = dict(before=[marker], after=[marker[0], marker[1:-1], marker[-1]])
+            result, applied, blocked = apply_proposal(prepared, proposal, self.dictionary,
+                self.tokenizer.tokenize(marker, SplitMode.B), api_units=api)
+            self.assertEqual(result, [(0, len(marker), marker)])
+            self.assertFalse(applied)
+            self.assertEqual(blocked, [dict(span=[0, len(marker)], reason="protected_structural_boundary")])
+
     def test_one_proposal_fixes_both_exact_matches(self):
         units, applied, blocked = self.apply(["内", "分泌", "と", "内", "分泌"], ["内", "分泌"], ["内分泌"])
         self.assertEqual([s for _, _, s in units], ["内分泌", "と", "内分泌"])

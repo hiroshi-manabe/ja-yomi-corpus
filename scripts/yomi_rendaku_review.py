@@ -14,7 +14,7 @@ import sqlite3
 from sudachipy import SplitMode
 
 from bccwj_full_b import EXCEPTIONS, NUMBER_LIST_OR_RANGE, numeric_form_key
-from bccwj_ruby import KANJI, dictionary_readings, width_key
+from bccwj_ruby import KANJI, PARENTHESIZED_READINGS, dictionary_readings, width_key
 from yomi_api_cache import APIQueryCache, CACHE_DIR, chat_query, json_bytes
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import ROOT, annotation_dictionary
@@ -272,7 +272,7 @@ def candidate_pairs(rows, lookup, *, tokenize=None, is_counter=None):
                             or (is_counter is not None and is_counter_pair(pair, is_counter))):
                         pairs.append(pair)
             # A punctuation mark or kaomoji blocks a pair. Whitespace can separate written units.
-            previous = (unit if unit.get("method") != "kaomoji"
+            previous = (unit if unit.get("method") != "kaomoji" and surface not in PARENTHESIZED_READINGS
                         and any(c.isalnum() for c in surface)
                         else None)
     return pairs
