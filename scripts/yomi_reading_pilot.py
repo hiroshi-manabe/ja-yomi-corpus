@@ -15,8 +15,8 @@ from sudachipy import SplitMode
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS, STRETCH, collect_dictionary_evidence,
-                        dictionary_readings,
-                        kana_anchor_pattern, katakana, load_ruby_dictionary, project, render, reviewed_alignment, width_key)
+                        dictionary_readings, kana_anchor_pattern, katakana, load_ruby_dictionary, modern_reading,
+                        project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
 from yomi_api_cache import APIQueryCache, chat_query
 from yomi_boundary_joins import RULES, apply_dictionary_joins, join_matches, token_signature
@@ -54,7 +54,7 @@ def indexed(report):
 
 def kana_view(surface):
     if ("・" in surface or "･" in surface) and (word := width_key(surface)) in MIDDLE_DOT_WORDS:
-        return word.replace("・", "")
+        return katakana(word.replace("・", ""))
     return katakana(STRETCH.sub("ー", surface))
 
 
@@ -370,11 +370,13 @@ def prepare_rows(screening, correction, intake, tokenizer, *, retain_source_skip
     return rows
 
 
-def normalize_wave_reading(surface, raw):
-    """Accept copied wave marks only when the source unit also contains one."""
-    if isinstance(raw, str) and ("〜" in surface or "～" in surface):
-        return re.sub(r"[〜～]+", "ー", raw)
-    return raw
+def normalize_model_reading(surface, raw):
+    """Keep the strict katakana validator, allowing copied waves only when present in the source."""
+    if not isinstance(raw, str):
+        return raw
+    if "〜" in surface or "～" in surface:
+        raw = re.sub(r"[〜～]+", "ー", raw)
+    return modern_reading(raw)
 
 
 def attach_reading(unit, raw, *, model_spelling=True):
@@ -393,7 +395,7 @@ def attach_reading(unit, raw, *, model_spelling=True):
             unit["reading"] = unit["prepared_reading"]
         unit["review"] = ["no_candidate"]
         return
-    raw = normalize_wave_reading(unit["surface"], raw)
+    raw = normalize_model_reading(unit["surface"], raw)
     if not isinstance(raw, str) or not READING_KANA.fullmatch(reading := raw.removesuffix("?")):
         if "prepared_reading" in unit:
             unit["reading"] = unit["prepared_reading"]

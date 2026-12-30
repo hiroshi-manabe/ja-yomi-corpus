@@ -14,6 +14,29 @@ from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotatio
 
 
 class ReadingPilotTest(unittest.TestCase):
+    def test_historical_kana_change_the_reading_only(self):
+        for surface, expected in (("よゐこ", "ヨイコ"), ("ゑびす", "エビス"), ("ヰ", "イ"),
+                                  ("ヱヴァンテリヲン", "エヴァンテリヲン"), ("カフヱ・オゥ・レェ", "カフエオゥレェ"),
+                                  ("を", "ヲ"), ("ぢづ", "ヂヅ")):
+            with self.subTest(surface=surface):
+                view, (unit,) = reading_view(prepare_fixed_annotation(surface), [(0, len(surface), surface)])
+                self.assertEqual(view, surface)
+                self.assertEqual((unit["surface"], unit["reading"], unit["method"]),
+                                 (surface, expected, "visible_kana"))
+                self.assertNotIn("number", unit)
+
+    def test_historical_kana_anchor_in_a_mixed_word(self):
+        for raw in ("ハタエ?", "ハタヱ?"):
+            unit = dict(surface="波多ゑ", span=(6, 9), number="1", method="api")
+            attach_reading(unit, raw)
+            row = dict(status="draft", units=[unit])
+            project_drafts([row])
+            self.assertEqual((unit["api_reading"], unit["reading"]), (raw, "ハタエ"))
+            self.assertEqual(unit["review"], ["uncertain_reading"])
+            self.assertEqual(row["ruby"], [dict(span=(6, 8), reading="ハタ")])
+        attach_reading(unit, "ハタイ")
+        self.assertIn("visible_kana_mismatch", unit["review"])
+
     def test_reviewed_b_units_leave_short_and_long_modes_intact(self):
         tokenizer = fixed_sudachi_dictionary().create()
         for text, expected in [

@@ -7,7 +7,7 @@ import json
 import re
 
 from bccwj_benchmark_alignment import KANJI
-from bccwj_ruby import katakana
+from bccwj_ruby import katakana, modern_reading
 from yomi_api_cache import chat_query, responses_query
 from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
@@ -95,11 +95,13 @@ def inventory(sentences, cache):
         # Correct the inventory before deriving either annotation spans or footnotes.
         # Search results arrive later and retain their attested spellings.
         if entry["decision"] in {"KNOWN", "STANDARD_SURNAME"}:
-            raw = entry["readings"]
+            raw = [modern_reading(kana) for kana in entry["readings"]]
             corrected = [correct_model_spelling(compact(part), kana)
                          for part, kana in zip(entry["parts"], raw, strict=True)]
-            if corrected != raw and not source_name_gloss(surface, entry, raw, sentences):
-                entry.update(api_readings=raw, readings=corrected)
+            if corrected != raw and source_name_gloss(surface, entry, raw, sentences):
+                corrected = raw
+            if corrected != entry["readings"]:
+                entry.update(api_readings=entry["readings"], readings=corrected)
         if entry["decision"] != "STANDARD_SURNAME":
             continue
         if dictionary is None:
@@ -136,7 +138,7 @@ def lookup(surface, entry, sentences, cache):
             raise ValueError("Invalid name lookup")
         citations = [item for part in parts for item in part.get("annotations", ())
                      if item.get("type") == "url_citation" and (item.get("url") or "").startswith(("https://", "http://"))]
-        return dict(identity=answer["identity"], readings=answer["readings"], search_count=searches,
+        return dict(identity=answer["identity"], readings=[modern_reading(k) for k in answer["readings"]], search_count=searches,
                     findings_ja=answer["evidence_ja"], citations=citations, usage=response.get("usage"))
 
     try:

@@ -19,7 +19,7 @@ from uuid import UUID
 from sudachipy import SplitMode
 
 from bccwj_ruby import (WEEKDAY_SYMBOLS, add_review_reading_choices, collect_dictionary_evidence, dictionary_readings, katakana,
-                        project, width_key)
+                        modern_reading, project, width_key)
 from build_yomi_pages import (prepare_digit_splits, add_range_readings, build, complete_first_dictionary_uses, copy_review_app,
                               mark_first_dictionary_uses, mark_first_kanji_counter_reviews, ranked,
                               missing_kana_number_split, refresh_missing_kana_number_splits, refresh_provisional_b,
@@ -168,8 +168,15 @@ def skip_detail_search(surface):
                for c in katakana(surface))
 
 
+def model_range_units(units, surface):
+    check_range_units(units, surface, model=True)
+    return [dict(unit, reading=modern_reading(unit["reading"])) if unit["reading"] else unit for unit in units]
+
+
 def request_reviews(cases):
     instruction = PROMPT
+    if any(re.search("[ゐゑヰヱ]", case["surface"]) for case in cases.values()):
+        instruction += " Keep ゐ/ヰ and ゑ/ヱ in the surface but use イ and エ respectively in readings and explanations."
     if any("preferred_surfaces" in case for case in cases.values()):
         instruction += " When preferred_surfaces is present, use those exact units in order and supply their readings."
     no_search = {key for key, case in cases.items() if skip_detail_search(case["surface"])}
@@ -189,7 +196,7 @@ def request_reviews(cases):
                     or len(item["note_ja"]) > 500 or (item["search_lead"] is not None
                         and (not isinstance(item["search_lead"], str) or not item["search_lead"].strip()))):
                 raise ValueError("Invalid escalation response")
-            check_range_units(item["units"], cases[key]["surface"], model=True)
+            item["units"] = model_range_units(item["units"], cases[key]["surface"])
         return items
 
     api_cache = APIQueryCache()
@@ -244,9 +251,7 @@ def parse_result_units(response, key, surface):
     items = json.loads(choice["message"]["content"] or "{}")
     if not isinstance(items, dict) or not isinstance(items.get(key), dict):
         raise ValueError("Missing range reading")
-    units = items[key].get("units")
-    check_range_units(units, surface, model=True)
-    return units
+    return model_range_units(items[key].get("units"), surface)
 
 
 def revision(doc):
@@ -317,6 +322,8 @@ def preserve_search_evidence(row, previous):
 
 def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     end = start + len(surface)
+    if reading:
+        reading = modern_reading(reading)
     if CIRCLE_RUN.fullmatch(surface):
         reading = None
     optional = optional_reading_choices(surface)

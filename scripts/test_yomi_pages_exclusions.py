@@ -731,6 +731,23 @@ class PagesExclusionTests(unittest.TestCase):
     @patch("apply_yomi_review_issue.APIQueryCache")
     @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Unexpected detail search"))
     @patch("apply_yomi_review_issue.chat_query")
+    def test_historical_kana_in_detail_review(self, query, search, _):
+        def reply(cache, body, parse):
+            result = {"1": dict(units=[dict(surface="よゐこ", reading="ヨヰコ")],
+                                note_ja="コンビ名です。", search_lead=None)}
+            return parse(dict(choices=[dict(finish_reason="stop", message=dict(content=json.dumps(result)))])), False
+        query.side_effect = reply
+        answer = request_reviews({"1": dict(surface="よゐこ", sentence="「⟦よゐこ⟧」")})
+        self.assertEqual(answer["1"]["units"], [dict(surface="よゐこ", reading="ヨイコ")])
+        for reading in (None, "ヨヰコ", "ヨイコ"):
+            unit = updated_unit("よゐこ", reading, 7, lambda _: (), {})
+            self.assertEqual((unit["reading"], unit["target"], unit["ruby"]), ("ヨイコ", False, ()))
+        with self.assertRaises(ValueError):
+            updated_unit("よゐこ", "ヨエコ", 7, lambda _: (), {})
+
+    @patch("apply_yomi_review_issue.APIQueryCache")
+    @patch("apply_yomi_review_issue.search", side_effect=AssertionError("Unexpected detail search"))
+    @patch("apply_yomi_review_issue.chat_query")
     def test_kana_and_punctuation_keep_boundary_review_without_web_search(self, query, search, _):
         cases = {str(i): dict(surface=surface, sentence=f"⟦{surface}⟧", comment=None)
                  for i, surface in enumerate(("あま〜い", "あま～い", "ｱﾏｰｲ", "、", "。", "「カナ・かな」", "☆", "〇〇", "♪️"))}

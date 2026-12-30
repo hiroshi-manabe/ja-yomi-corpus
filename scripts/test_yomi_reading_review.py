@@ -417,6 +417,8 @@ class ReadingReviewTest(unittest.TestCase):
         self.assertEqual(parse_search(response)["reading"], "スーチー")
         message["text"] = json.dumps(dict(reading="スー･チー?", search_count=2, findings_ja="原作を調べた。"))
         self.assertEqual(parse_search(response)["reading"], "スーチー?")
+        message["text"] = json.dumps(dict(reading="ハタヱ?", search_count=1, findings_ja="波多ゑの表記。"))
+        self.assertEqual(parse_search(response, "⟦波多ゑ⟧")["reading"], "ハタエ?")
         message["text"] = json.dumps(dict(reading="ホメラレマシタ〜〜?", search_count=2, findings_ja="暫定。"))
         self.assertEqual(parse_search(response, "⟦褒められました〜〜⟧！")["reading"], "ホメラレマシター?")
         with self.assertRaises(ValueError):

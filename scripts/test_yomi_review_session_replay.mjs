@@ -6,6 +6,34 @@ import {registrationStillUsed, registeredHeadwords, registrationKey, candidateKe
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {allowsNoReading, alwaysHighlightReading, indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
 
+test("historical kana use modern readings without changing source spelling or search", () => {
+  for (const [surface, reading] of [["よゐこ", "ヨイコ"], ["ヰ", "イ"], ["ゑ", "エ"], ["ヱビス", "エビス"]]) {
+    const [unit] = parseUnits(surface + "/" + surface);
+    assert.deepEqual(unit, {surface, reading});
+    assert.equal(validReading(unit), true);
+    assert.equal(requiresReading(surface), false);
+    assert.equal(reviewMarkOperation({...unit, target: false}), "mark_kana");
+  }
+  assert.equal(indexedSearch("よゐこ").matches("よゐこ"), true);
+  assert.equal(indexedSearch("よいこ").matches("よゐこ"), false);
+  assert.equal(indexedSearch("よゐこ/よいこ").matches([["よゐこ", "ヨイコ"]]), true);
+  assert.equal(indexedSearch("よいこ/よいこ").matches([["よゐこ", "ヨイコ"]]), false);
+});
+
+test("detail cuts preserve modern readings for historical kana and mixed spans", () => {
+  for (const [word, parts] of [["よゐこ/ヨイコ", "よ/ヨ ゐ/イ こ/コ"], ["ヱビス駅/エビスエキ", "ヱビス/エビス 駅/エキ"]]) {
+    const original = parseUnits(word);
+    const split = parseUnits(parts);
+    assert.ok(original.every(validReading));
+    const history = rememberRangeReadings(original);
+    assert.deepEqual(repartitionDetail(split.map(u => u.surface), original, original, history, {}),
+      {ambiguous: false, units: split});
+    assert.deepEqual(repartitionDetail([original[0].surface], split, original, history, {}),
+      {ambiguous: false, units: original});
+  }
+  assert.equal(validReading({surface: "ヱビス駅", reading: "イビスエキ"}), false);
+});
+
 test("at signs in kana words carry ruby, standalone signs remain symbols", () => {
   for (const sign of ["@", "＠"]) {
     const surface = sign + "コスメ";

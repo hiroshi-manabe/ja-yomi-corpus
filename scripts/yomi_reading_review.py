@@ -16,7 +16,7 @@ from yomi_boundary_pilot import request_body
 from yomi_lexicon import annotation_dictionary
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, unverified_name_spans
 from yomi_numeric_readings import lexical_number_join, quantity_readings
-from yomi_reading_pilot import (normalize_wave_reading, reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
+from yomi_reading_pilot import (normalize_model_reading, reading_target, READING_KANA, READING_VALIDATION_FLAGS, attach_reading, indexed,
                                 apply_repeated_readings, covered_units, is_one_day_duration, occurrence_units, preview, project_drafts,
                                 resolve_repeated_layout)
 from yomi_rendaku_review import HUMAN_RENDAKU_CONFLICT, SOL, kanji_counter_forms, load_overrides, whole_override_values
@@ -206,8 +206,9 @@ def review_nado(sentence, api_cache):
 
 
 def normalize_marked_reading(item, text):
-    if isinstance(item, dict) and "reading" in item and (match := re.search(r"⟦([^⟧]+)⟧", text)):
-        item["reading"] = normalize_wave_reading(match[1], item["reading"])
+    if isinstance(item, dict) and "reading" in item:
+        match = re.search(r"⟦([^⟧]+)⟧", text)
+        item["reading"] = normalize_model_reading(match[1] if match else "", item["reading"])
 
 
 def valid_triage(item):

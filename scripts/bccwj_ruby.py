@@ -132,9 +132,14 @@ def reviewed_alignment(surface, reading):
     return REVIEWED_BY_WIDTH.get((key, reading)) if len(key) == len(surface) else None
 
 
+def modern_reading(kana):
+    """Fold historical kana in katakana readings only. Source offsets and spellings stay literal."""
+    return kana.replace("ヰ", "イ").replace("ヱ", "エ")
+
+
 def katakana(value):
-    return "".join(chr(ord(c)+96) if "ぁ" <= c <= "ゖ" else c
-                   for c in unicodedata.normalize("NFKC", value))
+    return modern_reading("".join(chr(ord(c)+96) if "ぁ" <= c <= "ゖ" else c
+                                  for c in unicodedata.normalize("NFKC", value)))
 
 
 def hiragana(value):

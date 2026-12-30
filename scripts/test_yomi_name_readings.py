@@ -233,6 +233,16 @@ class NameReadingTest(unittest.TestCase):
 
     @patch("yomi_name_readings.lookup")
     @patch("yomi_name_readings.chat_query")
+    def test_known_name_uses_modern_reading_without_mutating_evidence(self, classify, search):
+        item = dict(surface="波多ゑ", parts=["波多ゑ"], lines=["1"], decision="KNOWN", readings=["ハタヱ"], clue="人名")
+        classify.return_value = (([item], None), True)
+        names = document_names({"1": "波多ゑさん"}, object())["names"]
+        self.assertEqual(names["波多ゑ"]["readings"], ["ハタエ"])
+        self.assertEqual(names["波多ゑ"]["api_readings"], ["ハタヱ"])
+        search.assert_not_called()
+
+    @patch("yomi_name_readings.lookup")
+    @patch("yomi_name_readings.chat_query")
     def test_name_spelling_repair_precedes_prefills_and_respects_evidence(self, classify, search):
         item = dict(surface="猪塚健太", parts=["猪塚", "健太"], lines=["1"],
                     decision="KNOWN", readings=["イズカ", "ケンタ"], clue="俳優")
