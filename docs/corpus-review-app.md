@@ -118,6 +118,7 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-28 | Documents 3501–4000 after issues #128–145. Screened 6,741 retained sentences in 499 completed documents. Document 3572 was skipped as a whole. | `a9e73ea3` | Reported a likely reading error in 59607, a kaomoji boundary in 54931 and source issues. No corpus changes. |
 | 2026-12-28 | Follow-up for documents 3501–4000. | `19379981` | Verified both 方（カタ） in 59607 and the full ヾ(≧▽≦)ﾉ in 54931 on live Pages. Marked 56654, 57586, 57609, 57982, 59240 and 60020 as human skips. Source text and sentence boundaries stayed unchanged. |
 | 2026-12-31 | Documents 4001–4700 through issue #163. Screened 9,014 retained sentences in 692 completed documents. Eight documents were skipped as a whole. | `5ec1494c` | Flagged 16 likely reading or ruby corrections, 13 source rows worth skipping and several sentence fragments. No corpus changes. |
+| 2026-12-31 | Follow-up for documents 4001–4700. | `b4b46edd` | Verified 14 reading and ruby corrections and 13 reversible human skips on live Pages. Both instances of 善根 retain ゼコン. Its dictionary entry, 鈴木鋭 and all sentence boundaries are unchanged. |
 
 #### Reading audit for 4001–4700
 
@@ -132,12 +133,12 @@ Compared 52,131 reading targets with local analysis and inspected selected cases
 | 4502 | 66745, 66747, 66749, 66750 | 黄金, オウゴン → ゴールド in [黄金聖闘士](https://lineup.toei-anim.co.jp/ja/movie/seiya_sanctuary/) and [黄金聖衣](https://lineup.toei-anim.co.jp/ja/tv/seiya/episode/36/). The other ranks already use ブロンズ and シルバー. |
 | 4520 | 66979 | 源賴朝, ミナモト → ミナモトノ. Compare 源頼朝 in 66983 and [Kamakura City](https://www.city.kamakura.kanagawa.jp/kids/sc/overview2.html). |
 | 4524 | 67043 | Supply ターンエー on ∀ in [∀ガンダム](https://www.bandaispirits.co.jp/products/search/detail.php?grp_id=5325&prd_id=4543112505361000). The symbol was outside the reading targets. |
-| 4527 | 67078, 67079 | 善根 in 善根冬城, ゼコン → ゼゴン. [Niigata Prefecture](https://www.pref.niigata.lg.jp/uploaded/attachment/453964.pdf) locates the castle in 善根字飛岡. [Kashiwazaki City](https://www.city.kashiwazaki.lg.jp/kanko_bunka_sports/kanko/asobu_tanoshimu_taikensuru/tozan/2/hachikokusancourse/25436.html) gives the place reading. Check the ゼコン entry registered from these two rows in issue #160. |
+| 4527 | 67078, 67079 | Retained ゼコン for 善根 in 善根冬城 and kept the issue #160 registration. Both [ぜこん](https://tjniigata.jp/outing/202107drive/) and [ぜごん](https://www.pref.niigata.lg.jp/site/kashiwazaki/zegon-taki.html) are attested locally. |
 | 4635 | 68501, 68512 | Moto｜1, モトワン → モト on Moto. Leave the separate digit without ruby. Sentence 68501 changed from one unit to two. |
 
 Only 66979 and 68501 had changed at sentence level. The edit in 66979 was to 八幡宮. In 66453, 鈴木鋭 may be スズキ ルイ. The evidence for 鈴木 in 66461 cites a [dancer named Rui Suzuki](https://www.shenyun.org/news/view/article/e/fSjdj4vv3-I/.html), but the given name is unverified. In 66163, 関ジャニ∞ has the correct reading with whole-unit fallback. In 4148, マツダ3 is joined in 62103 and split in 62092, 62096, 62102 and 62108. Only the joined form supplies スリー. It was registered through issue #149.
 
-**Source rows worth skipping**
+**Source rows skipped in the 4001–4700 follow-up**
 
 | Document | Sentence | Source concern |
 | --- | --- | --- |
