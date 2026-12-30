@@ -159,6 +159,8 @@ def reading_view(prepared, units, *, target_spans=None):
         elif span in w_units:
             reading, = optional_reading_choices(surface)
             record.update(method="w_reading", allow_no_reading=True, reading=None if span in laughter else reading)
+        elif surface == "笑" and start > 0 and width_key(prepared["text"][start - 1:end + 1]) == "(笑)":
+            record.update(reading="ワライ", method="fixed_lexical_reading", review=[])
         elif span in weekday_readings:
             record.update(reading=weekday_readings[span], method="weekday_list")
         elif HITORI_PAIR.fullmatch(surface) and reading_target(surface):

@@ -813,6 +813,24 @@ class ReadingPilotTest(unittest.TestCase):
         attach_reading(unit, "メートル")
         self.assertEqual((unit["reading"], unit["review"]), ("メートル", []))
 
+    def test_parenthesized_laugh_has_local_ruby_and_no_api_target(self):
+        for marker in ("(笑)", "（笑）", "(笑）", "（笑)"):
+            with self.subTest(marker=marker):
+                prepared = prepare_fixed_annotation(f"良い寝顔です事〜{marker}。")
+                view, units = reading_view(prepared, prepared["units"])
+                self.assertEqual(view, f"[1:良い] [2:寝顔] です [3:事] 〜 {marker[0]} 笑 {marker[2]} 。")
+                row = dict(status="draft", units=units)
+                project_drafts([row])
+                self.assertEqual(row["ruby"], [dict(span=(9, 10), reading="ワライ")])
+                laugh, = (u for u in units if u["surface"] == "笑")
+                self.assertNotIn("number", laugh)
+                self.assertEqual(laugh["review"], [])
+
+    def test_only_the_exact_laughter_aside_bypasses_reading_assignment(self):
+        prepared = prepare_fixed_annotation("笑（笑）笑（笑い）")
+        view, _ = reading_view(prepared, prepared["units"])
+        self.assertEqual(view, "[1:笑] （ 笑 ） [2:笑] （ [3:笑い] ）")
+
     def test_laughter_runs_and_standalone_variables_have_different_defaults(self):
         for text, surface, expected in (
             ("それは無理w", "w", None),

@@ -89,6 +89,8 @@ Use source offsets for the morpheme, the ruby base and any proposed replacement.
 
 ### Reading targets and visible kana
 
+For `（笑）` and `(笑)`, including mixed-width parentheses, assign ワライ to `笑` locally. Keep the parentheses in the source and leave the marker unnumbered in the reading request. Other uses of `笑` follow the usual reading rules.
+
 In the reviewer, `∅` is a selectable, deliberate omission for digit-by-digit kanji sequences and standalone lowercase `w` or `ｗ` units. Laughter defaults to omission at the end of a remark, between Japanese phrases (including before a space or an opening quote), in parenthesized asides, and for a leading full-width ｗ before Japanese text. Numeric units, variables and keyboard labels keep their ordinary handling. API readings of わら or わらい (including repeated forms) on lowercase w runs become explicit omissions, even in detailed review. Manual choices remain authoritative. An ordinary letter defaults to its letter reading. Long press shows `―` and requests detailed review even when no ruby was present before. Confirmed omissions display the unchanged source without ruby.
 
 | Unit | Reading policy |
