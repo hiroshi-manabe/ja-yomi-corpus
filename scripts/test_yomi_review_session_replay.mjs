@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {registrationStillUsed, registeredHeadwords, registrationKey, candidateKey, insideNamePart, nameDisplay, selectCandidateReading, allocateCandidateSplit, candidateSplitState, dictionaryVotes, editReplayBase, firstMissingRuby, freezeDictionaryVotes,
-  isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
+  dictionaryMismatch, isDictionaryCandidateUnit, learnedBoundaryGroup, linkedLayoutAtCuts, numberedGroups, prepareSubmission, readingAdditionMatches, readingSplits, readingSplitEdit, splitOffsets,
   reconcileSubmissions, rejoinRepeated, repeatedChanges, repeatedDefaults, repeatedGroup, repeatedReadingCandidates, repeatedReviewOffsets, repeatedUnits, toggleRepeatedReview,
   pendingReturn, replaySession, returnedReviewState, returnedSession, reviewMarkOperation, votingDocuments} from "../review-app/review-sessions.js";
 import {allowsNoReading, alwaysHighlightReading, indexedSearch, parseUnits, printUnits, rememberRangeReadings, repartitionDetail, requiresReading, searchMatcher, validReading} from "../review-app/syntax.js";
@@ -1086,6 +1086,19 @@ test("an allocated internal split retains the dictionary vote but not a reading 
   assert.equal(status(), "withdraw");
   edits.clear();
   assert.equal(status(), null);
+});
+
+test("live registration suppresses only a matching stored dictionary warning", () => {
+  const unit = {surface:"皆川", reading:"ミナガワ", dictionary_mismatch:["ミナカワ"],
+    changes:["Reading differs from prepared Sudachi"]};
+  const pairs = new Set([registrationKey("皆川", "ミナカワ"), registrationKey("皆河", "ミナガワ")]);
+  assert.deepEqual(dictionaryMismatch(unit, pairs), ["ミナカワ"]);
+  const key = registrationKey("皆川", "ミナガワ");
+  pairs.add(key);
+  assert.equal(dictionaryMismatch(unit, pairs), undefined);
+  assert.deepEqual(unit.changes, ["Reading differs from prepared Sudachi"]);
+  pairs.delete(key);
+  assert.deepEqual(dictionaryMismatch(unit, pairs), ["ミナカワ"]);
 });
 
 test("registered badges resolve inflections by spelling and reading without guessing", () => {
