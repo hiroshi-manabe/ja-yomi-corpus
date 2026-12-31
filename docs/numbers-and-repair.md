@@ -5,11 +5,14 @@
 | In context | What the reader sees | What the reviewer can do |
 | --- | --- | --- |
 | A plain number such as `123` | The original digits, with no ruby. | Confirm that leaving the number unannotated is intentional. |
+| Digits in a name such as `サイボーグ｜009` | The split starts with no ruby on `009`. | Tap `∅` to choose `ぜろぜろないん` for this occurrence. Tap again to omit it. |
 | `1人` meaning one person | Ruby `ひとり` over the entire `1人`, including the digit. | Select or correct the reading on the whole expression. |
 | A digit-by-digit kanji sequence such as `二〇二六` | Preserve the run without assigning a benchmark reading or displaying ruby. | Mark it intentionally unannotated. Use context to identify lexical exceptions. |
 | A lexical exception such as the celebration `七五三` or the given name in `加藤一二三` | Annotate the lexical reading, such as `しちごさん` or `ひふみ`. | Confirm the reading in context and use the ordinary alignment policy to determine its ruby bases. |
 
 These decisions describe the visible annotation. A bare number may have several perfectly ordinary spoken readings. The corpus does not ask the reviewer to supply one for every occurrence. The `1人` decision covers lexicalized expressions whose reading belongs to the combination. For a regular expression such as `1本`, keep the split and the source readings when BCCWJ and Sudachi agree. A digit next to a counter does not by itself require review or whole-span ruby. The lexicalized `1つ（ヒトツ）` has ruby `ひと` on the digit, followed by the visible kana `つ`.
+
+When splitting a name, the editor offers a numeric reading only if it can recover the sound from the original reading. Long-press the reading to request detailed review. In detailed review, enter kana for a digit-only unit or leave it empty. This also works for fullwidth digits. A confirmed reading applies to the selected occurrence and any linked copies of the same name. The full name can be registered with internal boundaries. The digits alone do not become a dictionary entry or a default for other numbers.
 
 For new annotations, split ordinary Arabic numerals from following text at a numeral's end, keeping the other Sudachi boundaries. This gives `23｜万｜円` and `1｜度` even if Sudachi joins the digits to `万` or has an entry for `1度（イチド）`. Also separate a digit run that follows a kanji place-value character, as in `２｜万（まん）｜７１９１｜件（けん）`. Use `1｜度｜に` for `1度に` as well. Preserve width, decimal points and thousands separators within the numeral. The digit portion gets no ruby. Keep English ordinals such as `1st`, `3rd` and `21st` as single units, even if Sudachi splits them. Treat the suffix as part of the ordinal during alphabet screening.
 

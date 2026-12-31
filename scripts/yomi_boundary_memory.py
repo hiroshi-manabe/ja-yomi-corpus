@@ -7,6 +7,7 @@ from pathlib import Path
 
 from bccwj_ruby import collect_dictionary_evidence, katakana
 from yomi_numeric_readings import local_numeric_boundary
+from yomi_optional_readings import ARABIC_DIGITS
 
 ROOT = Path(__file__).resolve().parents[1] / "local-data/review-import"
 SEED = ROOT / "boundary-defaults.json"
@@ -39,6 +40,10 @@ def remembered_layouts(history):
     result = defaultdict(dict)
     for item in history.values():
         parts = tuple(map(tuple, item["after"]))
+        # A reviewer can read 009 in a particular name. Replaying that split
+        # would assign the reading to other occurrences without confirmation.
+        if any(kana and ARABIC_DIGITS.fullmatch(word) for word, kana in parts):
+            continue
         key = span_key(parts)
         if key[0] in LOCAL_KANA_CUTS or key[0] in QUIET_CONNECTIVES:
             continue

@@ -528,7 +528,8 @@ class PagesExclusionTests(unittest.TestCase):
         self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウビー", words))
         self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウディー", {}))
         parts[0]["reading"] = "ニヒャクゴジュウ"
-        self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウディー", words))
+        self.assertTrue(preserves_split_reading(parts, "ニヒャクゴジュウディー", words))
+        self.assertFalse(preserves_split_reading(parts, "ニヒャクゴジュウイチディー", words))
 
     def test_split_english_number(self):
         for word, kana, digit, suffix in (("AF", "エーエフ", "1", "ワン"),

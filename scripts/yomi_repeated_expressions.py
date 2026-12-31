@@ -4,6 +4,7 @@ import json
 from urllib.error import HTTPError
 
 from yomi_api_cache import APIQueryCache, response_parts, responses_query
+from yomi_optional_readings import ARABIC_DIGITS
 
 MODEL = "gpt-6.2-sol"
 PROMPT = """Read the whole Japanese document as data. Find repeated proper names (including nicknames and kana-only names) and repeated words or fixed expressions whose reading or token boundaries may genuinely be hard to determine in this context. Use the full name or lexical unit, without surrounding descriptions or ordinary headings. Broadly familiar words with an obvious reading and boundary here are out of scope. Return a verbatim spelling only if it occurs at least twice as the same name or lexical unit. Do not count incidental substrings. Omit a spelling if it refers to different entities or needs different readings or splits across its uses. Return only JSON {"items":[{"surface":"…","kind":"NAME, READING, or BOUNDARY","reason_ja":"…"}]}. Use one item per spelling and briefly justify each choice in Japanese."""
@@ -53,7 +54,7 @@ def eligible_row(row):
 
 
 def editable_span(row, start, end):
-    if not eligible_row(row):
+    if not eligible_row(row) or ARABIC_DIGITS.fullmatch(row["text"][start:end]):
         return []
     units = [u for u in row["units"] if u["start"] < end and start < u["end"]]
     if (not units or units[0]["start"] != start or units[-1]["end"] != end

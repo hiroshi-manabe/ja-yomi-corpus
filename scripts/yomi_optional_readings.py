@@ -2,6 +2,7 @@
 
 import re
 
+ARABIC_DIGITS = re.compile(r"[0-9０-９]+")
 ARABIC_NUMERAL = re.compile(r"[0-9０-９]+(?:[,，][0-9０-９]{3})*(?:[.．][0-9０-９]+)?")
 CIRCLES = "〇○◯"
 NONCIRCLE_DIGITS = "零一二三四五六七八九壱弐参壹貳參"

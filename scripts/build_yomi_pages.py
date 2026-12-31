@@ -32,7 +32,7 @@ from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
 from yomi_numeric_readings import CONTEXTUAL_NUMBERS, NATIVE_COUNTS, QUANTITY_PARTS
-from yomi_optional_readings import CIRCLE_RUN, optional_reading_choices
+from yomi_optional_readings import ARABIC_DIGITS, CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, at_kana_reading, kana_view, kilogram_reading, prepared_alphabet_readings,
                                 reading_target, reading_view, resolved_reading_format_failure, sudachi_baseline_metadata)
@@ -485,11 +485,11 @@ def prepare_digit_splits(doc, lookup, extra=()):
             word = unit["surface"]
             if reading := unit.get("reading"):
                 seen[word].append(reading)
-            if re.search("[0-9０-９]", word):
+            if ARABIC_DIGITS.search(word):
                 surfaces.add(word)
     changed = False
     for surface in sorted(surfaces):
-        pieces = re.split("[0-9０-９]+", surface)
+        pieces = ARABIC_DIGITS.split(surface)
         if len(pieces) == 1:
             continue
         for part in filter(None, pieces):
@@ -597,6 +597,9 @@ def refresh_ruby_alignments(documents):
 
     @cache
     def placements(surface, reading):
+        # Only an explicitly reviewed digit run reaches this pass as a target.
+        if ARABIC_DIGITS.fullmatch(surface):
+            return [[0, len(surface), reading]]
         return list(map(list, project(surface, reading, evidence, ruby_dictionary=ruby_dictionary)[1]))
 
     changed = set()
@@ -1198,7 +1201,7 @@ def add_range_readings(doc, surface, lookup, *, limit=12):
     for start in range(len(surface)):
         for end in range(start + 1, min(len(surface), start + limit) + 1):
             part = surface[start:end]
-            if part not in words and part.strip() and (readings := lookup(part)):
+            if part not in words and part.strip() and not ARABIC_DIGITS.fullmatch(part) and (readings := lookup(part)):
                 words[part] = list(readings)
                 changed = True
     return changed
@@ -1685,7 +1688,7 @@ def build(reviewed, drafts, source, numbering, destination, *, dictionary_candid
                     if 1 < len(surface) <= 16:
                         for cut in range(1, len(surface)):
                             for part in (surface[:cut], surface[cut:]):
-                                if part not in split_readings and (known := lookup(part)):
+                                if part not in split_readings and not ARABIC_DIGITS.fullmatch(part) and (known := lookup(part)):
                                     split_readings[part] = list(known)
                 line["units"].append(dict(start=start, end=end, surface=surface, reading=reading,
                                           target=target, ruby=ruby, choices=reading_choices,

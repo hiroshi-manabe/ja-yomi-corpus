@@ -31,6 +31,13 @@ class ContextualReadingDefaultsTest(unittest.TestCase):
     def results(self):
         return contextual_reading_defaults(self.bundle, self.index)
 
+    def test_digit_only_readings_remain_local_even_with_matching_neighbors(self):
+        rows = [sentence(left="サイボーグ", surface="009", reading="ゼロゼロナイン")]
+        self.add(1, "completed", rows)
+        self.add(2, "completed", rows)
+        self.add(3, "bulk", rows)
+        self.assertEqual(self.results(), {})
+
     def test_unanimity_counts_documents_and_uses_only_accepted_readings(self):
         self.add(1, "completed", [sentence(n) for n in range(6)])
         self.add(20, "bulk", [sentence(left="別", right="語")])

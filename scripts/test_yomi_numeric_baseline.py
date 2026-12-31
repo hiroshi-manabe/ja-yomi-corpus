@@ -9,9 +9,11 @@ from unittest.mock import Mock, patch
 from sudachipy import SplitMode
 
 from apply_yomi_review_issue import registered_merge_refresh
-from build_yomi_pages import (build, clear_numeric_boundary_changes, local_reading_row, prepared_readings,
-                             refresh_comparison_baseline)
+from build_yomi_pages import (add_range_readings, build, clear_numeric_boundary_changes, local_reading_row, prepared_readings,
+                             refresh_comparison_baseline, refresh_reading_requirements, refresh_ruby_alignments)
+from yomi_boundary_memory import remembered_layouts
 from yomi_reading_pilot import sudachi_baseline_metadata
+from yomi_repeated_expressions import groups, prune_groups
 from yomi_test_fixtures import fixed_sudachi_dictionary, prepare_fixed_annotation
 
 
@@ -24,6 +26,36 @@ class NumericBaselineTests(unittest.TestCase):
         tokens = self.tokenizer.tokenize(text)
         prepared["sudachi_meta"] = sudachi_baseline_metadata(text, tokens, self.tokenizer)
         return prepared
+
+    def test_reviewed_digit_ruby_stays_on_the_selected_occurrence(self):
+        kana = "ゼロゼロナイン"
+        reviewed = dict(surface="０0９", reading=kana, target=True, ruby=[], review=["no_alignment"],
+                        choices=[dict(reading=kana, ruby=[]), dict(reading=None, ruby=[])])
+        plain = dict(surface="０0９", reading=None, target=False, ruby=[], review=[], choices=[])
+        doc = dict(number=1, sentences=[dict(text="０0９", units=[reviewed]), dict(text="０0９", units=[plain])])
+        self.assertEqual(refresh_ruby_alignments([doc]), {1})
+        self.assertFalse(refresh_ruby_alignments([doc]))
+        self.assertFalse(refresh_reading_requirements(doc))
+        self.assertEqual(reviewed["ruby"], [[0, 3, kana]])
+        self.assertEqual(reviewed["choices"], [dict(reading=kana, ruby=reviewed["ruby"]), dict(reading=None, ruby=[])])
+        self.assertEqual((plain["target"], plain["reading"], plain["ruby"], plain["choices"]), (False, None, [], []))
+        add_range_readings(doc, "X０0９", lambda _: ("エックス",))
+        self.assertEqual(set(doc["split_readings"]), {"X", "X０", "X０0", "X０0９"})
+
+    def test_digit_readings_do_not_create_linked_groups_or_learned_splits(self):
+        name, digits, kana = "サイボーグ", "009", "ゼロゼロナイン"
+        split = [(name, name), (digits, kana)]
+        self.assertFalse(remembered_layouts({"1": dict(before=[(name + digits, name + kana)], after=split)}))
+        units = [dict(surface=name, start=0, end=len(name), target=False, reading=name),
+                 dict(surface=digits, start=len(name), end=len(name + digits), target=False, reading=None)]
+        doc = dict(sentences=[dict(number=n, status="draft", text=name + digits, units=units) for n in (1, 2)])
+        self.assertFalse(groups(doc, [digits]))
+        full, = groups(doc, [name + digits])
+        self.assertEqual(full["surface"], name + digits)
+        doc["repeated_expressions"] = [dict(surface=digits, occurrences=[
+            [n, len(name), len(name + digits)] for n in (1, 2)])]
+        prune_groups(doc)
+        self.assertNotIn("repeated_expressions", doc)
 
     def test_fresh_build_compares_final_numeric_layout(self):
         text = "49号線"

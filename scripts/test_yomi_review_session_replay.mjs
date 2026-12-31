@@ -1040,6 +1040,51 @@ test("numeric kana are consumed only at the digit and restored on rejoining", ()
   }
 });
 
+test("a name split offers the original digit sound without changing the dictionary vote", () => {
+  const [unit] = parseUnits("サイボーグ009/サイボーグゼロゼロナイン");
+  const history = {};
+  const units = allocateCandidateSplit(unit, [5], unit.reading, {}, history);
+  assert.deepEqual(units, parseUnits("サイボーグ/サイボーグ 009"));
+  assert.deepEqual(history.numbers, {"5:8": "ゼロゼロナイン"});
+  const entry = {...unit, kind:"candidate", span:[7,15]};
+  const split = {op:"split_dictionary_candidate", doc:1, sentence:70512, span:entry.span,
+    cuts:[5], reading:unit.reading, prior:unit.reading, units};
+  const selected = selectCandidateReading(split, 1, history.numbers["5:8"]);
+  assert.deepEqual(selected.units, parseUnits("サイボーグ/サイボーグ 009/ゼロゼロナイン"));
+  assert.equal(selected.allocated, undefined);
+  assert.equal(candidateSplitState({number:1}, {number:70512}, entry,
+    new Map([["1:70512:7:split", selected]])), "internal");
+  assert.deepEqual(selectCandidateReading(selected, 1, null), split);
+
+  const alternate = selectCandidateReading(split, 0, "ベツ");
+  const both = selectCandidateReading(alternate, 1, "ゼロゼロナイン");
+  assert.deepEqual(both.allocated, selected.units);
+  assert.deepEqual(selectCandidateReading(both, 0, "サイボーグ"), selected);
+});
+
+test("detail digit ruby is optional and follows only the explicitly chosen source span", () => {
+  const original = parseUnits("東京０3/トウキョウゼロサン");
+  const parts = parseUnits("東京/トウキョウ ０3/ゼロサン");
+  const history = rememberRangeReadings(original);
+  const words = {東京:["トウキョウ"]};
+  const split = ref => repartitionDetail(["東京","０3"], ref, original, history, words).units;
+  assert.equal(split(original)[1].reading, null);
+  assert.equal(history.numbers["2:4"], "ゼロサン");
+  assert.ok(parts.every(validReading));
+  rememberRangeReadings(parts, history);
+  const merged = repartitionDetail(["東京０3"], parts, original, history, words);
+  assert.deepEqual(merged.units, original);
+  assert.deepEqual(split(merged.units), parts);
+  rememberRangeReadings(parseUnits("東京/トウキョウ ０3"), history);
+  assert.equal(split(original)[1].reading, null);
+  assert.equal(requiresReading("０3"), false);
+  assert.equal(allowsNoReading("０3"), true);
+  assert.equal(validReading({surface:"009",reading:"zero"}), false);
+  assert.equal(validReading({surface:"1.5",reading:"イッテンゴ"}), false);
+  assert.equal(validReading({surface:"1,000",reading:"セン"}), false);
+  assert.equal(repeatedGroup({}, {surface:"009",occurrences:[[1,0,3],[2,0,3]]}, new Map()).members.length, 0);
+});
+
 test("splitting 神7 drops the whole reading addition from the badge and issue", () => {
   const proposal = {lemma:"神7", reading:"カミセブン", pos:["名詞","普通名詞","一般","*","*","*"]};
   const entry = {kind:"candidate", span:[2,4], surface:proposal.lemma, reading:proposal.reading,

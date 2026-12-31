@@ -43,7 +43,7 @@ from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
 from yomi_numeric_readings import quantity_readings
-from yomi_optional_readings import CIRCLE_RUN, model_laughter, optional_reading_choices
+from yomi_optional_readings import ARABIC_DIGITS, CIRCLE_RUN, model_laughter, optional_reading_choices
 from yomi_pages_search import build_search_index
 from yomi_reading_pilot import (READING_KANA, assign_prepared_rows, kana_view, reading_target, reading_view,
                                 sudachi_baseline_metadata)
@@ -99,7 +99,7 @@ def numeric_split_options(surface):
     # Mirrors numericOptions in review-app/syntax.js.
     forms = ("ゼロ レイ", "イチ イッ ワン", "ニ ツー トゥー", "サン スリー", "ヨン ヨ シ フォー", "ゴ ファイブ",
              "ロク ロッ シックス", "ナナ シチ セブン", "ハチ ハッ エイト", "キュウ ク ナイン", "ジュウ ジュッ ジッ テン")
-    if not re.fullmatch("[0-9０-９]+", surface):
+    if not ARABIC_DIGITS.fullmatch(surface):
         return ()
     digits = "".join(str(int(c)) for c in surface)
     options = [""]
@@ -122,21 +122,21 @@ def allocate_split_reading(units, reading, words=None):
     # Recover the lexical kana of numeric pieces even when the corpus omits their ruby.
     paths = {0: []}
     for part in units:
-        options = numeric_split_options(part["surface"])
-        if options and part["reading"]:
-            return None
+        # A reviewer-confirmed digit reading must consume that exact sound.
+        options = (part["reading"],) if part["reading"] else numeric_split_options(part["surface"]) or ("",)
         paths = {i + len(option): [*path, [part["surface"], option]]
-                 for i, path in paths.items() for option in options or (part["reading"] or "",)
+                 for i, path in paths.items() for option in options
                  if reading.startswith(option, i)}
-    if len(reading) in paths or not words:
+    if len(reading) in paths:
         return paths.get(len(reading))
-    # One digit run can absorb an unfamiliar pronunciation only when the
-    # surrounding readings were prepared and match the original exactly.
-    digits = [i for i, u in enumerate(units) if numeric_split_options(u["surface"])]
-    if len(digits) != 1 or len(units) < 2:
+    # One blank digit run can absorb an unfamiliar pronunciation only between
+    # exact, prepared readings or literal kana (e.g. サイボーグ | 009).
+    digits = [i for i, u in enumerate(units) if ARABIC_DIGITS.fullmatch(u["surface"])]
+    if len(digits) != 1 or len(units) < 2 or units[digits[0]]["reading"]:
         return None
     i = digits[0]
-    if any(not u["reading"] or u["reading"] not in words.get(u["surface"], ())
+    if any(not u["reading"] or (u["reading"] != kana_view(u["surface"])
+                                and u["reading"] not in (words or {}).get(u["surface"], ()))
            for j, u in enumerate(units) if j != i):
         return None
     left = "".join(u["reading"] for u in units[:i])
@@ -316,12 +316,21 @@ def preserve_search_evidence(row, previous):
     return [note for key, note in archived.items() if key not in active]
 
 
+def digit_choices(surface, reading):
+    # The complete run is one ruby base. Never add dictionary guesses.
+    return [dict(reading=reading, ruby=((0, len(surface), reading),)), dict(reading=None, ruby=[])]
+
+
 def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     end = start + len(surface)
     if reading:
         reading = modern_reading(reading)
     if CIRCLE_RUN.fullmatch(surface):
         reading = None
+    if reading and ARABIC_DIGITS.fullmatch(surface):
+        choices = digit_choices(surface, reading)
+        return dict(start=start, end=end, surface=surface, reading=reading, target=True,
+                    ruby=choices[0]["ruby"], choices=choices, changes=["Human review"], review=[])
     optional = optional_reading_choices(surface)
     target = optional is not None or reading_target(surface) or (reading is not None and surface in WEEKDAY_SYMBOLS)
     if not target and reading is None and READING_KANA.fullmatch(kana_view(surface)):
@@ -400,6 +409,16 @@ def b_annotation_reading(surface, reading):
     return None if CIRCLE_RUN.fullmatch(surface) or ARABIC_NUMERAL.fullmatch(surface) else reading
 
 
+def provisional_b_digits(location, partition):
+    """A later span edit may select only the exact sound of a displayed digit run."""
+    number, sid, start, _ = location
+    for surface, reading in partition:
+        end = start + len(surface)
+        if ARABIC_DIGITS.fullmatch(surface):
+            yield (number, sid, start, end), reading
+        start = end
+
+
 def provisional_b_edit(op, members):
     """Recover the complete dictionary readings from a submitted subset of B cuts."""
     span = op.get("span")
@@ -450,7 +469,9 @@ def accepted_provisional_b(reviews, members, splits, individual, docs, decisions
             expected = splits.get(location, [[surface, reading]])
             actual = [[u["surface"], u["reading"]] for u in row.get("units", ())
                       if u["start"] < end and start < u["end"]]
-            if actual == [[s, b_annotation_reading(s, r)] for s, r in expected]:
+            if len(actual) == len(expected) and all(
+                    word == s and (kana == b_annotation_reading(s, r) or ARABIC_DIGITS.fullmatch(s) and kana == r)
+                    for (word, kana), (s, r) in zip(actual, expected)):
                 break
         else:
             continue
@@ -527,6 +548,8 @@ def replace_review_range(row, span, units, dictionary, lookup, *, model=False, p
     replacements, start = [], span[0]
     for unit in units:
         surface, reading = unit["surface"], unit["reading"]
+        if model and reading and ARABIC_DIGITS.fullmatch(surface):
+            raise ValueError("Standalone digits require an explicit reviewer reading")
         if model and model_laughter(surface, reading):
             reading = None
         end = start + len(surface)
@@ -770,7 +793,8 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                 original = snapshots.get((number, row["number"], span, key))
                 declined = not carried and (key not in enabled if voted else key in disabled)
                 parts = partitions.get((number, row["number"], *entry["span"]))
-                if declined or original != entry["reading"] or (not parts and original != current.get(span)):
+                if (declined or ARABIC_DIGITS.fullmatch(entry["surface"])
+                        or original != entry["reading"] or (not parts and original != current.get(span))):
                     continue
                 if (tokenizer is not None and voted and is_assigned_reading_addition(entry)
                         and regular_verb(row["text"], span[:2], entry["surface"], entry["reading"])):
@@ -1352,7 +1376,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                  for span, review in provisional_b_reviews(row).items() if (*key, *span) in b_members}
     refresh_b = b_reviews or any(unit.get("provisional_b") for doc in docs.values() for row in doc["sentences"]
                                 for unit in row.get("restorable", row).get("units", ()))
-    b_splits, b_individual, b_linked = {}, set(), {}
+    b_splits, b_individual, b_linked, b_digits = {}, set(), {}, {}
     for op in operations:
         if "provisional_b" not in op:
             continue
@@ -1484,6 +1508,10 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
             if row is None or (action in REVIEW_MARKS and doc["state"] not in mark_states):
                 raise ValueError("A span edit requires a sentence in the appropriate review queue")
             units = [u for u in row.get("units", ()) if [u["start"], u["end"]] == op["span"]]
+            if (action in {"reading", "clear"} and len(units) == 1 and units[0]["reading"] is None
+                    and all(type(point) is int for point in op["span"])
+                    and (sound := b_digits.get((number, sid, *op["span"])))):
+                units[0].update(target=True, choices=digit_choices(units[0]["surface"], sound))
             if (len(units) != 1 or units[0]["reading"] != op["prior"]
                     or not span_edit_matches(units[0], action)):
                 raise ValueError("Span or previous reading disagrees with the current sentence")
@@ -1552,7 +1580,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     check_range_units(allocated, surface)
                     for before, after in zip(allocated, op["units"]):
                         if (before["reading"] != after["reading"]
-                                and after["reading"] not in doc.get("split_readings", {}).get(after["surface"], ())):
+                                and (ARABIC_DIGITS.fullmatch(after["surface"])
+                                     or after["reading"] not in doc.get("split_readings", {}).get(after["surface"], ()))):
                             raise ValueError("Split reading is absent from the candidate snapshot")
                 if ([part["surface"] for part in op["units"]] != parts
                         or [part["surface"] for part in allocated] != parts
@@ -1653,6 +1682,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 if b_linked.setdefault(b_members[location], partition) != partition:
                     raise ValueError("Conflicting linked provisional B replacements")
                 b_splits[location] = partition
+                b_digits.update(provisional_b_digits(location, partition))
             row["units"][i:i + 1] = replacements
             if badges := row.get("dictionary"):
                 row["dictionary"] = [badge for badge in badges if badge["span"] != op["span"]]
@@ -1669,6 +1699,7 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                 units = [dict(surface=s, reading=b_annotation_reading(s, r)) for s, r in b_splits[location]]
                 for part in replace_review_range(row, op["span"], units, dictionary, lookup, provisional_b=True):
                     part["review"] = list(original["review"])
+                b_digits.update(provisional_b_digits(location, b_splits[location]))
                 if op["individual"]:
                     detached.setdefault(number, set()).add((sid, *op["span"]))
                 continue
@@ -1730,6 +1761,8 @@ def apply(bundle, issue, private, state, request=request_reviews, *, lexicon=REV
                     unit = by_span.get(tuple(span))
                     if not unit or not unit["reading"] or not READING_KANA.fullmatch(unit["reading"]):
                         raise ValueError("Dictionary selection must match a unit with a reading")
+                    if ARABIC_DIGITS.fullmatch(unit["surface"]):
+                        raise ValueError("Standalone digits cannot be registered in the dictionary")
                     requested_registrations[number, sid, *span] = unit["surface"], unit["reading"]
         elif action == "review_comment":
             note = op.get("comment")
@@ -2155,6 +2188,8 @@ def published_reading_frequencies(bundle, index, docs):
                 if not unit.get("target") or not reading or unit.get("review"):
                     continue
                 surface = unit["surface"]
+                if ARABIC_DIGITS.fullmatch(surface):
+                    continue
                 counts.setdefault(surface, Counter())[reading] += 1
                 if any(choice["reading"] and choice["reading"] != reading for choice in unit.get("choices", ())):
                     ambiguous.add(surface)

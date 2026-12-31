@@ -255,6 +255,49 @@ class ProvisionalBIssueTests(unittest.TestCase):
         self.assertEqual(layout(docs[2]), [["相手", "アイテ"], ["取る", "ドル"]])
         self.assertEqual(b_decisions(state), {"相手取る\tアイテドル": layout(docs[2])})
 
+    def test_digit_readings_are_per_span_even_with_a_shared_b_decision(self):
+        pair = ("５W1H", "ゴダブリューイチエイチ")
+        canonical = [["５", "ゴ"], ["Ｗ", "ダブリュー"], ["１", "イチ"], ["Ｈ", "エイチ"]]
+        parts = [[s, kana] for s, (_, kana) in zip(pair[0], canonical)]
+        blank = [["５", None], parts[1], ["1", None], parts[3]]
+        self.publish(document(1, pair), document(2, pair))
+        for split in (SPLIT, grouped(parts, pair=pair), grouped(blank, pair=pair)):
+            for selected in ((), (0,), (2,), (0, 2)):
+                with self.subTest(split=split, selected=selected):
+                    ops = [dict(op="reading", doc=1, sentence=5, span=[i, i+1], prior=None, reading=parts[i][1])
+                           for i in selected]
+                    state = {}
+                    _, docs = apply(self.bundle, issue(split, *ops, APPROVE), {}, state)
+                    self.assertEqual(b_decisions(state), {b_key(*pair): canonical})
+                    self.assertEqual(layout(docs[2]), blank)
+                    self.assertEqual(layout(docs[1]), [parts[i] if i in selected else blank[i] for i in range(4)])
+                    for i in selected:
+                        digit = docs[1]["sentences"][0]["units"][i]
+                        self.assertEqual(digit["ruby"], ((0, 1, parts[i][1]),))
+                        self.assertEqual([c["reading"] for c in digit["choices"]], [parts[i][1], None])
+
+    def test_provisional_digit_choice_requires_an_exact_displayed_span_and_sound(self):
+        pair = ("５W1H", "ゴダブリューイチエイチ")
+        self.publish(document(1, pair))
+        pick = dict(op="reading", doc=1, sentence=5, span=[2, 3], prior=None, reading="イチ")
+        for ops in ((pick, SPLIT), (dict(SPLIT, cuts=[1]), pick), (SPLIT, dict(pick, span=[0, 1])),
+                    (SPLIT, dict(pick, span=[2.0, 3])),
+                    (SPLIT, dict(pick, reading="ワン")), (SPLIT, dict(pick, prior="イチ"))):
+            with self.subTest(ops=ops), self.assertRaises(ValueError):
+                apply(self.bundle, issue(*ops, APPROVE), {}, {})
+
+        def review(cases):
+            case, = cases.values()
+            self.assertEqual(case["prior_units"], [dict(surface="1", reading=None)])
+            return {key: dict(units=case["prior_units"], note_ja="確認") for key in cases}
+
+        state = {}
+        _, docs = apply(self.bundle, issue(SPLIT, dict(pick, op="clear", reading=None), APPROVE), {}, state,
+                        request=review)
+        self.assertFalse(b_decisions(state))
+        self.assertEqual(docs[1]["state"], "detail")
+        self.assertEqual(docs[1]["sentences"][0]["detail"][0]["span"], [2, 3])
+
     def test_symbol_parts_keep_dictionary_readings_and_respect_standalone_zero(self):
         for pair, expected in ((("〇×", "マルバツ"), [["〇", "マル"], ["×", "バツ"]]),
                                (("Ａ４", "エーヨン"), [["Ａ", "エー"], ["４", "ヨン"]]),

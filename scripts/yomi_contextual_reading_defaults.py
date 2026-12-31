@@ -4,6 +4,8 @@ from collections import Counter, defaultdict
 import json
 import re
 
+from yomi_optional_readings import ARABIC_DIGITS
+
 
 SUDACHI_READING_CHANGE = "Reading differs from prepared Sudachi"
 MIN_DOCUMENTS = 2
@@ -23,7 +25,7 @@ def _has_separate_review(unit, names, key, first_readings, omissions):
                                            "dictionary_mismatch", "inflection_mismatch", "context_reading")):
         return True
     surface = unit["surface"]
-    if surface in {"方", "行って"} or re.match(r"はい(?:[らりるれろ]|っ[たて])", surface):
+    if ARABIC_DIGITS.fullmatch(surface) or surface in {"方", "行って"} or re.match(r"はい(?:[らりるれろ]|っ[たて])", surface):
         return True
     if any(unit["start"] < end and start < unit["end"] for start, end in names):
         return True
