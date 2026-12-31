@@ -817,6 +817,9 @@ function renderIndex() {
   if (paged) searchPage = currentPage;
   const visible = paged ? entries.slice(currentPage * perPage, (currentPage + 1) * perPage) : entries;
   const numbers = $("numbers");
+  const currentQueue = mode === "in-progress" ? queue : "";
+  const queueScrollTop = currentQueue && numbers.dataset.renderedQueue === currentQueue ? numbers.scrollTop : 0;
+  numbers.dataset.renderedQueue = currentQueue;
   numbers.classList.toggle("completed-numbers", mode === "completed");
   numbers.classList.toggle("scrollable-numbers", scrollable);
   numbers.replaceChildren(...visible.map(doc => {
@@ -857,7 +860,7 @@ function renderIndex() {
     node.setAttribute("aria-pressed", selected.has(doc.number));
     return node;
   }));
-  numbers.scrollTop = scrollable ? completedScrollTop : 0;
+  numbers.scrollTop = scrollable ? completedScrollTop : queueScrollTop;
   $("pagination").hidden = !paged || pages < 2;
   $("page-number").textContent = (currentPage + 1) + " / " + pages;
   $("prev-page").disabled = currentPage === 0;
