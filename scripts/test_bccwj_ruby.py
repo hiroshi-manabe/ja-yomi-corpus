@@ -220,6 +220,17 @@ class RubyAlignmentTest(unittest.TestCase):
         self.assertEqual([(m.surface(), m.reading_form()) for m in tokens if m.surface().endswith("場")],
                          [("八ッ場", "ヤンバ"), ("八ツ場", "ヤンバ")])
 
+    def test_counter_ko_has_ruby_only_on_the_corresponding_kana(self):
+        for counter in ("ケ", "ヶ"):
+            self.assertEqual(project(counter + "口", "こぐち", {}),
+                             ("unique", ((0, 1, "コ"), (1, 2, "グチ"))))
+            self.assertEqual(project("一" + counter + "あたり", "イッコアタリ", {}),
+                             ("unique", ((0, 1, "イッ"), (1, 2, "コ"))))
+            for reading in ("カ", "ガ", "ケ"):
+                self.assertEqual(project(counter + "口", reading + "グチ", {}),
+                                 ("unique", ((1, 2, "グチ"),)))
+        self.assertEqual(project("け口", "コグチ", {}), ("no_alignment", ()))
+
     def test_annotation_dictionary_keeps_both_draw_verb_readings(self):
         from sudachipy import SplitMode
 

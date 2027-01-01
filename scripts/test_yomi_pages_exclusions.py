@@ -31,6 +31,26 @@ from yomi_test_fixtures import prepare_fixed_annotation
 
 
 class PagesExclusionTests(unittest.TestCase):
+    def test_counter_ko_ruby_survives_annotation_and_review(self):
+        for counter in ("ケ", "ヶ"):
+            unit = dict(surface=counter + "口", span=(11, 13), number="1", method="api")
+            attach_reading(unit, "コグチ")
+            row = dict(status="draft", units=[unit])
+            project_drafts([row])
+            self.assertEqual(unit["review"], [])
+            self.assertEqual(row["ruby"], [dict(span=(11, 12), reading="コ"),
+                                           dict(span=(12, 13), reading="グチ")])
+            for surface, reading, bases in ((counter + "口", "コグチ", ((0, 1, "コ"), (1, 2, "グチ"))),
+                                            (counter, "コ", ((0, 1, "コ"),))):
+                saved = updated_unit(surface, reading, 11, lambda _: (), {})
+                self.assertTrue(saved["target"])
+                self.assertEqual(saved["ruby"], bases)
+                self.assertEqual(saved["choices"][0]["ruby"], bases)
+            self.assertFalse(updated_unit(counter, None, 11, lambda _: (), {})["target"])
+        unit = dict(surface="け口")
+        attach_reading(unit, "コグチ")
+        self.assertIn("visible_kana_mismatch", unit["review"])
+
     def test_kaomoji_refresh_corrects_labels_and_restorable_gestures(self):
         def row(words):
             text, units = "", []

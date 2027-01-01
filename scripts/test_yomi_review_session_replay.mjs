@@ -20,6 +20,18 @@ test("historical kana use modern readings without changing source spelling or se
   assert.equal(indexedSearch("よいこ/よいこ").matches([["よゐこ", "ヨイコ"]]), false);
 });
 
+test("counter ケ and ヶ permit こ without treating hiragana け as a counter", () => {
+  for (const counter of ["ケ", "ヶ"]) {
+    assert.ok(parseUnits("2 " + counter + "口/こぐち").every(validReading));
+    assert.ok(parseUnits(counter + "/こ 口/ぐち").every(validReading));
+    for (const reading of ["ガ", "カ", "ケ"]) {
+      assert.ok(validReading({surface: counter + "口", reading: reading + "グチ"}));
+    }
+    assert.equal(validReading({surface: counter + "口", reading: "キグチ"}), false);
+  }
+  assert.equal(validReading({surface: "け口", reading: "コグチ"}), false);
+});
+
 test("detail cuts preserve modern readings for historical kana and mixed spans", () => {
   for (const [word, parts] of [["よゐこ/ヨイコ", "よ/ヨ ゐ/イ こ/コ"], ["ヱビス駅/エビスエキ", "ヱビス/エビス 駅/エキ"]]) {
     const original = parseUnits(word);

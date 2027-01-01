@@ -336,6 +336,10 @@ def updated_unit(surface, reading, start, lookup, evidence, *, override=False):
     if not target and reading is None and READING_KANA.fullmatch(kana_view(surface)):
         reading = kana_view(surface)
     alignment, bases = project(surface, reading, evidence) if reading and target else (None, ())
+    if not target and reading and "コ" in reading and ("ケ" in surface or "ヶ" in surface):
+        # A split may leave just the counter kana. Only an explicit コ gets ruby.
+        alignment, bases = project(surface, reading, evidence)
+        target = bool(bases)
     review = []
     if reading and target and not bases:
         if override:

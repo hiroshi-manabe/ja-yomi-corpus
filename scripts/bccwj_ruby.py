@@ -193,6 +193,9 @@ def pieces(surface):
     while start < len(kinds):
         end = start+1
         while end < len(kinds) and kinds[end] == kinds[start]:
+            # Keep the source offset of a possible counter ケ even inside a kana run.
+            if surface[start] in "ケヶ" or surface[end] in "ケヶ":
+                break
             end += 1
         result.append((kinds[start], start, end, surface[start:end]))
         start = end
@@ -241,6 +244,11 @@ def alignments(surface, kana):
             return
         kind, a, b, value = groups[group]
         if kind == "anchor":
+            # Only a literal ケ or ヶ read as コ needs its own ruby. In particular,
+            # do not treat hiragana け as a counter after katakana normalization.
+            if value in ("ケ", "ヶ") and kana.startswith("コ", position):
+                visit(group+1, position+1, bases+[(a, b, "コ")])
+                return
             match = kana_anchor_pattern(value).match(kana, position)
             if match:
                 visit(group+1, match.end(), bases)

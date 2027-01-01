@@ -15,7 +15,7 @@ from sudachipy import SplitMode
 from bccwj_benchmark_alignment import KANJI
 from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KILOGRAM_SIGN, LATIN_LETTER_READINGS,
-                        PARENTHESIZED_READINGS, STRETCH, collect_dictionary_evidence,
+                        PARENTHESIZED_READINGS, STRETCH, alignments, collect_dictionary_evidence,
                         dictionary_readings, kana_anchor_pattern, katakana, load_ruby_dictionary, modern_reading,
                         project, render, reviewed_alignment, width_key)
 from yomi_alphabet_intake import QUANTITY_BEFORE, UNIT_JOIN, UNIT_SYMBOLS, alphabet_letter, alphabet_spans
@@ -414,7 +414,9 @@ def attach_reading(unit, raw, *, model_spelling=True):
     anchors = READING_KANA.findall(kana_view(surface))
     if anchors and not reviewed_alignment(surface, reading):
         pattern = ".*".join(kana_anchor_pattern(anchor).pattern for anchor in anchors)
-        if not re.search(pattern, reading):
+        # The literal ケ/ヶ → コ exception needs the original spelling, before kana_view.
+        if not re.search(pattern, reading) and not (
+                ("ケ" in surface or "ヶ" in surface) and alignments(surface, reading)):
             flags.append("visible_kana_mismatch")
     unit.update(reading=reading, review=flags)
 
