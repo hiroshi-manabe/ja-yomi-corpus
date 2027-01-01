@@ -163,6 +163,67 @@ def predict(table, word, old, prev, nxt, *, matched=None):
             return votes.pop()
 
 
+PERSONAL_SUBJECTS = frozenset(
+    "私 わたし ぼく 僕 おれ 俺 自分 彼 彼女 あなた 誰 だれ 主 さん 様".split())
+CHRISTIAN_TERMS = frozenset("キリスト 聖書 聖霊 聖体 福音 神権".split())
+
+
+def principal_reading(units, i, prev, nxt):
+    """Disambiguate 主 before letting the learned 主と rule fire."""
+    left = units[i-2][2] if i >= 2 else ""
+    following = units[i+2][2] if i+2 < len(units) else ""
+    right = "".join(u[2] for u in units[i+1:i+5])
+    if prev in {"投稿", "配信", "放送", "スレ", "トピ"}:
+        return "ヌシ", "主:poster"
+    if nxt == "と" and following in {"従", "副"}:
+        return "シュ", "主:contrast"
+    # 家の主と話す and 一国一城の主となる both refer to a person.
+    # A quantifier can instead qualify the noun after 主として.
+    if nxt == "と" and (prev in {"この", "その", "あの"}
+                        or (prev == "の" and left not in {"数", "多数", "多く"})):
+        return "ヌシ", "主:possessive"
+    if right.startswith(("生成物", "装置", "寝室", "要因", "成分", "目的", "業務", "侍医")):
+        return "シュ", "主:prefix"
+    if (prev == "が" and left not in PERSONAL_SUBJECTS
+            and (nxt in {"だ", "です", "でした", "だった", "で", "じゃ"} or
+                 right.startswith(("になる", "になっ", "になり", "のよう")))):
+        # が主です / が主になる, distinct from が主となる and を主とする.
+        return "オモ", "主:predicative"
+    if right.startswith(("イエス", "なる神")):
+        return "シュ", "主:religious"
+    if not nominal(prev) and prev != "の":
+        # Require a whole 日 in 主の日, avoiding 主の日記 and 主の日本語.
+        if ((nxt, following) == ("の", "日") or right.startswith(("をほめたたえ", "の御言葉"))
+                or (nxt == "よ" and (not prev or prev in "「（(、。"))):
+            return "シュ", "主:religious"
+        if nxt in {"が", "は", "の", "を"} and any(
+                u[2] in CHRISTIAN_TERMS or (u[2] == "イエス" and j and units[j-1][2] == "主")
+                for j, u in enumerate(units)):
+            return "シュ", "主:religious"
+
+
+SEED_ACTION = re.compile(
+    r"[をはも、]?[ま蒔播撒][かきくけこい]|を(?:植え|取り除|取り出|[取と]って|[取と]り(?:[、。]|輪切り)|除[きくい])"
+    r"|から(?:育|発芽)|が発芽|飛ばし|まわり|と農法|と(?:わた|ワタ)を|ごと(?:加え|食べ)"
+)
+
+
+def seed_reading(units, i, prev):
+    """A 種 used as a counter, a species and a seed can share the same neighbors."""
+    if prev.isnumeric() or prev in {"何", "数", "各"}:
+        return None
+    left = "".join(u[2] for u in units[max(0, i-4):i])
+    right = "".join(u[2] for u in units[i+1:i+6])
+    if not nominal(prev) and SEED_ACTION.match(right):
+        return "タネ", "種:seed"
+    if (left.endswith(("生物の", "動物の", "昆虫の", "哺乳類の", "鳥類の", "淡水性の", "海水性の", "汽水性の"))
+            or right.startswith(("が絶滅", "の絶滅", "の保全", "が生息", "の多様性"))
+            or (left.endswith(("別の", "他の", "同一の", "同じ", "異なる", "複数の"))
+                and right.startswith(("に分類", "を分類", "と分類", "に属", "と同定")))):
+        # 分類 alone is insufficient. 花の種を分類する can mean sorting seeds.
+        return "シュ", "種:species"
+
+
 def tuned_defaults(units, baseline, *, trace=None):
     result = {}
     for i, (a, b, word) in enumerate(units):
@@ -172,7 +233,11 @@ def tuned_defaults(units, baseline, *, trace=None):
         prev = units[i-1][2] if i else ""
         nxt = units[i+1][2] if i+1 < len(units) else ""
         rule = "tuned_defaults"
-        if word == "分" and prev.isdecimal() and i >= 2 and units[i-2][2] == "徒歩" and nxt == "の":
+        if word == "主" and old in {"ヌシ", "シュ", "オモ"} and (sense := principal_reading(units, i, prev, nxt)):
+            reading, rule = sense
+        elif word == "種" and old in {"タネ", "シュ"} and (sense := seed_reading(units, i, prev)):
+            reading, rule = sense
+        elif word == "分" and prev.isdecimal() and i >= 2 and units[i-2][2] == "徒歩" and nxt == "の":
             reading = numeric_reading(width_key(prev), "分", "")
         elif word == "位" and old == "イ" and i >= 2 and units[i-2][2].isnumeric() and width_key(prev) in MEASURES:
             reading = "クライ"

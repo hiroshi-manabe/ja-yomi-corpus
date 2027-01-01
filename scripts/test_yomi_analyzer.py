@@ -8,8 +8,7 @@ from sudachipy import Dictionary, SplitMode
 from yomi_analyzer import Analyzer, AnalysisError
 
 
-# Some contextual predictions are known mistakes. Use these for parity and
-# alignment tests without turning incorrect predictions into gold readings.
+# IME probes cover both the original errors and the controls.
 PROBES = (
     "室内利用が主となるだけに", "彼は一国一城の主となる。", "通信販売を主としている。",
     "その館の主として客を迎えた。", "家の主と話す。", "この家の主が帰る。", "収入は年金が主です。",
@@ -75,6 +74,34 @@ class AnalyzerTest(unittest.TestCase):
         self.assertEqual(final.units[0].tokens, raw.tokens[:2])
         self.assertEqual(final.units[0].reading, "カブシキガイシャ")
         self.assertEqual(final.units[1].tokens, raw.tokens[2:3])
+
+    def test_contextual_readings_for_ime_probes(self):
+        targets = [("主", r) for r in ("シュ", "ヌシ", "シュ", "ヌシ", "ヌシ", "ヌシ", "オモ")]
+        targets.extend(("種", r) for r in ("タネ", "シュ", "シュ", "タネ", "シュ"))
+        targets.append(("他", "ホカ"))
+        for text, (word, expected) in zip(PROBES, targets, strict=True):
+            with self.subTest(text=text):
+                start = text.index(word)
+                r = self.analyzer.analyze(text)
+                self.assertEqual(self.analyzer.analyze_spans(text)[start, start+1], expected)
+                self.assertEqual([u.reading for u in r.units if u.surface == word], [expected])
+
+    def test_sense_rules_apply_only_in_tuned_mode(self):
+        for text, word, before, after, rule in (
+            ("家の外の確認が主です。", "主", "ヌシ", "オモ", "主:predicative"),
+            ("日曜日は主の日。", "主", "ヌシ", "シュ", "主:religious"),
+            ("研究者は生物の種を分類する。", "種", "タネ", "シュ", "種:species"),
+            ("種をまくと、芽が出る。", "種", "シュ", "タネ", "種:seed"),
+        ):
+            with self.subTest(text=text):
+                untuned = self.analyzer.analyze(text, level="untuned", boundary_tuned=True)
+                tuned = self.analyzer.analyze(text, explain=True)
+                self.assertEqual(untuned.tokens, tuned.tokens)
+                self.assertEqual(layout(untuned.units), layout(tuned.units))
+                self.assertEqual([u.reading for u in untuned.units if u.surface == word], [before])
+                self.assertEqual([u.reading for u in tuned.units if u.surface == word], [after])
+                event, = (e for e in tuned.events if e.rule == rule)
+                self.assertEqual((event.before[0].reading, event.after[0].reading), (before, after))
 
     def test_boundaries_and_reading_tuning_are_independent(self):
         text = "そうかも！室内利用が主となる。"

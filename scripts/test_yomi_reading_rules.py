@@ -45,6 +45,47 @@ class ReadingRulesTest(unittest.TestCase):
         self.assertEqual(at(["交通", "の", "便"], 2, "ビン"), "ベン")
         self.assertIsNone(at(["明日", "の", "便"], 2, "ビン"))
 
+    def test_owner_topic_and_religious_senses(self):
+        for text, baseline, expected in (
+            ("投稿 主 と して", "シュ", "ヌシ"),
+            ("一国一城 の 主 と なる", "ヌシ", "ヌシ"),
+            ("かなり の 数 の 主 と して 実務者", "ヌシ", "シュ"),
+            ("この 場合 の 主 と 従", "ヌシ", "シュ"),
+            ("交流 が 主 に なって いる", "ヌシ", "オモ"),
+            ("私 が 主 です", "ヌシ", "ヌシ"),
+            ("主 の 日記", "ヌシ", "ヌシ"),
+            ("主 の 日本語", "ヌシ", "ヌシ"),
+            ("主 なる 神", "オモ", "シュ"),
+            ("主 イエス は 、 主 が", "ヌシ", "シュ"),
+            ("屋敷 の 主 と して", "アルジ", "アルジ"),
+            ("もの が 主 生成 物", "ヌシ", "シュ"),
+        ):
+            self.assert_sense(text, "主", baseline, expected)
+
+    def test_seeds_species_and_counters(self):
+        for text, baseline, expected in (
+            ("鞘 から 種 を 取り出す", "シュ", "タネ"),
+            ("種 を 取り 輪切り に する", "シュ", "タネ"),
+            ("種 を 取り巻く 環境", "シュ", "シュ"),
+            ("２ 種 を 取り出す", "シュ", "シュ"),
+            ("種 を 撒かれた", "シュ", "タネ"),
+            ("花 の 種 を 分類 する", "シュ", "タネ"),
+            ("別 の 種 に 分類 される", "シュ", "シュ"),
+            ("淡水 性 の 種", "タネ", "シュ"),
+            ("植物 の 種 を まく", "シュ", "タネ"),
+            ("ある 種 の 皮肉", "タネ", "シュ"),
+        ):
+            self.assert_sense(text, "種", baseline, expected)
+
+    def assert_sense(self, text, target, baseline, expected):
+        units = []
+        cursor = 0
+        for word in text.split():
+            units.append((cursor, cursor + len(word), word))
+            cursor += len(word)
+        span = next((a, b) for a, b, w in reversed(units) if w == target)
+        self.assertEqual(tuned_defaults(units, {span: baseline}).get(span, baseline), expected, text)
+
     def test_same_span_and_target_only(self):
         rows = [(1, 9, [("この", "コノ"), ("度", "ド"), ("の", "ノ"), ("他", "タ")],
                  [("この", "コノ", 0), ("度", "タビ", 1), ("の他", "ノホカ", 1)])]

@@ -119,6 +119,7 @@ The completed list supports multiselect, the shared display settings and search.
 | 2026-12-28 | Follow-up for documents 3501–4000. | `19379981` | Verified both 方（カタ） in 59607 and the full ヾ(≧▽≦)ﾉ in 54931 on live Pages. Marked 56654, 57586, 57609, 57982, 59240 and 60020 as human skips. Source text and sentence boundaries stayed unchanged. |
 | 2026-12-31 | Documents 4001–4700 through issue #163. Screened 9,014 retained sentences in 692 completed documents. Eight documents were skipped as a whole. | `5ec1494c` | Flagged 16 likely reading or ruby corrections, 13 source rows worth skipping and several sentence fragments. No corpus changes. |
 | 2026-12-31 | Follow-up for documents 4001–4700. | `b4b46edd` | Verified 14 reading and ruby corrections and 13 reversible human skips on live Pages. Both instances of 善根 retain ゼコン. Its dictionary entry, 鈴木鋭 and all sentence boundaries are unchanged. |
+| 2027-01-01 | Targeted replay of 主 and 種 across 64,041 retained sentences from 4,816 completed documents through 4850. | `5f553ba0` | [Local tuning](offline-analyzer.md#contextual-defaults-for-主-and-種) improved agreement from 89/113 to 104/113 aligned spans. No annotation changes. The next general audit still starts at 4701. |
 
 #### Reading audit for 4001–4700
 

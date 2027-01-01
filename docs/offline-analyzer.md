@@ -111,4 +111,17 @@ On the same 1,000 local sentences, one warm-up pass followed by five timed passe
 
 The measured worker used Python 3.11.13 on macOS arm64. Its tuned ID with local reviews was `yomi-1:reviewed:tuned-b1:eff7a6be3a7db6d347a4c8f02dc9e9b008fdd41a3654ae61bc1a8216eb90c5b0`. With the committed lexicon alone the tuned ID was `yomi-1:reviewed:tuned-b1:283e1a35d4f6cb7ff2b46c1cd7b0003783367b51fc0b35d0af7c23b9306095f3`. The original and shared implementations agreed in both environments.
 
-Known reading questions remain separate from compatibility. The rule that helps 室内利用が主となる also changes ヌシ to シュ in 一国一城の主となる, その館の主として and 家の主と話す. In 別の種に分類される, tuning changes シュ to タネ. 生物の種を分類する already has タネ before tuning. 収入は年金が主です needs contextual review as well. The IME probes exercise these inputs without treating the questionable readings as correct training labels.
+## Contextual defaults for 主 and 種
+
+After the compatibility check, the tuned pass gained context rules for two words in the [IME probes](../scripts/test_yomi_analyzer.py). These run before the learned neighbor preferences. Raw and untuned readings are unchanged.
+
+| Context | Default | Contrast |
+|---|---|---|
+| 室内利用が主となる, 通信販売を主としている | シュ | 一国一城の主となる and 家の主と話す keep ヌシ |
+| 収入は年金が主です | オモ | Both reviewed examples of が主です use オモ. This is a default for the predominant item, with an exception for personal subjects such as 私が主です |
+| 別の種に分類される, 生物の種を分類する | シュ | 花の種を分類する keeps タネ. 分類 by itself is insufficient |
+| 種をまく, 鞘から種を取り出す | タネ | A count such as ２種 still uses シュ |
+
+Replaying 64,041 completed sentences at corpus-data revision `5f553ba0` against analyzer `168ace8` gave 15 additional matching readings in 14 sentences. All other readings and all boundaries stayed the same. Of 113 matching single-character spans, agreement rose from 15/30 to 24/30 for 主 and from 74/83 to 80/83 for 種. Sentence 44769 had a different boundary around 一粒種 and was excluded from those counts. These are development results. The reviewed corpus informed both the original tables and the new rules.
+
+Nine aligned differences remain. For example, 屋敷の主 has a reviewed アルジ, and some uses of 主 for the Lord lack a religious clue in the sentence. A separate check of the local BCCWJ reference found 11 newly matching readings and two new disagreements across 90 aligned spans. Both disagreements involve sowing seeds, where this analyzer prefers タネ over the reference シュ.
