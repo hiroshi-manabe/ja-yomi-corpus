@@ -1,26 +1,10 @@
 """Replay completed, non-skipped sentences with the local analyzer and no API calls."""
 import argparse
 from collections import Counter
-from functools import lru_cache
 import json
 from pathlib import Path
 
-from sudachipy import SplitMode
-
-from bccwj_ruby import dictionary_readings
-from build_yomi_pages import local_reading_row, prepared_readings
-from yomi_lexicon import annotation_dictionary
-from yomi_reading_pilot import sudachi_baseline_metadata
-from yomi_segmentation import prepare_annotation
-
-
-def analyze(text, tokenizer, lookup, *, tuned=True):
-    tokens = tokenizer.tokenize(text, SplitMode.B)
-    prepared = prepare_annotation(text, lambda _: tokens, tuned=tuned)
-    prepared["sudachi_meta"] = sudachi_baseline_metadata(text, tokens, tokenizer)
-    baseline = prepared_readings(prepared, lookup, tuned=tuned)
-    row, _ = local_reading_row(text, prepared, baseline)
-    return {tuple(u["span"]): u["reading"] for u in row["units"]}
+from yomi_analyzer import Analyzer, analyze_spans as analyze
 
 
 def score(local, reviewed):
@@ -70,9 +54,7 @@ def main():
 
 
 def replay(args, stream=None):
-    dictionary = annotation_dictionary()
-    tokenizer = dictionary.create(SplitMode.B)
-    lookup = lru_cache(maxsize=50000)(lambda word: dictionary_readings(word, dictionary))
+    analyzer = Analyzer(reviewed=True)
     totals = Counter()
     for entry in json.loads((args.bundle / "index.json").read_bytes())["documents"]:
         if (entry["state"] != "completed" or entry.get("skipped")
@@ -88,11 +70,11 @@ def replay(args, stream=None):
             if row["status"] != "draft" or not row.get("units"):
                 continue
             text = row["text"]
-            local = analyze(text, tokenizer, lookup, tuned=not (args.export or args.untuned))
+            local = analyzer.analyze_spans(text, tuned=not (args.export or args.untuned))
             current = score(local, row["units"])
             totals.update(current)
             if args.compare:
-                original = score(analyze(text, tokenizer, lookup, tuned=False), row["units"])
+                original = score(analyzer.analyze_spans(text, tuned=False), row["units"])
                 totals.update({"baseline_" + key: value for key, value in original.items()})
                 totals["gained"] += current["exact_match"] > original["exact_match"]
                 totals["lost"] += current["exact_match"] < original["exact_match"]

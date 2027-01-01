@@ -148,7 +148,7 @@ def rules():
     return json.loads(SOURCE.read_bytes())
 
 
-def predict(table, word, old, prev, nxt):
+def predict(table, word, old, prev, nxt, *, matched=None):
     if fixed := explicit(word, old, prev, nxt):
         return fixed
     if (word, old) in SUFFIXES or word in {"付", "付け", "勝手", "日本"}:
@@ -158,10 +158,12 @@ def predict(table, word, old, prev, nxt):
     if options:
         votes = {options[f] for f in features(prev, nxt) if f in options}
         if len(votes) == 1:
+            if matched is not None:
+                matched.extend(f for f in features(prev, nxt) if f in options)
             return votes.pop()
 
 
-def tuned_defaults(units, baseline):
+def tuned_defaults(units, baseline, *, trace=None):
     result = {}
     for i, (a, b, word) in enumerate(units):
         old = baseline.get((a, b))
@@ -169,6 +171,7 @@ def tuned_defaults(units, baseline):
             continue
         prev = units[i-1][2] if i else ""
         nxt = units[i+1][2] if i+1 < len(units) else ""
+        rule = "tuned_defaults"
         if word == "分" and prev.isdecimal() and i >= 2 and units[i-2][2] == "徒歩" and nxt == "の":
             reading = numeric_reading(width_key(prev), "分", "")
         elif word == "位" and old == "イ" and i >= 2 and units[i-2][2].isnumeric() and width_key(prev) in MEASURES:
@@ -178,7 +181,12 @@ def tuned_defaults(units, baseline):
         elif word == "便" and prev == "の" and i >= 2 and units[i-2][2] == "交通":
             reading = "ベン"
         else:
-            reading = predict(rules(), word, old, prev, nxt)
+            matched = [] if trace is not None else None
+            reading = predict(rules(), word, old, prev, nxt, matched=matched)
+            if trace is not None:
+                rule = f"{SOURCE.name}[{','.join(matched)}]" if matched else "explicit"
         if reading:
             result[a, b] = reading
+            if trace is not None and reading != old:
+                trace(rule, {(a, b): old} if old is not None else {}, {(a, b): reading})
     return result

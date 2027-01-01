@@ -74,7 +74,7 @@ COMPOUND_OR_ARITHMETIC = re.compile(r"\s*[+=＋＝−*/×÷^²³／<>＜＞-]")
 LEXICAL_H = re.compile(r"\s*(?:な(?!ど|ら|の|ん|に)|する|をする|の(?:話|こと))")
 
 
-def prepared_alphabet_readings(text):
+def prepared_alphabet_readings(text, dictionary=None):
     """Return deterministic baselines for whole letters and common quantity symbols."""
     readings = {}
     previous_quantity_unit = None
@@ -97,7 +97,7 @@ def prepared_alphabet_readings(text):
         if (len(symbol) == 1 and symbol.upper() in LATIN_LETTER_READINGS
                 and not before[-1:].isdecimal() and not (symbol == "H" and LEXICAL_H.match(after))):
             readings[start, end] = LATIN_LETTER_READINGS[symbol.upper()]
-    for match, reading in hyphenated_designations(text):
+    for match, reading in hyphenated_designations(text, dictionary):
         start, end = match.span()
         if reading:
             readings[start, end] = reading
@@ -133,10 +133,10 @@ def reading_target(surface):
         or numeric_form_key(surface) in EXCEPTIONS))
 
 
-def reading_view(prepared, units, *, target_spans=None):
+def reading_view(prepared, units, *, target_spans=None, dictionary=None):
     faces = set(map(tuple, prepared["kaomoji_spans"]))
     numeral_status = {tuple(item["span"]): item["status"] for item in prepared["kanji_digit_runs"]}
-    defaults = prepared_alphabet_readings(prepared["text"])
+    defaults = prepared_alphabet_readings(prepared["text"], dictionary)
     context = contextual_reading_defaults(prepared["text"], units)
     defaults.update(context)
     laughter = set(laughter_spans(prepared["text"]))

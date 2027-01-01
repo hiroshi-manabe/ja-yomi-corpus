@@ -11,11 +11,9 @@ from pathlib import Path
 from shutil import copyfile
 
 from sudachipy import SplitMode
-from yomi_local_defaults import alphabet_fallback, local_defaults
-from yomi_reading_classifier import classifier_defaults
-from yomi_reading_rules import tuned_defaults
+from yomi_local_defaults import alphabet_fallback
+from yomi_local_readings import prepared_readings, local_reading_row
 
-from bccwj_full_b import EXCEPTIONS, numeric_form_key
 from bccwj_ruby import (ALIGNMENT_FLAGS, COMPATIBILITY_SYMBOL_READINGS, KANA, add_distinct_reading_choices, add_review_reading_choices,
                         alignments, collect_dictionary_evidence, dictionary_readings, inflected_review_readings,
                         katakana, load_ruby_dictionary, project, width_key)
@@ -28,22 +26,21 @@ from yomi_dictionary_reading_cues import dictionary_reading_annotations, reading
 from yomi_dictionary_registration import disabled_pairs, dictionary_history, proposal_catalog, proposal_key, registration_base, registration_groups
 from yomi_boundary_memory import LOCAL_KANA_CUTS, QUIET_CONNECTIVES
 from yomi_kana_boundary import suggestions as kana_boundary_suggestions
-from yomi_lexicon import REVIEWED, annotation_dictionary, corrected_reading
+from yomi_lexicon import REVIEWED, annotation_dictionary
 from yomi_repeated_expressions import groups as repeated_expression_groups
 from yomi_name_readings import NAME_SEARCH_UNVERIFIED, name_parts, unverified_name_occurrences
-from yomi_numeric_readings import CONTEXTUAL_NUMBERS, NATIVE_COUNTS, QUANTITY_PARTS
+from yomi_numeric_readings import CONTEXTUAL_NUMBERS, QUANTITY_PARTS
 from yomi_optional_readings import ARABIC_DIGITS, CIRCLE_RUN, optional_reading_choices
 from yomi_pages_search import build_search_index
-from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, at_kana_reading, kana_view, kilogram_reading, prepared_alphabet_readings,
-                                reading_target, reading_view, resolved_reading_format_failure, sudachi_baseline_metadata)
-from yomi_reading_review import confirmed_search_evidence, finalize_numeric_units, web_evidence_index
+from yomi_reading_pilot import (QUANTITY_READINGS, PROJECTED_LOCAL_READINGS, READING_KANA, indexed, at_kana_reading,
+                                kana_view, reading_target, resolved_reading_format_failure, sudachi_baseline_metadata)
+from yomi_reading_review import confirmed_search_evidence, web_evidence_index
 from yomi_arabic_counter_review import mark_arabic_counters
 from yomi_rendaku_review import (COMPOUND_VOICING_EXEMPT, ASTRA_COUNTER_REVIEW, FIRST_KANJI_COUNTER_REVIEW, INITIAL_VOICING, KANJI_COUNTER_NUMBER,
                                  UNCACHED_COUNTERS, VOICING_ALTERNATIVES, counter_lookup, following_compound_kanji, initial_alternatives,
                                  expected_fun_reading, kanji_counter_review_key)
-from yomi_segmentation import (ARABIC_NUMERAL, FIXED_EXPRESSION_READINGS, WEEKEND_DAY_LIST, checked_units, contextual_reading_defaults,
-                               dated_weekday_symbols, few_days_readings, has_english_ordinal_suffix, is_label_separator, kaomoji_extensions,
-                               prepare_annotation, range_day_readings, weekend_day_parts, weekend_day_readings)
+from yomi_segmentation import (ARABIC_NUMERAL, WEEKEND_DAY_LIST, checked_units, dated_weekday_symbols,
+                               is_label_separator, kaomoji_extensions, prepare_annotation, weekend_day_parts)
 
 APP = Path(__file__).resolve().parents[1] / "review-app"
 ISSUE_URL = "https://github.com/hiroshi-manabe/ja-yomi-corpus-data/issues/new"
@@ -911,97 +908,6 @@ def refresh_contextual_boundary_choices(doc, lookup, is_counter=None):
                 row.pop("learned_boundaries")
             changed = True
     return changed
-
-
-def prepared_readings(source_row, lookup=lambda _: (), *, spell_unknown=True, tuned=True):
-    """Read the deterministic units using Sudachi and the numeric rules."""
-    raw = {start: (end, corrected_reading(surface, katakana(meta.get("prepared_reading", meta["reading"]))))
-           for (start, end, surface), meta in zip(source_row.get("sudachi_b", ()), source_row.get("sudachi_meta", ()))}
-    numeric_suffixes = {}
-    for start, end, surface in source_row.get("sudachi_b", ()):
-        if start not in raw:
-            continue
-        if (numeral := ARABIC_NUMERAL.match(surface)) and numeral.end() < len(surface):
-            numeric_suffixes[start + numeral.end(), end] = raw[start][1]
-        if surface.endswith("日間") and (surface == "日間" or ARABIC_NUMERAL.match(surface)):
-            numeric_suffixes[end - 1, end] = raw[start][1]
-    units = source_row["units"]
-    text = "".join(surface for _, _, surface in units)
-    prepared_defaults = local_defaults(text, units)
-    prepared_defaults.update(prepared_alphabet_readings(text))
-    prepared_defaults.update(contextual_reading_defaults(text, units))
-    prepared_defaults.update(weekend_day_readings(text))
-    prepared_defaults.update(dated_weekday_symbols(text))
-    prepared_defaults.update(range_day_readings(text, units))
-    prepared_defaults.update(few_days_readings(units))
-    result = {}
-    for start, end, surface in units:
-        span = start, end
-        if reading := (COMPATIBILITY_SYMBOL_READINGS.get(surface) or at_kana_reading(surface) or kilogram_reading(surface)
-                       or FIXED_EXPRESSION_READINGS.get(surface, prepared_defaults.get(span))):
-            result[span] = reading
-            continue
-        if surface in {"一昨日", "一昨年"} and (start not in raw or raw[start][0] != end):
-            # The individual fragments do not establish a reading of the merged word.
-            continue
-        # Joining fragments such as 2 and 1st does not make their raw readings a reading of 21st.
-        if (start not in raw or raw[start][0] != end) and (numeral := ARABIC_NUMERAL.match(surface)):
-            if numeral.end() + 2 == len(surface) and has_english_ordinal_suffix(surface, 0, numeral.end()):
-                if len(candidates := lookup(surface)) == 1:
-                    result[span] = candidates[0]
-                continue
-        cursor, readings = start, []
-        while cursor < end and cursor in raw:
-            stop, reading = raw[cursor]
-            if not cursor < stop <= end or not READING_KANA.fullmatch(reading):
-                break
-            readings.append(reading)
-            cursor = stop
-        if cursor == end:
-            result[span] = "".join(readings)
-        allowed = EXCEPTIONS.get(numeric_form_key(surface)) or NATIVE_COUNTS.get(surface)
-        if allowed and result.get(span) not in allowed:
-            if len(allowed) == 1:
-                result[span] = allowed[0]
-            else:
-                result.pop(span, None)
-        elif span in numeric_suffixes:
-            candidates = lookup(surface)
-            compatible = [kana for kana in candidates if numeric_suffixes[span].endswith(kana)]
-            if len(compatible) == 1:
-                result[span] = compatible[0]
-            elif len(candidates) == 1:
-                result[span] = candidates[0]
-    if tuned:
-        # Splitting a larger raw token can leave no whole-token baseline.
-        # Recover unambiguous entries, except deliberately ambiguous dates.
-        for a, b, word in units:
-            if ((a, b) not in result and word not in {"一昨日", "一昨年"}
-                    and re.fullmatch("[一-龥々ぁ-ん]+", word) and not word.isnumeric()
-                    and reading_target(word) and len(candidates := lookup(word)) == 1):
-                result[a, b] = candidates[0]
-        result.update(tuned_defaults(units, result))
-        result.update(classifier_defaults(text, units, result))
-    # An estimated spelling is not evidence against a known dictionary reading.
-    if spell_unknown:
-        for a, b, word in units:
-            if (a, b) not in result and (fallback := alphabet_fallback(word)):
-                result[a, b] = fallback
-    return result
-
-
-def local_reading_row(text, prepared, readings):
-    """Run the final numeric rules independently, using only the local readings."""
-    # Saved Sudachi baselines don't include the full annotation metadata.
-    source = {"kaomoji_spans": (), "kanji_digit_runs": (), **prepared, "text": text}
-    _, units = reading_view(source, source["units"])
-    for unit in units:
-        if "number" in unit:
-            unit["reading"] = (unit.get("fixed_reading") or unit["reading"]
-                               or readings.get(tuple(unit["span"])))
-    row = dict(text=text, number=0, units=units)
-    replacements = finalize_numeric_units(row)
-    return row, replacements
 
 
 def clear_numeric_boundary_changes(text, units, prepared, readings, names=()):

@@ -2,7 +2,7 @@
 
 from functools import cache, lru_cache
 from importlib.metadata import version
-from itertools import chain, groupby, pairwise
+from itertools import groupby, pairwise
 from pathlib import Path
 import re
 from threading import local
@@ -545,9 +545,10 @@ def _designation_dictionary():
 
 
 @lru_cache(maxsize=8192)
-def _hyphenated_reading(surface, normalized):
+def _hyphenated_reading(surface, normalized, dictionary=None):
     # A full entry may exist even if Sudachi selected separate tokens.
-    dictionary = _designation_dictionary()
+    if dictionary is None:
+        dictionary = _designation_dictionary()
     key = normalized.lower()
     # NFKC expands ℃ to °C. The registered spelling may use the single symbol.
     forms = [surface, normalized, key]
@@ -561,7 +562,7 @@ def _hyphenated_reading(surface, normalized):
     return HYPHENATED_FALLBACKS.get(key)
 
 
-def hyphenated_designations(text):
+def hyphenated_designations(text, dictionary=None):
     """Find source spans and readings of established hyphenated forms."""
     for match in HYPHENATED_DESIGNATION.finditer(text):
         normalized = unicodedata.normalize("NFKC", match[0]).translate(HYPHEN_TRANSLATION)
@@ -570,7 +571,7 @@ def hyphenated_designations(text):
             tournament = GRAND_PRIX_SUFFIX.match(text, match.end()) or (key == "k-1" and "格闘技" in text)
             reading = GRAND_PRIX_READINGS[key] if tournament else None
         else:
-            reading = _hyphenated_reading(match[0], normalized)
+            reading = _hyphenated_reading(match[0], normalized, dictionary)
         yield match, reading
 
 
@@ -601,14 +602,33 @@ def kanji_place_spans(text, morphemes):
             yield start, end, raw_end, numeral
 
 
-def numeric_postprocess(text, units, morphemes=()):
+def _cut_tracer(text, units, cuts, trace):
+    """Report only changes, before the next rule can move the same boundaries."""
+    previous = cuts.copy()
+
+    def checkpoint(rule):
+        nonlocal previous, units
+        if cuts != previous:
+            after = [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))]
+            trace(rule, units, after)
+            previous = cuts.copy()
+            units = after
+
+    return checkpoint
+
+
+def numeric_postprocess(text, units, morphemes=(), *, trace=None, dictionary=None):
     """Apply numeric boundary rules to text without reviewed source readings."""
     cuts = {0, *(end for _, end, _ in units)}
+    if trace is not None:
+        checkpoint = _cut_tracer(text, units, cuts, trace)
     protected = set()
     # Restore both edges before applying counter rules to the following number.
     for comma in DIGIT_LIST_COMMA.finditer(text):
         cuts.update(comma.span())
         protected.add(comma.span())
+    if trace is not None:
+        checkpoint("digit_list_comma")
     for start, end, raw_end, numeral in kanji_place_spans(text, morphemes):
         if start not in cuts or raw_end not in cuts:
             continue
@@ -620,6 +640,8 @@ def numeric_postprocess(text, units, morphemes=()):
                for i, section in enumerate(sections)):
             cuts.difference_update(range(start + 1, end))
             cuts.update(part.end() for part in KANJI_PLACE_PART.finditer(text, start, end))
+    if trace is not None:
+        checkpoint("kanji_place_spans")
     fused_starts = set()
     registered_words = {m.begin(): m.end() for m in morphemes
                         if DIGIT_LATIN_WORD.fullmatch(m.surface()) and m.dictionary_id() > 0}
@@ -628,6 +650,8 @@ def numeric_postprocess(text, units, morphemes=()):
     tsu_spans = {(start, end) for start, end, raw_end in tsu_counter_spans(text, morphemes)
                  if start in cuts and raw_end in cuts}
     cuts.update(end for _, end in tsu_spans)
+    if trace is not None:
+        checkpoint("tsu_counter_spans")
     person_edges = set()
     for start, end, surface in units:
         # Sudachi can return either 2 | 人組 or a single 2人乗り.
@@ -637,6 +661,8 @@ def numeric_postprocess(text, units, morphemes=()):
                 and (surface != "日間" or start and NUMBER_CHARACTER.fullmatch(text[start - 1]))):
             cuts.add(end - 1)
             protected.add((end - 2, end))
+    if trace is not None:
+        checkpoint("day_duration")
     for match in NUMERAL_FORMS.finditer(text):
         start, end = match.span()
         key = numeric_form_key(match[0])
@@ -657,17 +683,23 @@ def numeric_postprocess(text, units, morphemes=()):
         else:
             cuts.difference_update(range(start + 1, end))
             fused_starts.add(start)
+    if trace is not None:
+        checkpoint("numeral_forms")
     for start, end in tsu_spans:
         if start in cuts and end in cuts:
             protected.add((start, end))
             cuts.difference_update(range(start + 1, end))
             fused_starts.add(start)
+    if trace is not None:
+        checkpoint("tsu_counter_spans")
     for match in HUNDRED_YEN_SHOP.finditer(text):
         start, end = match.span()
         if start in cuts and end in cuts:
             cuts.difference_update(range(start + 1, end))
             protected.add((start + 1, end - 1))
             fused_starts.add(start)
+    if trace is not None:
+        checkpoint("hundred_yen_shop")
     for match in ARABIC_NUMERAL.finditer(text):
         start, end = match.span()
         if text[end:end + 1] in PERCENT_SIGNS:
@@ -696,6 +728,8 @@ def numeric_postprocess(text, units, morphemes=()):
                 protected.add((end, end))
         if end in cuts and start + 1 < end and cuts.isdisjoint(range(start + 1, end)):
             protected.add((start + 1, end - 1))
+    if trace is not None:
+        checkpoint("arabic_numeral")
     for match in SHORT_DESIGNATION.finditer(text):
         start, end = match.span()
         if start not in cuts or end not in cuts:
@@ -708,13 +742,17 @@ def numeric_postprocess(text, units, morphemes=()):
         ):
             cuts.add(start + 1)
             protected.add((start + 1, start + 1))
+    if trace is not None:
+        checkpoint("short_designation")
     for match in PLAYSTATION.finditer(text):
         start, end = match.span()
         if start in cuts and end in cuts:
             cuts.difference_update(range(start + 1, end))
             protected.add((start + 1, end - 1))
+    if trace is not None:
+        checkpoint("playstation")
     joined_symbols = set()
-    for match, reading in hyphenated_designations(text):
+    for match, reading in hyphenated_designations(text, dictionary):
         start, end = match.span()
         cuts.update((start, end))
         if reading:
@@ -727,11 +765,15 @@ def numeric_postprocess(text, units, morphemes=()):
                 if char in DESIGNATION_HYPHENS:
                     cuts.update((i, i + 1))
                     protected.add((i, i + 1))
+    if trace is not None:
+        checkpoint("hyphenated_designations")
     for match in SONG_ORDINAL.finditer(text):
         if match.start() in cuts:
             counter = match.start("counter")
             cuts.update((counter, counter + 1))
             protected.update(((counter, counter), (counter + 1, counter + 1)))
+    if trace is not None:
+        checkpoint("song_ordinal")
     # Protect duration cuts even when they were already applied to the baseline.
     for match in re.finditer("日間", text):
         start, end = match.span()
@@ -742,6 +784,8 @@ def numeric_postprocess(text, units, morphemes=()):
         if (char in COMPATIBILITY_SYMBOL_READINGS and pos not in joined_symbols) or (pos, pos + 1) in weekdays:
             cuts.update((pos, pos + 1))
             protected.update(((pos, pos), (pos + 1, pos + 1)))
+    if trace is not None:
+        checkpoint("numeric_symbols")
     # Portions use ニン even for 1 and 2. Require the right edge so that
     # unrelated words such as 前後 are left alone. Keep lexical 一人前 intact.
     for match in re.finditer(r"(?<=[0-9０-９〇零一二三四五六七八九十百千万億兆])人前", text):
@@ -756,6 +800,8 @@ def numeric_postprocess(text, units, morphemes=()):
         else:
             cuts.update((person, person + 1))
         protected.add((person, person + 1))
+    if trace is not None:
+        checkpoint("person_portions")
     # Apply after the ordinary digit/counter rules, including on boundary rechecks.
     for match in HITORI_PAIR.finditer(text):
         a, b = match.span()
@@ -772,10 +818,18 @@ def numeric_postprocess(text, units, morphemes=()):
         if b in cuts:
             cuts.difference_update(range(a + 1, b))
             protected.add((a + 1, b - 1))
+    if trace is not None:
+        checkpoint("hitori_pair")
     return [(a, b, text[a:b]) for a, b in pairwise(sorted(cuts))], protected
 
 
-def prepare_units(text, tokenize, original=None):
+def _trace_inflection(trace, rule, text, start, end, added):
+    """The stem may already include earlier endings in this same chain."""
+    stop = added[-1][1]
+    trace(rule, [(start, end, text[start:end]), *added], [(start, stop, text[start:stop])])
+
+
+def prepare_units(text, tokenize, original=None, *, trace=None, dictionary=None):
     """Merge inflections while keeping source offsets and validated BCCWJ units."""
     morphemes = tuple(tokenize(text))
     raw = [(m.begin(), m.end(), m.surface(), (*m.part_of_speech(), m.surface(), m.dictionary_form()))
@@ -789,7 +843,10 @@ def prepare_units(text, tokenize, original=None):
         initial = tags.get((start, end))
         if initial is not None and (initial[0] in {"動詞", "形容詞"} or clothing_stem(initial)):
             if initial[0] == "動詞":
-                i += contracted_oku(initial, units[i + 1:i + 4], tags)
+                count = contracted_oku(initial, units[i + 1:i + 4], tags)
+                if trace is not None and count:
+                    _trace_inflection(trace, "contracted_oku", text, start, end, units[i + 1:i + 1 + count])
+                i += count
             end = units[i][1]
             previous = tags[units[i][:2]]
             while i + 1 < len(units):
@@ -797,6 +854,8 @@ def prepare_units(text, tokenize, original=None):
                 current = tags.get(next_unit[:2])
                 following = tags.get(units[i + 2][:2]) if i + 2 < len(units) else None
                 if contracted_negative(previous, current, following):
+                    if trace is not None:
+                        _trace_inflection(trace, "contracted_negative", text, start, end, units[i + 1:i + 3])
                     i += 1
                     next_unit = units[i + 1]
                     current = following
@@ -804,6 +863,9 @@ def prepare_units(text, tokenize, original=None):
                           or (clothing_stem(previous) and current is not None
                               and current[0] == "助動詞" and current[7] in {"てく", "てる"})):
                     break
+                elif trace is not None:
+                    rule = "clothing_stem" if clothing_stem(previous) else "verb_ending"
+                    _trace_inflection(trace, rule, text, start, end, [next_unit])
                 i += 1
                 end = next_unit[1]
                 previous = current
@@ -814,6 +876,8 @@ def prepare_units(text, tokenize, original=None):
                     past = tags.get(units[i + 2][:2])
                     if (current[4] == "助動詞-ヌ" and copula is not None and past is not None
                             and copula[4] == "助動詞-デス" and past[4] == "助動詞-タ"):
+                        if trace is not None:
+                            _trace_inflection(trace, "polite_negative_past", text, start, end, units[i + 1:i + 3])
                         i += 2
                         end = units[i][1]
                         break
@@ -825,11 +889,13 @@ def prepare_units(text, tokenize, original=None):
                     (current[4] == "助動詞-タ"
                      or (initial[6], current[6]) in {("だっ", "たり"), ("なら", "ば")})
                     and verb_ending(initial, current)):
+                if trace is not None:
+                    _trace_inflection(trace, "verb_ending", text, start, end, [units[i + 1]])
                 i += 1
                 end = next_end
         output.append((start, end, text[start:end]))
         i += 1
-    return numeric_postprocess(text, output, morphemes)[0] if original is None else output
+    return numeric_postprocess(text, output, morphemes, trace=trace, dictionary=dictionary)[0] if original is None else output
 
 
 def regular_verb_parts(text, tokenize):
@@ -949,18 +1015,24 @@ def is_label_separator(text, start, end):
             and re.match(r"[^<>＜＞\n]+[>＞]", text[end:]) is not None)
 
 
-def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
+def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=(), trace=None):
     """Isolate separators and keep protected expressions and spans whole."""
     cuts = {0, *(end for _, end, _ in units)}
+    if trace is not None:
+        checkpoint = _cut_tracer(text, units, cuts, trace)
     for pos, char in enumerate(text):
         if char in ANNOTATION_DELIMITERS:
             cuts.update((pos, pos + 1))
         elif char in ">＞" and is_label_separator(text, pos, pos + 2):
             cuts.update((pos, pos + 1, pos + 2))
+    if trace is not None:
+        checkpoint("annotation_delimiters")
     if dots := list(KATAKANA_MIDDLE_DOT.finditer(text)):
         original_cuts = sorted(cuts)
         for dot in dots:
             cuts.update(dot.span())
+        if trace is not None:
+            checkpoint("katakana_middle_dot")
         # Match whole words at existing edges, preserving source offsets even
         # when halfwidth katakana and voiced marks fold to fewer characters.
         for i, start in enumerate(original_cuts):
@@ -971,33 +1043,58 @@ def annotation_postprocess(text, units, kaomoji_spans=(), *, raw=()):
                 surface = text[start:end]
                 if ("・" in surface or "･" in surface) and width_key(surface) in MIDDLE_DOT_WORDS:
                     cuts.difference_update(range(start + 1, end))
+        if trace is not None:
+            checkpoint("sudachi-middle-dot-words.txt")
     for match in WEEKEND_DAY_LIST.finditer(text):
         if match.start() in cuts and match.end() in cuts:
             parts = weekend_day_parts(match)
             cuts.difference_update(range(match.start() + 1, match.end()))
             cuts.update(end for _, end, _ in parts)
+    if trace is not None:
+        checkpoint("weekend_day_parts")
     markers = (m.span() for m in PARENTHESIZED_MARKER.finditer(text))
-    for start, end in chain(markers, laughter_spans(text), kaomoji_spans):
-        cuts.difference_update(range(start + 1, end))
-        cuts.update((start, end))
+    for rule, spans in (("parenthesized_marker", markers), ("laughter_spans", laughter_spans(text)),
+                        ("kaomoji_spans", kaomoji_spans)):
+        for start, end in spans:
+            cuts.difference_update(range(start + 1, end))
+            cuts.update((start, end))
+        if trace is not None:
+            checkpoint(rule)
     for run in VARIATION_SELECTORS.finditer(text):
         cuts.difference_update(range(max(1, run.start()), run.end()))
-    for match in chain(FIXED_EXPRESSIONS.finditer(text), FIXED_BOUNDARIES.finditer(text),
-                       ELONGATED_GREETINGS.finditer(text)):
-        start, end = match.span()
-        if start in cuts and end in cuts:
-            cuts.difference_update(range(start + 1, end))
+    if trace is not None:
+        checkpoint("variation_selectors")
+    for rule, pattern in (("fixed_expressions", FIXED_EXPRESSIONS), ("fixed_boundaries", FIXED_BOUNDARIES),
+                          ("elongated_greetings", ELONGATED_GREETINGS)):
+        for match in pattern.finditer(text):
+            start, end = match.span()
+            if start in cuts and end in cuts:
+                cuts.difference_update(range(start + 1, end))
+        if trace is not None:
+            checkpoint(rule)
     for start, end in initial_dewa_spans(text, raw):
         if start in cuts and end in cuts:
             cuts.discard(start + 1)
+    if trace is not None:
+        checkpoint("initial_dewa_spans")
     result = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
     for i, ((start, cut, left), (_, end, right)) in enumerate(pairwise(result)):
         if pair := shifted_noun_pair(left, right):
-            result[i:i+2] = [(start, cut - 1, pair[0]), (cut - 1, end, pair[1])]
-    result = lexical_boundaries(text, result)
+            replacement = [(start, cut - 1, pair[0]), (cut - 1, end, pair[1])]
+            if trace is not None:
+                trace("shifted_noun_pair", result[i:i+2], replacement)
+            result[i:i+2] = replacement
+    before, result = result, lexical_boundaries(text, result)
+    if trace is not None and before != result:
+        trace("lexical_boundaries", before, result)
     for rule in approved_boundary_joins():
-        result = join_units(text, result, rule)
-    return apply_dictionary_joins(text, result, raw)
+        before, result = result, join_units(text, result, rule)
+        if trace is not None and before != result:
+            trace(f"boundary-joins.json/{rule}", before, result)
+    joined = apply_dictionary_joins(text, result, raw)
+    if trace is not None and result != joined:
+        trace("dictionary-boundary-joins.json", result, joined)
+    return joined
 
 
 LEXICAL_SPANS = re.compile(
@@ -1155,8 +1252,13 @@ def kaomoji_extensions(text, spans):
     yield from (span for span in combined if span not in spans)
 
 
-def prepare_annotation(text, tokenize, *, tuned=True):
-    """Return original Sudachi B units and the units sent for boundary review."""
+def prepare_annotation(text, tokenize, *, tuned=True, trace=None, dictionary=None):
+    """Return original Sudachi B units and the units sent for boundary review.
+
+    Optional trace(rule, before, after) observes changed layouts in execution
+    order. Both lists cover the same source interval, which may be just the
+    affected phrase, with (start, end, surface) records in source coordinates.
+    """
     tokens = tokenize(text)
     raw, spans = [], []
     for token in tokens:
@@ -1181,10 +1283,15 @@ def prepare_annotation(text, tokenize, *, tuned=True):
             kaomoji[-1] = kaomoji[-1][0], max(kaomoji[-1][1], end)
         else:
             kaomoji.append((start, end))
-    prepared = join_connectives(text, prepare_units(text, lambda _: tokens), tokens)
-    units = annotation_postprocess(text, prepared, kaomoji, raw=tokens)
+    inflected = prepare_units(text, lambda _: tokens, trace=trace, dictionary=dictionary)
+    prepared = join_connectives(text, inflected, tokens)
+    if trace is not None and inflected != prepared:
+        trace("join_connectives", inflected, prepared)
+    units = annotation_postprocess(text, prepared, kaomoji, raw=tokens, trace=trace)
     if tuned:
-        units = apply_learned_boundaries(units, tokens, kaomoji)
+        before, units = units, apply_learned_boundaries(units, tokens, kaomoji)
+        if trace is not None and before != units:
+            trace("learned-boundaries.json", before, units)
     numeral_runs = (list(numeral_annotations(text, units, tokens, kaomoji))
                     if KANJI_NUMERAL_SEQUENCE.search(text) else [])
     if numeral_runs:
@@ -1192,6 +1299,8 @@ def prepare_annotation(text, tokenize, *, tuned=True):
         for run in numeral_runs:
             start, end = run["span"]
             cuts.difference_update(range(start + 1, end))
-        units = checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+        before, units = units, checked_units(text, ((a, b, text[a:b]) for a, b in pairwise(sorted(cuts))))
+        if trace is not None and before != units:
+            trace("numeral_annotations", before, units)
     return dict(text=text, sudachi_b=raw, units=units, kaomoji_spans=kaomoji, kanji_digit_runs=numeral_runs,
                 annotation_postprocess_version=ANNOTATION_POSTPROCESS_VERSION)

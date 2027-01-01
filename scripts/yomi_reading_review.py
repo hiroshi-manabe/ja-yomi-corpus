@@ -338,18 +338,21 @@ def counter_verb_join(row, stem, ending, searched):
                    (row["number"], tuple(u["span"])) in searched for u in (stem, ending))
 
 
-def finalize_numeric_units(row, *, searched=()):
+def finalize_numeric_units(row, *, searched=(), trace=None):
     """Apply exact numeric layouts after the reading has settled, without changing its kana."""
     units, replacements, ruby = [], [], []
     source = row["units"]
     i = 0
     while i < len(source):
+        if trace is not None:
+            original, offset = i, len(units)
         unit = source[i]
         i += 1
         start, end = unit["span"]
         surface = unit["surface"]
         following = source[i] if i < len(source) else None
         if not unit.get("review") and is_one_day_duration(unit):
+            rule = "is_one_day_duration"
             units.append(dict(span=(start, start + 1), surface=surface[0],
                               reading=None, method="no_reading_target"))
             units.append(dict(span=(start + 1, end), surface="日", reading="ニチ", method=unit["method"],
@@ -358,6 +361,7 @@ def finalize_numeric_units(row, *, searched=()):
         elif (unit.get("method") == "api" and not unit.get("review") and not unit.get("name_evidence")
               and (readings := quantity_readings(surface, unit["reading"],
                                                 preceding=row.get("text", "")[max(0, start - 1):start]))):
+            rule = "quantity_readings"
             for a, b, part, kana in ((start, end - 1, surface[:-1], readings[0]),
                                      (end - 1, end, surface[-1], readings[1])):
                 units.append(dict(span=(a, b), surface=part, reading=kana, method="numeric_split", review=[]))
@@ -369,6 +373,7 @@ def finalize_numeric_units(row, *, searched=()):
                         units[-1]["context_reading"] = kana
                 ruby.append(dict(span=(a, b), reading=kana))
         elif following and counter_verb_join(row, unit, following, searched):
+            rule = "counter_verb_join"
             # Preserve the kana suffix as visible text. Only the kanji takes ruby.
             ruby.append(dict(span=(start, end), reading=unit["reading"]))
             end = following["span"][1]
@@ -376,6 +381,7 @@ def finalize_numeric_units(row, *, searched=()):
                               reading=unit["reading"] + following["reading"], method="numeric_join", review=[]))
             i += 1
         elif joined := lexical_number_join(row, i - 1, searched):
+            rule = "lexical_number_join"
             i, surface, reading = joined
             end = source[i - 1]["span"][1]
             units.append(dict(span=(start, end), surface=surface, reading=reading, method="numeric_join", review=[]))
@@ -386,6 +392,8 @@ def finalize_numeric_units(row, *, searched=()):
         else:
             units.append(unit)
             continue
+        if trace is not None:
+            trace(rule, source[original:i], units[offset:])
         replacements.append((start, end))
     if replacements:
         row["units"] = units
