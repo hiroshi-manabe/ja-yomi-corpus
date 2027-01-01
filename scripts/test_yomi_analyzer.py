@@ -76,7 +76,7 @@ class AnalyzerTest(unittest.TestCase):
         self.assertEqual(final.units[1].tokens, raw.tokens[2:3])
 
     def test_contextual_readings_for_ime_probes(self):
-        targets = [("主", r) for r in ("シュ", "ヌシ", "シュ", "ヌシ", "ヌシ", "ヌシ", "オモ")]
+        targets = [("主", r) for r in ("シュ", "アルジ", "シュ", "ヌシ", "ヌシ", "ヌシ", "オモ")]
         targets.extend(("種", r) for r in ("タネ", "シュ", "シュ", "タネ", "シュ"))
         targets.append(("他", "ホカ"))
         for text, (word, expected) in zip(PROBES, targets, strict=True):
@@ -88,6 +88,7 @@ class AnalyzerTest(unittest.TestCase):
 
     def test_sense_rules_apply_only_in_tuned_mode(self):
         for text, word, before, after, rule in (
+            ("一国一城の主である。", "主", "ヌシ", "アルジ", "主:一国一城の主"),
             ("家の外の確認が主です。", "主", "ヌシ", "オモ", "主:predicative"),
             ("日曜日は主の日。", "主", "ヌシ", "シュ", "主:religious"),
             ("研究者は生物の種を分類する。", "種", "タネ", "シュ", "種:species"),

@@ -173,11 +173,13 @@ def principal_reading(units, i, prev, nxt):
     left = units[i-2][2] if i >= 2 else ""
     following = units[i+2][2] if i+2 < len(units) else ""
     right = "".join(u[2] for u in units[i+1:i+5])
+    if prev == "の" and "".join(u[2] for u in units[max(0, i-5):i-1]).endswith("一国一城"):
+        return "アルジ", "主:一国一城の主"
     if prev in {"投稿", "配信", "放送", "スレ", "トピ"}:
         return "ヌシ", "主:poster"
     if nxt == "と" and following in {"従", "副"}:
         return "シュ", "主:contrast"
-    # 家の主と話す and 一国一城の主となる both refer to a person.
+    # 家の主と話す refers to a person.
     # A quantifier can instead qualify the noun after 主として.
     if nxt == "と" and (prev in {"この", "その", "あの"}
                         or (prev == "の" and left not in {"数", "多数", "多く"})):

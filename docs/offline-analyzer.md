@@ -117,11 +117,12 @@ After the compatibility check, the tuned pass gained context rules for two words
 
 | Context | Default | Contrast |
 |---|---|---|
-| 室内利用が主となる, 通信販売を主としている | シュ | 一国一城の主となる and 家の主と話す keep ヌシ |
+| 室内利用が主となる, 通信販売を主としている | シュ | 家の主と話す keeps ヌシ |
+| 一国一城の主 | アルジ | The [fixed expression](https://kotobank.jp/word/一国一城の主-434099) keeps this reading in 一国一城の主となる as well |
 | 収入は年金が主です | オモ | Both reviewed examples of が主です use オモ. This is a default for the predominant item, with an exception for personal subjects such as 私が主です |
 | 別の種に分類される, 生物の種を分類する | シュ | 花の種を分類する keeps タネ. 分類 by itself is insufficient |
 | 種をまく, 鞘から種を取り出す | タネ | A count such as ２種 still uses シュ |
 
 Replaying 64,041 completed sentences at corpus-data revision `5f553ba0` against analyzer `168ace8` gave 15 additional matching readings in 14 sentences. All other readings and all boundaries stayed the same. Of 113 matching single-character spans, agreement rose from 15/30 to 24/30 for 主 and from 74/83 to 80/83 for 種. Sentence 44769 had a different boundary around 一粒種 and was excluded from those counts. These are development results. The reviewed corpus informed both the original tables and the new rules.
 
-Nine aligned differences remain. For example, 屋敷の主 has a reviewed アルジ, and some uses of 主 for the Lord lack a religious clue in the sentence. A separate check of the local BCCWJ reference found 11 newly matching readings and two new disagreements across 90 aligned spans. Both disagreements involve sowing seeds, where this analyzer prefers タネ over the reference シュ.
+Nine aligned differences remain. For example, 屋敷の主 has a reviewed アルジ, and some uses of 主 for the Lord lack a religious clue in the sentence. A separate check of the local BCCWJ reference found 13 newly matching readings and two new disagreements across 90 aligned spans. Both examples of 一国一城の主 now match アルジ. Both disagreements involve sowing seeds, where this analyzer prefers タネ over the reference シュ.
