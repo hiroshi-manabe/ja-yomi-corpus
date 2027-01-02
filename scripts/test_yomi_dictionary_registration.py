@@ -7,14 +7,15 @@ import unittest
 from unittest.mock import Mock, patch
 from uuid import uuid4
 
-from sudachipy import Dictionary
+from sudachipy import Dictionary, SplitMode
 
 from apply_yomi_review_issue import (apply, candidate_vote_key, preflight_registrations, proposal_occurrences, register_proposals,
                                     store_registrations, update_public_dictionary_history, write_bundle)
 from run_yomi_dictionary_worker import check_job, finalize_badges
 from yomi_api_cache import json_bytes
 from yomi_dictionary_preflight import check_registrations, compare_group
-from yomi_dictionary_registration import HISTORY_ISSUE, dictionary_history, proposal_key
+from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, apply_reviewed_splits, dictionary_history,
+                                          proposal_key, template_rows)
 from yomi_lexicon import REVIEWED, annotation_dictionary
 
 
@@ -175,6 +176,70 @@ class DictionaryRegistrationTest(unittest.TestCase):
         corpus = [dict(document=1, sentence=1, text="本または冊子を選ぶ。")]
         self.assertEqual(compare_group(corpus, [{"surface": "または"}], [], before, after, review), [])
         review.assert_not_called()
+
+    def test_registered_adjective_keeps_its_b_split_across_inflections(self):
+        proposal = dict(lemma="思慮深い", reading="シリョブカイ", pos=["形容詞", "一般", "*", "*", "形容詞", "終止形-一般"])
+        dictionary = Dictionary(dict="core")
+        for ending, sound in (("深い", "ブカイ"), ("深く", "ブカク"), ("深かった", "ブカカッタ")):
+            surface, reading = "思慮" + ending, "シリョ" + sound
+            badge = dict(kind="candidate", span=[0, len(surface)], surface=surface, reading=reading,
+                         decision=dict(proposal=proposal))
+            row = dict(number=72526, status="draft", dictionary=[badge],
+                       units=[dict(start=0, end=len(surface), surface=surface, reading=reading)])
+            docs = {1: dict(state="completed", sentences=[row])}
+            forms, deferred = register_proposals(
+                docs, {1}, proposal_occurrences(docs), set(), {}, dictionary, {candidate_vote_key(badge): proposal},
+                partitions={(1, 72526, 0, len(surface)): [["思慮", "シリョ"], [ending, sound]]})
+            self.assertFalse(deferred, surface)
+            self.assertEqual(len(forms), 9)
+            for form in forms:
+                self.assertEqual(form["sudachi"]["reviewed_parts"],
+                                 [["思慮", "シリョ"], [form["surface"][2:], form["reading"][3:]]])
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        lexicon = root / "reviewed.json"
+        lexicon.write_text("[]")
+        store_registrations(lexicon, forms, directory=root)
+        trial = annotation_dictionary(source=lexicon, directory=root).create()
+        corpus = []
+        for number, text, ending, sound in ((72526, "謙虚で思慮深い", "深い", "ブカイ"),
+                                             (50704, "思慮深く、まじめに", "深く", "ブカク")):
+            corpus.append(dict(document=1, sentence=number, text=text))
+            def tokens(mode):
+                return [(m.surface(), m.reading_form()) for m in trial.tokenize(text, mode)
+                        if "思慮" in m.surface() or "深" in m.surface()]
+            self.assertEqual(tokens(SplitMode.B), [("思慮", "シリョ"), (ending, sound)])
+            self.assertEqual(tokens(SplitMode.C), [("思慮" + ending, "シリョ" + sound)])
+        review = Mock()
+        self.assertEqual(compare_group(corpus, forms, [], dictionary.create(), trial, review), [])
+        review.assert_not_called()
+
+    def test_verb_inflections_keep_every_reviewed_prefix_part(self):
+        pos = ["動詞", "一般", "*", "*", "五段-マ行", "終止形-一般"]
+        forms = template_rows(dict(lemma="再読み込む", reading="サイヨミコム"), pos, json.loads(TEMPLATES.read_bytes()))
+        prefix = [["再", "サイ"], ["読み", "ヨミ"]]
+        self.assertTrue(apply_reviewed_splits(forms, {("再読み込ん", "サイヨミコン"): [*prefix, ["込ん", "コン"]]}))
+        for form in forms:
+            parts = form["sudachi"]["reviewed_parts"]
+            self.assertEqual(parts[:-1], prefix)
+            self.assertEqual(list(map("".join, zip(*parts))), [form["surface"], form["reading"]])
+
+    def test_dependent_or_disagreeing_cuts_do_not_spread(self):
+        pos = ["形容詞", "一般", "*", "*", "形容詞", "終止形-一般"]
+        lemma = dict(lemma="思慮深い", reading="シリョブカイ")
+        for layouts in (
+            {("思慮深い", "シリョブカイ"): [["思慮深", "シリョブカ"], ["い", "イ"]]},
+            {("思慮深い", "シリョブカイ"): [["思慮", "シリョ"], ["深い", "ブカイ"]],
+             ("思慮深く", "シリョブカク"): [["思", "シ"], ["慮", "リョ"], ["深く", "ブカク"]]},
+        ):
+            forms = template_rows(lemma, pos, json.loads(TEMPLATES.read_bytes()))
+            self.assertTrue(apply_reviewed_splits(forms, layouts))
+            for form in forms:
+                self.assertEqual(form["sudachi"].get("reviewed_parts"),
+                                 layouts.get((form["surface"], form["reading"])))
+        forms = template_rows(lemma, pos, json.loads(TEMPLATES.read_bytes()))
+        self.assertFalse(apply_reviewed_splits(forms, {("思慮深かった", "シリョブカカッタ"):
+                                                       [["思慮深かっ", "シリョブカカッ"], ["た", "タ"]]}))
 
     def test_reviewed_internal_splits_only_hide_the_approved_cuts(self):
         group = [dict(surface="オハナスマイル", sudachi=dict(reviewed_parts=[

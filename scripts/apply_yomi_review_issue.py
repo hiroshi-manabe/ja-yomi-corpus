@@ -38,7 +38,7 @@ from yomi_dictionary_preflight import check_registrations
 from yomi_dictionary_reading_cues import (dictionary_reading_annotations, is_assigned_reading_addition,
                                          refresh_published_reading_cues)
 from yomi_dictionary_registration import (HISTORY_ISSUE, TEMPLATES, acknowledge_dictionary_history, acknowledge_dictionary_notices,
-                                          dictionary_history, dictionary_history_keys, disabled_pairs,
+                                          apply_reviewed_splits, dictionary_history, dictionary_history_keys, disabled_pairs,
                                           history_changes, matches_selected_form, proposal_key, registered, registration_base,
                                           registration_groups, registration_rows)
 from yomi_lexicon import GENERATED, REVIEWED, annotation_dictionary
@@ -832,11 +832,6 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
                                                                         reading=proposal["reading"], pos=pos)})
                         continue
                     if parts and forms:
-                        # Only the reviewed inflection gets a split. Never guess other endings.
-                        if not any((form["surface"], form["reading"]) == (entry["surface"], original)
-                                   for form in forms):
-                            deferred.add(key)
-                            continue
                         layout = layouts[target]
                         pair = (entry["surface"], original)
                         if layout.setdefault(pair, parts) != parts:
@@ -850,14 +845,10 @@ def register_proposals(docs, approvals, snapshots, disabled, catalog, dictionary
             else:
                 row.pop("dictionary")
     for target, layout in layouts.items():
-        if None in layout.values():
-            # Conflicting explicit partitions cannot share one dictionary entry.
+        if None in layout.values() or not apply_reviewed_splits(plans[target], layout):
+            # Conflicting or unrepresentable partitions cannot share one entry.
             deferred.add(target)
             plans.pop(target)
-            continue
-        for form in plans[target]:
-            if parts := layout.get((form["surface"], form["reading"])):
-                form["sudachi"]["reviewed_parts"] = parts
     for target, entry, number, sentence, proposal in pending_badges:
         if target not in plans:
             continue

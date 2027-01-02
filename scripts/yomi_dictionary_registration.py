@@ -209,6 +209,33 @@ def matches_selected_form(selected, entry, pos, forms, lookup):
                and surface.startswith(row["surface"]) and reading.startswith(row["reading"]))
 
 
+def apply_reviewed_splits(forms, layouts):
+    """Carry a shared B boundary through the final component's inflections."""
+    base = registration_base(forms)
+    pos = base["sudachi"]["pos"]
+    prefix = next(iter(layouts.values()))[:-1]
+    if (pos[0] in {"動詞", "形容詞"} and pos[-1] == "終止形-一般" and prefix
+            and all(parts[:-1] == prefix for parts in layouts.values())):
+        # template_rows replaces the last character of each lemma and reading.
+        # Leave some of both stems in the final part, even for a zero ending.
+        written, kana = map("".join, zip(*prefix))
+        stem, sound = base["surface"][:-1], base["reading"][:-1]
+        if (stem.startswith(written) and stem != written and sound.startswith(kana) and sound != kana):
+            for form in forms:
+                last = [form["surface"][len(written):], form["reading"][len(kana):]]
+                form["sudachi"]["reviewed_parts"] = [*prefix, last]
+            return True
+
+    # Keep exact decisions when the cut depends on the ending. A postprocessed
+    # ending has no row of its own, so defer if its split cannot be represented.
+    if not layouts.keys() <= {(form["surface"], form["reading"]) for form in forms}:
+        return False
+    for form in forms:
+        if parts := layouts.get((form["surface"], form["reading"])):
+            form["sudachi"]["reviewed_parts"] = parts
+    return True
+
+
 def template_rows(entry, pos, templates):
     lemma, reading = entry["lemma"], entry["reading"]
     if pos is None:
